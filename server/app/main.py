@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from typing import Any
 
 from fastapi import FastAPI
@@ -14,7 +16,7 @@ API_VERSION = "0.1.0"
 
 
 def create_app() -> FastAPI:
-    app = FastAPI(title="HGXWCH", version=API_VERSION)
+    app = FastAPI(title="HGXWCH", version=API_VERSION, lifespan=_lifespan)
     app.include_router(router)
     app.openapi = lambda: build_openapi(app)  # type: ignore[method-assign]
     return app
@@ -41,6 +43,28 @@ def build_openapi(app: FastAPI) -> dict[str, Any]:
                     stream["schema"] = {"$ref": "#/components/schemas/SseEvent"}
     app.openapi_schema = spec
     return spec
+
+
+@asynccontextmanager
+async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
+    if not hasattr(app.state, "dialogue"):  # 테스트는 미리 꽂아 둔다
+        _wire_game(app)
+    yield
+
+
+def _wire_game(app: FastAPI) -> None:
+    """콘텐츠, 세션 저장소, NPC 대화를 앱에 연결한다. 콘텐츠가 틀리면 시작 실패 (5.3.2)."""
+    from app.ai import BaselineValidator, NpcDialogue
+    from app.content import load_content
+    from app.game import SessionStore
+    from app.llm import LLMSettings, create_provider
+
+    content = load_content()
+    app.state.content = content
+    app.state.sessions = SessionStore(content)
+    app.state.dialogue = NpcDialogue(
+        content, create_provider(LLMSettings.from_env()), BaselineValidator(), chars_per_sec=8.0
+    )
 
 
 app = create_app()

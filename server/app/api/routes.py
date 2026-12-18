@@ -7,9 +7,10 @@ architecture.md 6장 표의 8개 경로 + 제안 2개(x-proposal: true):
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
 from typing import Annotated, Any, NoReturn
 
-from fastapi import APIRouter, Body, Header, HTTPException, Path, Query
+from fastapi import APIRouter, Body, Header, HTTPException, Path, Query, Request
 from fastapi.responses import StreamingResponse
 
 from app.api.models import (
@@ -27,6 +28,7 @@ from app.api.models import (
     SendMessageRequest,
     SessionState,
 )
+from app.game import GameError
 
 
 class SseResponse(StreamingResponse):
@@ -77,9 +79,26 @@ def get_state(session_id: SessionId, token: Token) -> SessionState:
     response_class=SseResponse,
     tags=["chat"],
 )
-def send_message(session_id: SessionId, token: Token, body: SendMessageRequest) -> None:
+def send_message(
+    request: Request, session_id: SessionId, token: Token, body: SendMessageRequest
+) -> SseResponse:
     """대화방/귓속말/오프라인 메시지 전송. 응답은 이 메시지에 대한 반응 SSE 스트림."""
-    _not_implemented()
+    app_state = request.app.state
+    try:
+        session = app_state.sessions.get(session_id, token)
+    except GameError as e:
+        status = 401 if e.code == "invalid_token" else 404
+        raise HTTPException(status_code=status, detail=e.code) from e
+    if not session.connected or session.screen not in ("chat_room", "club"):
+        raise HTTPException(status_code=409, detail="not_in_chat")
+    if body.channel == "whisper" and not body.to:
+        raise HTTPException(status_code=422, detail="whisper_requires_to")
+
+    async def stream() -> AsyncIterator[str]:
+        async for event in app_state.dialogue.reply(session, body.channel, body.to, body.text):
+            yield f"data: {event.model_dump_json()}\n\n"
+
+    return SseResponse(stream())
 
 
 @router.get(
