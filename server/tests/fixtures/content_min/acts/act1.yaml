@@ -1,0 +1,29 @@
+id: act1
+title: 시험 막
+night: { id: n1, start: "1999-12-27T23:00", end: "1999-12-28T04:00" }
+topics: [letter, weather]
+presence:
+  - { npc: npc_a, join: "23:00", leave: "03:00" }
+events:
+  - id: ev_letter
+    when: { time_gte: "00:00" }
+    sequence:
+      - system_msg: "쪽지가 도착했습니다."
+      - npc_scripted: { npc: script_x, line: "시험 문장" }
+    effects: [ { give_letter: v1 }, { unlock_clue: c_letter }, { set_flag: got_letter } ]
+  - id: ev_whisper
+    when: { all: [ { event_done: ev_letter }, { flag: got_letter }, { topic_asked: { npc: npc_a, topic: letter } } ] }
+    npc: npc_a
+    lines: ["...저기요."]
+    effects: [ { trust: { npc: npc_a, delta: 10 } }, { give_letter: v2 } ]
+  - id: ev_reveal
+    when: { trust_gte: { npc: npc_a, value: 50 } }
+    type: reveal
+    secret: s_a_public
+clues:
+  - { id: c_letter, name: "편지", description: "시험 편지." }
+  - { id: c_post_read, name: "읽은 글", description: "아침 인사 글.", unlock_when: { read_post: bbs_t_morning } }
+bbs_posts:
+  required:
+    - { id: bbs_t_morning, author: npc_a, date: "1999-12-27 09:02" }
+act_complete_when: { all: [ { clue: c_letter }, { flag: got_letter } ] }

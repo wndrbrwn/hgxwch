@@ -1,0 +1,5 @@
+id: script_x
+handle: XXXX
+role: 스크립트 존재
+controlled_by: script
+lines: ["시험 문장"]

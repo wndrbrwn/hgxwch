@@ -1,0 +1,12 @@
+modes:
+  normal:
+    label: 보통
+    default: true
+    warn_before_violation: false
+    wait_player_sec: 40
+    greeting_window_sec: 60
+    bad_ending: { total_violations_gte: 6 }
+    rule_note: manual
+penalties:
+  - { on_violation_in_night: 1, effects: [screen_fx_light] }
+excluded_from_count: [r1]

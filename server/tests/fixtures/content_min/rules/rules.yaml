@@ -1,0 +1,23 @@
+header: "머리말"
+footer: "꼬리말"
+rules:
+  - id: r1
+    no: 1
+    text: "원래 규칙"
+    origin: original
+    first_version: v1
+    detection: { type: none }
+  - id: r2
+    no: 2
+    text: "누가 써넣은 규칙. 필히."
+    origin: added
+    author: npc_a
+    first_version: v2
+    tell: { kind: oldword, detail: "'필히'" }
+    detection: { type: code, check: "시험 판정" }
+    reaction: { event: ev_react_a }
+versions:
+  - { id: v1, rules: [r1], received: { act: act1, from: script_x, at: "1999-12-28T00:00" } }
+  - { id: v2, rules: [r1, r2], received: { act: act1, at: "1999-12-28T01:00" } }
+reactions:
+  ev_react_a: "npc_a가 반응한다"

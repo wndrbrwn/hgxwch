@@ -1,0 +1,22 @@
+horror_direction:
+  priority: [기괴함]
+  no_jump_scares: true
+  rules: ["소리는 사라진다"]
+  forbidden: ["큰 소리"]
+  dark_humor: "담담하게"
+player_traces: {}
+tell_clues:
+  - { id: c_tell_oldword, name: "'필히'", rule: r2, requires_seen: ["letter:r2", "post:bbs_t_morning"], unlock_when: { rule_note_author: { rule: r2, author: npc_a } } }
+reaction_events:
+  - id: ev_react_a
+    when: { on: rule_violation, rules: [r2] }
+    sequence: [ { npc_scripted: { npc: npc_a, line: "인사가 없구려." } } ]
+    effects: [ { unlock_clue: c_react_a } ]
+reaction_clues:
+  - { id: c_react_a, name: "반응", description: "npc_a가 반응했다." }
+rule_note: {}
+hint_system:
+  thresholds_game_minutes: { normal: 60 }
+  method: ["힌트"]
+  never: "진상을 말하지 않는다"
+  act_end_safety: "안전장치"

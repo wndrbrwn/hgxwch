@@ -1,0 +1,14 @@
+# 테스트용 최소 content. 실제 게임 내용과 무관하다.
+world: { service: 시험넷 }
+real_names:
+  npc_a: 가나다
+  player: "{player_real_name}"
+player_background: ["시험용 배경"]
+timeline:
+  - { at: "1999-12-27", what: "시험" }
+facts:
+  - { id: f_public, text: "공개 가능한 사실" }
+  - { id: f_hidden, text: "말하면 안 되는 사실" }
+unexplained: ["설명하지 않는 것"]
+twists:
+  - { id: tw_test, act: 1, reveals: [f_hidden] }

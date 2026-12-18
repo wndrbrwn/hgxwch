@@ -1,0 +1,17 @@
+id: npc_a
+handle: 시험맨
+role: 시험 인물
+real_name_ref: real_names.npc_a
+age: 30
+speech:
+  rules: ["하오체"]
+  examples: ["허허. 그렇구려."]
+rules_written: [r2]
+knows: [f_public]
+lies:
+  - { about: f_public, claim: "모르오." }
+secrets:
+  - { id: s_a_public, fact: f_public, reveal_when: { trust_gte: 50 } }
+  - { id: s_a_r2, rule_author: r2, reveal_when: { clue: c_tell_oldword } }
+never_say: [f_hidden, real_names.*]
+trust_initial: 40
