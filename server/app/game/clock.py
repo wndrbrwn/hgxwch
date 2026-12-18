@@ -1,0 +1,105 @@
+"""게임 시계와 96시간 카운트다운.
+
+시계는 서버가 가진다. 실제 시간이 아니라 `advance`로만 흐르므로 테스트가 결정적이다.
+실시간 배속은 호출하는 쪽(세션 틱)이 정한다.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+
+COUNTDOWN_HOURS = 96
+_FMT = "%Y-%m-%dT%H:%M"
+
+
+def parse_minute(text: str) -> datetime:
+    return datetime.strptime(text, _FMT)
+
+
+@dataclass(frozen=True)
+class NightSpan:
+    """한 밤의 접속 가능 구간 [start, end]."""
+
+    id: str
+    act: int
+    start: datetime
+    end: datetime
+
+
+class GameClock:
+    def __init__(self, nights: list[NightSpan]) -> None:
+        if not nights:
+            raise ValueError("밤이 하나도 없음")
+        ordered = sorted(nights, key=lambda n: n.start)
+        for a, b in zip(ordered, ordered[1:], strict=False):
+            if b.start < a.end:
+                raise ValueError(f"밤 {a.id}와 {b.id}가 겹침")
+        self.nights = ordered
+        self._index = 0
+        self.now = ordered[0].start
+        self._deadline: datetime | None = None
+
+    # ------------------------------------------------------------------ 밤
+
+    @property
+    def night(self) -> NightSpan:
+        return self.nights[self._index]
+
+    @property
+    def is_last_night(self) -> bool:
+        return self._index == len(self.nights) - 1
+
+    @property
+    def night_over(self) -> bool:
+        return self.now >= self.night.end
+
+    def advance(self, minutes: float) -> None:
+        """게임 시각을 흘린다. 밤 끝(end)을 넘기지 않는다."""
+        if minutes < 0:
+            raise ValueError("시간은 거꾸로 흐르지 않는다")
+        self.now = min(self.now + timedelta(minutes=minutes), self.night.end)
+
+    def set_time(self, target: datetime) -> None:
+        """이벤트가 시각을 고정할 때(force_clock). 과거로 돌리거나 밤 밖으로 나갈 수 없다."""
+        if target < self.now:
+            raise ValueError("과거로 돌릴 수 없음")
+        if target > self.night.end:
+            raise ValueError("밤 끝을 넘김")
+        self.now = target
+
+    def next_night(self) -> NightSpan:
+        """밤 끝에서 다음 밤 시작으로. 밤이 끝나기 전에는 넘어갈 수 없다."""
+        if not self.night_over:
+            raise ValueError("아직 밤이 끝나지 않음")
+        if self.is_last_night:
+            raise ValueError("마지막 밤")
+        self._index += 1
+        self.now = self.night.start
+        return self.night
+
+    # ------------------------------------------------------------------ 카운트다운
+
+    @property
+    def countdown_started(self) -> bool:
+        return self._deadline is not None
+
+    def start_countdown(self, hours: int = COUNTDOWN_HOURS) -> None:
+        """현재 시각부터 hours시간. 이미 시작했으면 무시한다 (편지 재수신으로 늘어나지 않음)."""
+        if self._deadline is None:
+            self._deadline = self.now + timedelta(hours=hours)
+
+    @property
+    def deadline(self) -> datetime | None:
+        return self._deadline
+
+    def countdown_seconds(self) -> int | None:
+        """남은 초. 시작 전 None. 밤 사이 공백은 게임 시계가 건너뛰므로 그대로 줄어든다."""
+        if self._deadline is None:
+            return None
+        return max(0, int((self._deadline - self.now).total_seconds()))
+
+    # ------------------------------------------------------------------ 표시
+
+    def iso(self) -> str:
+        return self.now.strftime("%Y-%m-%dT%H:%M:%S")

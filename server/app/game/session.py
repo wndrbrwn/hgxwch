@@ -1,0 +1,165 @@
+"""세션과 화면 상태 머신. 상태 변경은 전부 이 모듈의 코드 조건으로만 일어난다."""
+
+from __future__ import annotations
+
+import secrets
+from collections.abc import Callable
+from dataclasses import dataclass, field
+
+from app.api.models import Difficulty, Screen, SessionState
+from app.content import ContentBundle
+from app.game.clock import GameClock, NightSpan, parse_minute
+
+
+class GameError(Exception):
+    """허용되지 않는 행동. code는 API 오류 코드로 쓴다."""
+
+    def __init__(self, code: str, message: str = "") -> None:
+        super().__init__(message or code)
+        self.code = code
+
+
+# 접속 중 자유롭게 오가는 화면. 해금 조건은 이후 단계에서 얹는다.
+_ONLINE: frozenset[Screen] = frozenset(
+    {"main_menu", "club", "chat_room", "bbs", "archive", "homepage", "letter", "rule_note", "room_vhs"}
+)
+# 서버 이벤트만 들어갈 수 있는 화면
+_SERVER_ONLY: frozenset[Screen] = frozenset({"offline", "ending"})
+# 대화방은 동호회에서만 들어간다
+_ENTRY: dict[Screen, frozenset[Screen]] = {"chat_room": frozenset({"club", "chat_room"})}
+
+
+def build_clock(content: ContentBundle) -> GameClock:
+    spans: list[NightSpan] = []
+    for act in content.acts.values():
+        act_no = int(act.id.removeprefix("act"))
+        for n in act.all_nights:
+            spans.append(NightSpan(n.id, act_no, parse_minute(n.start), parse_minute(n.end)))
+    return GameClock(spans)
+
+
+@dataclass
+class GameSession:
+    session_id: str
+    token: str
+    difficulty: Difficulty
+    record_input: bool
+    clock: GameClock
+    screen: Screen = "member_check"
+    connected: bool = False
+    handle: str | None = None
+    real_name: str | None = None  # 서버 전용. 상태 응답에 넣지 않는다
+    scene: str | None = None
+    ending: str | None = None
+    letters: list[str] = field(default_factory=list)
+
+    # ------------------------------------------------------------------ 읽기
+
+    @property
+    def act(self) -> int:
+        return self.clock.night.act
+
+    @property
+    def night(self) -> str:
+        return self.clock.night.id
+
+    def to_state(self) -> SessionState:
+        return SessionState(
+            session_id=self.session_id,
+            act=self.act,
+            night=self.night,
+            scene=self.scene,
+            game_clock=self.clock.iso(),
+            countdown_seconds=self.clock.countdown_seconds(),
+            difficulty=self.difficulty,
+            handle=self.handle,
+            screen=self.screen,
+            connected=self.connected,
+            letters=list(self.letters),
+            ending=self.ending,
+        )
+
+    # ------------------------------------------------------------------ 전이
+
+    def signup(self, real_name: str, handle: str) -> None:
+        """1막 회원정보 재확인. member_check 화면에서 한 번만."""
+        if self.screen != "member_check":
+            raise GameError("invalid_screen", "회원정보 재확인 단계가 아님")
+        self.real_name = real_name
+        self.handle = handle
+        self.screen = "modem"
+
+    def connect(self) -> None:
+        """모뎀 접속 완료 → 메인 메뉴."""
+        if self.screen != "modem":
+            raise GameError("invalid_screen", "모뎀 화면이 아님")
+        self.connected = True
+        self.screen = "main_menu"
+
+    def move(self, target: Screen) -> None:
+        if self.ending is not None:
+            raise GameError("game_over")
+        if not self.connected:
+            raise GameError("not_connected")
+        if target in _SERVER_ONLY:
+            raise GameError("forbidden_screen", f"{target}는 서버만 전환한다")
+        if target not in _ONLINE:
+            raise GameError("invalid_screen")
+        allowed_from = _ENTRY.get(target)
+        if allowed_from is not None and self.screen not in allowed_from:
+            raise GameError("invalid_screen", f"{self.screen}에서 {target}로 갈 수 없음")
+        self.screen = target
+
+    def tick(self, minutes: float) -> bool:
+        """시간을 흘린다. 밤이 끝나면 접속을 끊고 True."""
+        if not self.connected:
+            return False
+        self.clock.advance(minutes)
+        if self.clock.night_over:
+            self.connected = False
+            return True
+        return False
+
+    def start_countdown(self) -> None:
+        """편지 수신(00:00) 이벤트가 부른다. 이미 시작했으면 변화 없음."""
+        self.clock.start_countdown()
+
+    def advance_night(self) -> None:
+        """접속 종료, 다음 밤으로. 일찍 끊어도 밤을 끝낸 것으로 보고 시계를 밤 끝으로 보낸다."""
+        if self.ending is not None:
+            raise GameError("game_over")
+        if self.clock.is_last_night:
+            raise GameError("last_night")
+        self.clock.set_time(self.clock.night.end)
+        self.connected = False
+        self.clock.next_night()
+        self.scene = None
+        self.screen = "modem"
+
+
+class SessionStore:
+    """메모리 세션 저장소. 토큰으로만 접근한다."""
+
+    def __init__(self, content: ContentBundle, clock_factory: Callable[[], GameClock] | None = None) -> None:
+        self._clock_factory = clock_factory or (lambda: build_clock(content))
+        self._sessions: dict[str, GameSession] = {}
+
+    def create(self, difficulty: Difficulty = "normal", record_input: bool = True) -> GameSession:
+        sid = secrets.token_urlsafe(9)
+        s = GameSession(
+            session_id=sid,
+            token=secrets.token_urlsafe(24),
+            difficulty=difficulty,
+            record_input=record_input,
+            clock=self._clock_factory(),
+        )
+        self._sessions[sid] = s
+        return s
+
+    def get(self, session_id: str, token: str) -> GameSession:
+        s = self._sessions.get(session_id)
+        if s is None:
+            raise GameError("session_not_found")
+        if not secrets.compare_digest(s.token, token):
+            raise GameError("invalid_token")
+        return s
