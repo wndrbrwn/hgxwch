@@ -69,3 +69,9 @@
 - 주석과 문서는 한국어, 식별자는 영어
 
 - Write all commit messages in English (Conventional Commits), e.g. feat(server): add content schema loader.
+
+## Token saving rules
+- Read only the docs needed for the current task line. Do not re-read all of docs/ every time.
+- Run tests quietly (pytest -q, vitest run --reporter=dot) and read only failures.
+- Keep plans to 5 lines and reports to a short table. No long explanations.
+- Do not paste large files or logs into the conversation; use grep or head instead.
