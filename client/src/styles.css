@@ -38,16 +38,20 @@ body,
   display: flex;
   margin: 0;
 }
-.prompt input {
+.prompt .field {
+  position: relative;
   flex: 1;
+}
+/* 실제 입력창은 투명하게 두고, 글자와 블록 커서는 따로 그린다 */
+.prompt input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
   border: 0;
-  outline: 0;
   padding: 0;
   margin: 0;
-  background: transparent;
-  color: var(--ink);
   font: inherit;
-  caret-color: transparent;
 }
 .cursor {
   animation: blink 1s steps(2) infinite;

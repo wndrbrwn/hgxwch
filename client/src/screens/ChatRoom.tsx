@@ -1,0 +1,50 @@
+// 대화방. 일반 입력은 대화로 보내고, 일부 명령어는 화면 이동으로 바꾼다.
+import type { Screen } from "../api/types";
+import { useGame } from "../game/GameProvider";
+import type { LogLine } from "../game/state";
+import { Prompt } from "./Prompt";
+
+/** 화면 이동 명령어. 나머지 명령어(/정보 등)는 1단계에서 CommandAction으로 보낸다. */
+export const ROOM_COMMANDS: Record<string, Screen> = {
+  "/나가기": "club",
+  "/편지": "letter",
+  "/규칙": "rule_note",
+};
+
+function Line({ line }: { line: LogLine }) {
+  switch (line.kind) {
+    case "system":
+      return <div className="sys">{line.text}</div>;
+    case "me":
+      return <div className="hi">{`[${line.handle}] ${line.text}`}</div>;
+    case "npc":
+      return <div>{`${line.stamp ? `${line.stamp} ` : ""}[${line.handle}] ${line.text}`}</div>;
+  }
+}
+
+export function ChatRoom() {
+  const { state, move, say } = useGame();
+  const room = state.session?.room;
+  return (
+    <div>
+      <div className="hi">
+        {`[대화방 3] 새벽 수다방 (${room?.displayed_count ?? 0}명)`}
+      </div>
+      <div className="dim">{room?.members.join("  ") ?? ""}</div>
+      <div>{"─".repeat(60)}</div>
+      <div role="log">
+        {state.log.map((l, i) => (
+          <Line key={l.kind === "npc" ? l.id : `${l.kind}-${i}`} line={l} />
+        ))}
+      </div>
+      {state.typing.length > 0 && <div className="dim">{`${state.typing.join(", ")}님이 입력 중…`}</div>}
+      <Prompt
+        onSubmit={(t) => {
+          const to = ROOM_COMMANDS[t];
+          if (to) void move(to);
+          else void say(t);
+        }}
+      />
+    </div>
+  );
+}
