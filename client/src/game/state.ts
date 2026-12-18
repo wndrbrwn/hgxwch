@@ -90,12 +90,17 @@ function reduceEvent(state: GameState, e: SseEvent): GameState {
       return { ...state, typing, log };
     }
     case "npc_join":
+      return { ...state, log: pushLog(state.log, { kind: "system", text: `*** ${e.handle}님이 입장하셨습니다 ***` }) };
     case "npc_leave":
+      return {
+        ...state,
+        typing: state.typing.filter((h) => h !== e.handle),
+        log: pushLog(state.log, { kind: "system", text: `*** ${e.handle}님이 퇴장하셨습니다 ***` }),
+      };
     case "rule_violation":
     case "clue_unlocked":
     case "event":
-      // 입퇴장 문구, 판정 결과, 연출은 1단계 작업에서 다룬다.
-      // 입퇴장의 인원 변화는 서버가 state_patch(room)로 함께 보낸다.
+      // 판정 결과와 연출은 이후 작업에서 다룬다. 입퇴장 인원 변화는 서버가 state_patch(room)로 보낸다.
       return state;
   }
 }

@@ -66,3 +66,16 @@ describe("reduce", () => {
     expect(s).toBe(initialGameState);
   });
 });
+
+describe("입퇴장", () => {
+  it("입장·퇴장 문구를 시스템 줄로 찍고, 퇴장하면 입력 중 표시를 지운다", () => {
+    let s: GameState = { ...initialGameState, typing: ["0000"] };
+    s = reduce(s, { type: "sse", event: { type: "npc_join", handle: "비누" } });
+    s = reduce(s, { type: "sse", event: { type: "npc_leave", handle: "0000" } });
+    expect(s.log).toEqual([
+      { kind: "system", text: "*** 비누님이 입장하셨습니다 ***" },
+      { kind: "system", text: "*** 0000님이 퇴장하셨습니다 ***" },
+    ]);
+    expect(s.typing).toEqual([]);
+  });
+});
