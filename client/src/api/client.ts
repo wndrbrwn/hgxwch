@@ -1,0 +1,35 @@
+// 서버와 mock이 같은 모양을 갖도록 하는 인터페이스.
+import type {
+  ActionResult,
+  AdvanceResponse,
+  CreateSessionRequest,
+  CreateSessionResponse,
+  ErrorBody,
+  GameAction,
+  SendMessageRequest,
+  SessionState,
+  SseEvent,
+} from "./types";
+
+export interface ApiClient {
+  /** 새 게임. 이후 호출은 이 세션의 id·토큰을 쓴다. */
+  createSession(req: CreateSessionRequest): Promise<CreateSessionResponse>;
+  getState(): Promise<SessionState>;
+  action(action: GameAction): Promise<ActionResult>;
+  /** 메시지 전송. 반응 이벤트를 SSE로 받는다. */
+  sendMessage(req: SendMessageRequest, signal?: AbortSignal): AsyncIterable<SseEvent>;
+  /** 서버가 먼저 보내는 이벤트. 접속 중 계속 열어 둔다. */
+  events(signal?: AbortSignal): AsyncIterable<SseEvent>;
+  advance(): Promise<AdvanceResponse>;
+}
+
+/** 서버 오류. message는 개발용이라 게임 화면에 그대로 띄우지 않는다. */
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly body: ErrorBody | null,
+  ) {
+    super(body ? `${status} ${body.code}: ${body.message}` : `HTTP ${status}`);
+    this.name = "ApiError";
+  }
+}

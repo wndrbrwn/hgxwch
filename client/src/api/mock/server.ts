@@ -1,0 +1,175 @@
+// 브라우저 안에서 서버를 흉내 내는 mock. 화면 전환과 이벤트 흐름 확인용이다.
+// 판정 로직(규칙, 단서, 엔딩)은 흉내 내지 않는다. 그건 서버의 몫이다.
+import type { ApiClient } from "../client";
+import { ApiError } from "../client";
+import type {
+  ActionResult,
+  AdvanceResponse,
+  CreateSessionRequest,
+  CreateSessionResponse,
+  GameAction,
+  Screen,
+  SendMessageRequest,
+  SessionState,
+  SessionStatePatch,
+  SseEvent,
+} from "../types";
+import { SCREENS } from "../types";
+import { MOCK_LINES, MOCK_PRESENT, MOCK_ROOM_ID, MOCK_START_CLOCK } from "./data";
+
+export interface MockOptions {
+  /** 연출 지연(ms). 테스트에서는 0 */
+  delayMs?: number;
+  /** 대사 고르기. 테스트에서 고정할 수 있게 둔다 */
+  random?: () => number;
+}
+
+const sleep = (ms: number, signal?: AbortSignal) =>
+  new Promise<void>((resolve, reject) => {
+    if (signal?.aborted) return reject(signal.reason);
+    if (ms <= 0) return resolve();
+    const t = setTimeout(resolve, ms);
+    signal?.addEventListener("abort", () => {
+      clearTimeout(t);
+      reject(signal.reason);
+    });
+  });
+
+export class MockApiClient implements ApiClient {
+  private state: SessionState | null = null;
+  private seq = 0;
+  private readonly delayMs: number;
+  private readonly random: () => number;
+
+  constructor(opts: MockOptions = {}) {
+    this.delayMs = opts.delayMs ?? 400;
+    this.random = opts.random ?? Math.random;
+  }
+
+  async createSession(req: CreateSessionRequest): Promise<CreateSessionResponse> {
+    this.state = {
+      session_id: "mock-session",
+      act: 1,
+      night: "n1",
+      game_clock: MOCK_START_CLOCK,
+      difficulty: req.difficulty,
+      screen: "member_check",
+      connected: false,
+      countdown_seconds: null,
+      handle: null,
+      room: null,
+      clues: [],
+      letters: [],
+      rule_notes: [],
+      unlocked_areas: [],
+    };
+    return { session_id: "mock-session", token: "mock-token", state: structuredClone(this.state) };
+  }
+
+  async getState(): Promise<SessionState> {
+    return structuredClone(this.need());
+  }
+
+  async action(action: GameAction): Promise<ActionResult> {
+    const s = this.need();
+    switch (action.type) {
+      case "signup": {
+        const name = action.real_name.trim();
+        const handle = action.handle.trim();
+        if (!name || !handle || name.length > 10 || handle.length > 12) {
+          return { accepted: false, events: [] };
+        }
+        return this.apply({ handle, screen: "modem" });
+      }
+      case "move": {
+        if (!(SCREENS as readonly Screen[]).includes(action.screen)) {
+          return { accepted: false, events: [] };
+        }
+        if (s.handle == null && action.screen !== "member_check") {
+          return { accepted: false, events: [] };
+        }
+        if (action.screen === "chat_room") return this.enterRoom();
+        const patch: SessionStatePatch = { screen: action.screen };
+        if (action.screen === "main_menu" && !s.connected) patch.connected = true;
+        const res = this.apply(patch);
+        if (s.room) {
+          // 대화방을 나가면 room은 비운다
+          s.room = null;
+          res.events.push({ type: "state_patch", patch: { room: null } });
+        }
+        return res;
+      }
+      default:
+        // 다른 행동은 뼈대 단계에서 흉내 내지 않는다
+        return { accepted: false, events: [] };
+    }
+  }
+
+  async *sendMessage(req: SendMessageRequest, signal?: AbortSignal): AsyncGenerator<SseEvent> {
+    const s = this.need();
+    if (s.screen !== "chat_room" || !s.room) throw new ApiError(409, { code: "not_in_room", message: "대화방 밖" });
+    if (req.text.length < 1 || req.text.length > 200) {
+      throw new ApiError(422, { code: "invalid_text", message: "길이" });
+    }
+    const who = MOCK_PRESENT[Math.floor(this.random() * MOCK_PRESENT.length)] ?? MOCK_PRESENT[0];
+    const lines = MOCK_LINES[who];
+    const line = lines[Math.floor(this.random() * lines.length)] ?? lines[0] ?? "...";
+    const id = `m${++this.seq}`;
+
+    yield { type: "npc_typing", handle: who, typing: true };
+    await sleep(this.delayMs * 2, signal);
+    yield { type: "npc_typing", handle: who, typing: false };
+    // 줄 단위가 아니라 글자 덩어리로 나눠 보내 스트리밍 처리를 확인한다
+    const parts = line.match(/.{1,4}/gu) ?? [line];
+    for (let i = 0; i < parts.length; i++) {
+      await sleep(this.delayMs / 4, signal);
+      yield {
+        type: "npc_message",
+        handle: who,
+        channel: "room",
+        message_id: id,
+        chunk: parts[i] ?? "",
+        done: i === parts.length - 1,
+        stamp: null,
+      };
+    }
+  }
+
+  async *events(signal?: AbortSignal): AsyncGenerator<SseEvent> {
+    // mock은 먼저 보내는 이벤트가 없다. 닫힐 때까지 열어만 둔다.
+    await new Promise<void>((resolve) => {
+      if (!signal || signal.aborted) return resolve();
+      signal.addEventListener("abort", () => resolve());
+    });
+  }
+
+  async advance(): Promise<AdvanceResponse> {
+    const s = this.need();
+    s.connected = false;
+    s.room = null;
+    s.screen = "modem";
+    return { monologue: [], state: structuredClone(s) };
+  }
+
+  private enterRoom(): ActionResult {
+    const s = this.need();
+    const members = [s.handle ?? "", ...MOCK_PRESENT];
+    const res = this.apply({
+      screen: "chat_room",
+      room: { room_id: MOCK_ROOM_ID, members, displayed_count: members.length },
+    });
+    res.events.push({ type: "system", text: `*** ${s.handle ?? ""}님이 입장하셨습니다 ***` });
+    return res;
+  }
+
+  private apply(patch: SessionStatePatch): ActionResult {
+    const s = this.need();
+    Object.assign(s, structuredClone(patch));
+    return { accepted: true, events: [{ type: "state_patch", patch }] };
+  }
+
+  private need(): SessionState {
+    if (!this.state) throw new ApiError(404, { code: "session_not_found", message: "mock 세션 없음" });
+    return this.state;
+  }
+}
