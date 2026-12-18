@@ -2,6 +2,7 @@
 import type { Screen } from "../api/types";
 import { useGame } from "../game/GameProvider";
 import type { LogLine } from "../game/state";
+import { useTypewriter } from "../fx/useTypewriter";
 import { Prompt } from "./Prompt";
 
 /** 화면 이동 명령어. 나머지 명령어(/정보 등)는 1단계에서 CommandAction으로 보낸다. */
@@ -11,6 +12,12 @@ export const ROOM_COMMANDS: Record<string, Screen> = {
   "/규칙": "rule_note",
 };
 
+function NpcLine({ line }: { line: Extract<LogLine, { kind: "npc" }> }) {
+  const { timing } = useGame();
+  const body = useTypewriter(line.text, timing.typeCps);
+  return <div>{`${line.stamp ? `${line.stamp} ` : ""}[${line.handle}] ${body}`}</div>;
+}
+
 function Line({ line }: { line: LogLine }) {
   switch (line.kind) {
     case "system":
@@ -18,7 +25,7 @@ function Line({ line }: { line: LogLine }) {
     case "me":
       return <div className="hi">{`[${line.handle}] ${line.text}`}</div>;
     case "npc":
-      return <div>{`${line.stamp ? `${line.stamp} ` : ""}[${line.handle}] ${line.text}`}</div>;
+      return <NpcLine line={line} />;
   }
 }
 

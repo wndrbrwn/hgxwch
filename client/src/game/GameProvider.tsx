@@ -6,6 +6,10 @@ import { initialGameState, reduce, type GameState } from "./state";
 export interface Timing {
   /** 모뎀 접속 화면에 머무는 시간(ms) */
   modemMs: number;
+  /** 대화 글자 흐름 속도(글자/초). 0이면 바로 표시 */
+  typeCps: number;
+  /** CRT 효과 강도 0~1 (환경 설정) */
+  fx: number;
 }
 
 interface GameApi {
@@ -32,7 +36,7 @@ const newMsgId = () => `c${Date.now().toString(36)}-${(++msgSeq).toString(36)}`;
 export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; children: ReactNode }) {
   const { api } = props;
   const [state, dispatch] = useReducer(reduce, initialGameState);
-  const timing = useMemo<Timing>(() => ({ modemMs: 1800, ...props.timing }), [props.timing]);
+  const timing = useMemo<Timing>(() => ({ modemMs: 1800, typeCps: 40, fx: 0.6, ...props.timing }), [props.timing]);
   const started = useRef(false);
 
   const feed = useCallback((events: readonly SseEvent[]) => {

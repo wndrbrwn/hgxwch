@@ -1,0 +1,68 @@
+// CRT 오버레이. WebGL을 못 쓰면(또는 강도 0이면) 아무것도 그리지 않는다.
+import { useEffect, useRef } from "react";
+import { crtParams, FRAG, VERT } from "./crt";
+
+const FRAME_MS = 1000 / 30; // 잡음은 30fps면 충분하다. 부하를 낮춰 본 화면 60fps를 지킨다.
+
+export function CrtOverlay(props: { intensity: number }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const canvas = ref.current;
+    if (!canvas || props.intensity <= 0) return;
+    const gl = canvas.getContext("webgl", { alpha: true, premultipliedAlpha: false, antialias: false });
+    if (!gl) return;
+    const sh = (type: number, src: string) => {
+      const o = gl.createShader(type)!;
+      gl.shaderSource(o, src);
+      gl.compileShader(o);
+      return o;
+    };
+    const prog = gl.createProgram()!;
+    gl.attachShader(prog, sh(gl.VERTEX_SHADER, VERT));
+    gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FRAG));
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return; // 실패하면 효과 없이 둔다
+    gl.useProgram(prog);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(prog, "p");
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    const u = (n: string) => gl.getUniformLocation(prog, n);
+    const P = crtParams(props.intensity);
+    gl.uniform1f(u("scan"), P.scanline);
+    gl.uniform1f(u("vig"), P.vignette);
+    gl.uniform1f(u("noise"), P.noise);
+    gl.uniform1f(u("flick"), P.flicker);
+    gl.uniform2f(u("res"), canvas.width, canvas.height);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    const tUni = u("time");
+
+    let raf = 0;
+    let last = 0;
+    const draw = (now: number) => {
+      raf = requestAnimationFrame(draw);
+      if (document.hidden || now - last < FRAME_MS) return;
+      last = now;
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.uniform1f(tUni, now / 1000);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    };
+    raf = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(raf);
+  }, [props.intensity]);
+
+  // 내부 해상도 640x480 기준 (style-guide). 입력은 가리지 않는다.
+  return (
+    <canvas
+      ref={ref}
+      width={640}
+      height={480}
+      aria-hidden="true"
+      style={{ position: "fixed", inset: 0, margin: "auto", width: 640, height: 480, pointerEvents: "none" }}
+    />
+  );
+}

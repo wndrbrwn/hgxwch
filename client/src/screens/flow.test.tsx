@@ -9,7 +9,7 @@ afterEach(cleanup);
 
 function setup() {
   const api = new MockApiClient({ delayMs: 0, random: () => 0 });
-  const utils = render(<App api={api} timing={{ modemMs: 0 }} />);
+  const utils = render(<App api={api} timing={{ modemMs: 0, typeCps: 0, fx: 0 }} />);
   const current = () => utils.container.querySelector("[data-screen]")?.getAttribute("data-screen");
   const type = async (text: string) => {
     const input = screen.getByLabelText("입력");
