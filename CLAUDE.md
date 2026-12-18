@@ -67,3 +67,5 @@
 - Python: ruff, 타입 힌트 필수, Pydantic 스키마로 입출력 정의
 - TypeScript: strict 모드, API 타입은 `shared/openapi.json`에서 생성한 것만 사용
 - 주석과 문서는 한국어, 식별자는 영어
+
+- Write all commit messages in English (Conventional Commits), e.g. feat(server): add content schema loader.
