@@ -1,0 +1,75 @@
+# 서버 CI 초안. 사람이 검토 후 `.github/workflows/server.yml`로 옮긴다.
+# (에이전트 B는 .github/를 수정하지 않는다. openapi.draft.json과 같은 절차)
+#
+# - lint: ruff check + ruff format --check
+# - test: pytest (Ollama 통합 테스트는 pyproject addopts로 기본 제외)
+# - content: 실제 content/를 로더·검사기로 검증 (오류 0개여야 통과, 경고는 통과)
+#
+# 비용: GitHub Actions 공개 저장소 무료 / 비공개 저장소 월 무료 분량 안에서 동작.
+# 외부 유료 서비스 없음. uv 캐시만 사용.
+
+name: server
+
+on:
+  pull_request:
+    paths:
+      - "server/**"
+      - "content/**"
+      - "shared/**"
+      - ".github/workflows/server.yml"
+  push:
+    branches: [master]
+    paths:
+      - "server/**"
+      - "content/**"
+      - "shared/**"
+      - ".github/workflows/server.yml"
+
+concurrency:
+  group: server-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: server
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: server/uv.lock
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: server/uv.lock
+      - run: uv sync --locked
+      - run: uv run pytest -q
+
+  content:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: server/uv.lock
+      - run: uv sync --locked
+      - run: uv run python -m app.content ../content
