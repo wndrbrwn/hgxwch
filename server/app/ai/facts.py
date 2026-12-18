@@ -20,6 +20,7 @@ class PublicFacts:
     lies: list[str]  # 거짓 주장 (아직 비밀이 안 열린 것만)
     revealed_secret_ids: list[str]
     withheld_fact_ids: frozenset[str]  # 검증기용: 이 사실의 내용은 새어 나오면 안 됨
+    withheld_texts: tuple[str, ...] = ()
 
 
 def secret_open(npc: Character, secret_id: str, ctx: CondContext) -> bool:
@@ -56,4 +57,5 @@ def assemble(content: ContentBundle, npc: Character, ctx: CondContext) -> Public
 
     lies = [lie.claim for lie in npc.lies if lie.about not in open_facts]
     withheld = (secret_facts - open_facts) | never
-    return PublicFacts(facts, lies, open_ids, frozenset(withheld))
+    withheld_texts = tuple(text_of[f] for f in sorted(withheld) if f in text_of)
+    return PublicFacts(facts, lies, open_ids, frozenset(withheld), withheld_texts)

@@ -120,6 +120,21 @@ class NpcDialogue:
         lines = (topics or {}).get("default") or ["..."]
         return lines[len(session.chat_log) % len(lines)]
 
+    def _forbidden_terms(self, npc: Character) -> tuple[str, ...]:
+        """never_say의 real_names.* 를 본명 목록으로. 자유 문장은 설명용이라 검사하지 않는다."""
+        names = self._content.truth.real_names
+        out: list[str] = []
+        for item in npc.never_say:
+            if item.startswith("f_"):
+                continue
+            if item == "real_names.*":
+                out += [v for k, v in names.items() if k != "player" and not v.startswith("{")]
+            elif item.startswith("real_names."):
+                v = names.get(item.removeprefix("real_names."))
+                if v and not v.startswith("{"):
+                    out.append(v)
+        return tuple(out)
+
     async def generate(self, session: GameSession, npc: Character, text: str) -> tuple[str, int]:
         """검증을 통과한 응답 한 덩어리. 실패가 이어지면 fallback 대사. (본문, 시도 횟수)"""
         ctx = self._ctx(session, npc)
@@ -127,7 +142,13 @@ class NpcDialogue:
         messages = build_messages(
             npc, facts, session.chat_log, session.handle or "손님", text, clock_hhmm=ctx.clock_hhmm
         )
-        vctx = ValidationContext(npc_id=npc.id, withheld_fact_ids=facts.withheld_fact_ids)
+        vctx = ValidationContext(
+            npc_id=npc.id,
+            withheld_fact_ids=facts.withheld_fact_ids,
+            withheld_texts=facts.withheld_texts,
+            public_texts=tuple(facts.facts),
+            forbidden_terms=self._forbidden_terms(npc),
+        )
         attempts = 0
         for _ in range(1 + MAX_RETRIES):
             attempts += 1

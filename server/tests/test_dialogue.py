@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from app.ai import BaselineValidator, NpcDialogue
+from app.ai import NpcDialogue, RuleValidator
 from app.ai.conditions import CondContext, UnsupportedCondition, evaluate
 from app.ai.dialogue import split_sentences
 from app.ai.facts import assemble
@@ -44,7 +44,7 @@ def session(content):
 
 def make(content, *responses):
     provider = FakeProvider(responses or ("허허. 그렇구려.",))
-    return NpcDialogue(content, provider, BaselineValidator()), provider
+    return NpcDialogue(content, provider, RuleValidator()), provider
 
 
 async def _collect(agen):
@@ -205,3 +205,12 @@ def test_messages_endpoint_rejects_bad_requests(content):
     s.move("chat_room")
     whisper = {"channel": "whisper", "text": "야", "client_msg_id": "m2"}
     assert c.post(url, json=whisper, headers=good).status_code == 422
+
+
+def test_real_name_and_withheld_fact_in_reply_trigger_fallback(content, session):
+    # 시험맨의 never_say에 real_names.* 와 f_hidden이 있다. 둘 다 응답에서 막혀야 한다
+    for leaked in ("가나다라고 하오.", "말하면 안 되는 사실이오."):
+        d, provider = make(content, leaked)
+        events = collect(d.reply(session, "whisper", "시험맨", "본명이 뭐요"))
+        assert [e.chunk for e in events if e.type == "npc_message"] == ["허허."]
+        assert len(provider.calls) == 3
