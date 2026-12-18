@@ -1,0 +1,95 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, type ReactNode } from "react";
+import type { ApiClient } from "../api/client";
+import type { ActionResult, GameAction, Screen, SseEvent } from "../api/types";
+import { initialGameState, reduce, type GameState } from "./state";
+
+export interface Timing {
+  /** 모뎀 접속 화면에 머무는 시간(ms) */
+  modemMs: number;
+}
+
+interface GameApi {
+  state: GameState;
+  timing: Timing;
+  move(screen: Screen): Promise<void>;
+  act(action: GameAction): Promise<ActionResult | null>;
+  say(text: string): Promise<void>;
+}
+
+const Ctx = createContext<GameApi | null>(null);
+
+export function useGame(): GameApi {
+  const v = useContext(Ctx);
+  if (!v) throw new Error("GameProvider 밖");
+  return v;
+}
+
+const CONN_ERROR = "*** 통신 상태가 고르지 않습니다. 다시 시도하십시오 ***";
+
+let msgSeq = 0;
+const newMsgId = () => `c${Date.now().toString(36)}-${(++msgSeq).toString(36)}`;
+
+export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; children: ReactNode }) {
+  const { api } = props;
+  const [state, dispatch] = useReducer(reduce, initialGameState);
+  const timing = useMemo<Timing>(() => ({ modemMs: 1800, ...props.timing }), [props.timing]);
+  const started = useRef(false);
+
+  const feed = useCallback((events: readonly SseEvent[]) => {
+    for (const event of events) dispatch({ type: "sse", event });
+  }, []);
+
+  // 세션 시작과 서버 이벤트 스트림
+  useEffect(() => {
+    if (started.current) return; // StrictMode 이중 실행 방지
+    started.current = true;
+    const ctrl = new AbortController();
+    void (async () => {
+      try {
+        const res = await api.createSession({ difficulty: "normal", record_input: true });
+        dispatch({ type: "session", session: res.state });
+        for await (const e of api.events(ctrl.signal)) dispatch({ type: "sse", event: e });
+      } catch (err) {
+        if (!ctrl.signal.aborted) {
+          console.error(err);
+          dispatch({ type: "system", text: CONN_ERROR });
+        }
+      }
+    })();
+  }, [api]);
+
+  const act = useCallback(
+    async (action: GameAction) => {
+      try {
+        const res = await api.action(action);
+        feed(res.events);
+        return res;
+      } catch (err) {
+        console.error(err);
+        dispatch({ type: "system", text: CONN_ERROR });
+        return null;
+      }
+    },
+    [api, feed],
+  );
+
+  const move = useCallback(async (screen: Screen) => void (await act({ type: "move", screen })), [act]);
+
+  const say = useCallback(
+    async (text: string) => {
+      dispatch({ type: "me", text });
+      try {
+        for await (const e of api.sendMessage({ channel: "room", text, client_msg_id: newMsgId() })) {
+          dispatch({ type: "sse", event: e });
+        }
+      } catch (err) {
+        console.error(err);
+        dispatch({ type: "system", text: CONN_ERROR });
+      }
+    },
+    [api],
+  );
+
+  const value = useMemo(() => ({ state, timing, move, act, say }), [state, timing, move, act, say]);
+  return <Ctx.Provider value={value}>{props.children}</Ctx.Provider>;
+}

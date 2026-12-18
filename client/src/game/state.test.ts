@@ -1,0 +1,68 @@
+import type { SessionState } from "../api/types";
+import { applyPatch, initialGameState, reduce, type GameState } from "./state";
+
+const base: SessionState = {
+  session_id: "s",
+  act: 1,
+  night: "n1",
+  game_clock: "1999-12-27T23:00:00",
+  difficulty: "normal",
+  screen: "chat_room",
+  connected: true,
+  handle: "나그네",
+  room: { room_id: "room3", members: ["나그네"], displayed_count: 1 },
+  clues: [],
+  letters: [],
+  rule_notes: [],
+  unlocked_areas: [],
+};
+
+describe("applyPatch", () => {
+  it("있는 필드만 바꾼다", () => {
+    const s = applyPatch(base, { game_clock: "1999-12-28T00:00:00" });
+    expect(s.game_clock).toBe("1999-12-28T00:00:00");
+    expect(s.screen).toBe("chat_room");
+    expect(s).not.toBe(base);
+  });
+
+  it("nullable 필드의 null은 비우고, 그 외 null은 무시한다", () => {
+    const s = applyPatch(base, { room: null, screen: null, act: null });
+    expect(s.room).toBeNull();
+    expect(s.screen).toBe("chat_room");
+    expect(s.act).toBe(1);
+  });
+});
+
+describe("reduce", () => {
+  const withSession: GameState = reduce(initialGameState, { type: "session", session: base });
+
+  it("npc_message 조각을 message_id로 이어 붙인다", () => {
+    let s = reduce(withSession, { type: "sse", event: { type: "npc_typing", handle: "0000", typing: true } });
+    expect(s.typing).toEqual(["0000"]);
+    for (const [chunk, done] of [["공지 ", false], ["정리", true]] as const) {
+      s = reduce(s, {
+        type: "sse",
+        event: { type: "npc_message", handle: "0000", channel: "room", message_id: "m1", chunk, done },
+      });
+    }
+    expect(s.log).toEqual([{ kind: "npc", id: "m1", handle: "0000", text: "공지 정리", done: true, stamp: null }]);
+    expect(s.typing).toEqual([]);
+  });
+
+  it("내 메시지는 내 대화명으로 남는다", () => {
+    const s = reduce(withSession, { type: "me", text: "하이루" });
+    expect(s.log).toEqual([{ kind: "me", handle: "나그네", text: "하이루" }]);
+  });
+
+  it("대화방을 나가면 대화 줄을 비운다", () => {
+    let s = reduce(withSession, { type: "sse", event: { type: "system", text: "x" } });
+    s = reduce(s, { type: "sse", event: { type: "state_patch", patch: { screen: "club" } } });
+    expect(s.session?.screen).toBe("club");
+    expect(s.log).toEqual([]);
+  });
+
+  it("세션 전 state_patch는 무시한다", () => {
+    const s = reduce(initialGameState, { type: "sse", event: { type: "state_patch", patch: { screen: "club" } } });
+    expect(s).toBe(initialGameState);
+  });
+});
