@@ -1,0 +1,11 @@
+id: pisces
+handle: 물고기자리
+role: 부재하는 사람
+real_name_ref: real_names.pisces
+age_1997: 23
+profile: >
+  트래커로 테크노를 만들던 회원. 1997년 주인공의 고3 과외 선생님. IMF로 집이 무너졌다.
+  1997년 12월 21일 마지막 글과 222.MOD를 남기고 사라졌다.
+appears_in: ["1997년 로그", "222.MOD", "카세트 '쌤 곡'", "은하수의 '동생 방' 영상", "엔딩 B·D의 2007년 대화방"]
+typo_signature: "며칠 → 몇일"
+controlled_by: none    # 대사를 생성하지 않는다. 엔딩 D 통화의 '…여보세요?' 한 마디만 스크립트

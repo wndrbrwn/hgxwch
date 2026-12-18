@@ -1,0 +1,104 @@
+# 막에 상관없이 쓰이는 시스템: 공포 연출 원칙, 플레이어 흔적, 버릇 단서, 반응, 규칙 노트, 힌트
+
+# ===================== 공포 연출 원칙 =====================
+horror_direction:
+  priority: [기괴함, 무서움, 수치심]       # 음울함은 배경으로만
+  no_jump_scares: true
+  rules:
+    - "소리는 커지지 않고 사라진다. 무서운 순간엔 형광등, 모뎀 잡음, 키보드 소리를 하나씩 끈다 (audio_duck)"
+    - "화면은 튀지 않고 번진다. VHS 노이즈와 흔들림은 수 초에 걸쳐 짙어지고 걷힌다 (fx_ramp_sec >= 3)"
+    - "이상한 것은 처음부터 화면 안에 있다. 플레이어가 나중에 알아채게 한다"
+    - "다가오는 것은 몇 초, 몇 밤에 걸쳐 다가온다. 고개를 돌리는 데 30초"
+    - "인물은 감정을 직접 말하지 않는다. 이상해질수록 담담하거나 편안해 보인다"
+    - "이상한 일을 설명하는 장면을 만들지 않는다"
+  forbidden: ["큰 소리 효과음", "화면을 채우며 튀어나오는 이미지", "갑작스러운 화면 전환", "피, 괴물", "설명하는 대사"]
+  dark_humor: "인물들이 이상한 일을 너무 담담하게 받아들이는 데서만. 예: 0000의 '※계산상 1월 5일이면 남한 인구를 넘음.'"
+
+# ===================== 플레이어 흔적 시스템 =====================
+player_traces:
+  deleted_sentences:
+    capture: "입력창 값이 2자 이상이었다가 전송 없이 빈칸이 되면, 그 직전의 가장 긴 값을 기록한다"
+    also_capture: ["은하수(02:22) 앞에서 망설인 시간", "타자 속도(초당 글자 수)", "자주 쓰는 어미·이모티콘·오타"]
+    storage: "세션 안에서만. 서버는 세션 종료 후 삭제. 설정에서 끌 수 있다(끄면 대체 문장 사용)"
+    pii_filter: "전화번호, 주민번호 형식, 이메일, 주소 형식, 욕설·혐오 표현이 있는 문장은 쓰지 않는다. 실명은 플레이어가 입력한 본명만 허용"
+    uses:
+      - { where: rule_r10, when: act3, pick: "1~2막 지운 문장 중 은하수와 관련된 것 우선, 없으면 가장 긴 것" }
+      - { where: ev_react_phantom, pick: "가장 최근 지운 문장" }
+      - { where: act4_midnight_echo, pick: "이번 주 지운 문장 전부, 시간순, 플레이어의 타자 속도로" }
+      - { where: act4_pcbang_monitors, pick: "가장 부끄러운 것 3개 (은하수·대학생 관련 키워드 가중치)" }
+    fallback: "지운 문장이 없으면 플레이어의 실제 메시지 말투를 흉내 낸 짧은 문장 (style_mimic). 흉내 문장도 pii_filter 통과 필수"
+  mirror_typing:
+    where: "02:22 은하수 아이디가 방에 있을 때"
+    effect: "플레이어가 입력창에 치는 동안 상대 쪽 '은하수 님이 입력 중…'이 똑같이 켜지고 꺼진다. 소리 없음"
+  saved_typo_log:
+    where: "1막 플레이어 개인 폴더 '저장한 로그'"
+    content: "은하수가 플레이어의 오타를 고쳐준 대화 3~4개 (예: ''되요'가 아니라 '돼요'.')"
+
+# ===================== 규칙 출처 단서 (버릇) =====================
+tell_clues:
+  - { id: c_tell_perfect, name: "틀린 데가 없는 규칙", rule: r3, requires_seen: ["letter:r3", "post:bbs_a1_eunhasu_letter_1222"], unlock_when: { any: [ { rule_note_author: { rule: r3, author: eunhasu } }, { topic_asked: { npc: any, topic: tell_perfect } } ] } }
+  - { id: c_tell_kome, name: "※", rule: [r5, r8], requires_seen: ["letter:r5", "post:bbs_a1_notice_eunhasu"], unlock_when: { any: [ { rule_note_author: { rule: r5, author: sysop } }, { topic_asked: { npc: sysop, topic: tell_kome } } ] } }
+  - { id: c_tell_precision, name: "분 단위 시각", rule: r6, requires_seen: ["letter:r6", "chat:dawn3am_time"], unlock_when: { any: [ { rule_note_author: { rule: r6, author: dawn3am } }, { topic_asked: { npc: dawn3am, topic: tell_precision } } ] } }
+  - { id: c_tell_oldword, name: "'필히'", rule: r7, requires_seen: ["letter:r7", "post:bbs_a1_chulgeun_morning"], unlock_when: { any: [ { rule_note_author: { rule: r7, author: chulgeun } }, { topic_asked: { npc: chulgeun, topic: tell_oldword } } ] } }
+  - { id: c_tell_spelling, name: "'아니였다면'", rule: r9, requires_seen: ["letter:r9", "post:bbs_a1_byeol_worried"], unlock_when: { any: [ { rule_note_author: { rule: r9, author: byeolsatang } }, { topic_asked: { npc: byeolsatang, topic: tell_spelling } } ] } }
+  - { id: c_tell_pisces, name: "'몇일'", rule: [r4, r11, r12], requires_seen: ["letter:r4", "log:log_971221_0115"], unlock_when: { rule_note_mark_unknown: [r4, r11] } }
+  - { id: c_tell_decoy, name: "'마십시요'", rule: r2, note: "함정. 2번을 별사탕으로 적으면 아무 반응 없음" }
+
+# ===================== 규칙 위반 반응 =====================
+reaction_events:
+  - id: ev_react_entity
+    when: { on: rule_violation, rules: [r3, r4] }
+    sequence:
+      - audio_duck: { layers: [fluorescent, modem_hiss], sec: 4 }
+      - if: { entity_online: true }
+        then: [ { npc_scripted: { npc: entity_222, pick_from: reactions } } ]
+        else: [ { schedule: { event: ev_entity_remembers, at: next_222 } } ]
+    effects: [ { unlock_clue: c_react_entity } ]
+  - id: ev_entity_remembers
+    sequence: [ { mirror_typing: { sec: 6 } }, { npc_scripted: { npc: entity_222, line: "또." } } ]
+  - id: ev_react_chulgeun
+    when: { on: rule_violation, rules: [r7] }
+    channel: whisper
+    sequence: [ { npc_scripted: { npc: chulgeun, line: "인사가 없구려." } } ]
+    effects: [ { unlock_clue: c_react_chulgeun } ]
+    note: "3막 n3 이후 출근중과 연락이 끊긴 뒤에도 같은 귓속말이 온다"
+  - id: ev_react_byeolsatang
+    when: { on: rule_violation, rules: [r9] }
+    channel: whisper
+    sequence: [ { npc_scripted: { npc: byeolsatang, line: "★ 왜 안 붙였어용ㅠ 혼자 그러면 안되" } } ]
+    effects: [ { unlock_clue: c_react_byeolsatang } ]
+  - id: ev_react_phantom
+    when: { on: rule_violation, rules: [r11] }
+    sequence:
+      - audio_duck: { layers: [all_but_fluorescent], sec: 6 }
+      - echo_player_message: { second_copy: player_traces.deleted_sentences.latest }
+      - no_npc_reaction: true
+    effects: [ { unlock_clue: c_react_phantom } ]
+
+reaction_clues:
+  - { id: c_react_entity, name: "02:22의 반응", description: "3번이나 4번을 어기자 은하수 아이디가 반응했다." }
+  - { id: c_react_chulgeun, name: "인사가 없구려", description: "인사를 안 하자 출근중이 바로 귓속말을 했다." }
+  - { id: c_react_byeolsatang, name: "★ 걱정", description: "★을 안 붙이자 별사탕이 귓속말을 했다." }
+  - { id: c_react_phantom, name: "두 번 찍힌 글", description: "보낸 글이 두 번 찍혔다. 두 번째는 내가 지운 문장이었다. 아무도 못 봤다고 한다." }
+
+# ===================== 규칙 노트 =====================
+rule_note:
+  per_rule_fields: [status(진짜/가짜/모름), author_guess, memo]
+  version_compare: true
+  gap_display: "v2의 빈 번호 8~10은 빈 줄로 보여준다"
+  act4_accusation:
+    - "4막 PC방에서 규칙마다 작성자를 한 번 지목할 수 있다"
+    - "지목이 맞고 근거 단서(c_tell_*, c_react_*, c_rule5_trace 등)가 하나 이상 있으면 그 NPC가 인정한다"
+    - "근거 없이 지목하면 맞아도 '증거 있음?'이라며 부정하고, 그 규칙은 다시 지목할 수 없다"
+    - "아무도 쓰지 않은 규칙을 누군가에게 지목하면 그 사람이 조용히 당황한다"
+  perfect_for_ending_d: "사람이 쓴 규칙(r3 은하수, r5·r8 0000, r6 새벽세시, r7 출근중, r9 별사탕) 작성자 전부 + r4·r10·r11·r12를 '작성자 없음'으로 표시"
+
+# ===================== 막힘 방지 =====================
+hint_system:
+  thresholds_game_minutes: { story: 30, normal: 60, nightmare: 0 }
+  method:
+    - "잠긴 단서 중 조건에 가장 가까운 것을 고른다"
+    - "그 단서와 연결된 NPC가 그 주제를 먼저 꺼낸다 (디렉터 힌트)"
+    - "그래도 못 풀면 게시판 잡담 글로"
+  never: "진상, 작성자, 반전을 직접 말하지 않는다"
+  act_end_safety: "막 완료 조건 단서가 04:00까지 안 풀리면 그날 밤 마지막 장면에서 해당 이벤트를 발동한다"

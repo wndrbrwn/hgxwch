@@ -1,0 +1,234 @@
+# 3막: 퍼져나감
+# n3 1999-12-29 23:00 ~ 12-30 04:00 / n4 1999-12-30 23:00 ~ 12-31 04:00
+# 목표: 이상한 일이 일상이 되고 아무도 이상하다고 말하지 않는다. 공포가 플레이어를 향하기 시작한다.
+
+id: act3
+title: 퍼져나감
+nights:
+  - { id: n3, start: "1999-12-29T23:00", end: "1999-12-30T04:00" }
+  - { id: n4, start: "1999-12-30T23:00", end: "1999-12-31T04:00" }
+
+topics: [letter_v3, star, rule_10, hgxwch_count, photo, london_message, chulgeun_missing, disk, logs_1997, tutor, cassette, mod222, meetup_place, tell_kome, tell_precision, tell_oldword, tell_spelling, tell_perfect]
+
+presence:
+  n3:
+    - { npc: sysop, join: "23:00", leave: "03:00" }
+    - { npc: byeolsatang, join: "23:00", leave: "03:30" }
+    - { npc: britpop, join: "23:10", leave: "02:30" }
+    - { npc: dawn3am, join: "00:30", leave: "04:00" }
+    - { npc: chulgeun, join: never, note: "연락 두절. 귓속말에 답 없음" }
+  n4:
+    - { npc: sysop, join: "23:30", leave: "02:40" }
+    - { npc: byeolsatang, join: "23:00", leave: "04:00" }
+    - { npc: britpop, join: "23:00", leave: "03:00" }
+    - { npc: dawn3am, join: "00:30", leave: "04:00", note: "디스켓 이후 메시지가 [97/12/21]로 찍힌다" }
+
+events:
+  # ===================== n3 =====================
+  - id: ev_letter_v3
+    night: n3
+    when: { time_gte: "23:15" }
+    sequence:
+      - system_msg: "쪽지가 도착했습니다. (보낸 사람: 브릿팝)"
+      - note_from: { npc: britpop, text: "받은 거 그대로 보냄. 나 7명 채워야 됨. sorry." }
+    effects: [ { give_letter: v3 }, { unlock_clue: c_letter_v3 } ]
+    note: "r10은 플레이어가 지운 문장으로 생성 (common.yaml player_traces). 다른 회원들 화면에도 같은 문장이 보인다"
+
+  - id: ev_rule10_reactions
+    night: n3
+    when: { all: [ { event_done: ev_letter_v3 }, { time_gte: "23:30" } ] }
+    type: group_chat
+    description: "디렉터 힌트: 다들 10번을 보고 '이게 뭐야ㅋㅋ', '누가 연애편지 섞었음?' 하고 넘긴다. 플레이어에게 묻는 사람은 없다. 아무도 그게 누구 문장인지 모른다."
+    max_npc_turns: 5
+
+  - id: ev_chulgeun_greeting_persists
+    night: n3
+    when: { time_gte: "23:00" }
+    type: board
+    description: "게시판에 오늘 아침 09:00 출근중의 인사가 올라와 있다. '회사에서 잠깐 들어왔소.' 그는 이틀째 연락이 안 된다. 별사탕: '아저씨 글은 올라오는데 왜 쪽지는 안 읽어용?'"
+    effects: [ { unlock_clue: c_chulgeun_greeting } ]
+
+  - id: ev_count_49
+    night: n3
+    when: { time_gte: "00:10" }
+    type: npc_scripted
+    npc: sysop
+    lines: ["HGXWCH 49명. 정확히 7배임. 표 올림.", "※계산상 1월 5일이면 남한 인구를 넘음."]
+    effects: [ { unlock_clue: c_count_table } ]
+
+  - id: ev_album_retro
+    night: n3
+    when: { time_gte: "00:40" }
+    type: npc_scripted
+    npc: byeolsatang
+    lines: ["옛날 앨범 다시 봤는데용", "98년 사진에도 그 사람 있당^^ 원래 없었는데", "이제 앨범에 빈칸이 없어용"]
+    effects: [ { unlock_area: album_1998 }, { unlock_clue: c_album_retro } ]
+
+  - id: ev_london_more
+    night: n3
+    when: { time_gte: "01:00" }
+    type: npc_scripted
+    npc: britpop
+    lines: ["오늘도 메시지 왔다. 세 개.", "목소리 들으니까 살 것 같음"]
+    note: "아무도 애인이 없다는 말을 꺼내지 않는다. 런던.wav 2, 3이 자료실에 올라온다"
+
+  - id: ev_222_n3
+    night: n3
+    when: { time_gte: "02:22" }
+    force_clock: "02:22"
+    tests_rules: [r3, r7, r11]
+    sequence:
+      - fx_ramp: { to: vhs_light, sec: 5 }
+      - audio_duck: { layers: [all_but_fluorescent], hold: true }
+      - system_msg: "*** 은하수 님이 입장하셨습니다 ***"
+      - room_count_display: { shown: "+1" }       # 인원 6, 목록 5
+      - npc_scripted: { npc: entity_222, line: "[97/12/20 23:42] 0000: 다들 Y2K 대비는 하고 계심? ※" }
+      - input_prefill: { text: "player_traces.deleted_sentences.latest", typing: slow }
+      - wait_player: { seconds: 30 }
+      - room_count_display: { shown: normal }
+      - system_msg: "*** 은하수 님이 퇴장하셨습니다 ***"
+      - audio_release: { sec: 8 }
+    after:
+      - npc_scripted: { npc: sysop, line: "......", delay: 5 }
+    effects: [ { unlock_clue: c_old_log_2 }, { unlock_clue: c_phantom_seen } ]
+    note: "0000 자신의 1997년 말이 올라온다. 그는 처음으로 아무 숫자도 말하지 않는다"
+
+  - id: ev_night_end_3
+    night: n3
+    when: { any: [ { time_gte: "04:00" }, { all: [ { on: player_command_quit }, { event_done: ev_222_n3 } ] } ] }
+    sequence: [ { monologue: ["10번을 다시 읽었다. 내 문장이다."] } ]
+    effects: [ { set_flag: n3_complete } ]
+
+  # ===================== n4 =====================
+  - id: ev_chulgeun_location
+    night: n4
+    when: { time_gte: "23:00" }
+    type: board
+    description: "출근중의 인사가 하루 세 번 올라온다. 접속 위치 표시가 바뀐다. 09:00 '회사', 13:00 'PC방', 18:00 '집', 22:22 '{player_neighborhood} 반지하'"
+    effects: [ { unlock_clue: c_chulgeun_location } ]
+
+  - id: ev_count_343
+    night: n4
+    when: { time_gte: "23:40" }
+    type: npc_scripted
+    npc: sysop
+    lines: ["343명.", "표 마지막 칸에 내 이름 적었음. 왜 적었는지 모르겠음."]
+    effects: [ { unlock_clue: c_count_own_name } ]
+
+  - id: ev_meetup_place
+    night: n4
+    when: { time_gte: "00:05" }
+    type: npc_scripted
+    npc: sysop
+    lines: ["[공지] 31일 번개 확정. 신촌 사거리 PC방 9시.", "※원래 호프집 있던 자리임."]
+    effects: [ { unlock_clue: c_meetup_place } ]
+
+  - id: ev_photo_room
+    night: n4
+    when: { time_gte: "00:30" }
+    type: npc_scripted
+    npc: byeolsatang
+    lines: ["오늘 찍은 거 올렸어용^^ 그 사람 이제 렌즈 바로 앞이당"]
+    effects: [ { unlock_area: photo_a3 } ]
+    note: "얼굴은 렌즈에 눌려 알아볼 수 없다. 그 너머 배경이 플레이어의 방이다(반지하 창, 책상, 카세트). 아무도 말해주지 않는다. 확대하면 플레이어가 발견한다 → c_photo_my_room"
+
+  - id: ev_photo_my_room
+    night: n4
+    when: { on: player_action, action: zoom, target: photo_a3, region: background }
+    sequence: [ { audio_duck: { layers: [all], sec: 3 } } ]
+    effects: [ { unlock_clue: c_photo_my_room } ]
+
+  - id: ev_dawn_disk
+    night: n4
+    when: { time_gte: "01:10" }
+    type: npc_scripted
+    channel: whisper_from_npc
+    npc: dawn3am
+    lines:
+      - "...제가 쓴 적 없는 디스켓이 있어요. 라벨이 97.12.21이에요."
+      - "그날 제가 지운 말이 들어 있어요."
+      - "...1997년 로그, 자료실에 올려둘게요. 비밀번호 0412."
+    effects: [ { set_flag: disk_971221_found }, { unlock_area: dawn_archive }, { unlock_clue: c_dawn_archive }, { set_npc_mode: { npc: dawn3am, timestamp: "97/12/21" } } ]
+    note: "이후 새벽세시의 메시지는 [97/12/21 HH:MM]으로 찍힌다. 그는 모른다. 9번(★)을 지키려면 그에게 답할 수 없다 (그는 ★이 없다)"
+
+  - id: ev_mod_preview
+    night: n4
+    when: { on: player_action, action: preview, target: mod222 }
+    sequence:
+      - play_audio: { asset: mod222_preview, sec: 30 }
+      - monologue: ["어디서 들어본 것 같다."]
+      - room_vhs_focus: cassette_label   # 방 VHS 화면 구석의 '쌤 곡' 카세트가 잠깐 초점에 잡힌다
+    effects: [ { unlock_clue: c_mod_familiar } ]
+    note: "다운로드는 98%에서 NO CARRIER. 30초 미리듣기만 가능"
+
+  - id: ev_room_video_door
+    night: n4
+    when: { all: [ { on: player_action, action: play_video, target: vhs_room }, { counter_gte: { room_video_views: 2 } } ] }
+    description: "영상이 길어져 있고, 카메라가 문 바로 앞에 와 있다. 문은 닫혀 있다. 마지막 프레임에 문틈 아래로 빛이 새어 나온다"
+
+  - id: ev_222_n4
+    night: n4
+    when: { time_gte: "02:22" }
+    force_clock: "02:22"
+    tests_rules: [r3, r7]
+    sequence:
+      - fx_ramp: { to: vhs_light, sec: 5 }
+      - audio_duck: { layers: [all_but_fluorescent], hold: true }
+      - system_msg: "*** 은하수 님이 입장하셨습니다 ***"
+      - npc_scripted: { npc: entity_222, line: "[97/12/21 01:15] 물고기자리: 다들 잘 들어갔어?" }
+      - delay_sec: 20
+      - system_msg: "*** 은하수 님이 퇴장하셨습니다 ***"
+      - audio_release: { sec: 8 }
+    effects: [ { unlock_clue: c_old_log_3 } ]
+
+  - id: ev_night_end_4
+    night: n4
+    when: { any: [ { time_gte: "04:00" }, { all: [ { on: player_command_quit }, { event_done: ev_222_n4 } ] } ] }
+    sequence: [ { monologue: ["졸업하던 겨울에 누가 찾아왔던 것 같다. 얼굴이 기억 안 난다."] } ]
+    effects: [ { set_flag: act3_complete } ]
+
+dawn_archive:
+  password: "0412"   # 6번 규칙의 '오전 4시 12분'
+  files:
+    - { id: log_971118, summary: "물고기자리: '과외 학생들한테 미안하다. 이번 달까지만 하기로 했어.'", clue: c_log_tutor }
+    - { id: log_971219_notice, summary: "0000의 정모 공지. 20일 7시 신촌 호프. 끝에 ※", clue: c_log_meetup_notice }
+    - { id: log_971220, summary: "정모 날 밤 대화방. '나 며칠만 재워줄 사람?' 다음 줄들", clue: c_log_plea }
+    - { id: log_971221_0115, summary: "물고기자리: '다들 잘 들어갔어? 몇일 동안 못 들어올 듯.' ('몇일')", clue: c_log_typo }
+    - { id: log_971221_0222, summary: "물고기자리: '편지 보냈어. 일곱 명. 다들 버리겠지.' + 222.MOD 업로드 알림. 바로 아래 줄: '새벽세시 님이 입력 중…' 그리고 아무것도 없음", clue: c_log_last }
+    - { id: log_991222_v0, summary: "12/22 HGXWCH 쪽지 캡처. 규칙이 1~3번뿐", clue: c_v0_capture }
+    - { id: log_991223_0412, summary: "새벽세시 메모: '04:12 0000 님 쪽지 도착. 5번 생김. 22일 버전엔 없었음.'", clue: c_rule5_trace }
+    - { id: log_filler, count: 14, note: "1997~1999 일상 로그" }
+  server_gap: "누리넷 서버 로그에는 1997년 12월이 통째로 비어 있다 → c_log_gap"
+
+clues:
+  - { id: c_letter_v3, name: "채워진 빈 번호", description: "8, 9, 10번이 생겼다. 10번은 규칙이 아니라 문장 하나다." }
+  - { id: c_chulgeun_greeting, name: "아침 인사", description: "출근중과 연락이 끊겼는데 아침 인사는 올라온다." }
+  - { id: c_chulgeun_location, name: "접속 위치", description: "출근중의 인사 위치: 회사, PC방, 집, 그리고 우리 동네 반지하." }
+  - { id: c_count_table, name: "7배", description: "HGXWCH 7명, 49명. 0000의 표." }
+  - { id: c_count_own_name, name: "표의 마지막 칸", description: "343명. 0000이 표 마지막 칸에 자기 본명을 적었다." }
+  - { id: c_album_retro, name: "98년 사진", description: "별사탕의 1998년 사진에도 그 사람이 있다. 원래 없었다." }
+  - { id: c_photo_my_room, name: "사진 속 배경", description: "렌즈에 눌린 얼굴 너머가 내 방이다. 오늘 찍은 사진이라고 했다." }
+  - { id: c_phantom_seen, name: "여섯 번째", description: "인원 6명, 목록 5명. 입력창에 내가 지운 문장이 쳐져 있었다." }
+  - { id: c_old_log_2, name: "0000의 1997년", description: "[97/12/20 23:42] 0000: 다들 Y2K 대비는 하고 계심? ※" }
+  - { id: c_old_log_3, name: "다들 잘 들어갔어?", description: "[97/12/21 01:15] 물고기자리: 다들 잘 들어갔어?" }
+  - { id: c_meetup_place, name: "번개 장소", description: "신촌 사거리 PC방. 원래 호프집 자리." }
+  - { id: c_dawn_archive, name: "새벽세시의 자료실", description: "비밀번호 0412." }
+  - { id: c_log_tutor, name: "과외 학생들", description: "물고기자리는 1997년 11월까지 과외를 했다." }
+  - { id: c_log_meetup_notice, name: "정모 공지", description: "1997년 12월 20일 정모는 있었다. 8번 규칙은 거짓말이다." }
+  - { id: c_log_plea, name: "그날 밤", description: "'나 며칠만 재워줄 사람?' 그 아래 대화는 Y2K 얘기로 넘어간다." }
+  - { id: c_log_typo, name: "몇일", description: "물고기자리는 '며칠'을 '몇일'로 썼다." }
+  - { id: c_log_last, name: "마지막 글", description: "'편지 보냈어. 일곱 명. 다들 버리겠지.' 아래에 새벽세시의 입력 중 표시만 남아 있다." }
+  - { id: c_v0_capture, name: "처음 편지", description: "22일 처음 돈 편지에는 규칙이 1~3번뿐이었다." }
+  - { id: c_rule5_trace, name: "5번의 흔적", description: "23일 04:12, 0000에게서 온 쪽지부터 5번이 있었다." }
+  - { id: c_log_gap, name: "비어 있는 12월", description: "서버 로그에서 1997년 12월만 없다.", unlock_when: { action: view_server_logs, month: "1997-12" } }
+  - { id: c_mod_familiar, name: "222.MOD", description: "물고기자리의 곡. 들어본 멜로디다. 책상 위 '쌤 곡' 카세트." }
+
+bbs_posts:
+  required:
+    - { id: bbs_a3_count_table, author: sysop, date: "1999-12-30 00:12" }
+    - { id: bbs_a3_byeol_album, author: byeolsatang, date: "1999-12-30 00:41" }
+    - { id: bbs_a3_chulgeun_greetings, author: chulgeun, date: "1999-12-30 09:00 / 13:00 / 18:00 / 22:22" }
+  filler: { count: 12, themes: ["★ 붙이기", "번개 준비물", "다른 동호회에도 HGXWCH가 있다는 소문"] }
+
+act_complete_when: { all: [ { flag: act3_complete }, { clue: c_letter_v3 } ] }
+next_act: act4

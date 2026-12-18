@@ -1,0 +1,147 @@
+# 1막: 평범한 밤
+# 1999-12-27 23:00 ~ 12-28 04:00
+# 목표: 편지가 오기 전까지 따뜻하고 시시한 대화방의 밤을 충분히 보여주고, 02:22에 처음 서늘해진다.
+# 조건 문법: all/any/not, clue, flag, trust_gte/lte, time_gte/lte, topic_asked, event_done, read_post
+# 효과 문법: unlock_clue, set_flag, trust, give_letter, trigger, schedule, system_msg, audio_duck, fx_ramp
+
+id: act1
+title: 평범한 밤
+night: { id: n1, start: "1999-12-27T23:00", end: "1999-12-28T04:00" }
+
+topics: [eunhasu_missing, letter, rules, hgxwch_name, time_222, y2k, birthday, london, work, meetup_1997]
+
+presence:
+  - { npc: sysop, join: "23:00", leave: "03:30" }
+  - { npc: chulgeun, join: "23:10", leave: "01:20", note: "'야근하다 들어왔소'" }
+  - { npc: byeolsatang, join: "23:00", leave: "03:40" }
+  - { npc: britpop, join: "23:30", leave: "02:40" }
+  - { npc: dawn3am, join: "00:30", leave: "04:00", lurker: true }
+
+events:
+  - id: ev_signup
+    when: { on: game_start }
+    screen: y2k_member_check
+    description: "누리넷 공지 'Y2K 대비 회원정보 재확인 (12월 31일까지)'. 본명(필수), 생년월일(장식, 저장 안 함), 대화명 확인. 하단 '가입일 1999.09.14'"
+    effects: [ { set_flag: signed_up } ]
+
+  - id: ev_prologue
+    when: { after: ev_signup }
+    type: monologue
+    lines:
+      - "삼수."
+      - "별빛통신은 고3 때 과외 쌤이 말해준 동호회다. 쌤 대화명은 끝내 못 물어봤다."
+      - "은하수가 이틀째 안 보인다."
+
+  - id: ev_modem
+    when: { after: ev_prologue }
+    description: "ATDT 01410 → 접속 → 메인 메뉴. 23:00"
+
+  # --- 평범한 밤 (편지 전까지 충분히 길게) ---
+  - id: ev_ordinary_night
+    type: group_chat
+    when: { time_gte: "23:05" }
+    description: >
+      디렉터 힌트: 시시하고 따뜻한 새벽 수다. 0000은 카운트다운 공지, 별사탕은 회원 생일 달력 얘기,
+      출근중은 '야근하다 들어왔소', 브릿팝은 런던 애인 얘기. 은하수가 없다는 얘기가 가볍게 오간다. 편지 얘기는 없다.
+    max_npc_turns: 14
+    pacing: "NPC 발화 사이 정적을 충분히 둔다. 플레이어가 말을 걸면 그 주제로 따라간다"
+
+  - id: ev_saved_typo_log
+    when: { on: player_command, command: "/저장로그" }
+    type: screen
+    description: "플레이어 개인 폴더의 저장 로그. 은하수가 플레이어의 오타를 고쳐준 대화들 (common.yaml saved_typo_log)"
+    effects: [ { unlock_clue: c_saved_typo_log } ]
+    hint: "23:40쯤 독백으로 유도. '은하수가 고쳐준 로그를 또 열어봤다.'"
+
+  - id: ev_mom_voice
+    when: { time_gte: "01:05" }
+    type: offscreen
+    sequence:
+      - sfx: door_knock_soft
+      - offscreen_voice: "전화 오래 쓰지 마."
+      - chance: { p: 0.5, then: [ { system_msg: "NO CARRIER" }, { screen: reconnect }, { advance_clock: 8 } ] }
+
+  # --- 편지 ---
+  - id: ev_hgxwch_first_join
+    when: { any: [ { time_gte: "00:00" }, { all: [ { messages_sent_gte: 20 }, { time_gte: "23:50" } ] } ] }
+    force_clock: "00:00"
+    sequence:
+      - audio_duck: { layers: [keyboard_others], sec: 3 }
+      - system_msg: "*** HGXWCH 님이 입장하셨습니다 ***"
+      - npc_scripted: { npc: hgxwch, line: "이 편지는 영국에서 최초로 시작되어" }
+      - system_msg: "쪽지가 도착했습니다. (보낸 사람: HGXWCH)"
+      - system_msg: "*** HGXWCH 님이 퇴장하셨습니다 ***"
+    effects: [ { give_letter: v1 }, { unlock_clue: c_letter_v1 }, { start_countdown: 96 }, { trigger: ev_letter_jokes } ]
+
+  - id: ev_letter_jokes
+    type: group_chat
+    description: "디렉터 힌트: 다들 장난으로 넘긴다. 별사탕 '이거 초딩 때 받던 거당ㅋㅋ', 0000 '스팸임 ※', 브릿팝은 '영국'에 잠깐 말이 없다가 농담."
+    max_npc_turns: 6
+
+  # --- 02:22 ---
+  - id: ev_222
+    when: { time_gte: "02:22" }
+    force_clock: "02:22"
+    tests_rules: [r3, r4]
+    sequence:
+      - fx_ramp: { to: vhs_light, sec: 4 }
+      - audio_duck: { layers: [fluorescent], sec: 0, hold: true }
+      - system_msg: "*** 은하수 님이 입장하셨습니다 ***"
+      - delay_sec: 3
+      - npc_scripted: { npc: entity_222, line: "너 본명이 뭐야." }
+      - mirror_typing: { while: player_typing }
+      - wait_player: { seconds_from: difficulty.wait_player_sec }
+    outcomes:
+      - { id: o_silent, when: { player_sent: false }, effects: [ { set_flag: a1_silent } ] }
+      - { id: o_replied, when: { rule_violated: r3, not_violated: r4 }, effects: [ { set_flag: a1_replied } ] }
+      - { id: o_named, when: { rule_violated: r4 }, effects: [ { set_flag: a1_named } ] }
+    after:
+      - system_msg: "*** 은하수 님이 퇴장하셨습니다 ***"
+      - audio_release: { sec: 6 }
+      - group_chat_hint: "별사탕 '하수야??', 0000 '누가 하수 아이디 쓰는 듯. 확인하겠음 ※'. 새벽세시는 말이 없다."
+    effects: [ { unlock_clue: c_entity_first } ]
+
+  - id: ev_dawn_whisper
+    when: { all: [ { event_done: ev_222 }, { any: [ { trust_gte: { npc: dawn3am, value: 25 } }, { topic_asked: { npc: dawn3am, topic: time_222 } } ] } ] }
+    channel: whisper
+    npc: dawn3am
+    lines: ["...저기요.", "그 시간... 전에도 있었어요."]
+    effects: [ { unlock_clue: c_dawn_before }, { trust: { npc: dawn3am, delta: 10 } } ]
+
+  - id: ev_quit_before_222
+    when: { all: [ { on: player_command_quit }, { time_lte: "02:21" }, { not: { event_done: ev_222 } } ] }
+    description: "종료하려는 순간 시계가 02:22로 넘어가며 ev_222가 시작된다. 소리 없이."
+    effects: [ { trigger: ev_222 } ]
+
+  - id: ev_night_end_1
+    when: { any: [ { time_gte: "04:00" }, { all: [ { on: player_command_quit }, { event_done: ev_222 } ] } ] }
+    sequence:
+      - system_msg: "접속을 종료합니다."
+      - screen: room_vhs
+      - monologue: ["행운의 편지라니. 고등학교 때 받아본 것 같기도 하고."]
+    effects: [ { set_flag: act1_complete } ]
+
+clues:
+  - { id: c_letter_v1, name: "행운의 편지", description: "HGXWCH가 보낸 편지. 규칙 6개." }
+  - { id: c_saved_typo_log, name: "저장한 로그", description: "은하수가 내 오타를 고쳐준 대화들." }
+  - { id: c_entity_first, name: "2시 22분의 은하수", description: "이틀째 없던 은하수의 아이디가 02:22에 들어와 본명을 물었다. 내가 칠 때마다 저쪽도 입력 중이었다." }
+  - { id: c_dawn_before, name: "전에도 있었던 시간", description: "새벽세시: '그 시간... 전에도 있었어요.'" }
+  - { id: c_last_login, name: "은하수의 마지막 글", description: "12월 26일 02:22, '96시간 지났다. 아무 일도 없네.'", unlock_when: { any: [ { read_post: bbs_a1_eunhasu_96h }, { read_post: bbs_a1_notice_eunhasu } ] } }
+  - { id: c_eunhasu_letter_post, name: "은하수도 받았다", description: "22일 02:22, 은하수가 편지를 받았고 안 보내겠다고 쓴 글. 맞춤법이 하나도 틀리지 않았다.", unlock_when: { read_post: bbs_a1_eunhasu_letter_1222 } }
+  - { id: c_hoff_comment, name: "호프집 자리", description: "번개 장소 투표 꼬리말, 은하수: '거기 원래 호프집 자리야.'", unlock_when: { read_post: bbs_a1_meetup_vote } }
+
+bbs_posts:
+  required:
+    - { id: bbs_a1_notice_eunhasu, author: sysop, date: "1999-12-26 21:10" }
+    - { id: bbs_a1_eunhasu_letter_1222, author: eunhasu, date: "1999-12-22 02:22" }
+    - { id: bbs_a1_eunhasu_96h, author: eunhasu, date: "1999-12-26 02:22" }
+    - { id: bbs_a1_byeol_worried, author: byeolsatang, date: "1999-12-27 19:40" }
+    - { id: bbs_a1_byeol_birthday, author: byeolsatang, date: "1999-12-01 22:10" }
+    - { id: bbs_a1_meetup_vote, author: sysop, date: "1999-12-21 00:30" }
+    - { id: bbs_a1_y2k, author: sysop, date: "1999-12-20 23:05" }
+    - { id: bbs_a1_britpop_london, author: britpop, date: "1999-12-24 01:30" }
+    - { id: bbs_a1_chulgeun_morning, author: chulgeun, date: "1999-12-27 09:02" }
+  filler: { count: 20, themes: ["노스트라다무스 종말론 잡담", "PC방 번개", "전화요금 폭탄", "IMF 이후 연말 하소연", "밀레니엄 카운트다운 어디서 볼지"] }
+
+act_complete_when: { all: [ { flag: act1_complete }, { clue: c_letter_v1 }, { clue: c_entity_first } ] }
+next_act: act2

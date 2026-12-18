@@ -1,0 +1,15 @@
+# LLM 실패·비용 상한 초과 시 대체 대사. 주제별로 고르고, 없으면 default.
+sysop:
+  default: ["공지 정리 중임. 나중에.", "그건 확인해 보겠음 ※"]
+  letter: ["스팸임. 신경 쓰지 마시길 ※"]
+chulgeun:
+  default: ["허허. 그렇구려.", "회사 일이 바빠서 오래는 못 있소."]
+byeolsatang:
+  default: ["ㅋㅋ 그쳐그쳐^^", "앗 잠깐만용 정신없당ㅠ"]
+  eunhasu_missing: ["하수 원래 이런 애 아니였어... 진짜루"]
+britpop:
+  default: ["whatever. 나도 몰라ㅋ", "Hi. 나중에 얘기하자"]
+  london: ["런던은 지금 낮이겠다."]
+dawn3am:
+  default: ["...", "...네"]
+  time_222: ["...2시 22분이요."]

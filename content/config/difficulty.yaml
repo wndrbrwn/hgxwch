@@ -1,0 +1,38 @@
+# 난이도와 규칙 위반 벌칙. 플레이 테스트하며 숫자를 조절한다.
+# 원칙: 어려움은 벌칙이 아니라 추리에서 나와야 한다.
+
+modes:
+  story:                     # 이야기 모드
+    label: 이야기
+    warn_before_violation: true
+    wait_player_sec: 90      # 02:22 등 실시간 반응 대기
+    greeting_window_sec: 120 # 규칙 7 인사 제한 시간
+    bad_ending: false
+    rule_note: auto          # 규칙 노트 자동 메모
+  normal:
+    label: 보통
+    default: true
+    warn_before_violation: false
+    wait_player_sec: 40
+    greeting_window_sec: 60
+    bad_ending: { total_violations_gte: 6 }
+    rule_note: manual_with_hints
+  nightmare:
+    label: 악몽
+    warn_before_violation: false
+    wait_player_sec: 20
+    greeting_window_sec: 30
+    bad_ending: { total_violations_gte: 4 }
+    rule_note: manual
+
+# 위반 단계 (한 밤 기준). 가짜 규칙 위반의 대가는 사람이 꾸민 연출 + 작성자 반응이다.
+penalties:
+  - on_violation_in_night: 1
+    effects: [screen_fx_light, author_reaction]
+  - on_violation_in_night: 2
+    effects: [screen_fx_heavy, author_reaction, letter_corruption_plus_1, trust_minus_10_author_related]
+    note: "letter_corruption: 편지 뷰어의 글자가 조금씩 깨지고 번진다. 카운트다운(Y2K 마감)은 절대 건드리지 않는다"
+  - on_violation_in_night: 3
+    effects: [forced_disconnect]     # NO CARRIER, 그날 밤 종료
+
+excluded_from_count: [r1, r5, r6, r8, r10, r12]   # 엔딩 선택·추리용·문장 규칙

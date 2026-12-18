@@ -1,0 +1,14 @@
+id: hgxwch
+handle: HGXWCH
+role: 정체불명의 대화명
+controlled_by: script
+appearances:
+  - { event: ev_hgxwch_first_join, act: act1, note: "00:00 입장, v1 쪽지, 퇴장. 은하수가 한 일이 아니다" }
+  - { event: ev_notice_author, act: act4, note: "누리넷 서비스 중단 공지의 작성자 칸" }
+lines: ["이 편지는 영국에서 최초로 시작되어"]
+search_count:      # 0000이 검색하는 사용자 수
+  act2: 7
+  act3_n3: 49
+  act3_n4: 343
+  act4: 2401
+  ending_a: 16807

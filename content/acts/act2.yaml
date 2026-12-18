@@ -1,0 +1,141 @@
+# 2막: 사람이 쓴 규칙
+# 1999-12-28 23:00 ~ 12-29 04:00
+# 목표: 첫 딜레마로 "규칙 중엔 사람이 쓴 게 있다"는 걸 깨닫게 하고, 이상한 일들이 각자의 생활에서 조용히 시작된다.
+
+id: act2
+title: 사람이 쓴 규칙
+night: { id: n2, start: "1999-12-28T23:00", end: "1999-12-29T04:00" }
+
+topics: [letter_v2, rule_7, rule_gap, photo, london_message, hgxwch_count, old_log, homepage, room_video, eunhasu, britpop_message]
+
+presence:
+  - { npc: sysop, join: "23:00", leave: "03:10" }
+  - { npc: chulgeun, join: "23:00", leave: "02:50", note: "02:22 딜레마 때 방에 있어야 한다" }
+  - { npc: byeolsatang, join: "23:10", leave: "03:00" }
+  - { npc: britpop, join: "00:20", leave: "02:00" }
+  - { npc: dawn3am, join: "00:30", leave: "04:00", lurker: true }
+
+events:
+  - id: ev_letter_v2
+    when: { time_gte: "23:20" }
+    sequence:
+      - system_msg: "쪽지가 도착했습니다. (보낸 사람: 별사탕)"
+      - note_from: { npc: byeolsatang, text: "이거 또 왔어용ㅠ 규칙이 늘었는데 번호가 이상해..." }
+    effects: [ { give_letter: v2 }, { unlock_clue: c_letter_v2 } ]
+
+  - id: ev_photo_plus1
+    when: { time_gte: "23:45" }
+    type: npc_scripted
+    npc: byeolsatang
+    lines: ["오늘 부스 테스트 사진 올렸어용^^ 근데 기계가 이상한가 뒤에 누가 찍혔당ㅋㅋ"]
+    effects: [ { unlock_area: photo_a2 }, { unlock_clue: c_photo_plus1 } ]
+    note: "사진은 4컷. 뒤쪽 흐릿한 사람은 한 칸에만, 아주 작게. 플레이어가 확대해야 보인다"
+
+  - id: ev_london_wav
+    when: { time_gte: "00:35" }
+    type: npc_scripted
+    npc: britpop
+    lines: ["Hi. 런던에서 사서함에 메시지 왔다ㅋ 자료실에 올림. 런던.wav"]
+    effects: [ { unlock_area: wav_london }, { unlock_clue: c_london_wav } ]
+    note: "재생하면 영어 같은데 알아들을 수 없는 여자 목소리. 플레이어의 소리 재생기에는 역재생 버튼이 있다"
+
+  - id: ev_london_reversed
+    when: { on: player_action, action: reverse_play, target: wav_london }
+    sequence:
+      - audio_duck: { layers: [all], sec: 2 }
+      - play_audio: { asset: london_reversed, note: "잡음 속 작은 목소리가 한국어로 플레이어의 본명을 부른다. TTS/녹음 + 본명 합성" }
+      - audio_release: { sec: 5 }
+    effects: [ { unlock_clue: c_london_name } ]
+    note: "브릿팝에게 말해도 그는 '그럴 리가. 거꾸로 왜 틀어ㅋ' 하고 웃는다"
+
+  - id: ev_count_7
+    when: { time_gte: "01:10" }
+    type: npc_scripted
+    npc: sysop
+    lines: ["HGXWCH 검색해보니 7명임. 전부 오늘 가입. 스팸 계정인 듯 ※"]
+    effects: [ { unlock_clue: c_count_7 } ]
+
+  - id: ev_homepage_open
+    when: { any: [ { topic_asked: { npc: byeolsatang, topic: homepage } }, { read_post: bbs_a1_byeol_worried } ] }
+    sequence: [ { npc_scripted: { npc: byeolsatang, line: "하수 홈피? GO HOME 치고 ~galaxy 쳐봐용" } } ]
+    effects: [ { unlock_area: homepage_galaxy }, { unlock_clue: c_homepage } ]
+
+  - id: ev_room_video_1
+    when: { on: player_action, action: play_video, target: vhs_room }
+    description: "'동생 방' 영상 1회차. 텅 빈 방, 책상, 의자, 벽의 포스터 자국. 40초. 카메라는 방 한가운데 고정"
+    effects: [ { unlock_clue: c_room_video }, { set_counter: { room_video_views: +1 } } ]
+    note: "볼 때마다 영상이 조금씩 길어지고 카메라가 문 쪽으로 이동한다 (2막 40초 → 3막 55초·70초 → 4막 문 열림)"
+
+  - id: ev_secret_board
+    when: { on: homepage_secret_password, value: "1004" }
+    effects: [ { unlock_area: homepage_secret }, { unlock_clue: c_seven_houses } ]
+    note: "비밀번호는 별사탕 글의 '삐삐에 1004 찍어줘'"
+
+  # --- 02:22 첫 딜레마: 3번(답하지 말 것) vs 7번(필히 인사할 것) ---
+  - id: ev_222_dilemma
+    when: { time_gte: "02:22" }
+    force_clock: "02:22"
+    tests_rules: [r3, r7]
+    sequence:
+      - fx_ramp: { to: vhs_light, sec: 4 }
+      - audio_duck: { layers: [fluorescent, keyboard_others], hold: true }
+      - system_msg: "*** 은하수 님이 입장하셨습니다 ***"
+      - wait_player: { seconds_from: difficulty.greeting_window_sec }
+    outcomes:
+      - { id: o_greeted, when: { rule_violated: r3 }, effects: [ { set_flag: a2_greeted } ], note: "ev_react_entity" }
+      - { id: o_silent, when: { rule_violated: r7 }, effects: [ { set_flag: a2_silent } ], note: "ev_react_chulgeun: 출근중 귓속말 '인사가 없구려.'" }
+      - { id: o_left, when: { player_left_room_before: "02:22" }, effects: [ { set_flag: a2_left } ], note: "둘 다 안 어기지만 아래 로그를 놓친다" }
+    after:
+      - if: { not: { flag: a2_left } }
+        then:
+          - npc_scripted: { npc: entity_222, line: "[97/12/20 23:41] 물고기자리: 나 며칠만 재워줄 사람?" }
+          - unlock_clue: c_old_log_1
+      - system_msg: "*** 은하수 님이 퇴장하셨습니다 ***"
+      - audio_release: { sec: 6 }
+      - npc_scripted: { npc: sysop, line: "백업 복구 오류임. 신경 쓰지 마시길 ※", delay: 4 }
+      - group_chat_hint: "별사탕 '물고기자리가 누구예용?'. 아무도 대답하지 않는다. 긴 정적."
+    effects: [ { unlock_clue: c_rules_conflict } ]
+
+  - id: ev_britpop_confide
+    when: { all: [ { trust_gte: { npc: britpop, value: 45 } }, { topic_asked: { npc: britpop, topic: britpop_message } } ] }
+    type: reveal
+    secret: s_britpop_message
+    effects: [ { unlock_clue: c_britpop_message } ]
+
+  - id: ev_night_end_2
+    when: { any: [ { time_gte: "04:00" }, { all: [ { on: player_command_quit }, { event_done: ev_222_dilemma } ] } ] }
+    sequence:
+      - screen: room_vhs
+      - monologue: ["고3 겨울, 과외 쌤이 갑자기 그만뒀다."]
+    effects: [ { set_flag: act2_complete } ]
+
+clues:
+  - { id: c_letter_v2, name: "빈 번호", description: "규칙이 늘었다. 7번 다음에 8, 9, 10이 비어 있고 11번이 있다." }
+  - { id: c_photo_plus1, name: "뒤에 찍힌 사람", description: "별사탕의 테스트 사진 한 칸, 뒤쪽에 흐릿한 사람." }
+  - { id: c_london_wav, name: "런던.wav", description: "브릿팝의 런던 애인이 남겼다는 메시지. 알아들을 수 없다." }
+  - { id: c_london_name, name: "거꾸로 들은 목소리", description: "런던.wav를 거꾸로 틀면 누군가 내 본명을 부른다." }
+  - { id: c_count_7, name: "7명", description: "HGXWCH 사용자 7명. 전부 오늘 가입." }
+  - { id: c_homepage, name: "은하수의 홈페이지", description: "~galaxy. '동생 방'이라는 영상이 있다." }
+  - { id: c_room_video, name: "동생 방", description: "텅 빈 방을 찍은 VHS 영상. 다시 볼 때마다 조금 길다." }
+  - { id: c_seven_houses, name: "일곱 집", description: "비밀 게시판, 1998년 1월 글: '일곱 집을 찾아갔다. 전부 모른다고 했다.'" }
+  - { id: c_old_log_1, name: "돌아온 로그", description: "02:22, 1997년 12월 20일 로그 한 줄. '나 며칠만 재워줄 사람?'" }
+  - { id: c_rules_conflict, name: "부딪치는 규칙", description: "3번과 7번은 동시에 지킬 수 없다. 같은 사람이 썼다면 이럴 리 없다." }
+  - { id: c_britpop_message, name: "브릿팝의 쪽지", description: "22일 밤, 브릿팝은 0000에게 '97년 일 말해야 하는 거 아냐?'라고 보냈다고 털어놨다." }
+
+homepage:
+  id: homepage_galaxy
+  pages:
+    - { id: hp_index, notes: "검은 배경에 은빛 별 GIF 몇 개. 장식이 거의 없다. 최근 업데이트 12/21" }
+    - { id: hp_profile, notes: "직업: 교정. 좋아하는 것: 정확한 문장. 싫어하는 것: 대답 없는 것" }
+    - { id: hp_video, notes: "동생 방 (vhs_room)" }
+    - { id: hp_guestbook, notes: "회원들 글 30여 개. 은하수가 남의 방명록 오타를 고쳐 단 답글들" }
+    - { id: hp_secret, password: "1004", posts: [ { id: hp_secret_9801, date: "1998-01-25", text: "일곱 집을 찾아갔다. 전부 모른다고 했다." } ] }
+
+bbs_posts:
+  required:
+    - { id: bbs_a2_chulgeun_morning, author: chulgeun, date: "1999-12-28 09:01", note: "'회사에서 잠깐 들어왔소. 대화방에 들어오면 필히 인사들 하시오.'" }
+    - { id: bbs_a2_byeol_photo, author: byeolsatang, date: "1999-12-28 23:44" }
+  filler: { count: 15, themes: ["Y2K 대비 장보기", "번개 참석 명단", "삐삐 음성사서함 괴담 (다른 동호회 퍼온 글)"] }
+
+act_complete_when: { all: [ { flag: act2_complete }, { clue: c_letter_v2 } ] }
+next_act: act3

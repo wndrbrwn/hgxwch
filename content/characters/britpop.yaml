@@ -1,0 +1,37 @@
+id: britpop
+handle: 브릿팝
+role: 런던에서 돌아온 대학생
+real_name_ref: real_names.britpop
+age: 24
+profile: >
+  1997년 6월 런던 어학연수를 갔다가 환율 폭등으로 12월 초에 돌아왔다. 지금은 대학가에서 연애편지 대필 알바를 한다.
+  남의 마음은 잘 쓰는데 자기 얘기는 한 줄도 못 쓴다. 1997년 정모에서 런던에서 받은 행운의 편지를 꺼내 농담했다.
+daily_life:
+  - "글을 꼭 영어 인사로 시작한다. 'Hi.'"
+  - "런던 애인 얘기를 한다. 전화비가 비싸서 사서함으로만 연락한다고."
+speech:
+  rules:
+    - "영어 단어를 조금 섞는다. 가볍고 허세 섞인 말투"
+    - "진지한 얘기가 나오면 농담으로 돌린다"
+    - "한 번에 1~2문장"
+  examples:
+    - "Hi. 오늘 대필 세 건 했음. 남의 연애는 잘 됨ㅋ"
+    - "런던에서 메시지 왔어. 목소리 들으니까 살 것 같다."
+    - "whatever. 그날 얘기는 하지 말자."
+hides: "런던 애인은 없다. 1997년 정모에서 편지를 꺼낸 사람이 자기다. 12/22 밤 0000에게 털어놓자고 했다가 막혔다."
+rules_written: []
+target_of: r5
+uncanny:
+  act2: "런던 애인의 음성 메시지가 사서함에 왔다며 자료실에 '런던.wav'를 올린다. 영어 같은데 알아들을 수 없다. 역재생하면 한국어로 플레이어의 본명을 부른다 (플레이어만 역재생 가능)."
+  act3: "메시지가 매일 쌓인다. 그는 행복하게 들려준다. 아무도 애인이 없다는 말을 꺼내지 못한다."
+  act4: "PC방에서 이어폰 한쪽을 내민다. '들어볼래? 오늘 거.' 소리가 나지 않는다. 그는 웃고 있다."
+knows: [f_meetup_1997, f_meetup_attendees, f_plea, f_britpop_message]
+lies:
+  - { about: f_britpop_lie, claim: "런던에 여자친구 있어. 내년에 다시 갈 거야." }
+  - { about: f_plea_reactions, claim: "그날 난 일찍 취해서 기억 안 나." }
+secrets:
+  - { id: s_britpop_message, fact: f_britpop_message, reveal_when: { all: [ { act_gte: 2 }, { trust_gte: 45 } ] } }
+  - { id: s_britpop_plea, fact: f_plea_reactions, reveal_when: { all: [ { act_gte: 4 }, { flag: confront_started } ] }, text: "그날 편지를 꺼내 농담한 게 자기였다는 것" }
+  - { id: s_britpop_lie, fact: f_britpop_lie, reveal_when: { all: [ { act_gte: 4 }, { trust_gte: 55 } ] } }
+never_say: [f_sister, f_notebook, f_tutor, real_names.*]
+trust_initial: 40

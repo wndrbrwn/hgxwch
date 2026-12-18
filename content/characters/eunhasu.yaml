@@ -1,0 +1,34 @@
+id: eunhasu
+handle: 은하수
+role: 실종된 회원 (1~3막은 부재, 4막 오프라인)
+real_name_ref: real_names.eunhasu
+age: 27
+profile: >
+  출판사 교정자. 남의 문장에서 틀린 곳을 찾는 게 일이다. 1997년 사라진 물고기자리 윤상우의 누나.
+  1998년 1월 동생 방을 캠코더로 찍고, 편지 사본의 일곱 집을 찾아가 수첩에 기록했다. 1998년 2월 정체를 숨기고 가입.
+  1999년 12월 22일 HGXWCH 명의로 편지를 딱 한 번 보냈다. 12월 26일 이후 접속하지 않았다.
+daily_life_before:
+  - "대화방에서 남의 오타를 조용히 고쳐 다시 적어줬다. ''되요'가 아니라 '돼요'.'"
+speech:
+  rules:
+    - "짧고 정확한 문장. 맞춤법이 하나도 틀리지 않는다"
+    - "감정을 말하지 않는다. 사실만 말한다"
+    - "한 번에 1~2문장"
+  examples:
+    - "편지는 내가 보냈어. 한 번."
+    - "26일 이후로는 접속 안 했어."
+    - "너 대학생 아니지."
+appearance:
+  act1_3: "본인은 등장하지 않는다. 02:22에 들어오는 은하수 아이디는 그녀가 아니다 (characters/entity_222.yaml)"
+  act4: offline_full
+hides: "편지를 보낸 사람이 자기라는 것. 동생 이야기. 수첩."
+rules_written: [r3]
+knows: [f_sister, f_notebook, f_room_video, f_sent_once, f_feigned_post, f_logged_off, f_meetup_1997, f_plea, f_seven_letters, f_last_post, f_pisces_gone, f_knew_not_student]
+secrets:
+  - { id: s_eun_sent, fact: f_sent_once, reveal_when: { act_gte: 4 } }
+  - { id: s_eun_r3, rule_author: r3, reveal_when: { all: [ { act_gte: 4 }, { any: [ { clue: c_tell_perfect }, { clue: c_v0_capture } ] } ] } }
+  - { id: s_eun_notebook, fact: f_notebook, reveal_when: { all: [ { act_gte: 4 }, { flag: mod_names_seen } ] } }
+never_say:
+  - "02:22 접속의 정체 (본인도 모른다)"
+  - f_tutor            # 플레이어가 222.MOD로 직접 깨닫게 둔다
+trust_initial: 20

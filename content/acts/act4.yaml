@@ -1,0 +1,242 @@
+# 4막: 밀레니엄 번개
+# 1999-12-31 19:00 ~ 2000-01-01 00:30 + 2007년 에필로그
+# 장소: 집(19:00~20:30, 통신 화면) → 신촌 사거리 PC방(21:00~, VHS 화면 + 오프라인 대화창)
+# 반전: tw_doorstep (222.MOD 샘플 이름 → 은하수의 수첩 → '너 대학생 아니지.')
+# 원칙: 놀래키기 없음. 얼굴은 끝까지 정면으로 보여주지 않는다.
+
+id: act4
+title: 밀레니엄 번개
+night: { id: n5, start: "1999-12-31T19:00", end: "2000-01-01T00:30" }
+
+topics: [letter_v4, rule_12, struck_13, notebook, tutor, doorstep, student_lie, confession, rule_authors, mod222, seat_23]
+
+scenes:
+  - { id: sc_home, time: "19:00-20:30", ui: pc_tongsin }
+  - { id: sc_pcbang, time: "21:00-00:30", ui: offline_vhs, place: "신촌 사거리 PC방" }
+
+offline_cast:   # 얼굴은 뒷모습, 손, 모니터 불빛으로만
+  sysop: "마른 체격, 은행 로고 점퍼. 노트북 가방을 놓지 않는다."
+  britpop: "체크 목도리. 한쪽 귀에 이어폰을 계속 끼고 있다."
+  byeolsatang: "은빛 패딩, 머리핀. 스티커사진 앨범을 안고 있다."
+  dawn3am: "경비 근무복 위에 점퍼. 디스켓 케이스."
+  eunhasu: "모니터 불빛에 얼굴이 반쯤 걸린 여자. 작은 수첩."
+  chulgeun_seat: "빈자리. 의자에 양복 윗도리."
+
+events:
+  # ===================== 집 =====================
+  - id: ev_letter_v4
+    when: { time_gte: "19:00" }
+    sequence: [ { system_msg: "쪽지가 도착했습니다. (보낸 사람: )" } ]
+    effects: [ { give_letter: v4 }, { unlock_clue: c_letter_v4 } ]
+
+  - id: ev_v4_sender
+    when: { on: player_command, command: "/정보", target: v4_sender }
+    sequence: [ { system_msg: "탈퇴한 사용자입니다. (탈퇴일 1997.12.21)" } ]
+    effects: [ { unlock_clue: c_v4_withdrawn } ]
+
+  - id: ev_notice_author
+    when: { time_gte: "19:30" }
+    type: system
+    description: "누리넷 공지: 'Y2K 점검으로 23:50부터 00:10까지 모든 서비스가 중단됩니다.' 작성자 칸: HGXWCH"
+    effects: [ { unlock_clue: c_notice_author } ]
+
+  - id: ev_leave_home
+    when: { any: [ { time_gte: "20:30" }, { on: player_command_quit } ] }
+    sequence:
+      - offscreen_voice: "어디 가니."
+      - monologue: ["독서실 간다고 했다."]
+      - screen: transition_to_vhs
+    effects: [ { set_scene: sc_pcbang, advance_clock_to: "21:00" } ]
+
+  # ===================== PC방 =====================
+  - id: ev_arrive
+    scene: sc_pcbang
+    when: { time_gte: "21:00" }
+    sequence:
+      - vhs_still: pcbang_entrance
+      - narration: "간판 아래로 옛 호프집 간판 자국이 남아 있다."
+      - narration: "손님들은 평소처럼 게임을 하고 있다."
+      - vhs_still: chulgeun_seat
+      - narration: "한 자리가 비어 있다. 의자에 양복 윗도리가 걸려 있고, 모니터 속 커서가 움직인다."
+      - screen_insert: { text: "회사에서 잠깐 들어왔소.", typing: slow }
+    optional_first_person: "PC방 입구에서 자리까지 걸어가는 30초 1인칭 장면 (로우폴리 + VHS)"
+
+  - id: ev_eunhasu
+    scene: sc_pcbang
+    when: { time_gte: "21:30" }
+    type: offline_chat
+    npc: eunhasu
+    opening: ["편지는 내가 보냈어. 한 번.", "26일 이후로는 접속 안 했어."]
+    effects: [ { set_npc_mode: { npc: eunhasu, mode: offline_full } } ]
+    note: "그럼 매일 02:22에 들어온 건 누구냐는 질문엔 대답하지 못한다"
+
+  - id: ev_confront
+    scene: sc_pcbang
+    when: { time_gte: "22:00" }
+    type: group_chat
+    mode: offline
+    on_start: [ { set_flag: confront_started } ]
+    description: >
+      회원들이 각자 자기가 쓴 규칙과 1997년을 털어놓는다. 디렉터는 플레이어가 확보한 단서에 따라 순서를 고른다.
+      고백은 깔끔하지 않다. 변명하고, 얼버무리고, 남 탓을 한다. 누구도 대단한 죄를 짓지 않았다. 그래서 할 말이 없다.
+      - 0000: 로그를 지웠다. 그날 화제를 돌렸다. 5번과 8번을 썼다.
+      - 브릿팝: 그날 편지를 꺼낸 게 자기다. 런던 애인은 없다. 이어폰을 빼지 않는다.
+      - 별사탕: ★을 썼다. 하수가 '이번엔 대답하는지 보려고'라고 했었다.
+      - 새벽세시: 그날 02:22에 쳤다가 지운 말이 있다. 그의 말은 [97/12/21]로 찍힌다.
+    max_npc_turns: 16
+    effects: [ { set_flag: confront_done } ]
+
+  - id: ev_rule_note_accusation
+    scene: sc_pcbang
+    when: { all: [ { flag: confront_done }, { on: player_opens_rule_note } ] }
+    description: "규칙마다 작성자를 한 번 지목 (common.yaml rule_note.act4_accusation)"
+    effects: [ { compute: rule_note_score } ]
+
+  - id: ev_counter_phone
+    scene: sc_pcbang
+    when: { on: player_talks_to, target: counter }
+    type: npc_scripted
+    npc: counter
+    lines: ["전화? 저기 카운터 거 써. 시내만 돼."]
+    effects: [ { unlock_action: counter_phone } ]
+
+  # --- 반전 ---
+  - id: ev_mod_names
+    scene: sc_pcbang
+    when: { time_gte: "23:30" }
+    twist: tw_doorstep
+    sequence:
+      - narration: "0000이 노트북을 연다. 2년 전 백업해 두고 한 번도 열지 않은 파일."
+      - screen: tracker_view   # 트래커 화면. 222.MOD 재생, 샘플 이름 칸 스크롤
+      - play_audio: { asset: mod222_full, quiet: true }
+      - list_reveal:
+          title: "SAMPLE NAMES"
+          names: ["한정우", "이수경", "오세진", "{player_real_name}", "장보람", "서영태", "권나리"]
+          note: "네 번째가 플레이어 본명. 본명이 다른 이름과 겹치면 그 이름을 다른 가상 이름으로 바꾼다"
+      - audio_duck: { layers: [all_but_mod], sec: 0, hold: true }
+      - delay_sec: 6
+      - narration: "은하수가 아무 말 없이 수첩을 편다."
+      - vhs_still: notebook_page
+      - text_insert: "4번. 남. 고3 졸업. 봉투 뜯어서 손에 쥐고 있었음. 모른다고 함. 현관에 운동화 두 켤레."
+      - delay_sec: 5
+      - monologue: ["우리 집 신발장은 그때도 지금도 두 켤레다."]
+      - delay_sec: 4
+      - npc_scripted: { npc: eunhasu, line: "너 대학생 아니지." }
+    effects:
+      - set_flag: mod_names_seen
+      - unlock_clue: c_mod_names
+      - unlock_clue: c_notebook
+    note: "수첩 첫 장 모서리에 동생의 삐삐 번호가 작게 적혀 있다. 확대해야 보인다 → c_pager_number (엔딩 D 조건)"
+
+  - id: ev_notebook_zoom
+    scene: sc_pcbang
+    when: { on: player_action, action: zoom, target: notebook_page, region: corner }
+    effects: [ { unlock_clue: c_pager_number } ]
+
+  - id: ev_player_confession
+    scene: sc_pcbang
+    when: { all: [ { flag: mod_names_seen }, { topic_said: { to: eunhasu, topic: confession } } ] }
+    description: "플레이어가 대학생 거짓말, 오타 로그, 1998년 문 앞 중 하나 이상을 스스로 말한다"
+    effects: [ { set_flag: player_confessed }, { count: { confession_items: "+n" } } ]
+    note: "세 가지를 모두 말하면 confessed_all. 은하수는 용서한다고 하지 않는다"
+
+  # --- 자정 ---
+  - id: ev_last_log
+    scene: sc_pcbang
+    when: { time_gte: "23:50" }
+    sequence:
+      - narration: "서비스가 중단됐다는 공지가 떴는데, 노트북 속 대화방은 닫히지 않는다."
+      - screen_insert: { text: "[97/12/21 02:22] 물고기자리: 편지 보냈어. 일곱 명. 다들 버리겠지.", from: entity_222 }
+
+  - id: ev_seat_23
+    scene: sc_pcbang
+    when: { time_gte: "23:58" }
+    sequence:
+      - narration: "23번 자리. 처음부터 거기 누가 앉아 있었다."
+      - slow_turn: { target: seat_23_back, duration_sec: 30 }   # 뒷모습이 아주 천천히 고개를 돌린다
+      - audio_duck: { layers: [keyboards, game_sfx, fans, voices], one_by_one: true, over_sec: 30 }
+      - lights_off: { one_by_one: true, over_sec: 6 }          # 형광등이 하나씩 꺼진다. 얼굴이 보이기 직전
+    note: "놀래키기 금지. 얼굴은 끝내 보이지 않는다. 정전은 조용히"
+
+  - id: ev_midnight
+    scene: sc_pcbang
+    force_clock: "00:00"
+    tests_rules: [r12]
+    sequence:
+      - narration: "배터리로 켜진 노트북 하나만 남는다."
+      - screen: laptop
+      - laptop_clock: "1997.12.21 02:22"
+      - laptop_screen: { color_shift: "blue → grey", over_sec: 8 }
+      - echo_deleted_sentences: { source: player_traces.deleted_sentences.all_this_week, speed: player_typing_speed }
+      - choice:
+          options:
+            - { id: mc_send, label: "편지를 보낸다", note: "남은 수만큼 받는 사람 입력" }
+            - { id: mc_keep, label: "보내지 않는다 (전원을 끈다)" }
+            - { id: mc_tell, label: "은하수에게 말한다", requires: { flag: player_confessed } }
+            - { id: mc_page, label: "카운터 전화로 그 번호를 누른다", requires: { all: [ { clue: c_pager_number }, { rule_note_perfect: true } ] }, hidden: true }
+    note: "mc_tell은 고백을 한 경우에만, mc_page는 숨김 조건을 채운 경우에만 보인다"
+
+  - id: ev_after_midnight
+    scene: sc_pcbang
+    when: { event_done: ev_midnight }
+    sequence:
+      - narration: "00:10. 전기가 들어온다. PC방 TV 뉴스가 Y2K는 아무 문제 없이 지나갔다고 말한다."
+      - narration: "손님들이 박수를 친다."
+
+clues:
+  - { id: c_letter_v4, name: "보낸 사람 없는 편지", description: "12번과 지워진 13번. '그는 이미' 뒤가 지워져 있다." }
+  - { id: c_v4_withdrawn, name: "탈퇴한 사용자", description: "v4를 보낸 계정의 탈퇴일은 1997년 12월 21일이다." }
+  - { id: c_notice_author, name: "공지 작성자", description: "누리넷 서비스 중단 공지의 작성자 칸이 HGXWCH다." }
+  - { id: c_mod_names, name: "샘플 이름", description: "222.MOD 샘플 이름 칸의 일곱 이름. 네 번째가 내 본명이다." }
+  - { id: c_notebook, name: "4번", description: "은하수의 수첩. '봉투 뜯어서 손에 쥐고 있었음. 모른다고 함. 현관에 운동화 두 켤레.'" }
+  - { id: c_pager_number, name: "삐삐 번호", description: "수첩 첫 장 모서리, 동생의 삐삐 번호." }
+
+endings:
+  priority: [bad, D, A, C, B]
+  epilogue_frame: "모든 엔딩은 2007년 누리넷 서비스 종료일의 마지막 접속으로 닫힌다. 공지 '그동안 누리넷을 이용해 주셔서 감사합니다.'"
+  list:
+    - id: bad
+      title: "NO CARRIER"
+      when: { violations_total_gte: difficulty.bad_ending.total_violations_gte }
+      can_trigger_anytime: true
+      ending: "어느 밤 접속이 끊기고 다시 연결되지 않는다."
+      epilogue_2007: "서비스 종료 공지의 회원 목록에 내 이름 옆만 '탈퇴일 1999.12.30'이다."
+
+    - id: A
+      title: "일곱 통"
+      when: { choice: mc_send, letters_sent_eq: 7 }
+      ending: >
+        2000년이 오고 모두가 원하던 걸 얻는다. 출근중의 인사는 매일 올라오고, 별사탕의 앨범은 꽉 차고,
+        브릿팝은 애인과 매일 통화한다. 0000의 표 마지막 칸은 16,807.
+        주인공에게는 매일 밤 02:22, 은하수의 아이디가 와서 오타를 고쳐준다. 그는 일부러 오타를 내기 시작한다.
+      epilogue_2007: "대화방 3번에 일곱 명. 전부 2000년 1월 1일 0시부터 접속을 끊은 적이 없다. 그중 하나가 내 대화명이다. 그 '나'가 말을 건다. '왔어? 기다렸는데.'"
+
+    - id: B
+      title: "끊긴 고리"
+      when: { choice: mc_keep }
+      ending: >
+        이상한 일들이 사라지고, 그것들이 채워주던 것도 사라진다. 출근중은 가족에게 털어놓고 다시 접속하지 않는다.
+        별사탕의 앨범에는 빈칸이 생긴다. 브릿팝의 사서함은 비고, 그는 처음으로 자기 말로 서툰 글을 쓴다.
+        주인공은 2000년 11월, 네 번째 수능을 본다.
+      epilogue_2007: "대화방 3번에는 아무도 없다. 종료 1분 전, 물고기자리가 입력 중이라는 표시가 뜬다. 내 입력창에도 글자가 하나씩 쳐지기 시작한다. 내가 치는 게 아니다. 02:22, 서비스가 종료된다."
+
+    - id: C
+      title: "고백"
+      when: { choice: mc_tell, flag: confessed_all }
+      ending: >
+        은하수는 용서한다고 하지 않는다. '같이 가자.' 새해 첫새벽, 둘은 상우의 빈집에 가서 카세트를 끝까지 튼다.
+        테이프 맨 끝에 상우의 목소리가 주인공의 이름을 부른다. 그다음은 테이프가 늘어져 알아들을 수 없다.
+        다른 회원들의 이상한 일은 계속된다.
+      epilogue_2007: "은하수의 마지막 게시글. '찾았다. 생각보다 가까이 있었다.'"
+      note: "confessed_all이 아니면 mc_tell은 B로 처리하되, 은하수가 '응.'이라고만 하고 떠나는 장면이 추가된다"
+
+    - id: D
+      title: "2분 늦은 답장"
+      when: { choice: mc_page }
+      ending: >
+        신호가 간다. PC방 카운터 전화가 다시 울린다. 수화기 너머는 1997년 12월 21일 새벽이다. '…여보세요?'
+        플레이어가 하고 싶은 말을 직접 친다. 전화가 끊긴다. 기록이 바뀐다.
+        새벽세시의 1997년 로그, 물고기자리 마지막 글 아래에 새 줄. '[97/12/21 02:24] {player_handle}: {player_text}'
+        은하수의 수첩 '4번' 메모가 '4번. 삐삐 옴. 02:24.'로 바뀌어 있다.
+      epilogue_2007: "대화방 3번에 물고기자리가 접속해 있다. 마지막 접속일은 오늘이다. 아무 말도 하지 않는다."
+      system: "player_text는 pii_filter를 통과해야 한다. 통과 못 하면 '…'로 기록된다. 상우는 대답을 생성하지 않는다."

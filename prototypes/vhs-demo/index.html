@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HGXWCH VHS 시험판</title>
+<meta name="claude:search" content="1999년 PC통신 대화방을 VHS 캠코더 화면과 CRT 모니터 효과로 재현한 공포 게임 시험판. 모뎀 접속, 본명 입력, 새벽 2시 22분 이벤트를 직접 타이핑하며 겪고, 손글씨 편지 스틸 화면과 저음질 테크노 루프를 들어볼 수 있다. 레트로 호러, 파란 화면 통신, 아날로그 비디오 노이즈 셰이더.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nanum+Gothic+Coding:wght@400;700&family=Nanum+Pen+Script&family=VT323&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#09090c;--ink:#d9dbe4;--dim:#8a8d99;--acc:#3b5bff;--line:#23252e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Nanum Gothic Coding",ui-monospace,monospace;overflow-x:clip}
+button,input{font:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+main{max-width:980px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:clamp(28px,5vw,44px);line-height:1.05;margin:4px 0 6px;font-weight:700;letter-spacing:.02em}
+.sub{color:var(--dim);margin:0 0 16px;font-size:15px}
+.tv{position:relative;width:100%;aspect-ratio:4/3;background:#000;border-radius:14px;overflow:hidden;box-shadow:0 0 0 1px #000,0 0 0 10px #15161b,0 0 60px #0006;cursor:text}
+#gl,#fallback{position:absolute;inset:0;width:100%;height:100%;display:block}
+#fallback{display:none}
+.osd{position:absolute;inset:0;pointer-events:none;font-family:VT323,monospace;color:#f2f2f2;text-shadow:2px 2px 0 #0009,-1px 0 0 #f004,1px 0 0 #00f4;font-size:clamp(18px,3.4vw,30px);display:none}
+.osd.on{display:block}
+.osd span{position:absolute}
+.osd .p{top:5%;left:6%}.osd .s{top:5%;right:6%}.osd .d{bottom:7%;right:6%;text-align:right;line-height:1}
+.osd .p b{animation:blink 1s steps(2) infinite;font-weight:400}
+@keyframes blink{50%{opacity:0}}
+</style>
+<main>
+<h1>HGXWCH</h1>
+<p class="sub">1999년 PC통신 공포 게임의 화면 시험판. 아래 입력창에 직접 쳐보세요. 소리는 버튼을 눌러야 나와요. 놀래키는 장면은 없어요. 대신 무서운 순간엔 소리가 빠져요.</p>
+
+<div class="tv" id="tv">
+  <canvas id="gl"></canvas>
+  <canvas id="fallback" width="640" height="480"></canvas>
+  <div class="osd" id="osd"><span class="p"><b>▶</b> PLAY</span><span class="s">SP</span><span class="d" id="osdDate">AM 2:17<br>DEC.28.1999</span></div>
+</div>
+
+<style>
+.inrow{display:flex;gap:8px;margin-top:14px;align-items:center}
+.inrow label{color:var(--dim);flex:none;font-size:15px}
+#in{flex:1;height:46px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:#0f1016;color:var(--ink);font-size:16px}
+#in:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.ctl button{height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:#14151c;color:var(--ink);cursor:pointer}
+.ctl button[aria-pressed=true]{background:#1d2a7a;border-color:#3b5bff}
+.ctl button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.sl{display:flex;align-items:center;gap:10px;margin-top:12px;color:var(--dim);font-size:15px}
+.sl input{flex:1;max-width:260px;accent-color:#3b5bff}
+.note{color:var(--dim);font-size:14px;margin-top:18px;border-top:1px solid var(--line);padding-top:12px}
+.note b{color:var(--ink);font-weight:700}
+</style>
+<div class="inrow"><label for="in">입력</label><input id="in" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="여기에 치고 엔터"></div>
+<div class="ctl">
+  <button id="bSound" aria-pressed="false">소리 켜기</button>
+  <button id="bCam" aria-pressed="true">캠코더 화면</button>
+  <button id="bLetter" aria-pressed="false">편지 스틸</button>
+  <button id="bMod">222.MOD 미리듣기</button>
+  <button id="bReset">처음부터</button>
+</div>
+<div class="sl"><label for="str">효과 강도</label><input id="str" type="range" min="0" max="2" step="0.1" value="1"></div>
+<p class="note">시험판이라 대사와 장면은 예시예요. 명령어 <b>/편지</b>로 받은 편지를, <b>/도움</b>으로 명령어를 볼 수 있어요. 입력한 본명은 이 화면 안에서만 쓰이고 어디에도 저장되지 않아요.</p>
+</main>
+
+<script>
+{
+const W=640,H=480;
+const src=document.createElement('canvas');src.width=W;src.height=H;
+const cx=src.getContext('2d');
+const tv=document.getElementById('tv'),inp=document.getElementById('in'),osd=document.getElementById('osd'),osdDate=document.getElementById('osdDate');
+const FONT='"Nanum Gothic Coding",monospace',PEN='"Nanum Pen Script",cursive';
+
+/* ---------- state ---------- */
+let S;
+function fresh(){return{phase:'boot',t:0,lines:[],realName:'',handle:'',gsec:0,started:0,events:{},letterOpen:false,help:false,deleted:[],peak:'',glitch:0,eun:'none',eunDeadline:0,gT:0,users:['0000','출근중','브릿팝','별사탕','새벽세시'],extraCount:0,typing:[],ended:false}}
+S=fresh();
+let cam=true,letterScene=false,strength=1;
+
+/* ---------- text helpers ---------- */
+function wrap(text,maxW,font){cx.font=font;const out=[];for(const para of String(text).split('\n')){let line='';for(const ch of para){const t=line+ch;if(cx.measureText(t).width>maxW&&line){out.push(line);line=ch}else line=t}out.push(line)}return out}
+function push(text,color,from){S.lines.push({text,color:color||'#e8ecff',from:from||'',shown:from?0:text.length,speed:from==='새벽세시'?6:60});if(S.lines.length>80)S.lines.shift()}
+function npc(name,text,delay){S.typing.push({name,text,at:S.t+(delay||0)})}
+function sys(text,c){push(text,c||'#7fe3ff')}
+const pad=n=>String(n).padStart(2,'0');
+function clock(){const base=2*3600+17*60+S.gsec;const h=Math.floor(base/3600)%24,m=Math.floor(base/60)%60,s=Math.floor(base%60);return{h,m,s,txt:pad(h)+':'+pad(m)+':'+pad(s)}}
+
+/* ---------- boot / setup ---------- */
+const BOOT=[[0.2,'ATDT 01410'],[1.6,'CONNECT 28800/ARQ/V34/LAPM'],[2.4,''],[2.6,'누리넷에 오신 것을 환영합니다.'],[3.4,''],[3.6,'━━━━━━━ Y2K 대비 회원정보 재확인 ━━━━━━━'],[3.8,'2000년 1월 1일 전산 전환에 앞서 회원님의 실명을'],[3.9,'다시 확인합니다. (12월 31일까지)'],[4.4,''],[4.6,'본명을 입력하십시오 :']];
+function bootStep(){for(const [at,tx] of BOOT){if(!S.events['b'+at]&&S.t>=at){S.events['b'+at]=1;if(tx.startsWith('ATDT'))sfx('modem');sys(tx,tx.startsWith('━')?'#ffd34d':'#cfe2ff')}}if(S.t>=4.6&&S.phase==='boot')S.phase='name'}
+
+/* ---------- chat script (game seconds from 02:17:00) ---------- */
+const SCRIPT=[
+ [10,'0000','현재 접속 5명. 남은 시간 93:42:50 ※'],
+ [38,'별사탕','다들 그 편지 받았어용?^^;; 나 베껴봤는데 글씨가 남자 글씨처럼 나왔당ㅋㅋ'],
+ [70,'출근중','내일도 출근해야 하니 나는 곧 들어가 보겠소.'],
+ [95,'브릿팝','Hi. 별사탕 사진 봤는데 진짜 다른 사람 글씨던데'],
+ [125,'새벽세시','...저는 아직 안 뜯었어요'],
+ [160,'0000','HGXWCH 검색해보니 1명임. 누가 장난친 듯 ※'],
+ [205,'별사탕','{h}님도 받았어용?'],
+ [250,'출근중','허허. 밤이 기구려.']
+];
+const REPLY=[['별사탕','ㅋㅋ 그쳐그쳐'],['출근중','젊은 사람들은 밤이 기오.'],['브릿팝','whatever. 나도 몰라'],['새벽세시','...네'],['0000','그 얘기는 게시판에 쓰시길 ※']];
+
+function chatStep(dt){
+ S.gsec+=dt*6;const c=clock();
+ osdDate.innerHTML='AM '+c.h+':'+pad(c.m)+'<br>DEC.28.1999';
+ for(const [g,n,tx] of SCRIPT){const k='s'+g;if(!S.events[k]&&S.gsec>=g&&S.eun==='none'){S.events[k]=1;npc(n,tx.replace('{h}',S.handle))}}
+ if(!S.events.e222&&S.gsec>=300){S.events.e222=1;eunEnter()}
+ if(S.eun==='waiting'&&S.t>=S.eunDeadline)eunLeave(false)
+ if(S.eun==='done'&&!S.events.echo&&S.gsec>=840){S.events.echo=1;echo()}
+ if(S.eun==='done'&&!S.events.end&&S.gsec>=960){S.events.end=1;sys('');sys('— 시험판은 여기까지예요. [처음부터]를 누르면 다시 시작해요 —','#ffd34d');S.ended=true}
+}
+function eunEnter(){S.typing=[];S.gT=.5;duck(true);sys('*** 은하수 님이 입장하셨습니다 ***','#ff9a9a');S.extraCount=1;S.eun='entering';setTimeout(()=>{push('너 본명이 뭐야.','#ffb3b3','은하수');S.eun='waiting';S.eunDeadline=S.t+32},2500)}
+function eunLeave(replied,saidName){
+ if(S.eun!=='waiting')return;S.eun='leaving';
+ if(saidName){npc('은하수',S.realName+'.',2)}
+ else if(replied){npc('은하수','...',2)}
+ setTimeout(()=>{S.gT=.45;push('[97/12/20 23:41] 물고기자리: 나 며칠만 재워줄 사람?','#ff9a9a','은하수')},saidName||replied?5200:2200);
+ setTimeout(()=>{sys('*** 은하수 님이 퇴장하셨습니다 ***','#ff9a9a');S.extraCount=0;setTimeout(()=>duck(false),3000);S.eun='done';npc('0000','백업 복구 오류임. 신경 쓰지 마시길 ※',3);npc('별사탕','......',6)},saidName||replied?9500:6500)
+}
+function echo(){
+ const d=S.deleted.sort((a,b)=>b.length-a.length)[0];
+ if(!d){npc('새벽세시','...방금 누가 뭐 쓰다 지웠어요?',1);return}
+ S.gT=.7;duck(true);setTimeout(()=>duck(false),9000);push('[99/12/28 02:31] '+S.handle+': '+d,'#ffffff');
+ npc('별사탕',S.handle+'님 방금 뭐라구용?',4)
+}
+
+/* ---------- input ---------- */
+let prev='';
+inp.addEventListener('input',()=>{const v=inp.value;if(v.length>S.peak.length)S.peak=v;if(v===''&&prev.length&&S.peak.trim().length>=2&&S.phase==='chat'){S.deleted.push(S.peak.trim());S.peak=''}prev=v});
+inp.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();submit(inp.value.trim());inp.value='';prev='';S.peak=''}});
+tv.addEventListener('click',()=>inp.focus());
+function submit(v){
+ sfx('key');
+ if(S.letterOpen||S.help){S.letterOpen=false;S.help=false;if(!v)return}
+ if(S.phase==='name'){if(!v)return;S.realName=v.slice(0,10);sys('> '+S.realName,'#ffffff');sys('대화명을 입력하십시오 :','#cfe2ff');S.phase='handle';return}
+ if(S.phase==='handle'){S.handle=(v||'손님').slice(0,8);sys('> '+S.handle,'#ffffff');sys('확인되었습니다. 감사합니다.','#cfe2ff');sys('');sys('GO STARLIGHT','#ffffff');setTimeout(()=>{S.lines=[];S.phase='chat';sys('[ 별빛통신 ] 대화방 3번 "새벽 수다방"에 입장하셨습니다.','#ffd34d');sys('')},1400);snap();return}
+ if(S.phase!=='chat'||!v)return;
+ if(v==='/편지'){S.letterOpen=true;return}
+ if(v==='/도움'){S.help=true;return}
+ push(S.handle+'> '+v,'#ffffff');
+ if(S.eun==='waiting'){const said=S.realName&&v.includes(S.realName);eunLeave(true,said);return}
+ if(S.eun==='leaving'||S.eun==='entering')return;
+ const r=/편지|HGX/i.test(v)?['0000','편지 얘기는 자제 바람. 장난도 정도가 있음 ※']:REPLY[Math.floor(Math.random()*REPLY.length)];
+ npc(r[0],r[1],1.5+Math.random()*2)
+}
+
+/* ---------- draw: PC통신 ---------- */
+const LETTER=['이 편지는 영국에서 최초로 시작되어 일 년에 한 바퀴씩 세계를 돌며 받는 사람에게 행운을 주었습니다. 이제 이 편지는 당신에게 왔습니다.','',
+'1. 이 편지는 96시간 안에 당신을 떠나야 합니다. 행운이 필요한 7명에게 보내십시오.','2. 이 편지를 버리거나, 찢거나, 낙서하지 마십시요.','3. 새벽 2시 22분 이후에 입장한 사람에게는 답하지 마십시오.','4. 상대가 본명을 물으면 대답하지 마십시오. 그것은 이미 몇일 전부터 당신의 본명을 알고 있습니다.','5. 영국에서 온 사람의 말은 믿지 마십시오. ※예외는 없습니다.','6. 5번 규칙은 12월 23일 오전 4시 12분 이후에 추가되었습니다.','','이 편지에는 규칙이 열두 개 있습니다.'];
+function drawTongsin(){
+ cx.fillStyle='#0a1a9e';cx.fillRect(0,0,W,H);
+ const c=S.phase==='chat'?clock().txt:'--:--:--';
+ cx.fillStyle='#c9d4ff';cx.fillRect(0,0,W,26);
+ cx.fillStyle='#0a1a9e';cx.font='bold 15px '+FONT;cx.textBaseline='middle';
+ cx.fillText(' 누리넷  │ '+(S.phase==='chat'?'별빛통신 > 대화방 3':'접속'),8,13);
+ cx.textAlign='right';cx.fillText(c+' ',W-8,13);cx.textAlign='left';
+ // body
+ const top=36,bot=H-64,lh=20,maxW=W-28;const rows=[];
+ for(const L of S.lines){const shown=L.text.slice(0,Math.floor(L.shown));const pre=L.from&&!L.text.startsWith('[')?L.from+'> ':'';const ws=wrap(pre+shown,maxW,'15px '+FONT);for(const w of ws)rows.push([w,L.color])}
+ const vis=Math.floor((bot-top)/lh);const start=Math.max(0,rows.length-vis);
+ cx.font='15px '+FONT;cx.textBaseline='top';
+ rows.slice(start).forEach(([t,col],i)=>{cx.fillStyle=col;cx.fillText(t,14,top+i*lh)});
+ // status + input
+ cx.fillStyle='#071273';cx.fillRect(0,H-58,W,58);
+ cx.fillStyle='#8fa2ff';cx.font='13px '+FONT;
+ const n=S.phase==='chat'?(S.users.length+(S.extraCount?1:0)):0;
+ const mirror=S.eun==='waiting'&&inp.value.length>0;cx.fillText(S.phase==='chat'?(mirror?' 은하수 님이 입력 중…':' 접속자 '+(n+1)+'명 │ 명령: /편지 /도움 │ 엔터: 전송'):' 입력 후 엔터',6,H-54);
+ cx.fillStyle='#ffffff';cx.font='16px '+FONT;
+ const caret=(Math.floor(S.t*2)%2)?'_':' ';
+ const iv=inp.value;const label=S.phase==='name'?'본명> ':S.phase==='handle'?'대화명> ':(S.handle||'')+'> ';
+ cx.fillText(label+iv+caret,10,H-32);
+ if(S.letterOpen)panel('받은 쪽지 : HGXWCH',LETTER);
+ if(S.help)panel('도움말',['/편지  받은 편지 보기','/도움  이 화면','','그냥 치고 엔터를 누르면 대화방에 글이 올라가요.','아무 키나 치고 엔터를 누르면 이 창이 닫혀요.']);
+}
+function panel(title,body){
+ cx.fillStyle='#000a';cx.fillRect(0,26,W,H-84);
+ const x=40,y=50,w=W-80,h=H-140;cx.fillStyle='#c9d4ff';cx.fillRect(x,y,w,h);cx.fillStyle='#0a1a9e';cx.fillRect(x+3,y+24,w-6,h-27);
+ cx.fillStyle='#0a1a9e';cx.font='bold 14px '+FONT;cx.textBaseline='middle';cx.fillText(' '+title,x+6,y+12);
+ cx.textBaseline='top';cx.font='14px '+FONT;cx.fillStyle='#ffffff';let yy=y+34;
+ for(const p of body){for(const l of wrap(p,w-30,'14px '+FONT)){cx.fillText(l,x+14,yy);yy+=19}}
+}
+
+/* ---------- draw: letter still ---------- */
+let paper=null;
+function makePaper(){paper=document.createElement('canvas');paper.width=W;paper.height=H;const p=paper.getContext('2d');
+ const g=p.createLinearGradient(0,0,W,H);g.addColorStop(0,'#2a1d14');g.addColorStop(1,'#120c08');p.fillStyle=g;p.fillRect(0,0,W,H);
+ for(let i=0;i<90;i++){p.strokeStyle='rgba(255,220,180,'+(Math.random()*.03)+')';p.beginPath();const y=Math.random()*H;p.moveTo(0,y);p.bezierCurveTo(W*.3,y+Math.random()*20-10,W*.6,y+Math.random()*20-10,W,y+Math.random()*16-8);p.stroke()}
+ p.save();p.translate(96,40);p.rotate(-0.045);p.fillStyle='#e9e2cf';p.fillRect(0,0,420,400);
+
+ for(let i=0;i<2200;i++){p.fillStyle='rgba(90,70,40,'+(Math.random()*.06)+')';p.fillRect(Math.random()*420,Math.random()*400,1.5,1.5)}
+ p.strokeStyle='rgba(120,140,200,.25)';for(let y=60;y<390;y+=26){p.beginPath();p.moveTo(14,y);p.lineTo(406,y);p.stroke()}
+ p.restore();
+ // envelope with postmark
+ p.save();p.translate(430,300);p.rotate(0.12);p.fillStyle='#d8cfb6';p.fillRect(0,0,220,140);p.strokeStyle='#a99f86';p.beginPath();p.moveTo(0,0);p.lineTo(110,70);p.lineTo(220,0);p.stroke();
+ p.strokeStyle='rgba(60,40,120,.7)';p.lineWidth=2;p.beginPath();p.arc(150,52,30,0,7);p.stroke();p.beginPath();p.arc(150,52,22,0,7);p.stroke();
+ p.fillStyle='rgba(60,40,120,.8)';p.font='bold 10px '+FONT;p.textAlign='center';p.fillText('97.12.21',150,49);p.fillText('신촌',150,62);
+ p.restore()}
+function drawLetter(){
+ if(!paper)makePaper();cx.drawImage(paper,0,0);
+ cx.save();cx.translate(96,40);cx.rotate(-0.045);cx.fillStyle='#1c2a6b';cx.textBaseline='alphabetic';
+ const txt=['이 편지는 영국에서 최초로 시작되어','일 년에 한 바퀴씩 세계를 돌며','받는 사람에게 행운을 주었습니다.','','1. 96시간 안에 7명에게 보내십시오.','2. 버리거나 낙서하지 마십시요.','3. 2시 22분 이후 입장한 사람에게는','    답하지 마십시오.','','받으면 아무 숫자나 삐삐 쳐주세요.','015 - ███ - ████'];
+ let y=52;txt.forEach((l,i)=>{cx.font=(i>=9?'27px ':'25px ')+PEN;cx.save();cx.translate(22+Math.sin(i*1.7)*2,y);cx.rotate(Math.sin(i*2.3)*.01);cx.fillStyle=i>=9?'#3a1a1a':'#1c2a6b';cx.fillText(l,0,0);cx.restore();y+=26});
+ cx.restore();
+ // camcorder light falloff
+ const g=cx.createRadialGradient(300,220,40,300,220,420);g.addColorStop(0,'rgba(255,240,200,.05)');g.addColorStop(1,'rgba(0,0,0,.6)');cx.fillStyle=g;cx.fillRect(0,0,W,H);
+}
+
+/* ---------- WebGL VHS/CRT ---------- */
+const gl=document.getElementById('gl').getContext('webgl',{antialias:false,preserveDrawingBuffer:false});
+let prog,tex,U={};
+const VS='attribute vec2 p;varying vec2 v;void main(){v=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}';
+const FS=`precision mediump float;uniform sampler2D t;uniform float time,str,glitch,cam;uniform vec2 res;varying vec2 v;
+float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+void main(){vec2 c=v*2.-1.;c*=1.+dot(c,c)*(0.035+0.02*cam);vec2 uv=c*.5+.5;
+if(uv.x<0.||uv.x>1.||uv.y<0.||uv.y>1.){gl_FragColor=vec4(0.,0.,0.,1.);return;}
+float line=floor(uv.y*240.);float fr=floor(time*30.);
+float j=(h(vec2(line,fr))-.5)*.0016*str*(.4+cam);
+float bp=fract(time*.06+.3);float band=smoothstep(.045,0.,abs(uv.y-bp))*cam*(.35+glitch);
+j+=band*(h(vec2(line,time))-.5)*.035*str;
+j+=glitch*(h(vec2(floor(uv.y*36.),floor(time*24.)))-.5)*.07;
+float hs=smoothstep(.94,.985,uv.y)*cam;j+=hs*(.015+.03*h(vec2(line,fr)))*str;
+vec2 u=uv+vec2(j,0.);float ca=(.0010+.0022*cam)*str+glitch*.012;
+vec3 col=vec3(0.);for(int i=-2;i<=2;i++){float o=float(i)*.0011*cam*str;col.r+=texture2D(t,u+vec2(ca+o,0.)).r;col.g+=texture2D(t,u+vec2(o*.6,0.)).g;col.b+=texture2D(t,u+vec2(-ca+o,0.)).b;}col/=5.;
+float l=dot(col,vec3(.299,.587,.114));col=mix(col,vec3(l),.18*cam);col*=vec3(1.05,1.,.92+.08*(1.-cam));
+col*=.84+.16*sin(uv.y*480.*3.14159);
+col*=.93+.07*sin(uv.x*res.x*2.094);
+col+=(h(uv*res+time)-.5)*(.04+.09*cam)*str;
+col+=band*.22*h(vec2(uv.x*220.,time));col+=hs*.35*h(vec2(uv.x*320.,fr));
+col+=glitch*.15*step(.97,h(vec2(line,fr)));
+vec2 d=uv-.5;col*=1.-dot(d,d)*1.1;col*=.975+.025*sin(time*55.);
+gl_FragColor=vec4(col,1.);}`;
+function initGL(){if(!gl)return false;
+ const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw gl.getShaderInfoLog(o);return o};
+ try{prog=gl.createProgram();gl.attachShader(prog,sh(gl.VERTEX_SHADER,VS));gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(prog);gl.useProgram(prog)}catch(e){return false}
+ const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+ const loc=gl.getAttribLocation(prog,'p');gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
+ tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);
+ for(const [k,v] of [[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE],[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR]])gl.texParameteri(gl.TEXTURE_2D,k,v);
+ for(const n of ['t','time','str','glitch','cam','res'])U[n]=gl.getUniformLocation(prog,n);return true}
+const glOK=initGL();
+const fb=document.getElementById('fallback');if(!glOK){document.getElementById('gl').style.display='none';fb.style.display='block'}
+const glc=document.getElementById('gl');
+function resize(){const r=glc.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);glc.width=Math.min(1440,Math.round(r.width*dpr));glc.height=Math.round(glc.width*3/4)}
+const ro=new ResizeObserver(resize);ro.observe(glc);
+
+/* ---------- audio ---------- */
+let ac=null,soundOn=false,master=null,modNodes=null;
+function ensureAC(){if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();master=ac.createGain();master.gain.value=.5;master.connect(ac.destination)}return ac}
+function noiseBuf(sec){const b=ac.createBuffer(1,ac.sampleRate*sec,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;return b}
+function tone(f,t0,dur,type,g){const o=ac.createOscillator(),a=ac.createGain();o.type=type||'sine';o.frequency.value=f;a.gain.setValueAtTime(0,t0);a.gain.linearRampToValueAtTime(g||.2,t0+.01);a.gain.setValueAtTime(g||.2,t0+dur-.02);a.gain.linearRampToValueAtTime(0,t0+dur);o.connect(a).connect(master);o.start(t0);o.stop(t0+dur)}
+function sfx(k){if(!soundOn||!ac)return;const t=ac.currentTime;
+ if(k==='modem'){const D={0:[941,1336],1:[697,1209],4:[770,1209]};let x=t;for(const ch of '01410'){const [a,b]=D[ch];tone(a,x,.12,'sine',.12);tone(b,x,.12,'sine',.12);x+=.18}
+  tone(2100,x+.2,.7,'sine',.12);tone(1300,x+1,.25,'square',.05);tone(2400,x+1.25,.25,'square',.05);
+  const n=ac.createBufferSource();n.buffer=noiseBuf(1.4);const bp=ac.createBiquadFilter();bp.type='bandpass';bp.frequency.value=1800;bp.Q.value=.8;const g=ac.createGain();g.gain.value=.18;n.connect(bp).connect(g).connect(master);n.start(x+1.5);n.stop(x+2.9)}
+ if(k==='glitch'){const n=ac.createBufferSource();n.buffer=noiseBuf(.6);const g=ac.createGain();g.gain.setValueAtTime(.25,t);g.gain.exponentialRampToValueAtTime(.001,t+.6);const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=3000;n.connect(lp).connect(g).connect(master);n.start(t);tone(60,t,.5,'sawtooth',.06)}
+ if(k==='key'){const n=ac.createBufferSource();n.buffer=noiseBuf(.03);const hp=ac.createBiquadFilter();hp.type='highpass';hp.frequency.value=2500;const g=ac.createGain();g.gain.value=.12;n.connect(hp).connect(g).connect(master);n.start(t)}
+}
+let hum=null,humGains=[];
+function duck(on){if(!ac||!humGains.length)return;const t=ac.currentTime;for(const [g,v] of humGains){g.gain.cancelScheduledValues(t);g.gain.setValueAtTime(g.gain.value,t);g.gain.linearRampToValueAtTime(on?0:v,t+(on?2.5:6))}}
+function startHum(){if(hum)return;const o=ac.createOscillator();o.type='sine';o.frequency.value=59;const g=ac.createGain();g.gain.value=.025;o.connect(g).connect(master);o.start();humGains.push([g,.025]);const n=ac.createBufferSource();n.buffer=noiseBuf(2);n.loop=true;const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=900;const g2=ac.createGain();g2.gain.value=.012;n.connect(lp).connect(g2).connect(master);n.start();humGains.push([g2,.012]);hum=[o,n]}
+
+/* 222.MOD: lo-fi minimal techno loop, 30 s preview */
+function play222(){ensureAC();ac.resume();if(modNodes)return;
+ const bpm=122,st=60/bpm/4,t0=ac.currentTime+.1,end=t0+30;
+ const crush=ac.createWaveShaper();const cv=new Float32Array(256);for(let i=0;i<256;i++){const x=i/128-1;cv[i]=Math.round(x*7)/7}crush.curve=cv;
+ const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=5200;const out=ac.createGain();out.gain.value=.55;crush.connect(lp).connect(out).connect(master);
+ const nb=noiseBuf(.2);const bass=[0,0,3,0,0,7,0,5,0,0,3,0,10,0,7,3];const root=55;const nodes=[];
+ for(let i=0,x=t0;x<end;i++,x+=st){const s=i%16;
+  if(s%4===0){const o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(140,x);o.frequency.exponentialRampToValueAtTime(42,x+.18);g.gain.setValueAtTime(.9,x);g.gain.exponentialRampToValueAtTime(.001,x+.3);o.connect(g).connect(crush);o.start(x);o.stop(x+.32)}
+  if(s%4===2){const n=ac.createBufferSource();n.buffer=nb;const hp=ac.createBiquadFilter();hp.type='highpass';hp.frequency.value=7000;const g=ac.createGain();g.gain.setValueAtTime(.25,x);g.gain.exponentialRampToValueAtTime(.001,x+.06);n.connect(hp).connect(g).connect(crush);n.start(x);n.stop(x+.07)}
+  if(bass[s]||s%2===0){const o=ac.createOscillator(),f=ac.createBiquadFilter(),g=ac.createGain();o.type='square';o.frequency.value=root*Math.pow(2,(bass[s]||0)/12);f.type='lowpass';f.frequency.setValueAtTime(900,x);f.frequency.exponentialRampToValueAtTime(140,x+st*1.6);f.Q.value=9;g.gain.setValueAtTime(.16,x);g.gain.exponentialRampToValueAtTime(.001,x+st*1.8);o.connect(f).connect(g).connect(crush);o.start(x);o.stop(x+st*1.9)}
+  if(s===14&&i%64===62){tone(880*Math.pow(2,-2/12),x,st*3,'triangle',.05)}
+ }
+ modNodes=out;
+ const bt=document.getElementById('bMod');bt.textContent='222.MOD 재생 중…';
+ setTimeout(()=>{out.gain.setValueAtTime(0,ac.currentTime);modNodes=null;bt.textContent='222.MOD 미리듣기';if(S.phase==='chat'){S.gT=.5;sys('자료실 다운로드 98%… NO CARRIER','#ff9a9a')}},30100)
+}
+
+/* ---------- loop ---------- */
+let last=performance.now();
+function frame(now){const dt=Math.min(.1,(now-last)/1000);last=now;S.t+=dt;
+ if(S.phase==='boot')bootStep();
+ if(S.phase==='chat'&&!S.ended)chatStep(dt);
+ for(const q of S.typing.slice()){if(S.t>=q.at){S.typing.splice(S.typing.indexOf(q),1);push(q.text,q.name==='은하수'?'#ffb3b3':'#e8ecff',q.name)}}
+ for(const L of S.lines)if(L.shown<L.text.length)L.shown=Math.min(L.text.length,L.shown+dt*L.speed);
+ S.glitch+=(S.gT-S.glitch)*Math.min(1,dt*.7);S.gT=Math.max(0,S.gT-dt*.12);
+ if(letterScene)drawLetter();else drawTongsin();
+ if(glOK){gl.viewport(0,0,glc.width,glc.height);gl.bindTexture(gl.TEXTURE_2D,tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,src);
+  gl.uniform1f(U.time,S.t);gl.uniform1f(U.str,strength);gl.uniform1f(U.glitch,Math.min(1.5,S.glitch));gl.uniform1f(U.cam,cam?1:0);gl.uniform2f(U.res,glc.width,glc.height);gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}
+ else{fb.getContext('2d').drawImage(src,0,0)}
+ requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+
+/* ---------- controls ---------- */
+const bS=document.getElementById('bSound'),bC=document.getElementById('bCam'),bL=document.getElementById('bLetter');
+bS.addEventListener('click',()=>{try{ensureAC();ac.resume();soundOn=!soundOn;bS.setAttribute('aria-pressed',soundOn);bS.textContent=soundOn?'소리 끄기':'소리 켜기';master.gain.value=soundOn?.5:0;if(soundOn)startHum()}catch(e){bS.textContent='소리를 켤 수 없어요'}});
+bC.addEventListener('click',()=>{cam=!cam;bC.setAttribute('aria-pressed',cam);bC.textContent=cam?'캠코더 화면':'모니터 화면';osd.classList.toggle('on',cam)});
+bL.addEventListener('click',()=>{letterScene=!letterScene;bL.setAttribute('aria-pressed',letterScene);bL.textContent=letterScene?'통신 화면으로':'편지 스틸';S.gT=.5});
+document.getElementById('bMod').addEventListener('click',()=>{try{if(!soundOn){ensureAC();soundOn=true;master.gain.value=.5;bS.setAttribute('aria-pressed','true');bS.textContent='소리 끄기';startHum()}play222()}catch(e){}});
+document.getElementById('bReset').addEventListener('click',()=>{S=fresh();letterScene=false;bL.setAttribute('aria-pressed','false');bL.textContent='편지 스틸';inp.value='';inp.focus()});
+document.getElementById('str').addEventListener('input',e=>{strength=+e.target.value});
+osd.classList.toggle('on',cam);
+
+/* ---------- reload keeps names (no real name stored beyond this page session) ---------- */
+function snap(){window.claude?.hot?.snapshot?.(()=>({handle:S.handle}))}
+}
+</script>
+</body>
+</html>
