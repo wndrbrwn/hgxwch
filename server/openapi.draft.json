@@ -1,0 +1,2684 @@
+{
+  "components": {
+    "schemas": {
+      "AccuseAction": {
+        "additionalProperties": false,
+        "description": "4막 규칙 작성자 지목. 규칙당 1회.",
+        "properties": {
+          "accused_handle": {
+            "description": "지목한 대화명 또는 'none'(작성자 없음)",
+            "title": "Accused Handle",
+            "type": "string"
+          },
+          "rule_no": {
+            "title": "Rule No",
+            "type": "integer"
+          },
+          "type": {
+            "const": "accuse",
+            "default": "accuse",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rule_no",
+          "accused_handle"
+        ],
+        "title": "AccuseAction",
+        "type": "object"
+      },
+      "ActionResult": {
+        "additionalProperties": false,
+        "properties": {
+          "accepted": {
+            "description": "false면 아무 일도 없었다 (틀린 비밀번호 등)",
+            "title": "Accepted",
+            "type": "boolean"
+          },
+          "events": {
+            "default": [],
+            "description": "이 행동으로 생긴 이벤트. 시간이 걸리는 연출은 GET events로 온다",
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "clue_unlocked": "#/components/schemas/ClueUnlockedEvent",
+                  "event": "#/components/schemas/DirectionEvent",
+                  "npc_join": "#/components/schemas/NpcJoinEvent",
+                  "npc_leave": "#/components/schemas/NpcLeaveEvent",
+                  "npc_message": "#/components/schemas/NpcMessageEvent",
+                  "npc_typing": "#/components/schemas/NpcTypingEvent",
+                  "rule_violation": "#/components/schemas/RuleViolationEvent",
+                  "state_patch": "#/components/schemas/StatePatchEvent",
+                  "system": "#/components/schemas/SystemEvent"
+                },
+                "propertyName": "type"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/NpcTypingEvent"
+                },
+                {
+                  "$ref": "#/components/schemas/NpcMessageEvent"
+                },
+                {
+                  "$ref": "#/components/schemas/NpcJoinEvent"
+                },
+                {
+                  "$ref": "#/components/schemas/NpcLeaveEvent"
+                },
+                {
+                  "$ref": "#/components/schemas/SystemEvent"
+                },
+                {
+                  "$ref": "#/components/schemas/RuleViolationEvent"
+                },
+                {
+                  "$ref": "#/components/schemas/ClueUnlockedEvent"
+                },
+                {
+                  "$ref": "#/components/schemas/DirectionEvent"
+                },
+                {
+                  "$ref": "#/components/schemas/StatePatchEvent"
+                }
+              ]
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "log": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LogView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "post": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PostView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "accepted"
+        ],
+        "title": "ActionResult",
+        "type": "object"
+      },
+      "AdvanceResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "monologue": {
+            "default": [],
+            "description": "밤 끝 독백",
+            "items": {
+              "type": "string"
+            },
+            "title": "Monologue",
+            "type": "array"
+          },
+          "state": {
+            "$ref": "#/components/schemas/SessionState"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "title": "AdvanceResponse",
+        "type": "object"
+      },
+      "BbsSearchResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "posts": {
+            "items": {
+              "$ref": "#/components/schemas/PostSummary"
+            },
+            "title": "Posts",
+            "type": "array"
+          },
+          "query": {
+            "title": "Query",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "query",
+          "total",
+          "posts"
+        ],
+        "title": "BbsSearchResponse",
+        "type": "object"
+      },
+      "ChangeHandleAction": {
+        "additionalProperties": false,
+        "description": "/대화명 (★ 붙이기 포함).",
+        "properties": {
+          "handle": {
+            "maxLength": 12,
+            "minLength": 1,
+            "title": "Handle",
+            "type": "string"
+          },
+          "type": {
+            "const": "change_handle",
+            "default": "change_handle",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "handle"
+        ],
+        "title": "ChangeHandleAction",
+        "type": "object"
+      },
+      "ChoiceRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "choice": {
+            "enum": [
+              "mc_send",
+              "mc_keep",
+              "mc_tell",
+              "mc_page"
+            ],
+            "title": "Choice",
+            "type": "string"
+          },
+          "recipients": {
+            "default": [],
+            "description": "mc_send: 편지 받을 대화명",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 7,
+            "title": "Recipients",
+            "type": "array"
+          },
+          "reply_text": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "mc_page: 엔딩 D 답장. 판정 없이 기록만",
+            "title": "Reply Text"
+          }
+        },
+        "required": [
+          "choice"
+        ],
+        "title": "ChoiceRequest",
+        "type": "object"
+      },
+      "ChoiceResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "ending": {
+            "anyOf": [
+              {
+                "enum": [
+                  "A",
+                  "B",
+                  "C",
+                  "D",
+                  "bad"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "아직 엔딩이 아니면 null",
+            "title": "Ending"
+          },
+          "state": {
+            "$ref": "#/components/schemas/SessionState"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "title": "ChoiceResponse",
+        "type": "object"
+      },
+      "ClueUnlockedEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "clue": {
+            "$ref": "#/components/schemas/ClueView"
+          },
+          "type": {
+            "const": "clue_unlocked",
+            "default": "clue_unlocked",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "clue"
+        ],
+        "title": "ClueUnlockedEvent",
+        "type": "object"
+      },
+      "ClueView": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description"
+        ],
+        "title": "ClueView",
+        "type": "object"
+      },
+      "CommandAction": {
+        "additionalProperties": false,
+        "description": "/저장로그, /정보 대상 같은 명령어.",
+        "properties": {
+          "command": {
+            "examples": [
+              "/정보"
+            ],
+            "title": "Command",
+            "type": "string"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          },
+          "type": {
+            "const": "command",
+            "default": "command",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "command"
+        ],
+        "title": "CommandAction",
+        "type": "object"
+      },
+      "CreateSessionRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "difficulty": {
+            "default": "normal",
+            "enum": [
+              "story",
+              "normal",
+              "nightmare"
+            ],
+            "title": "Difficulty",
+            "type": "string"
+          },
+          "record_input": {
+            "default": true,
+            "description": "입력 기록 남기기 (플레이어 흔적 시스템). 끄면 대체 문장",
+            "title": "Record Input",
+            "type": "boolean"
+          }
+        },
+        "title": "CreateSessionRequest",
+        "type": "object"
+      },
+      "CreateSessionResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/SessionState"
+          },
+          "token": {
+            "description": "이후 요청의 X-Session-Token 헤더 값",
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "token",
+          "state"
+        ],
+        "title": "CreateSessionResponse",
+        "type": "object"
+      },
+      "DirectionEvent": {
+        "additionalProperties": false,
+        "description": "연출 트리거 (audio_duck, fx_ramp, mirror_typing 등). payload는 content의 연출 단계 그대로.",
+        "properties": {
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "payload": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Payload",
+            "type": "object"
+          },
+          "step": {
+            "examples": [
+              "audio_duck"
+            ],
+            "title": "Step",
+            "type": "string"
+          },
+          "type": {
+            "const": "event",
+            "default": "event",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "step"
+        ],
+        "title": "DirectionEvent",
+        "type": "object"
+      },
+      "ErrorBody": {
+        "additionalProperties": false,
+        "description": "오류 응답. message는 개발용이며 게임 화면에 그대로 띄우지 않는다.",
+        "properties": {
+          "code": {
+            "examples": [
+              "session_not_found"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ErrorBody",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HomepagePage": {
+        "additionalProperties": false,
+        "properties": {
+          "html": {
+            "description": "1999년식 HTML 조각. 클라이언트가 홈페이지 렌더러로 그린다",
+            "title": "Html",
+            "type": "string"
+          },
+          "page": {
+            "title": "Page",
+            "type": "string"
+          }
+        },
+        "required": [
+          "page",
+          "html"
+        ],
+        "title": "HomepagePage",
+        "type": "object"
+      },
+      "InputTraceAction": {
+        "additionalProperties": false,
+        "description": "입력창 흔적 (architecture 5.9). record_input=false면 서버가 버린다.",
+        "properties": {
+          "chars_per_sec": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chars Per Sec"
+          },
+          "deleted_text": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "전송 없이 지운 문장(2자 이상의 최장값)",
+            "title": "Deleted Text"
+          },
+          "hesitation_ms": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hesitation Ms"
+          },
+          "type": {
+            "const": "input_trace",
+            "default": "input_trace",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "title": "InputTraceAction",
+        "type": "object"
+      },
+      "LetterLine": {
+        "additionalProperties": false,
+        "properties": {
+          "no": {
+            "title": "No",
+            "type": "integer"
+          },
+          "struck": {
+            "default": false,
+            "title": "Struck",
+            "type": "boolean"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "required": [
+          "no",
+          "text"
+        ],
+        "title": "LetterLine",
+        "type": "object"
+      },
+      "LetterView": {
+        "additionalProperties": false,
+        "description": "받은 편지 한 통. 규칙의 작성자·출처·버릇은 포함하지 않는다.",
+        "properties": {
+          "corruption": {
+            "default": 0,
+            "description": "글자 깨짐 단계 (벌칙). 0이면 깨끗함",
+            "minimum": 0.0,
+            "title": "Corruption",
+            "type": "integer"
+          },
+          "footer": {
+            "title": "Footer",
+            "type": "string"
+          },
+          "from_handle": {
+            "description": "보낸 사람 대화명. v4는 빈 문자열",
+            "title": "From Handle",
+            "type": "string"
+          },
+          "header": {
+            "title": "Header",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/LetterLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "received_at": {
+            "description": "게임 시각 YYYY-MM-DDTHH:MM",
+            "title": "Received At",
+            "type": "string"
+          },
+          "version": {
+            "examples": [
+              "v1"
+            ],
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "from_handle",
+          "received_at",
+          "header",
+          "lines",
+          "footer"
+        ],
+        "title": "LetterView",
+        "type": "object"
+      },
+      "LogView": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Lines",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "lines"
+        ],
+        "title": "LogView",
+        "type": "object"
+      },
+      "MediaAction": {
+        "additionalProperties": false,
+        "description": "소리 재생기, VHS 영상, 사진 확대, 자료실 미리듣기.",
+        "properties": {
+          "action": {
+            "enum": [
+              "play",
+              "reverse_play",
+              "play_video",
+              "zoom",
+              "preview"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "region": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          },
+          "type": {
+            "const": "media",
+            "default": "media",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "target"
+        ],
+        "title": "MediaAction",
+        "type": "object"
+      },
+      "MoveAction": {
+        "additionalProperties": false,
+        "description": "화면 이동. 규칙 7은 대화방에 있을 때만 판정하므로 서버가 위치를 알아야 한다.",
+        "properties": {
+          "screen": {
+            "enum": [
+              "member_check",
+              "modem",
+              "main_menu",
+              "club",
+              "chat_room",
+              "bbs",
+              "archive",
+              "homepage",
+              "letter",
+              "rule_note",
+              "room_vhs",
+              "offline",
+              "ending"
+            ],
+            "title": "Screen",
+            "type": "string"
+          },
+          "type": {
+            "const": "move",
+            "default": "move",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "screen"
+        ],
+        "title": "MoveAction",
+        "type": "object"
+      },
+      "NpcJoinEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "handle": {
+            "title": "Handle",
+            "type": "string"
+          },
+          "type": {
+            "const": "npc_join",
+            "default": "npc_join",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "handle"
+        ],
+        "title": "NpcJoinEvent",
+        "type": "object"
+      },
+      "NpcLeaveEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "handle": {
+            "title": "Handle",
+            "type": "string"
+          },
+          "type": {
+            "const": "npc_leave",
+            "default": "npc_leave",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "handle"
+        ],
+        "title": "NpcLeaveEvent",
+        "type": "object"
+      },
+      "NpcMessageEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "channel": {
+            "enum": [
+              "room",
+              "whisper",
+              "offline"
+            ],
+            "title": "Channel",
+            "type": "string"
+          },
+          "chunk": {
+            "title": "Chunk",
+            "type": "string"
+          },
+          "done": {
+            "title": "Done",
+            "type": "boolean"
+          },
+          "handle": {
+            "title": "Handle",
+            "type": "string"
+          },
+          "message_id": {
+            "title": "Message Id",
+            "type": "string"
+          },
+          "stamp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "메시지 앞 날짜 표시. 보통 null, 예외적으로 '97/12/21'",
+            "title": "Stamp"
+          },
+          "type": {
+            "const": "npc_message",
+            "default": "npc_message",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "handle",
+          "channel",
+          "message_id",
+          "chunk",
+          "done"
+        ],
+        "title": "NpcMessageEvent",
+        "type": "object"
+      },
+      "NpcTypingEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "handle": {
+            "title": "Handle",
+            "type": "string"
+          },
+          "type": {
+            "const": "npc_typing",
+            "default": "npc_typing",
+            "title": "Type",
+            "type": "string"
+          },
+          "typing": {
+            "description": "true면 '입력 중…' 표시, false면 숨김",
+            "title": "Typing",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "handle",
+          "typing"
+        ],
+        "title": "NpcTypingEvent",
+        "type": "object"
+      },
+      "OpenLogAction": {
+        "additionalProperties": false,
+        "properties": {
+          "log_id": {
+            "title": "Log Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "open_log",
+            "default": "open_log",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "log_id"
+        ],
+        "title": "OpenLogAction",
+        "type": "object"
+      },
+      "PasswordAction": {
+        "additionalProperties": false,
+        "description": "비밀 게시판·자료실 비밀번호. 판정은 서버.",
+        "properties": {
+          "target": {
+            "examples": [
+              "homepage_secret"
+            ],
+            "title": "Target",
+            "type": "string"
+          },
+          "type": {
+            "const": "password",
+            "default": "password",
+            "title": "Type",
+            "type": "string"
+          },
+          "value": {
+            "maxLength": 20,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target",
+          "value"
+        ],
+        "title": "PasswordAction",
+        "type": "object"
+      },
+      "PostSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "board": {
+            "title": "Board",
+            "type": "string"
+          },
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "handle": {
+            "title": "Handle",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "read": {
+            "title": "Read",
+            "type": "boolean"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "board",
+          "handle",
+          "date",
+          "title",
+          "read"
+        ],
+        "title": "PostSummary",
+        "type": "object"
+      },
+      "PostView": {
+        "additionalProperties": false,
+        "properties": {
+          "board": {
+            "title": "Board",
+            "type": "string"
+          },
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "handle": {
+            "title": "Handle",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "board",
+          "handle",
+          "date",
+          "title",
+          "body"
+        ],
+        "title": "PostView",
+        "type": "object"
+      },
+      "ReadPostAction": {
+        "additionalProperties": false,
+        "properties": {
+          "post_id": {
+            "title": "Post Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "read_post",
+            "default": "read_post",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "post_id"
+        ],
+        "title": "ReadPostAction",
+        "type": "object"
+      },
+      "RoomView": {
+        "additionalProperties": false,
+        "properties": {
+          "displayed_count": {
+            "description": "화면 인원 표시. 목록 수와 다를 수 있다",
+            "title": "Displayed Count",
+            "type": "integer"
+          },
+          "members": {
+            "description": "대화명 목록",
+            "items": {
+              "type": "string"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "room_id": {
+            "examples": [
+              "room3"
+            ],
+            "title": "Room Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "room_id",
+          "members",
+          "displayed_count"
+        ],
+        "title": "RoomView",
+        "type": "object"
+      },
+      "RuleNoteAction": {
+        "additionalProperties": false,
+        "properties": {
+          "entry": {
+            "$ref": "#/components/schemas/RuleNoteEntry"
+          },
+          "type": {
+            "const": "rule_note",
+            "default": "rule_note",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entry"
+        ],
+        "title": "RuleNoteAction",
+        "type": "object"
+      },
+      "RuleNoteEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "accused": {
+            "default": false,
+            "description": "4막 지목을 이미 썼는지 (규칙당 1회)",
+            "title": "Accused",
+            "type": "boolean"
+          },
+          "author_guess": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "플레이어가 적은 작성자 대화명, 또는 'none'(작성자 없음)",
+            "title": "Author Guess"
+          },
+          "memo": {
+            "default": "",
+            "title": "Memo",
+            "type": "string"
+          },
+          "rule_no": {
+            "title": "Rule No",
+            "type": "integer"
+          },
+          "status": {
+            "default": "unknown",
+            "enum": [
+              "real",
+              "fake",
+              "unknown"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rule_no"
+        ],
+        "title": "RuleNoteEntry",
+        "type": "object"
+      },
+      "RuleViolationEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "consequence": {
+            "enum": [
+              "warning",
+              "screen_fx_light",
+              "screen_fx_heavy",
+              "letter_corruption",
+              "disconnect"
+            ],
+            "title": "Consequence",
+            "type": "string"
+          },
+          "rule_no": {
+            "title": "Rule No",
+            "type": "integer"
+          },
+          "type": {
+            "const": "rule_violation",
+            "default": "rule_violation",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rule_no",
+          "consequence"
+        ],
+        "title": "RuleViolationEvent",
+        "type": "object"
+      },
+      "SendMessageRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "channel": {
+            "enum": [
+              "room",
+              "whisper",
+              "offline"
+            ],
+            "title": "Channel",
+            "type": "string"
+          },
+          "client_msg_id": {
+            "description": "클라이언트가 만든 id. 중복 전송 방지",
+            "title": "Client Msg Id",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          },
+          "to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "귓속말 대상 대화명. channel=whisper일 때 필수",
+            "title": "To"
+          }
+        },
+        "required": [
+          "channel",
+          "text",
+          "client_msg_id"
+        ],
+        "title": "SendMessageRequest",
+        "type": "object"
+      },
+      "SendNoteAction": {
+        "additionalProperties": false,
+        "description": "쪽지 보내기.",
+        "properties": {
+          "text": {
+            "maxLength": 400,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          },
+          "to": {
+            "title": "To",
+            "type": "string"
+          },
+          "type": {
+            "const": "send_note",
+            "default": "send_note",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "to",
+          "text"
+        ],
+        "title": "SendNoteAction",
+        "type": "object"
+      },
+      "SessionState": {
+        "additionalProperties": false,
+        "description": "클라이언트에 보여도 되는 게임 상태 전부.",
+        "properties": {
+          "act": {
+            "maximum": 4.0,
+            "minimum": 1.0,
+            "title": "Act",
+            "type": "integer"
+          },
+          "clues": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ClueView"
+            },
+            "title": "Clues",
+            "type": "array"
+          },
+          "connected": {
+            "title": "Connected",
+            "type": "boolean"
+          },
+          "countdown_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "96시간 카운트다운 남은 초. 편지 전에는 null",
+            "title": "Countdown Seconds"
+          },
+          "difficulty": {
+            "enum": [
+              "story",
+              "normal",
+              "nightmare"
+            ],
+            "title": "Difficulty",
+            "type": "string"
+          },
+          "ending": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ending"
+          },
+          "game_clock": {
+            "description": "게임 시각 YYYY-MM-DDTHH:MM:SS",
+            "title": "Game Clock",
+            "type": "string"
+          },
+          "handle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "플레이어 대화명 (★ 포함)",
+            "title": "Handle"
+          },
+          "letters": {
+            "default": [],
+            "description": "받은 편지 버전 id. 본문은 GET letters",
+            "items": {
+              "type": "string"
+            },
+            "title": "Letters",
+            "type": "array"
+          },
+          "night": {
+            "examples": [
+              "n1"
+            ],
+            "title": "Night",
+            "type": "string"
+          },
+          "room": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoomView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rule_notes": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RuleNoteEntry"
+            },
+            "title": "Rule Notes",
+            "type": "array"
+          },
+          "scene": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "4막 장면 id (sc_home, sc_pcbang)",
+            "title": "Scene"
+          },
+          "screen": {
+            "enum": [
+              "member_check",
+              "modem",
+              "main_menu",
+              "club",
+              "chat_room",
+              "bbs",
+              "archive",
+              "homepage",
+              "letter",
+              "rule_note",
+              "room_vhs",
+              "offline",
+              "ending"
+            ],
+            "title": "Screen",
+            "type": "string"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "unlocked_areas": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Unlocked Areas",
+            "type": "array"
+          }
+        },
+        "required": [
+          "session_id",
+          "act",
+          "night",
+          "game_clock",
+          "difficulty",
+          "screen",
+          "connected"
+        ],
+        "title": "SessionState",
+        "type": "object"
+      },
+      "SessionStatePatch": {
+        "additionalProperties": false,
+        "description": "state_patch 이벤트. 있는 필드만 바뀐 것.",
+        "properties": {
+          "act": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Act"
+          },
+          "connected": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connected"
+          },
+          "countdown_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Countdown Seconds"
+          },
+          "ending": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ending"
+          },
+          "game_clock": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Game Clock"
+          },
+          "handle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handle"
+          },
+          "letters": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Letters"
+          },
+          "night": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Night"
+          },
+          "room": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoomView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rule_notes": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/RuleNoteEntry"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rule Notes"
+          },
+          "scene": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scene"
+          },
+          "screen": {
+            "anyOf": [
+              {
+                "enum": [
+                  "member_check",
+                  "modem",
+                  "main_menu",
+                  "club",
+                  "chat_room",
+                  "bbs",
+                  "archive",
+                  "homepage",
+                  "letter",
+                  "rule_note",
+                  "room_vhs",
+                  "offline",
+                  "ending"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Screen"
+          },
+          "unlocked_areas": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unlocked Areas"
+          }
+        },
+        "title": "SessionStatePatch",
+        "type": "object"
+      },
+      "SignupAction": {
+        "additionalProperties": false,
+        "description": "1막 Y2K 회원정보 재확인. 생년월일은 장식이라 받지 않는다.",
+        "properties": {
+          "handle": {
+            "maxLength": 12,
+            "minLength": 1,
+            "title": "Handle",
+            "type": "string"
+          },
+          "real_name": {
+            "maxLength": 10,
+            "minLength": 1,
+            "title": "Real Name",
+            "type": "string"
+          },
+          "type": {
+            "const": "signup",
+            "default": "signup",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "real_name",
+          "handle"
+        ],
+        "title": "SignupAction",
+        "type": "object"
+      },
+      "SseEvent": {
+        "discriminator": {
+          "mapping": {
+            "clue_unlocked": "#/components/schemas/ClueUnlockedEvent",
+            "event": "#/components/schemas/DirectionEvent",
+            "npc_join": "#/components/schemas/NpcJoinEvent",
+            "npc_leave": "#/components/schemas/NpcLeaveEvent",
+            "npc_message": "#/components/schemas/NpcMessageEvent",
+            "npc_typing": "#/components/schemas/NpcTypingEvent",
+            "rule_violation": "#/components/schemas/RuleViolationEvent",
+            "state_patch": "#/components/schemas/StatePatchEvent",
+            "system": "#/components/schemas/SystemEvent"
+          },
+          "propertyName": "type"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/NpcTypingEvent"
+          },
+          {
+            "$ref": "#/components/schemas/NpcMessageEvent"
+          },
+          {
+            "$ref": "#/components/schemas/NpcJoinEvent"
+          },
+          {
+            "$ref": "#/components/schemas/NpcLeaveEvent"
+          },
+          {
+            "$ref": "#/components/schemas/SystemEvent"
+          },
+          {
+            "$ref": "#/components/schemas/RuleViolationEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ClueUnlockedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/DirectionEvent"
+          },
+          {
+            "$ref": "#/components/schemas/StatePatchEvent"
+          }
+        ]
+      },
+      "StatePatchEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "patch": {
+            "$ref": "#/components/schemas/SessionStatePatch"
+          },
+          "type": {
+            "const": "state_patch",
+            "default": "state_patch",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "patch"
+        ],
+        "title": "StatePatchEvent",
+        "type": "object"
+      },
+      "SystemEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "examples": [
+              "*** 쪽지가 도착했습니다 ***"
+            ],
+            "title": "Text",
+            "type": "string"
+          },
+          "type": {
+            "const": "system",
+            "default": "system",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "SystemEvent",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "title": "HGXWCH",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/sessions": {
+      "post": {
+        "description": "새 게임 시작.",
+        "operationId": "create_session_api_sessions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSessionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateSessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "토큰 없음·불일치"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "세션 없음"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "요청 제한"
+          }
+        },
+        "summary": "Create Session",
+        "tags": [
+          "session"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/actions": {
+      "post": {
+        "description": "조사 행동. 판정은 전부 서버.",
+        "operationId": "do_action_api_sessions__session_id__actions_post",
+        "parameters": [
+          {
+            "description": "세션 id",
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "description": "세션 id",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "세션 생성 때 받은 토큰",
+            "in": "header",
+            "name": "X-Session-Token",
+            "required": true,
+            "schema": {
+              "description": "세션 생성 때 받은 토큰",
+              "title": "X-Session-Token",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "discriminator": {
+                  "mapping": {
+                    "accuse": "#/components/schemas/AccuseAction",
+                    "change_handle": "#/components/schemas/ChangeHandleAction",
+                    "command": "#/components/schemas/CommandAction",
+                    "input_trace": "#/components/schemas/InputTraceAction",
+                    "media": "#/components/schemas/MediaAction",
+                    "move": "#/components/schemas/MoveAction",
+                    "open_log": "#/components/schemas/OpenLogAction",
+                    "password": "#/components/schemas/PasswordAction",
+                    "read_post": "#/components/schemas/ReadPostAction",
+                    "rule_note": "#/components/schemas/RuleNoteAction",
+                    "send_note": "#/components/schemas/SendNoteAction",
+                    "signup": "#/components/schemas/SignupAction"
+                  },
+                  "propertyName": "type"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/SignupAction"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ReadPostAction"
+                  },
+                  {
+                    "$ref": "#/components/schemas/OpenLogAction"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SendNoteAction"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ChangeHandleAction"
+                  },
+                  {
+                    "$ref": "#/components/schemas/MoveAction"
+                  },
+                  {
+                    "$ref": "#/components/schemas/CommandAction"
+                  },
+                  {
+                    "$ref": "#/components/schemas/MediaAction"
+                  },
+                  {
+                    "$ref": "#/components/schemas/PasswordAction"
+                  },
+                  {
+                    "$ref": "#/components/schemas/RuleNoteAction"
+                  },
+                  {
+                    "$ref": "#/components/schemas/AccuseAction"
+                  },
+                  {
+                    "$ref": "#/components/schemas/InputTraceAction"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "토큰 없음·불일치"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "세션 없음"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "요청 제한"
+          }
+        },
+        "summary": "Do Action",
+        "tags": [
+          "play"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/advance": {
+      "post": {
+        "description": "접속 종료, 다음 밤으로.",
+        "operationId": "advance_api_sessions__session_id__advance_post",
+        "parameters": [
+          {
+            "description": "세션 id",
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "description": "세션 id",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "세션 생성 때 받은 토큰",
+            "in": "header",
+            "name": "X-Session-Token",
+            "required": true,
+            "schema": {
+              "description": "세션 생성 때 받은 토큰",
+              "title": "X-Session-Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdvanceResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "토큰 없음·불일치"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "세션 없음"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "요청 제한"
+          }
+        },
+        "summary": "Advance",
+        "tags": [
+          "session"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/bbs/search": {
+      "get": {
+        "description": "게시판 검색. 글 본문은 actions read_post로 연다 (읽은 글 추적).",
+        "operationId": "search_bbs_api_sessions__session_id__bbs_search_get",
+        "parameters": [
+          {
+            "description": "세션 id",
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "description": "세션 id",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "비우면 최신 글 목록",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "description": "비우면 최신 글 목록",
+              "maxLength": 40,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "board",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Board"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "세션 생성 때 받은 토큰",
+            "in": "header",
+            "name": "X-Session-Token",
+            "required": true,
+            "schema": {
+              "description": "세션 생성 때 받은 토큰",
+              "title": "X-Session-Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BbsSearchResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "토큰 없음·불일치"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "세션 없음"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "요청 제한"
+          }
+        },
+        "summary": "Search Bbs",
+        "tags": [
+          "play"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/choices": {
+      "post": {
+        "description": "막 결정·엔딩 선택. 보이지 않는 선택지를 보내면 409.",
+        "operationId": "make_choice_api_sessions__session_id__choices_post",
+        "parameters": [
+          {
+            "description": "세션 id",
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "description": "세션 id",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "세션 생성 때 받은 토큰",
+            "in": "header",
+            "name": "X-Session-Token",
+            "required": true,
+            "schema": {
+              "description": "세션 생성 때 받은 토큰",
+              "title": "X-Session-Token",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChoiceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChoiceResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "토큰 없음·불일치"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "세션 없음"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "요청 제한"
+          }
+        },
+        "summary": "Make Choice",
+        "tags": [
+          "session"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/events": {
+      "get": {
+        "description": "[제안] 서버가 먼저 보내는 이벤트 SSE. 접속 중 계속 열어 둔다.",
+        "operationId": "stream_events_api_sessions__session_id__events_get",
+        "parameters": [
+          {
+            "description": "세션 id",
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "description": "세션 id",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "세션 생성 때 받은 토큰",
+            "in": "header",
+            "name": "X-Session-Token",
+            "required": true,
+            "schema": {
+              "description": "세션 생성 때 받은 토큰",
+              "title": "X-Session-Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/SseEvent"
+                }
+              }
+            },
+            "description": "text/event-stream. 각 이벤트의 data는 SseEvent JSON 한 개"
+          },
+          "401": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/SseEvent"
+                }
+              }
+            },
+            "description": "토큰 없음·불일치"
+          },
+          "404": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/SseEvent"
+                }
+              }
+            },
+            "description": "세션 없음"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/SseEvent"
+                }
+              }
+            },
+            "description": "요청 제한"
+          }
+        },
+        "summary": "Stream Events",
+        "tags": [
+          "chat"
+        ],
+        "x-proposal": true
+      }
+    },
+    "/api/sessions/{session_id}/homepage/{page}": {
+      "get": {
+        "description": "홈페이지 페이지. 잠긴 페이지는 403.",
+        "operationId": "get_homepage_api_sessions__session_id__homepage__page__get",
+        "parameters": [
+          {
+            "description": "세션 id",
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "description": "세션 id",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "page",
+            "required": true,
+            "schema": {
+              "title": "Page",
+              "type": "string"
+            }
+          },
+          {
+            "description": "세션 생성 때 받은 토큰",
+            "in": "header",
+            "name": "X-Session-Token",
+            "required": true,
+            "schema": {
+              "description": "세션 생성 때 받은 토큰",
+              "title": "X-Session-Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomepagePage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "토큰 없음·불일치"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "세션 없음"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "요청 제한"
+          }
+        },
+        "summary": "Get Homepage",
+        "tags": [
+          "play"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/letters/{version}": {
+      "get": {
+        "description": "[제안] 받은 편지 본문. 받지 않은 버전은 404.",
+        "operationId": "get_letter_api_sessions__session_id__letters__version__get",
+        "parameters": [
+          {
+            "description": "세션 id",
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "description": "세션 id",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "title": "Version",
+              "type": "string"
+            }
+          },
+          {
+            "description": "세션 생성 때 받은 토큰",
+            "in": "header",
+            "name": "X-Session-Token",
+            "required": true,
+            "schema": {
+              "description": "세션 생성 때 받은 토큰",
+              "title": "X-Session-Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LetterView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "토큰 없음·불일치"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "세션 없음"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "요청 제한"
+          }
+        },
+        "summary": "Get Letter",
+        "tags": [
+          "play"
+        ],
+        "x-proposal": true
+      }
+    },
+    "/api/sessions/{session_id}/messages": {
+      "post": {
+        "description": "대화방/귓속말/오프라인 메시지 전송. 응답은 이 메시지에 대한 반응 SSE 스트림.",
+        "operationId": "send_message_api_sessions__session_id__messages_post",
+        "parameters": [
+          {
+            "description": "세션 id",
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "description": "세션 id",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "세션 생성 때 받은 토큰",
+            "in": "header",
+            "name": "X-Session-Token",
+            "required": true,
+            "schema": {
+              "description": "세션 생성 때 받은 토큰",
+              "title": "X-Session-Token",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendMessageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/SseEvent"
+                }
+              }
+            },
+            "description": "text/event-stream. 각 이벤트의 data는 SseEvent JSON 한 개"
+          },
+          "401": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/SseEvent"
+                }
+              }
+            },
+            "description": "토큰 없음·불일치"
+          },
+          "404": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/SseEvent"
+                }
+              }
+            },
+            "description": "세션 없음"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/SseEvent"
+                }
+              }
+            },
+            "description": "요청 제한"
+          }
+        },
+        "summary": "Send Message",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/state": {
+      "get": {
+        "description": "현재 상태 (클라이언트에 보여도 되는 것만).",
+        "operationId": "get_state_api_sessions__session_id__state_get",
+        "parameters": [
+          {
+            "description": "세션 id",
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "description": "세션 id",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "세션 생성 때 받은 토큰",
+            "in": "header",
+            "name": "X-Session-Token",
+            "required": true,
+            "schema": {
+              "description": "세션 생성 때 받은 토큰",
+              "title": "X-Session-Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "토큰 없음·불일치"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "세션 없음"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "요청 제한"
+          }
+        },
+        "summary": "Get State",
+        "tags": [
+          "session"
+        ]
+      }
+    }
+  }
+}

@@ -4,12 +4,14 @@ version = "0.0.1"
 description = "HGXWCH 게임 서버"
 requires-python = ">=3.12"
 dependencies = [
+    "fastapi>=0.168.3",
     "pydantic>=2.7",
     "pyyaml>=6.0",
 ]
 
 [dependency-groups]
 dev = [
+    "httpx2>=2.18.1",
     "pytest>=8",
     "ruff>=0.6",
 ]
