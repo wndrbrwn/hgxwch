@@ -38,6 +38,16 @@ def build_clock(content: ContentBundle) -> GameClock:
     return GameClock(spans)
 
 
+@dataclass(frozen=True)
+class ChatLine:
+    """대화방·귓속말 한 줄. speaker는 대화명."""
+
+    speaker: str
+    text: str
+    channel: str = "room"
+    to: str | None = None
+
+
 @dataclass
 class GameSession:
     session_id: str
@@ -52,6 +62,11 @@ class GameSession:
     scene: str | None = None
     ending: str | None = None
     letters: list[str] = field(default_factory=list)
+    # NPC 대화가 읽는 상태. 바꾸는 쪽은 코드 조건뿐이다 (LLM 출력은 여기를 바꾸지 못한다)
+    flags: set[str] = field(default_factory=set)
+    clues: set[str] = field(default_factory=set)
+    npc_trust: dict[str, int] = field(default_factory=dict)
+    chat_log: list[ChatLine] = field(default_factory=list)
 
     # ------------------------------------------------------------------ 읽기
 

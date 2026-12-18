@@ -1,0 +1,165 @@
+"""사실 기반 NPC 대화. 생성 → 검증 → (재생성 최대 2회) → fallback → 문장 단위 전송.
+
+- 검증을 통과한 문장만 SSE로 나간다. 검증기는 필수 인자라 우회 경로가 없다.
+- LLM 출력은 상태를 바꾸지 않는다. 이 모듈이 세션에 쓰는 것은 대화 기록(chat_log)뿐이다.
+- 응답 전체를 모아 검증한 뒤 문장별로 흘린다. 스트리밍 도중 일부만 나가고 재생성되는 일을 막기 위해서다.
+  LLM 지연은 '입력 중…' 표시 뒤에 숨는다.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import re
+import uuid
+from collections.abc import AsyncIterator, Callable
+
+from app.ai.conditions import CondContext, _clock_key
+from app.ai.facts import assemble
+from app.ai.prompt import build_messages
+from app.ai.validator import ReplyValidator, ValidationContext
+from app.api.models import Channel, NpcMessageEvent, NpcTypingEvent, SseEvent
+from app.content import ContentBundle
+from app.content.schemas import Character
+from app.game.session import ChatLine, GameSession
+from app.llm import GenerationParams, LLMError, LLMProvider, complete
+
+MAX_RETRIES = 2
+_SENTENCE_END = re.compile(r"(?<=[.!?…~])\s+|\n+")
+_CLEAN = re.compile(r"^\s*<?[^>\s]{1,12}>\s*")  # 모델이 붙이는 "<대화명> " 머리말
+
+
+def split_sentences(text: str) -> list[str]:
+    return [p.strip() for p in _SENTENCE_END.split(text.strip()) if p.strip()]
+
+
+def _clean(text: str, handle: str) -> str:
+    text = text.strip()
+    if text.startswith(f"{handle}:") or text.startswith(f"{handle} :"):
+        text = text.split(":", 1)[1]
+    return _CLEAN.sub("", text, count=1).strip() if text.lstrip().startswith("<") else text.strip()
+
+
+class NpcDialogue:
+    def __init__(
+        self,
+        content: ContentBundle,
+        provider: LLMProvider,
+        validator: ReplyValidator,
+        *,
+        params: GenerationParams | None = None,
+        chars_per_sec: float = 0.0,
+        sleep: Callable[[float], asyncio.Future[None] | None] | None = None,
+    ) -> None:
+        self._content = content
+        self._provider = provider
+        self._validator = validator
+        self._params = params or GenerationParams()
+        self._cps = chars_per_sec
+        self._sleep = sleep or asyncio.sleep
+
+    # ------------------------------------------------------------------ 누가 말하나
+
+    def present_npcs(self, session: GameSession) -> list[Character]:
+        """지금 방에 있고 LLM이 말할 수 있는 NPC. 잠수(lurker)는 먼저 말하지 않는다."""
+        act = self._content.acts.get(f"act{session.act}")
+        if act is None:
+            return []
+        presence = act.presence
+        if isinstance(presence, dict):
+            presence = presence.get(session.night, [])
+        now = session.clock.now.strftime("%H:%M")
+        out: list[Character] = []
+        for p in presence:
+            if p.join == "never" or p.lurker:
+                continue
+            npc = self._content.characters.get(p.npc)
+            if npc is None or npc.controlled_by is not None:
+                continue
+            if _clock_key(now) < _clock_key(p.join):
+                continue
+            if p.leave is not None and _clock_key(now) >= _clock_key(p.leave):
+                continue
+            out.append(npc)
+        return out
+
+    def choose_responder(
+        self, session: GameSession, channel: Channel, to: str | None, text: str
+    ) -> Character | None:
+        present = self.present_npcs(session)
+        if channel == "whisper":
+            return next((n for n in present if n.handle == to), None)
+        if channel != "room" or not present:
+            return None
+        for n in present:  # 이름을 부르면 그 사람이 답한다
+            if n.handle in text:
+                return n
+        return present[len(session.chat_log) % len(present)]
+
+    # ------------------------------------------------------------------ 응답
+
+    def _ctx(self, session: GameSession, npc: Character) -> CondContext:
+        return CondContext(
+            act=session.act,
+            clock_hhmm=session.clock.now.strftime("%H:%M"),
+            trust=session.npc_trust.get(npc.id, npc.trust_initial or 0),
+            flags=frozenset(session.flags),
+            clues=frozenset(session.clues),
+        )
+
+    def fallback_line(self, npc: Character, session: GameSession) -> str:
+        topics = (
+            self._content.fallback[f"act{session.act}"].by_npc.get(npc.id)
+            if f"act{session.act}" in self._content.fallback
+            else None
+        )
+        if topics is None:
+            for fb in self._content.fallback.values():
+                if npc.id in fb.by_npc:
+                    topics = fb.by_npc[npc.id]
+                    break
+        lines = (topics or {}).get("default") or ["..."]
+        return lines[len(session.chat_log) % len(lines)]
+
+    async def generate(self, session: GameSession, npc: Character, text: str) -> tuple[str, int]:
+        """검증을 통과한 응답 한 덩어리. 실패가 이어지면 fallback 대사. (본문, 시도 횟수)"""
+        ctx = self._ctx(session, npc)
+        facts = assemble(self._content, npc, ctx)
+        messages = build_messages(
+            npc, facts, session.chat_log, session.handle or "손님", text, clock_hhmm=ctx.clock_hhmm
+        )
+        vctx = ValidationContext(npc_id=npc.id, withheld_fact_ids=facts.withheld_fact_ids)
+        attempts = 0
+        for _ in range(1 + MAX_RETRIES):
+            attempts += 1
+            try:
+                reply = _clean((await complete(self._provider, messages, self._params)).text, npc.handle)
+            except LLMError:
+                break  # 같은 Provider로 다시 불러도 소용없는 상황이 많다. 바로 fallback
+            if self._validator.check(reply, vctx).ok:
+                return reply, attempts
+        return self.fallback_line(npc, session), attempts
+
+    async def reply(
+        self, session: GameSession, channel: Channel, to: str | None, text: str
+    ) -> AsyncIterator[SseEvent]:
+        player = session.handle or "손님"
+        session.chat_log.append(ChatLine(player, text, channel, to))
+        npc = self.choose_responder(session, channel, to, text)
+        if npc is None:
+            return  # 아무도 대답하지 않는 것도 정상 동작이다
+        yield NpcTypingEvent(handle=npc.handle, typing=True)
+        body, _ = await self.generate(session, npc, text)
+        sentences = split_sentences(body) or [body]
+        message_id = uuid.uuid4().hex[:12]
+        for i, sentence in enumerate(sentences):
+            if self._cps > 0:
+                await self._sleep(len(sentence) / self._cps)
+            yield NpcMessageEvent(
+                handle=npc.handle,
+                channel=channel,
+                message_id=f"{message_id}-{i}",
+                chunk=sentence,
+                done=True,
+            )
+            session.chat_log.append(ChatLine(npc.handle, sentence, channel, to))
+        yield NpcTypingEvent(handle=npc.handle, typing=False)
