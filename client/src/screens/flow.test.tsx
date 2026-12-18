@@ -1,0 +1,82 @@
+// mock 서버로 화면 전환이 동작하는지 (클라이언트 뼈대 완료 기준).
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MockApiClient } from "../api/mock/server";
+import { SCREENS } from "../api/types";
+import { App } from "../App";
+import { SCREEN_VIEWS } from "./ScreenRouter";
+
+afterEach(cleanup);
+
+function setup() {
+  const api = new MockApiClient({ delayMs: 0, random: () => 0 });
+  const utils = render(<App api={api} timing={{ modemMs: 0 }} />);
+  const current = () => utils.container.querySelector("[data-screen]")?.getAttribute("data-screen");
+  const type = async (text: string) => {
+    const input = screen.getByLabelText("입력");
+    await act(async () => {
+      fireEvent.change(input, { target: { value: text } });
+      fireEvent.submit(input.closest("form")!);
+    });
+  };
+  return { api, current, type, ...utils };
+}
+
+async function toChatRoom(s: ReturnType<typeof setup>) {
+  await waitFor(() => expect(s.current()).toBe("member_check"));
+  await s.type("홍길동");
+  await s.type("나그네");
+  await waitFor(() => expect(s.current()).toBe("main_menu"));
+  await s.type("1");
+  await waitFor(() => expect(s.current()).toBe("club"));
+  await s.type("3");
+  await waitFor(() => expect(s.current()).toBe("chat_room"));
+}
+
+describe("화면 전환 (mock)", () => {
+  it("회원정보 재확인 → 모뎀 → 메인 메뉴 → 동호회 → 대화방", async () => {
+    const s = setup();
+    await toChatRoom(s);
+    expect(screen.getByText("*** 나그네님이 입장하셨습니다 ***")).toBeTruthy();
+    expect(screen.getByText(/새벽 수다방 \(3명\)/)).toBeTruthy();
+  });
+
+  it("대화방에서 말하면 스트리밍 답이 한 줄로 찍힌다", async () => {
+    const s = setup();
+    await toChatRoom(s);
+    await s.type("하이루");
+    expect(screen.getByText("[나그네] 하이루")).toBeTruthy();
+    await waitFor(() => expect(screen.getByText("[0000] 공지 정리 중임. 나중에.")).toBeTruthy());
+  });
+
+  it("명령어와 번호로 오가며, 없는 번호는 무시한다", async () => {
+    const s = setup();
+    await toChatRoom(s);
+    await s.type("/편지");
+    await waitFor(() => expect(s.current()).toBe("letter"));
+    await s.type("0");
+    await waitFor(() => expect(s.current()).toBe("chat_room"));
+    await s.type("/나가기");
+    await waitFor(() => expect(s.current()).toBe("club"));
+    await s.type("9");
+    expect(s.current()).toBe("club");
+    await s.type("1");
+    await waitFor(() => expect(s.current()).toBe("bbs"));
+    await s.type("/나가기");
+    await waitFor(() => expect(s.current()).toBe("club"));
+    await s.type("0");
+    await waitFor(() => expect(s.current()).toBe("main_menu"));
+  });
+
+  it("세션 시작에 실패하면 시스템 줄을 띄운다", async () => {
+    const api = new MockApiClient({ delayMs: 0 });
+    api.createSession = () => Promise.reject(new Error("down"));
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    render(<App api={api} />);
+    await waitFor(() => expect(screen.getByText(/통신 상태가 고르지 않습니다/)).toBeTruthy());
+    err.mockRestore();
+  });
+
+  it("명세의 모든 화면에 뷰가 있다", () => {
+    for (const sc of SCREENS) expect(typeof SCREEN_VIEWS[sc]).toBe("function");
+  });
+});
