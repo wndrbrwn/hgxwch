@@ -6,6 +6,7 @@ import type {
   CreateSessionResponse,
   ErrorBody,
   GameAction,
+  LetterView,
   SendMessageRequest,
   SessionState,
   SseEvent,
@@ -21,6 +22,8 @@ export interface ApiClient {
   /** 서버가 먼저 보내는 이벤트. 접속 중 계속 열어 둔다. */
   events(signal?: AbortSignal): AsyncIterable<SseEvent>;
   advance(): Promise<AdvanceResponse>;
+  /** 받은 편지 본문. 받지 않은 버전은 ApiError(404). */
+  getLetter(version: string): Promise<LetterView>;
 }
 
 /** 서버 오류. message는 개발용이라 게임 화면에 그대로 띄우지 않는다. */

@@ -34,6 +34,11 @@ body,
 .term .sys {
   color: var(--hi);
 }
+/* 지워진 줄. 부드러운 전환 없이 즉시 그어진다 */
+.term .struck {
+  text-decoration: line-through;
+  color: #a8a8a8;
+}
 .prompt {
   display: flex;
   margin: 0;

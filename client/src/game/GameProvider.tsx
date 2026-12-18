@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, type ReactNode } from "react";
 import type { ApiClient } from "../api/client";
-import type { ActionResult, GameAction, Screen, SseEvent } from "../api/types";
+import type { ActionResult, GameAction, LetterView, Screen, SseEvent } from "../api/types";
 import { initialGameState, reduce, type GameState } from "./state";
 
 export interface Timing {
@@ -18,6 +18,8 @@ interface GameApi {
   move(screen: Screen): Promise<void>;
   act(action: GameAction): Promise<ActionResult | null>;
   say(text: string): Promise<void>;
+  /** 받은 편지 본문 읽기 (화면 전용 조회) */
+  getLetter(version: string): Promise<LetterView>;
 }
 
 const Ctx = createContext<GameApi | null>(null);
@@ -94,6 +96,11 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
     [api],
   );
 
-  const value = useMemo(() => ({ state, timing, move, act, say }), [state, timing, move, act, say]);
+  const getLetter = useCallback((version: string) => api.getLetter(version), [api]);
+
+  const value = useMemo(
+    () => ({ state, timing, move, act, say, getLetter }),
+    [state, timing, move, act, say, getLetter],
+  );
   return <Ctx.Provider value={value}>{props.children}</Ctx.Provider>;
 }

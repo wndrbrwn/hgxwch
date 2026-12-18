@@ -8,6 +8,7 @@ import type {
   CreateSessionRequest,
   CreateSessionResponse,
   GameAction,
+  LetterView,
   Screen,
   SendMessageRequest,
   SessionState,
@@ -15,7 +16,7 @@ import type {
   SseEvent,
 } from "../types";
 import { SCREENS } from "../types";
-import { MOCK_LINES, MOCK_PRESENT, MOCK_ROOM_ID, MOCK_START_CLOCK } from "./data";
+import { MOCK_LETTERS, MOCK_LINES, MOCK_PRESENT, MOCK_ROOM_ID, MOCK_START_CLOCK } from "./data";
 
 export interface MockOptions {
   /** 연출 지연(ms). 테스트에서는 0 */
@@ -59,7 +60,7 @@ export class MockApiClient implements ApiClient {
       handle: null,
       room: null,
       clues: [],
-      letters: [],
+      letters: ["v1"],
       rule_notes: [],
       unlocked_areas: [],
     };
@@ -149,6 +150,15 @@ export class MockApiClient implements ApiClient {
     s.room = null;
     s.screen = "modem";
     return { monologue: [], state: structuredClone(s) };
+  }
+
+  async getLetter(version: string): Promise<LetterView> {
+    const s = this.need();
+    const letter = MOCK_LETTERS[version];
+    if (!letter || !s.letters.includes(version)) {
+      throw new ApiError(404, { code: "letter_not_found", message: "받지 않은 편지" });
+    }
+    return structuredClone(letter);
   }
 
   private enterRoom(): ActionResult {

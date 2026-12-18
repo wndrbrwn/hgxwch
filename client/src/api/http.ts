@@ -8,6 +8,7 @@ import type {
   CreateSessionResponse,
   ErrorBody,
   GameAction,
+  LetterView,
   SendMessageRequest,
   SessionState,
   SseEvent,
@@ -45,6 +46,11 @@ export class HttpApiClient implements ApiClient {
   async advance(): Promise<AdvanceResponse> {
     const res = await this.request(this.path("/advance"), { method: "POST" });
     return (await res.json()) as AdvanceResponse;
+  }
+
+  async getLetter(version: string): Promise<LetterView> {
+    const res = await this.request(this.path(`/letters/${encodeURIComponent(version)}`), { method: "GET" });
+    return (await res.json()) as LetterView;
   }
 
   async *sendMessage(req: SendMessageRequest, signal?: AbortSignal): AsyncGenerator<SseEvent> {
