@@ -1,0 +1,59 @@
+/* 통신 화면 기본. 둥근 모서리·그림자·전환 애니메이션은 쓰지 않는다 (style-guide 2.2). */
+:root {
+  --blue: #0000a8;
+  --ink: #e0e0e0;
+  --hi: #ffff55;
+  --dim: #55ffff;
+}
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+  background: #000;
+}
+.term {
+  box-sizing: border-box;
+  width: 640px;
+  min-height: 480px;
+  margin: 0 auto;
+  padding: 8px;
+  background: var(--blue);
+  color: var(--ink);
+  font: 16px/1.25 "DungGeunMo", "GulimChe", "Nanum Gothic Coding", monospace;
+  white-space: pre-wrap;
+  -webkit-font-smoothing: none;
+  font-smooth: never;
+}
+.term .hi {
+  color: var(--hi);
+}
+.term .dim {
+  color: var(--dim);
+}
+.term .sys {
+  color: var(--hi);
+}
+.prompt {
+  display: flex;
+  margin: 0;
+}
+.prompt input {
+  flex: 1;
+  border: 0;
+  outline: 0;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  caret-color: transparent;
+}
+.cursor {
+  animation: blink 1s steps(2) infinite;
+}
+@keyframes blink {
+  50% {
+    visibility: hidden;
+  }
+}
