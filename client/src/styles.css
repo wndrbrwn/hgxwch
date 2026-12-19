@@ -120,3 +120,33 @@ body,
     animation: none;
   }
 }
+
+/* 오프라인 장면(VHS). 정전은 조용히 하나씩, 전환은 단계로만 */
+.of-lights {
+  letter-spacing: 0.5em;
+  color: #e8e8e8;
+}
+.of-light.off {
+  animation: of-off 0.01s steps(1) forwards;
+  animation-fill-mode: both;
+}
+@keyframes of-off {
+  to {
+    color: #202020;
+  }
+}
+.of-laptop {
+  border: 2px inset #808080;
+  min-height: 6em;
+  padding: 4px;
+  transition-property: background-color, color;
+  transition-timing-function: steps(8);
+}
+.of-blue {
+  background: #0000a8;
+  color: #ffffff;
+}
+.of-grey {
+  background: #808080;
+  color: #202020;
+}

@@ -20,7 +20,7 @@ function NpcLine({ line }: { line: Extract<LogLine, { kind: "npc" }> }) {
   return <div>{`${line.stamp ? `${line.stamp} ` : ""}[${line.handle}] ${body}`}</div>;
 }
 
-function Line({ line }: { line: LogLine }) {
+export function Line({ line }: { line: LogLine }) {
   switch (line.kind) {
     case "system":
       return <div className="sys">{line.text}</div>;

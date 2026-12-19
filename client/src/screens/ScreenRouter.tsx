@@ -10,6 +10,7 @@ import { Letter } from "./Letter";
 import { MainMenu } from "./MainMenu";
 import { MemberCheck } from "./MemberCheck";
 import { Modem } from "./Modem";
+import { Offline } from "./Offline";
 import { Placeholder } from "./Placeholder";
 import { RuleNote } from "./RuleNote";
 
@@ -26,7 +27,7 @@ export const SCREEN_VIEWS: Record<Screen, () => ReactElement> = {
   letter: () => <Letter />,
   rule_note: () => <RuleNote />,
   room_vhs: () => <Placeholder title="방" back="main_menu" />,
-  offline: () => <Placeholder title="오프라인" back="main_menu" />,
+  offline: () => <Offline />,
   ending: () => <Placeholder title="끝" back="main_menu" />,
 };
 

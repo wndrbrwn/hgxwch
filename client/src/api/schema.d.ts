@@ -1238,7 +1238,131 @@ export interface components {
          * StoryEvent
          * @description content/acts/*.yaml의 sequence 단계 중 클라이언트로 보내는 것. step으로 구분. 서버 전용(보내지 않음): delay_sec, chance, if, wait_player, group_chat_hint, outcomes, effects, no_npc_reaction. YAML 키와 step 대응은 docs/architecture.md.
          */
-        StoryEvent: components["schemas"]["StorySystemMsgStep"] | components["schemas"]["StoryChatStep"] | components["schemas"]["StoryTypingStep"] | components["schemas"]["StoryMirrorTypingStep"] | components["schemas"]["StoryEchoPlayerStep"] | components["schemas"]["StoryAudioDuckStep"] | components["schemas"]["StoryAudioReleaseStep"] | components["schemas"]["StoryFxRampStep"] | components["schemas"]["StorySfxStep"] | components["schemas"]["StoryScreenStep"] | components["schemas"]["StoryOffscreenVoiceStep"] | components["schemas"]["StoryMonologueStep"] | components["schemas"]["StoryClockStep"] | components["schemas"]["StoryLetterStep"] | components["schemas"]["StoryClueStep"];
+        StoryEvent: components["schemas"]["StorySystemMsgStep"] | components["schemas"]["StoryChatStep"] | components["schemas"]["StoryTypingStep"] | components["schemas"]["StoryMirrorTypingStep"] | components["schemas"]["StoryEchoPlayerStep"] | components["schemas"]["StoryAudioDuckStep"] | components["schemas"]["StoryAudioReleaseStep"] | components["schemas"]["StoryFxRampStep"] | components["schemas"]["StorySfxStep"] | components["schemas"]["StoryScreenStep"] | components["schemas"]["StoryOffscreenVoiceStep"] | components["schemas"]["StoryMonologueStep"] | components["schemas"]["StoryClockStep"] | components["schemas"]["StoryLetterStep"] | components["schemas"]["StoryClueStep"] | components["schemas"]["StoryLightsOffStep"] | components["schemas"]["StoryLaptopClockStep"] | components["schemas"]["StoryLaptopScreenStep"] | components["schemas"]["StoryNarrationStep"] | components["schemas"]["StoryScreenInsertStep"] | components["schemas"]["StorySlowTurnStep"];
+        /**
+         * StoryLightsOffStep
+         * @description YAML lights_off. 형광등이 하나씩 꺼진다. 소리 없이 조용히 (act4 ev_seat_23)
+         */
+        StoryLightsOffStep: {
+            /**
+             * Type
+             * @default event
+             * @constant
+             */
+            type: "event";
+            /** Event Id */
+            event_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            step: "lights_off";
+            one_by_one?: boolean;
+            over_sec?: number;
+        };
+        /**
+         * StoryLaptopClockStep
+         * @description YAML laptop_clock. 노트북 화면의 시계 문자열 (act4 ev_midnight)
+         */
+        StoryLaptopClockStep: {
+            /**
+             * Type
+             * @default event
+             * @constant
+             */
+            type: "event";
+            /** Event Id */
+            event_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            step: "laptop_clock";
+            text: string;
+        };
+        /**
+         * StoryLaptopScreenStep
+         * @description YAML laptop_screen. 노트북 화면 색이 천천히 바뀐다 (act4 ev_midnight)
+         */
+        StoryLaptopScreenStep: {
+            /**
+             * Type
+             * @default event
+             * @constant
+             */
+            type: "event";
+            /** Event Id */
+            event_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            step: "laptop_screen";
+            color_shift: string;
+            over_sec?: number;
+        };
+        /**
+         * StoryNarrationStep
+         * @description YAML narration. 오프라인 장면의 서술 한 줄 (act4)
+         */
+        StoryNarrationStep: {
+            /**
+             * Type
+             * @default event
+             * @constant
+             */
+            type: "event";
+            /** Event Id */
+            event_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            step: "narration";
+            text: string;
+        };
+        /**
+         * StoryScreenInsertStep
+         * @description YAML screen_insert. 화면에 끼어드는 한 줄 (act4 ev_last_log). from은 보낸 인물 id
+         */
+        StoryScreenInsertStep: {
+            /**
+             * Type
+             * @default event
+             * @constant
+             */
+            type: "event";
+            /** Event Id */
+            event_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            step: "screen_insert";
+            text: string;
+            from_id?: string;
+        };
+        /**
+         * StorySlowTurnStep
+         * @description YAML slow_turn. 장면 속 대상이 천천히 고개를 돌린다 (act4 ev_seat_23)
+         */
+        StorySlowTurnStep: {
+            /**
+             * Type
+             * @default event
+             * @constant
+             */
+            type: "event";
+            /** Event Id */
+            event_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            step: "slow_turn";
+            target: string;
+            duration_sec: number;
+        };
     };
     responses: never;
     parameters: never;

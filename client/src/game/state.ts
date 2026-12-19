@@ -9,6 +9,17 @@ export type LogLine =
   /** 독백, 방 밖 목소리처럼 대화가 아닌 연출 줄 */
   | { kind: "aside"; text: string };
 
+export interface Stage {
+  /** 형광등이 하나씩(또는 한꺼번에) 꺼진다. n은 새 이벤트마다 올라 같은 연출도 다시 시작한다. */
+  lights: { oneByOne: boolean; overSec: number; n: number } | null;
+  /** 노트북 화면. on이면 장면 대신 노트북이 보인다. */
+  laptop: { on: boolean; clock: string | null; shift: { to: string; overSec: number } | null };
+  /** 장면 속 대상이 천천히 고개를 돌린다 */
+  turn: { target: string; sec: number } | null;
+}
+
+export const initialStage: Stage = { lights: null, laptop: { on: false, clock: null, shift: null }, turn: null };
+
 export interface GameState {
   session: SessionState | null;
   log: LogLine[];
@@ -24,6 +35,8 @@ export interface GameState {
   duck: { layers: string[]; sec: number; hold: boolean; oneByOne: boolean } | null;
   /** 소리 재생기가 읽을 효과음 이름. 재생기가 비운다. */
   sfx: string[];
+  /** 오프라인 장면 연출 상태 (4막). 화면이 읽고 CSS 단계로 그린다. */
+  stage: Stage;
   /** 이벤트로 얻은 단서 id (화면에는 내지 않는다) */
   clues: string[];
 }
@@ -45,11 +58,14 @@ export const initialGameState: GameState = {
   fx: null,
   duck: null,
   sfx: [],
+  stage: initialStage,
   clues: [],
 };
 
 /** 이벤트 screen step 이름 → 클라이언트 화면. 모르는 이름은 건너뛴다. */
 const STORY_SCREENS: Record<string, Screen> = {
+  transition_to_vhs: "offline",
+  laptop: "offline",
   y2k_member_check: "member_check",
   reconnect: "modem",
   room_vhs: "room_vhs",
@@ -211,7 +227,8 @@ function reduceStory(state: GameState, e: StoryEvent): GameState {
     case "screen": {
       const screen = STORY_SCREENS[e.name];
       if (!screen || !state.session) return state;
-      return { ...state, session: { ...state.session, screen } };
+      const stage = e.name === "laptop" ? { ...state.stage, laptop: { ...state.stage.laptop, on: true } } : state.stage;
+      return { ...state, stage, session: { ...state.session, screen } };
     }
     case "letter": {
       // 서버 state_patch가 먼저 오지 않았을 때만 보충한다
@@ -219,6 +236,21 @@ function reduceStory(state: GameState, e: StoryEvent): GameState {
       if (!ses || ses.letters.includes(e.version)) return state;
       return { ...state, session: { ...ses, letters: [...ses.letters, e.version] } };
     }
+    case "lights_off":
+      return { ...state, stage: { ...state.stage, lights: { oneByOne: !!e.one_by_one, overSec: Math.max(0, e.over_sec ?? 0), n: (state.stage.lights?.n ?? 0) + 1 } } };
+    case "laptop_clock":
+      return { ...state, stage: { ...state.stage, laptop: { ...state.stage.laptop, clock: e.text } } };
+    case "laptop_screen": {
+      // 색은 천천히 번진다. 3초 미만으로 바꾸지 않는다.
+      const shift = { to: e.color_shift.split("→").pop()?.trim() ?? e.color_shift, overSec: Math.max(3, e.over_sec ?? 3) };
+      return { ...state, stage: { ...state.stage, laptop: { ...state.stage.laptop, shift } } };
+    }
+    case "narration":
+      return { ...state, log: pushLog(state.log, { kind: "aside", text: e.text }) };
+    case "screen_insert":
+      return { ...state, log: pushLog(state.log, { kind: "system", text: e.text }) };
+    case "slow_turn":
+      return { ...state, stage: { ...state.stage, turn: { target: e.target, sec: Math.max(3, e.duration_sec) } } };
     case "clock":
       // 시계 값은 서버 state_patch(game_clock)가 기준이다
       return state;
