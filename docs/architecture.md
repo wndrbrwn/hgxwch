@@ -213,6 +213,7 @@ state_patch     {partial_state}
 | `mirror_typing` | `mirror_typing` | `sec` 또는 `while` |
 | `echo_player_message` | `echo_player` | text는 PII 필터 통과분만 |
 | `audio_duck`, `audio_release` | 같은 이름 | |
+| (`chat`, `typing`의 `handle`) | `handle` | 화면에 찍을 대화명. 서버가 characters의 handle로 채움 (spec: 추가) |
 | `fx_ramp` | `fx_ramp` | `sec` 최소 3 |
 | `sfx`, `screen`, `offscreen_voice`, `monologue` | 같은 이름 | sfx·screen은 `name`, 나머지는 `text`/`lines` |
 | `force_clock`, `advance_clock` | `clock` | `mode` force/advance |
