@@ -43,7 +43,7 @@
               "discriminator": {
                 "mapping": {
                   "clue_unlocked": "#/components/schemas/ClueUnlockedEvent",
-                  "event": "#/components/schemas/DirectionEvent",
+                  "event": "#/components/schemas/StoryEvent",
                   "npc_join": "#/components/schemas/NpcJoinEvent",
                   "npc_leave": "#/components/schemas/NpcLeaveEvent",
                   "npc_message": "#/components/schemas/NpcMessageEvent",
@@ -77,7 +77,7 @@
                   "$ref": "#/components/schemas/ClueUnlockedEvent"
                 },
                 {
-                  "$ref": "#/components/schemas/DirectionEvent"
+                  "$ref": "#/components/schemas/StoryEvent"
                 },
                 {
                   "$ref": "#/components/schemas/StatePatchEvent"
@@ -1558,7 +1558,7 @@
         "discriminator": {
           "mapping": {
             "clue_unlocked": "#/components/schemas/ClueUnlockedEvent",
-            "event": "#/components/schemas/DirectionEvent",
+            "event": "#/components/schemas/StoryEvent",
             "npc_join": "#/components/schemas/NpcJoinEvent",
             "npc_leave": "#/components/schemas/NpcLeaveEvent",
             "npc_message": "#/components/schemas/NpcMessageEvent",
@@ -1592,7 +1592,7 @@
             "$ref": "#/components/schemas/ClueUnlockedEvent"
           },
           {
-            "$ref": "#/components/schemas/DirectionEvent"
+            "$ref": "#/components/schemas/StoryEvent"
           },
           {
             "$ref": "#/components/schemas/StatePatchEvent"
@@ -1680,6 +1680,604 @@
         ],
         "title": "ValidationError",
         "type": "object"
+      },
+      "StorySystemMsgStep": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "YAML system_msg. 시스템 줄 (입퇴장, 공지)",
+        "title": "StorySystemMsgStep",
+        "properties": {
+          "type": {
+            "const": "event",
+            "default": "event",
+            "type": "string",
+            "title": "Type"
+          },
+          "event_id": {
+            "type": "string",
+            "title": "Event Id"
+          },
+          "step": {
+            "const": "system_msg",
+            "type": "string",
+            "title": "Step"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "step",
+          "text"
+        ]
+      },
+      "StoryChatStep": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "YAML npc_scripted + 이벤트의 lines를 합친 것. scripted=true면 LLM 없이 content 대사 그대로",
+        "title": "StoryChatStep",
+        "properties": {
+          "type": {
+            "const": "event",
+            "default": "event",
+            "type": "string",
+            "title": "Type"
+          },
+          "event_id": {
+            "type": "string",
+            "title": "Event Id"
+          },
+          "step": {
+            "const": "chat",
+            "type": "string",
+            "title": "Step"
+          },
+          "npc": {
+            "type": "string"
+          },
+          "line": {
+            "type": "string"
+          },
+          "scripted": {
+            "type": "boolean"
+          },
+          "channel": {
+            "enum": [
+              "room",
+              "whisper"
+            ],
+            "default": "room"
+          }
+        },
+        "required": [
+          "event_id",
+          "step",
+          "npc",
+          "line",
+          "scripted"
+        ]
+      },
+      "StoryTypingStep": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "NPC 입력 중 표시",
+        "title": "StoryTypingStep",
+        "properties": {
+          "type": {
+            "const": "event",
+            "default": "event",
+            "type": "string",
+            "title": "Type"
+          },
+          "event_id": {
+            "type": "string",
+            "title": "Event Id"
+          },
+          "step": {
+            "const": "typing",
+            "type": "string",
+            "title": "Step"
+          },
+          "npc": {
+            "type": "string"
+          },
+          "sec": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "event_id",
+          "step",
+          "npc"
+        ]
+      },
+      "StoryMirrorTypingStep": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "YAML mirror_typing. 플레이어가 치는 글자를 그대로 따라 친다. sec 또는 while 중 하나",
+        "title": "StoryMirrorTypingStep",
+        "properties": {
+          "type": {
+            "const": "event",
+            "default": "event",
+            "type": "string",
+            "title": "Type"
+          },
+          "event_id": {
+            "type": "string",
+            "title": "Event Id"
+          },
+          "step": {
+            "const": "mirror_typing",
+            "type": "string",
+            "title": "Step"
+          },
+          "sec": {
+            "type": "number",
+            "minimum": 0
+          },
+          "while": {
+            "const": "player_typing",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "step"
+        ]
+      },
+      "StoryEchoPlayerStep": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "YAML echo_player_message. 플레이어 글을 한 번 더 찍는다. text는 서버가 PII 필터를 거쳐 채운다",
+        "title": "StoryEchoPlayerStep",
+        "properties": {
+          "type": {
+            "const": "event",
+            "default": "event",
+            "type": "string",
+            "title": "Type"
+          },
+          "event_id": {
+            "type": "string",
+            "title": "Event Id"
+          },
+          "step": {
+            "const": "echo_player",
+            "type": "string",
+            "title": "Step"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "step",
+          "text"
+        ]
+      },
+      "StoryAudioDuckStep": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "YAML audio_duck",
+        "title": "StoryAudioDuckStep",
+        "properties": {
+          "type": {
+            "const": "event",
+            "default": "event",
+            "type": "string",
+            "title": "Type"
+          },
+          "event_id": {
+            "type": "string",
+            "title": "Event Id"
+          },
+          "step": {
+            "const": "audio_duck",
+            "type": "string",
+            "title": "Step"
+          },
+          "layers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "sec": {
+            "type": "number",
+            "minimum": 0
+          },
+          "hold": {
+            "type": "boolean"
+          },
+          "one_by_one": {
+            "type": "boolean"
+          },
+          "over_sec": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "event_id",
+          "step",
+          "layers"
+        ]
+      },
+      "StoryAudioReleaseStep": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "YAML audio_release",
+        "title": "StoryAudioReleaseStep",
+        "properties": {
+          "type": {
+            "const": "event",
+            "default": "event",
+            "type": "string",
+            "title": "Type"
+          },
+          "event_id": {
+            "type": "string",
+            "title": "Event Id"
+          },
+          "step": {
+            "const": "audio_release",
+            "type": "string",
+            "title": "Step"
+          },
+          "sec": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "event_id",
+          "step",
+          "sec"
+        ]
+      },
+      "StoryFxRampStep": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "YAML fx_ramp. 소리 없이 서서히 올린다 (깜짝 놀래키기 금지)",
+        "title": "StoryFxRampStep",
+        "properties": {
+          "type": {
+            "const": "event",
+            "default": "event",
+            "type": "string",
+            "title": "Type"
+          },
+          "event_id": {
+            "type": "string",
+            "title": "Event Id"
+          },
+          "step": {
+            "const": "fx_ramp",
+            "type": "string",
+            "title": "Step"
+          },
+          "to": {
+            "type": "string"
+          },
+          "sec": {
+            "type": "number",
+            "minimum": 3
+          }
+        },
+        "required": [
+          "event_id",
+          "step",
+          "to",
+          "sec"
+        ]
+      },
+      "StorySfxStep": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "YAML sfx",
+        "title": "StorySfxStep",
+        "properties": {
+          "type": {
+            "const": "event",
+            "default": "event",
+            "type": "string",
+            "title": "Type"
+          },
+          "event_id": {
+            "type": "string",
+            "title": "Event Id"
+          },
+          "step": {
+            "const": "sfx",
+            "type": "string",
+            "title": "Step"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "step",
+          "name"
+        ]
+      },
+      "StoryScreenStep": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "YAML screen",
+        "title": "StoryScreenStep",
+        "properties": {
+          "type": {
+            "const": "event",
+            "default": "event",
+            "type": "string",
+            "title": "Type"
+          },
+          "event_id": {
+            "type": "string",
+            "title": "Event Id"
+          },
+          "step": {
+            "const": "screen",
+            "type": "string",
+            "title": "Step"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "step",
+          "name"
+        ]
+      },
+      "StoryOffscreenVoiceStep": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "YAML offscreen_voice. 화면 밖 목소리",
+        "title": "StoryOffscreenVoiceStep",
+        "properties": {
+          "type": {
+            "const": "event",
+            "default": "event",
+            "type": "string",
+            "title": "Type"
+          },
+          "event_id": {
+            "type": "string",
+            "title": "Event Id"
+          },
+          "step": {
+            "const": "offscreen_voice",
+            "type": "string",
+            "title": "Step"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "step",
+          "text"
+        ]
+      },
+      "StoryMonologueStep": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "YAML monologue. 독백 여러 줄",
+        "title": "StoryMonologueStep",
+        "properties": {
+          "type": {
+            "const": "event",
+            "default": "event",
+            "type": "string",
+            "title": "Type"
+          },
+          "event_id": {
+            "type": "string",
+            "title": "Event Id"
+          },
+          "step": {
+            "const": "monologue",
+            "type": "string",
+            "title": "Step"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          }
+        },
+        "required": [
+          "event_id",
+          "step",
+          "lines"
+        ]
+      },
+      "StoryClockStep": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "YAML force_clock + advance_clock. force는 time(HH:MM)으로 고정, advance는 minutes만큼 진행 (단위는 advance_clock 값 그대로, 게임 시계 분으로 추정)",
+        "title": "StoryClockStep",
+        "properties": {
+          "type": {
+            "const": "event",
+            "default": "event",
+            "type": "string",
+            "title": "Type"
+          },
+          "event_id": {
+            "type": "string",
+            "title": "Event Id"
+          },
+          "step": {
+            "const": "clock",
+            "type": "string",
+            "title": "Step"
+          },
+          "mode": {
+            "enum": [
+              "force",
+              "advance"
+            ],
+            "type": "string"
+          },
+          "time": {
+            "type": "string",
+            "pattern": "^[0-2][0-9]:[0-5][0-9]$"
+          },
+          "minutes": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "event_id",
+          "step",
+          "mode"
+        ]
+      },
+      "StoryLetterStep": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "YAML give_letter",
+        "title": "StoryLetterStep",
+        "properties": {
+          "type": {
+            "const": "event",
+            "default": "event",
+            "type": "string",
+            "title": "Type"
+          },
+          "event_id": {
+            "type": "string",
+            "title": "Event Id"
+          },
+          "step": {
+            "const": "letter",
+            "type": "string",
+            "title": "Step"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "step",
+          "version"
+        ]
+      },
+      "StoryClueStep": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "YAML unlock_clue",
+        "title": "StoryClueStep",
+        "properties": {
+          "type": {
+            "const": "event",
+            "default": "event",
+            "type": "string",
+            "title": "Type"
+          },
+          "event_id": {
+            "type": "string",
+            "title": "Event Id"
+          },
+          "step": {
+            "const": "clue",
+            "type": "string",
+            "title": "Step"
+          },
+          "clue_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "step",
+          "clue_id"
+        ]
+      },
+      "StoryEvent": {
+        "description": "content/acts/*.yaml의 sequence 단계 중 클라이언트로 보내는 것. step으로 구분. 서버 전용(보내지 않음): delay_sec, chance, if, wait_player, group_chat_hint, outcomes, effects, no_npc_reaction. YAML 키와 step 대응은 docs/architecture.md.",
+        "discriminator": {
+          "propertyName": "step",
+          "mapping": {
+            "system_msg": "#/components/schemas/StorySystemMsgStep",
+            "chat": "#/components/schemas/StoryChatStep",
+            "typing": "#/components/schemas/StoryTypingStep",
+            "mirror_typing": "#/components/schemas/StoryMirrorTypingStep",
+            "echo_player": "#/components/schemas/StoryEchoPlayerStep",
+            "audio_duck": "#/components/schemas/StoryAudioDuckStep",
+            "audio_release": "#/components/schemas/StoryAudioReleaseStep",
+            "fx_ramp": "#/components/schemas/StoryFxRampStep",
+            "sfx": "#/components/schemas/StorySfxStep",
+            "screen": "#/components/schemas/StoryScreenStep",
+            "offscreen_voice": "#/components/schemas/StoryOffscreenVoiceStep",
+            "monologue": "#/components/schemas/StoryMonologueStep",
+            "clock": "#/components/schemas/StoryClockStep",
+            "letter": "#/components/schemas/StoryLetterStep",
+            "clue": "#/components/schemas/StoryClueStep"
+          }
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/StorySystemMsgStep"
+          },
+          {
+            "$ref": "#/components/schemas/StoryChatStep"
+          },
+          {
+            "$ref": "#/components/schemas/StoryTypingStep"
+          },
+          {
+            "$ref": "#/components/schemas/StoryMirrorTypingStep"
+          },
+          {
+            "$ref": "#/components/schemas/StoryEchoPlayerStep"
+          },
+          {
+            "$ref": "#/components/schemas/StoryAudioDuckStep"
+          },
+          {
+            "$ref": "#/components/schemas/StoryAudioReleaseStep"
+          },
+          {
+            "$ref": "#/components/schemas/StoryFxRampStep"
+          },
+          {
+            "$ref": "#/components/schemas/StorySfxStep"
+          },
+          {
+            "$ref": "#/components/schemas/StoryScreenStep"
+          },
+          {
+            "$ref": "#/components/schemas/StoryOffscreenVoiceStep"
+          },
+          {
+            "$ref": "#/components/schemas/StoryMonologueStep"
+          },
+          {
+            "$ref": "#/components/schemas/StoryClockStep"
+          },
+          {
+            "$ref": "#/components/schemas/StoryLetterStep"
+          },
+          {
+            "$ref": "#/components/schemas/StoryClueStep"
+          }
+        ],
+        "title": "StoryEvent"
       }
     }
   },
