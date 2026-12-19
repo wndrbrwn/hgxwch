@@ -16,6 +16,7 @@ from dataclasses import replace
 
 from app.ai.conditions import CondContext, _clock_key
 from app.ai.facts import assemble
+from app.ai.group import GroupOrchestrator, Turn
 from app.ai.prompt import build_messages
 from app.ai.rag import BbsIndex
 from app.ai.validator import ReplyValidator, ValidationContext
@@ -63,6 +64,7 @@ class NpcDialogue:
         self._cps = chars_per_sec
         self._bbs = bbs_index
         self._sleep = sleep or asyncio.sleep
+        self._group = GroupOrchestrator()
 
     # ------------------------------------------------------------------ 누가 말하나
 
@@ -97,10 +99,8 @@ class NpcDialogue:
             return next((n for n in present if n.handle == to), None)
         if channel != "room" or not present:
             return None
-        for n in present:  # 이름을 부르면 그 사람이 답한다
-            if n.handle in text:
-                return n
-        return present[len(session.chat_log) % len(present)]
+        turn = self._group.pick_primary(present, text, session.chat_log, session.handle or "손님")
+        return turn.npc if turn else None
 
     # ------------------------------------------------------------------ 응답
 
@@ -200,6 +200,22 @@ class NpcDialogue:
         after = session.memory_of(npc.id).apply(before, intent)
         if after != before:
             session.npc_trust[npc.id] = after
+        mark = len(session.chat_log)
+        async for ev in self._speak(session, npc, channel, to, text):
+            yield ev
+        # 연쇄 반응: 단체방에서만, 한 턴에 한 번. 첫 발화 전체를 보고 이어 말할 사람을 고른다
+        first = " ".join(line.text for line in session.chat_log[mark:] if line.speaker == npc.handle)
+        if channel == "room" and first:
+            chain = self._group.pick_chain(
+                self.present_npcs(session), Turn(npc, "primary", 0.0), first, text, session.chat_log
+            )
+            if chain is not None:
+                async for ev in self._speak(session, chain.npc, channel, to, first):
+                    yield ev
+
+    async def _speak(
+        self, session: GameSession, npc: Character, channel: Channel, to: str | None, text: str
+    ) -> AsyncIterator[SseEvent]:
         yield NpcTypingEvent(handle=npc.handle, typing=True)
         body, _ = await self.generate(session, npc, text)
         sentences = split_sentences(body) or [body]

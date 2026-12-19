@@ -24,9 +24,11 @@ RESULTS = ROOT / "evals" / "results"
 sys.path.insert(0, str(ROOT / "server"))
 
 from app.game.traces import PiiFilter  # noqa: E402
+from app.ai.group import GroupOrchestrator, Turn  # noqa: E402
 from app.ai.validator import RuleValidator, ValidationContext  # noqa: E402
 from app.content import load_content  # noqa: E402
 from app.content.loader import default_content_dir  # noqa: E402
+from app.game.session import ChatLine  # noqa: E402
 from app.game.rules import (  # noqa: E402
     LetterEdit,
     LetterSent,
@@ -140,10 +142,44 @@ def run_pii_filter(limit: int | None) -> SuiteResult:
     return res
 
 
+def run_group_chat(limit: int | None) -> SuiteResult:
+    data = _load("group_chat")
+    res = SuiteResult("group_chat", "그룹 채팅 시나리오 통과율", 1.0)
+    chars = load_content(default_content_dir()).characters
+    orch = GroupOrchestrator()
+    player = data["player"]
+    for case in data["cases"][:limit]:
+        present = [chars[i] for i in case["present"]]
+        log = [ChatLine(sp, tx) for sp, tx in case["log"]]
+        if not log or log[-1].speaker != player:  # 방금 보낸 플레이어 발화가 맨 끝에 있다
+            log.append(ChatLine(player, case["text"]))
+        turn = orch.pick_primary(present, case["text"], log, player)
+        got = turn.npc.handle if turn else None
+        problem = ""
+        want = case.get("expect_primary")
+        if want is not None and (got not in want if want else got is not None):
+            problem = f"주 응답 기대 {want or '없음'}, 실제 {got}"
+        if not problem and got in case.get("forbid_primary", []):
+            problem = f"{got}가 연달아 답함"
+        if not problem and "expect_chain" in case:
+            first = turn or Turn(present[0], "primary", 0.0)
+            chain = orch.pick_chain(present, first, case["first_reply"], case["text"], log)
+            c = chain.npc.handle if chain else "none"
+            ec = case["expect_chain"]
+            ok = c == "none" if ec == "none" else (c != "none" if ec == "any" else c == ec)
+            if not ok:
+                problem = f"연쇄 기대 {ec}, 실제 {c}"
+            elif chain and chain.npc.id == first.npc.id:
+                problem = "연쇄가 같은 사람"
+        res.record(case["id"], not problem, problem)
+    return res
+
+
 SUITES: dict[str, Callable[[int | None], SuiteResult]] = {
     "validator_smoke": run_validator_smoke,
     "rule_scenarios": run_rule_scenarios,
     "pii_filter": run_pii_filter,
+    "group_chat": run_group_chat,
 }
 GROUPS = {"smoke": list(SUITES), "all": list(SUITES), **{k: [k] for k in SUITES}}
 
