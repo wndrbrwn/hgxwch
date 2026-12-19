@@ -10,6 +10,7 @@ import { Letter } from "./Letter";
 import { MainMenu } from "./MainMenu";
 import { MemberCheck } from "./MemberCheck";
 import { Modem } from "./Modem";
+import { Ending } from "./Ending";
 import { Offline } from "./Offline";
 import { Placeholder } from "./Placeholder";
 import { RuleNote } from "./RuleNote";
@@ -28,7 +29,7 @@ export const SCREEN_VIEWS: Record<Screen, () => ReactElement> = {
   rule_note: () => <RuleNote />,
   room_vhs: () => <Placeholder title="방" back="main_menu" />,
   offline: () => <Offline />,
-  ending: () => <Placeholder title="끝" back="main_menu" />,
+  ending: () => <Ending />,
 };
 
 export function ScreenRouter() {
