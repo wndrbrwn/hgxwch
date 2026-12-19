@@ -203,6 +203,25 @@ event           {event_id, payload}         # 공포 연출 트리거
 state_patch     {partial_state}
 ```
 
+`event` 타입의 payload는 `StoryEvent`(step으로 구분하는 oneOf, `shared/openapi.json`)다. 1막 기준 YAML 키와 step 대응:
+
+| YAML 키 | step | 비고 |
+|---|---|---|
+| `system_msg` | `system_msg` | |
+| `npc_scripted`, 이벤트의 `lines` | `chat` | `scripted: true`, `channel` room/whisper |
+| (npc_scripted 앞 입력 표시) | `typing` | YAML에 대응 키 없음, 서버가 생성 |
+| `mirror_typing` | `mirror_typing` | `sec` 또는 `while` |
+| `echo_player_message` | `echo_player` | text는 PII 필터 통과분만 |
+| `audio_duck`, `audio_release` | 같은 이름 | |
+| `fx_ramp` | `fx_ramp` | `sec` 최소 3 |
+| `sfx`, `screen`, `offscreen_voice`, `monologue` | 같은 이름 | sfx·screen은 `name`, 나머지는 `text`/`lines` |
+| `force_clock`, `advance_clock` | `clock` | `mode` force/advance |
+| `give_letter` | `letter` | `version` |
+| `unlock_clue` | `clue` | `clue_id` |
+| `delay_sec`, `chance`, `if`, `wait_player`, `group_chat_hint`, `outcomes`, `effects`, `no_npc_reaction` | (보내지 않음) | 서버 전용 |
+
+> shared/ 변경 기록: 2026-12-19 `StoryEvent` 추가, SSE·actions 응답의 `event` 항목을 `DirectionEvent`에서 `StoryEvent`로 연결 (`DirectionEvent`는 삭제하지 않고 남김).
+
 ## 7. 관측
 
 - 모든 LLM 호출을 `llm_calls` 테이블에 기록: 작업 종류, 모델, 토큰, 지연, 비용, 검증 결과, 재시도 수
