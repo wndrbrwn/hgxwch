@@ -4,6 +4,7 @@ import { GameProvider, useGame, type Timing } from "./game/GameProvider";
 import { CrtOverlay } from "./fx/CrtOverlay";
 import { AudioEngine } from "./fx/audio";
 import { fxBoost } from "./fx/crt";
+import { soundGain } from "./game/settings";
 import { ScreenRouter } from "./screens/ScreenRouter";
 
 function FxLayer() {
@@ -28,13 +29,16 @@ function FxLayer() {
 
 /** 서버 연출(audio_duck, audio_release, sfx)을 소리로 옮긴다. 첫 입력 뒤에야 소리를 켠다(브라우저 규칙). */
 function AudioLayer() {
-  const { state, clearSfx } = useGame();
+  const { state, clearSfx, settings } = useGame();
+  const base = soundGain(settings.sound);
+  const baseRef = useRef(base);
+  baseRef.current = base;
   const engine = useRef<AudioEngine | null>(null);
   const prevDuck = useRef(state.duck);
   useEffect(() => {
     const start = () => {
       if (engine.current || typeof AudioContext === "undefined") return;
-      engine.current = new AudioEngine(new AudioContext());
+      engine.current = new AudioEngine(new AudioContext(), baseRef.current);
     };
     window.addEventListener("keydown", start, { once: true });
     window.addEventListener("pointerdown", start, { once: true });
@@ -47,9 +51,13 @@ function AudioLayer() {
     const e = engine.current;
     const d = state.duck;
     if (e && d) e.duck(d.layers, d.sec, d.oneByOne);
-    else if (e && prevDuck.current && !d) e.release(0);
+    else if (e && prevDuck.current && !d) e.release(0, baseRef.current);
     prevDuck.current = d;
   }, [state.duck]);
+  // 설정에서 소리를 바꾸면 줄여 둔 상태가 아닐 때만 층 음량을 맞춘다 (연출 중에는 건드리지 않는다)
+  useEffect(() => {
+    if (engine.current && !state.duck) engine.current.release(0, base);
+  }, [base, state.duck]);
   // 효과음 에셋이 들어오기 전까지는 큐만 비운다
   useEffect(() => {
     if (state.sfx.length) clearSfx();

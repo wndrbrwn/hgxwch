@@ -1,6 +1,7 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, type ReactNode } from "react";
+import { createContext, useState, useCallback, useContext, useEffect, useMemo, useReducer, useRef, type ReactNode } from "react";
 import type { ApiClient } from "../api/client";
 import type { ActionResult, GameAction, HomepagePage, LetterView, Screen, SseEvent } from "../api/types";
+import { loadSettings, saveSettings, fxIntensity, type Settings } from "./settings";
 import { initialGameState, reduce, type GameState } from "./state";
 
 export interface Timing {
@@ -15,6 +16,8 @@ export interface Timing {
 interface GameApi {
   state: GameState;
   timing: Timing;
+  settings: Settings;
+  setSettings(s: Settings): void;
   move(screen: Screen): Promise<void>;
   act(action: GameAction): Promise<ActionResult | null>;
   say(text: string): Promise<void>;
@@ -44,7 +47,13 @@ const newMsgId = () => `c${Date.now().toString(36)}-${(++msgSeq).toString(36)}`;
 export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; children: ReactNode }) {
   const { api } = props;
   const [state, dispatch] = useReducer(reduce, initialGameState);
-  const timing = useMemo<Timing>(() => ({ modemMs: 1800, typeCps: 40, fx: 0.6, ...props.timing }), [props.timing]);
+  const [settings, setSettingsState] = useState<Settings>(loadSettings);
+  const setSettings = useCallback((s: Settings) => {
+    setSettingsState(s);
+    saveSettings(s);
+  }, []);
+  // 설정의 화면 효과 단계가 기본이고, props.timing(테스트)이 있으면 그것이 우선한다
+  const timing = useMemo<Timing>(() => ({ modemMs: 1800, typeCps: 40, fx: fxIntensity(settings.fx), ...props.timing }), [props.timing, settings.fx]);
   const started = useRef(false);
 
   const feed = useCallback((events: readonly SseEvent[]) => {
@@ -123,9 +132,10 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
   const getLetter = useCallback((version: string) => api.getLetter(version), [api]);
   const trace = useCallback(
     (t: Extract<GameAction, { type: "input_trace" }>) => {
+      if (!settings.record) return;
       api.action(t).catch(() => undefined);
     },
-    [api],
+    [api, settings.record],
   );
 
   const getHomepage = useCallback((page: string) => api.getHomepage(page), [api]);
@@ -133,8 +143,8 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
   const clearSfx = useCallback(() => dispatch({ type: "sfx_clear" }), []);
 
   const value = useMemo(
-    () => ({ state, timing, move, act, say, trace, getLetter, getHomepage, clearSfx }),
-    [state, timing, move, act, say, trace, getLetter, getHomepage, clearSfx],
+    () => ({ state, timing, settings, setSettings, move, act, say, trace, getLetter, getHomepage, clearSfx }),
+    [state, timing, settings, setSettings, move, act, say, trace, getLetter, getHomepage, clearSfx],
   );
   return <Ctx.Provider value={value}>{props.children}</Ctx.Provider>;
 }
