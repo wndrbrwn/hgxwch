@@ -6,13 +6,16 @@ import secrets
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from app.api.models import Difficulty, RuleNoteEntry, Screen, SessionState
 from app.content import ContentBundle
 from app.game.clock import GameClock, NightSpan, parse_minute
 from app.game.memory import NpcMemory
 from app.game.traces import PlayerTraces
+
+if TYPE_CHECKING:
+    from app.game.rules import RuleState
 
 
 class GameError(Exception):
@@ -66,6 +69,9 @@ class GameSession:
     scene: str | None = None
     ending: str | None = None
     letters: list[str] = field(default_factory=list)
+    letters_sent: int = 0  # 지금까지 보낸 편지 수 (엔딩 A는 7통)
+    rule_state: RuleState = field(default_factory=lambda: _new_rule_state())  # 위반 기록 (배드 엔딩 판정)
+    ending_record: dict[str, str] = field(default_factory=dict)  # 엔딩 D 답장 등 서버 전용 기록
     # NPC 대화가 읽는 상태. 바꾸는 쪽은 코드 조건뿐이다 (LLM 출력은 여기를 바꾸지 못한다)
     flags: set[str] = field(default_factory=set)
     clues: set[str] = field(default_factory=set)
@@ -207,3 +213,9 @@ class SessionStore:
         if not secrets.compare_digest(s.token, token):
             raise GameError("invalid_token")
         return s
+
+
+def _new_rule_state() -> RuleState:
+    from app.game.rules import RuleState  # rules가 ai를 거쳐 session을 다시 불러오므로 늦게 가져온다
+
+    return RuleState()

@@ -16,6 +16,7 @@ from fastapi import APIRouter, Body, Header, HTTPException, Path, Query, Request
 from fastapi.responses import StreamingResponse
 
 from app.api.models import (
+    AccuseAction,
     Action,
     ActionResult,
     AdvanceResponse,
@@ -43,6 +44,7 @@ from app.api.models import (
     StoryClueStep,
 )
 from app.game import GameError, GameSession, tells
+from app.game.endings import EndingJudge
 
 BBS_PAGE_SIZE = 10
 
@@ -83,6 +85,13 @@ def _find(request: Request, session_id: str, token: str) -> GameSession:
         status = 401 if e.code == "invalid_token" else 404
         raise HTTPException(status_code=status, detail=e.code) from e
     return session
+
+
+def _endings(request: Request) -> EndingJudge:
+    judge: EndingJudge | None = getattr(request.app.state, "endings", None)
+    if judge is None:
+        judge = request.app.state.endings = EndingJudge(request.app.state.content)
+    return judge
 
 
 def _sync_clock(request: Request, s: GameSession) -> None:
@@ -222,6 +231,9 @@ def do_action(
         elif isinstance(body, RuleNoteAction):
             s.rule_notes[body.entry.rule_no] = body.entry
             return ActionResult(accepted=True, events=_tell_events(request, s))
+        elif isinstance(body, AccuseAction):
+            result = _endings(request).accuse(s, body.rule_no, body.accused_handle)
+            return ActionResult(accepted=result.verdict == "acknowledged")
         elif isinstance(body, InputTraceAction):
             stored = s.traces.record(
                 s.night, s.act, body.deleted_text, body.hesitation_ms, body.chars_per_sec
@@ -286,6 +298,12 @@ def advance(session_id: SessionId, token: Token) -> AdvanceResponse:
 
 
 @router.post("/sessions/{session_id}/choices", response_model=ChoiceResponse, tags=["session"])
-def make_choice(session_id: SessionId, token: Token, body: ChoiceRequest) -> ChoiceResponse:
+def make_choice(request: Request, session_id: SessionId, token: Token, body: ChoiceRequest) -> ChoiceResponse:
     """막 결정·엔딩 선택. 보이지 않는 선택지를 보내면 409."""
-    _not_implemented()
+    s = _find(request, session_id, token)
+    try:
+        ending = _endings(request).choose(s, body.choice, body.recipients, body.reply_text)
+    except GameError as e:
+        raise HTTPException(status_code=409, detail=e.code) from e
+    s.screen = "ending"
+    return ChoiceResponse(ending=ending, state=_state(request, s))
