@@ -300,6 +300,11 @@ export interface components {
              * @description 아직 엔딩이 아니면 null
              */
             ending?: ("A" | "B" | "C" | "D" | "bad") | null;
+            /**
+             * Epilogue
+             * @description 엔딩 확정 시 2007년 에필로그 연출. 서비스 종료 공지(system_msg)와 마지막 접속(monologue). 엔딩이 아니면 빈 배열
+             */
+            epilogue?: components["schemas"]["StoryEvent"][];
             state: components["schemas"]["SessionState"];
         };
         /** ClueUnlockedEvent */
