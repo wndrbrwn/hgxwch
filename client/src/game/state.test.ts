@@ -147,3 +147,10 @@ describe("story 이벤트", () => {
     expect(s.duck).toBeNull();
   });
 });
+
+describe("sfx_clear", () => {
+  it("효과음 큐를 비운다", () => {
+    const s = { ...initialGameState, sfx: ["a"] };
+    expect(reduce(s, { type: "sfx_clear" }).sfx).toEqual([]);
+  });
+});

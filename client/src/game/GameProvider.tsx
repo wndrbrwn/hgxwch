@@ -20,6 +20,8 @@ interface GameApi {
   say(text: string): Promise<void>;
   /** 받은 편지 본문 읽기 (화면 전용 조회) */
   getLetter(version: string): Promise<LetterView>;
+  /** 소리 재생기가 효과음 큐를 비운다 */
+  clearSfx(): void;
 }
 
 const Ctx = createContext<GameApi | null>(null);
@@ -98,9 +100,11 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
 
   const getLetter = useCallback((version: string) => api.getLetter(version), [api]);
 
+  const clearSfx = useCallback(() => dispatch({ type: "sfx_clear" }), []);
+
   const value = useMemo(
-    () => ({ state, timing, move, act, say, getLetter }),
-    [state, timing, move, act, say, getLetter],
+    () => ({ state, timing, move, act, say, getLetter, clearSfx }),
+    [state, timing, move, act, say, getLetter, clearSfx],
   );
   return <Ctx.Provider value={value}>{props.children}</Ctx.Provider>;
 }

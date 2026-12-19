@@ -32,7 +32,9 @@ export type GameMsg =
   | { type: "session"; session: SessionState }
   | { type: "sse"; event: SseEvent }
   | { type: "me"; text: string }
-  | { type: "system"; text: string };
+  | { type: "system"; text: string }
+  /** 재생기가 효과음 큐를 가져간 뒤 비운다 */
+  | { type: "sfx_clear" };
 
 export const initialGameState: GameState = {
   session: null,
@@ -81,6 +83,8 @@ export function reduce(state: GameState, msg: GameMsg): GameState {
     }
     case "system":
       return { ...state, log: pushLog(state.log, { kind: "system", text: msg.text }) };
+    case "sfx_clear":
+      return state.sfx.length ? { ...state, sfx: [] } : state;
     case "sse":
       return reduceEvent(state, msg.event);
   }

@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ApiClient } from "./api/client";
 import { GameProvider, useGame, type Timing } from "./game/GameProvider";
 import { CrtOverlay } from "./fx/CrtOverlay";
+import { AudioEngine } from "./fx/audio";
 import { fxBoost } from "./fx/crt";
 import { ScreenRouter } from "./screens/ScreenRouter";
 
@@ -25,6 +26,37 @@ function FxLayer() {
   return <CrtOverlay intensity={timing.fx > 0 ? Math.min(1, timing.fx + boost) : 0} />;
 }
 
+/** 서버 연출(audio_duck, audio_release, sfx)을 소리로 옮긴다. 첫 입력 뒤에야 소리를 켠다(브라우저 규칙). */
+function AudioLayer() {
+  const { state, clearSfx } = useGame();
+  const engine = useRef<AudioEngine | null>(null);
+  const prevDuck = useRef(state.duck);
+  useEffect(() => {
+    const start = () => {
+      if (engine.current || typeof AudioContext === "undefined") return;
+      engine.current = new AudioEngine(new AudioContext());
+    };
+    window.addEventListener("keydown", start, { once: true });
+    window.addEventListener("pointerdown", start, { once: true });
+    return () => {
+      window.removeEventListener("keydown", start);
+      window.removeEventListener("pointerdown", start);
+    };
+  }, []);
+  useEffect(() => {
+    const e = engine.current;
+    const d = state.duck;
+    if (e && d) e.duck(d.layers, d.sec, d.oneByOne);
+    else if (e && prevDuck.current && !d) e.release(0);
+    prevDuck.current = d;
+  }, [state.duck]);
+  // 효과음 에셋이 들어오기 전까지는 큐만 비운다
+  useEffect(() => {
+    if (state.sfx.length) clearSfx();
+  }, [state.sfx, clearSfx]);
+  return null;
+}
+
 export function App(props: { api: ApiClient; timing?: Partial<Timing> }) {
   return (
     <GameProvider api={props.api} timing={props.timing}>
@@ -32,6 +64,7 @@ export function App(props: { api: ApiClient; timing?: Partial<Timing> }) {
         <ScreenRouter />
       </main>
       <FxLayer />
+      <AudioLayer />
     </GameProvider>
   );
 }
