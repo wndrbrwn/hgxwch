@@ -5,6 +5,7 @@ import type { Screen } from "../api/types";
 import { useGame } from "../game/GameProvider";
 import { ChatRoom } from "./ChatRoom";
 import { Club } from "./Club";
+import { Homepage } from "./Homepage";
 import { Letter } from "./Letter";
 import { MainMenu } from "./MainMenu";
 import { MemberCheck } from "./MemberCheck";
@@ -20,7 +21,7 @@ export const SCREEN_VIEWS: Record<Screen, () => ReactElement> = {
   chat_room: () => <ChatRoom />,
   bbs: () => <Placeholder title="게시판" back="club" />,
   archive: () => <Placeholder title="자료실" back="club" />,
-  homepage: () => <Placeholder title="홈페이지" back="main_menu" />,
+  homepage: () => <Homepage />,
   letter: () => <Letter />,
   rule_note: () => <Placeholder title="규칙 노트" back="chat_room" />,
   room_vhs: () => <Placeholder title="방" back="main_menu" />,

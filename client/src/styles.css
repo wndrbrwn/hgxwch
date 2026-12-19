@@ -66,3 +66,57 @@ body,
     visibility: hidden;
   }
 }
+
+/* 은하수 홈페이지: 절제된 은빛. 둥근 모서리·그림자 없이 회색 테두리, 깜빡임은 단계적으로만 */
+.hp-frame {
+  border: 2px outset #c0c0c0;
+  padding: 4px;
+  margin-bottom: 4px;
+}
+.hp-title {
+  background: #c0c0c0;
+  color: #000;
+  padding: 0 4px;
+}
+.hp-body {
+  background: #000;
+  color: #c0c0c0;
+  min-height: 300px;
+  padding: 6px;
+}
+.hp-body table {
+  border-collapse: collapse;
+  border-color: #808080;
+}
+.hp-link {
+  color: #ffffff;
+  text-decoration: underline;
+}
+.hp-center {
+  text-align: center;
+}
+.hp-blink,
+.hp-spark {
+  animation: hp-blink 1.2s steps(1) infinite;
+}
+.hp-marquee {
+  overflow: hidden;
+}
+@keyframes hp-blink {
+  50% {
+    visibility: hidden;
+  }
+}
+.hp-size-5 {
+  font-size: 1.5em;
+}
+.hp-size-6,
+.hp-size-7 {
+  font-size: 2em;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hp-blink,
+  .hp-spark {
+    animation: none;
+  }
+}
