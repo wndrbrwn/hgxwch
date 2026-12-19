@@ -5,7 +5,9 @@ import type { SessionState, SessionStatePatch, SseEvent } from "../api/types";
 export type LogLine =
   | { kind: "system"; text: string }
   | { kind: "npc"; id: string; handle: string; text: string; done: boolean; stamp?: string | null }
-  | { kind: "me"; handle: string; text: string };
+  | { kind: "me"; handle: string; text: string }
+  /** 독백, 방 밖 목소리처럼 대화가 아닌 연출 줄 */
+  | { kind: "aside"; text: string };
 
 export interface GameState {
   session: SessionState | null;
@@ -97,10 +99,54 @@ function reduceEvent(state: GameState, e: SseEvent): GameState {
         typing: state.typing.filter((h) => h !== e.handle),
         log: pushLog(state.log, { kind: "system", text: `*** ${e.handle}님이 퇴장하셨습니다 ***` }),
       };
+    case "event":
+      return reduceStory(state, e);
     case "rule_violation":
     case "clue_unlocked":
-    case "event":
-      // 판정 결과와 연출은 이후 작업에서 다룬다. 입퇴장 인원 변화는 서버가 state_patch(room)로 보낸다.
+      // 판정 결과 연출은 이후 작업에서 다룬다. 입퇴장 인원 변화는 서버가 state_patch(room)로 보낸다.
+      return state;
+  }
+}
+
+type StoryEvent = Extract<SseEvent, { type: "event" }>;
+
+/** 이벤트 step 중 글줄로 찍는 것만 다룬다. 소리·효과·화면 전환 step은 이후 작업에서 다룬다. */
+function reduceStory(state: GameState, e: StoryEvent): GameState {
+  switch (e.step) {
+    case "system_msg":
+      return { ...state, log: pushLog(state.log, { kind: "system", text: e.text }) };
+    case "typing": {
+      // handle이 없으면 대화명을 알 수 없으므로 건너뛴다 (npc id를 화면에 내지 않는다)
+      if (!e.handle) return state;
+      const handle = e.handle;
+      return { ...state, typing: [...state.typing.filter((h) => h !== handle), handle] };
+    }
+    case "chat": {
+      if (!e.handle) return state;
+      const handle = e.handle;
+      const line: LogLine = {
+        kind: "npc",
+        id: `story-${e.event_id}-${state.log.length}`,
+        handle,
+        text: e.line,
+        done: true,
+        stamp: null,
+      };
+      return { ...state, typing: state.typing.filter((h) => h !== handle), log: pushLog(state.log, line) };
+    }
+    case "monologue": {
+      let log = state.log;
+      for (const text of e.lines) log = pushLog(log, { kind: "aside", text });
+      return { ...state, log };
+    }
+    case "offscreen_voice":
+      return { ...state, log: pushLog(state.log, { kind: "aside", text: e.text }) };
+    case "echo_player": {
+      // 서버가 PII 필터를 통과시킨 text만 보낸다
+      const handle = state.session?.handle ?? "";
+      return { ...state, log: pushLog(state.log, { kind: "me", handle, text: e.text }) };
+    }
+    default:
       return state;
   }
 }

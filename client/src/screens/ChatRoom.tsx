@@ -22,6 +22,8 @@ function Line({ line }: { line: LogLine }) {
   switch (line.kind) {
     case "system":
       return <div className="sys">{line.text}</div>;
+    case "aside":
+      return <div className="dim">{line.text}</div>;
     case "me":
       return <div className="hi">{`[${line.handle}] ${line.text}`}</div>;
     case "npc":

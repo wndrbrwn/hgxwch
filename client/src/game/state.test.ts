@@ -79,3 +79,36 @@ describe("입퇴장", () => {
     expect(s.typing).toEqual([]);
   });
 });
+
+describe("story 이벤트", () => {
+  const ev = (e: Record<string, unknown>) =>
+    ({ type: "sse", event: { type: "event", event_id: "ev_x", ...e } }) as unknown as Parameters<typeof reduce>[1];
+  const start: GameState = reduce(initialGameState, { type: "session", session: base });
+
+  it("system_msg, monologue, offscreen_voice를 줄로 찍는다", () => {
+    let s = reduce(start, ev({ step: "system_msg", text: "공지" }));
+    s = reduce(s, ev({ step: "monologue", lines: ["삼수.", "은하수가 안 보인다."] }));
+    s = reduce(s, ev({ step: "offscreen_voice", text: "밥 먹어라" }));
+    expect(s.log.map((l) => l.kind)).toEqual(["system", "aside", "aside", "aside"]);
+  });
+
+  it("chat은 handle로 npc 줄을 만들고 입력 중 표시를 지운다", () => {
+    let s = reduce(start, ev({ step: "typing", npc: "sysop", handle: "0000" }));
+    expect(s.typing).toEqual(["0000"]);
+    s = reduce(s, ev({ step: "chat", npc: "sysop", handle: "0000", line: "안녕", scripted: true }));
+    expect(s.typing).toEqual([]);
+    expect(s.log[0]).toMatchObject({ kind: "npc", handle: "0000", text: "안녕", done: true });
+  });
+
+  it("handle이 없으면 npc id를 내지 않고 건너뛴다", () => {
+    const s = reduce(start, ev({ step: "chat", npc: "sysop", line: "안녕", scripted: true }));
+    expect(s.log).toHaveLength(0);
+  });
+
+  it("echo_player는 내 줄로, 소리·효과 step은 무시한다", () => {
+    let s = reduce(start, ev({ step: "echo_player", text: "저 여기 있어요" }));
+    expect(s.log[0]).toMatchObject({ kind: "me", handle: "나그네" });
+    s = reduce(s, ev({ step: "fx_ramp", to: "heavy", sec: 5 }));
+    expect(s.log).toHaveLength(1);
+  });
+});
