@@ -6,11 +6,12 @@ import { useGame } from "../game/GameProvider";
 import { renderHomepage } from "../homepage/render";
 import { Prompt } from "./Prompt";
 
-type View = { kind: "loading" } | { kind: "page"; html: string } | { kind: "error"; text: string };
+type View = { kind: "loading" } | { kind: "locked"; page: string; note?: string } | { kind: "page"; html: string } | { kind: "error"; text: string };
 
 export function Homepage() {
-  const { move, getHomepage } = useGame();
+  const { move, act, getHomepage } = useGame();
   const [page, setPage] = useState("hp_index");
+  const [reload, setReload] = useState(0);
   const [view, setView] = useState<View>({ kind: "loading" });
 
   useEffect(() => {
@@ -20,10 +21,9 @@ export function Homepage() {
       .then((p) => live && setView({ kind: "page", html: p.html }))
       .catch((err: unknown) => {
         if (!live) return;
+        if (err instanceof ApiError && err.status === 403) return setView({ kind: "locked", page });
         const text =
-          err instanceof ApiError && err.status === 403
-            ? "잠긴 페이지입니다."
-            : err instanceof ApiError && err.status === 404
+          err instanceof ApiError && err.status === 404
               ? "페이지를 찾을 수 없습니다."
               : "*** 통신 상태가 고르지 않습니다 ***";
         setView({ kind: "error", text });
@@ -31,7 +31,7 @@ export function Homepage() {
     return () => {
       live = false;
     };
-  }, [page, getHomepage]);
+  }, [page, reload, getHomepage]);
 
   const go = useCallback((target: string) => setPage(target), []);
   const rendered = useMemo(() => (view.kind === "page" ? renderHomepage(view.html, go) : null), [view, go]);
@@ -43,6 +43,13 @@ export function Homepage() {
       </div>
       <div className="hp-body">
         {view.kind === "loading" && <div className="dim">불러오는 중...</div>}
+        {view.kind === "locked" && (
+          <div className="sys">
+            잠긴 페이지입니다.
+            <br />
+            {view.note ?? "비밀번호를 입력하세요. (/뒤로 : 처음으로)"}
+          </div>
+        )}
         {view.kind === "error" && <div className="sys">{view.text}</div>}
         {rendered?.nodes}
       </div>
@@ -50,6 +57,16 @@ export function Homepage() {
       <Prompt
         onSubmit={(t) => {
           if (t === "0" || t === "/나가기") return void move("main_menu");
+          if (view.kind === "locked") {
+            if (t === "/뒤로") return setPage("hp_index");
+            // 판정은 서버가 한다. 맞으면 같은 페이지를 다시 읽는다.
+            const locked = view.page;
+            void act({ type: "password", target: locked.replace(/^hp_/, "homepage_"), value: t }).then((res) => {
+              if (res?.accepted) setReload((n) => n + 1);
+              else setView({ kind: "locked", page: locked, note: "비밀번호가 맞지 않습니다." });
+            });
+            return;
+          }
           const n = Number(t);
           const target = rendered?.links[n - 1];
           if (Number.isInteger(n) && target) setPage(target);

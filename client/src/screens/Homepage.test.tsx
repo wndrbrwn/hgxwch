@@ -37,4 +37,9 @@ it("홈페이지에서 번호로 페이지 10개를 돌아보고, 잠긴 쪽은 
   await waitFor(() => expect(body()).toContain("???"));
   await type("4");
   await waitFor(() => expect(body()).toContain("잠긴 페이지입니다."));
+  // 틀린 비밀번호는 아무 일도 없고, 맞으면 열린다 (판정은 서버/mock)
+  await type("0000");
+  await waitFor(() => expect(body()).toContain("비밀번호가 맞지 않습니다."));
+  await type("1004");
+  await waitFor(() => expect(body()).toContain("일곱 집을 찾아갔다"));
 });

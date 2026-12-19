@@ -40,6 +40,7 @@ const sleep = (ms: number, signal?: AbortSignal) =>
 export class MockApiClient implements ApiClient {
   private state: SessionState | null = null;
   private seq = 0;
+  private readonly unlocked = new Set<string>();
   private readonly delayMs: number;
   private readonly random: () => number;
 
@@ -100,6 +101,12 @@ export class MockApiClient implements ApiClient {
           res.events.push({ type: "state_patch", patch: { room: null } });
         }
         return res;
+      }
+      case "password": {
+        // 판정은 서버 몫이다. mock은 임시 값으로만 흉내 낸다.
+        if (action.target !== "homepage_secret" || action.value !== "1004") return { accepted: false, events: [] };
+        this.unlocked.add("hp_secret");
+        return { accepted: true, events: [] };
       }
       default:
         // 다른 행동은 뼈대 단계에서 흉내 내지 않는다
@@ -164,7 +171,7 @@ export class MockApiClient implements ApiClient {
 
   async getHomepage(page: string): Promise<HomepagePage> {
     this.need();
-    if (page === "hp_secret") throw new ApiError(403, { code: "locked", message: "잠긴 페이지" });
+    if (page === "hp_secret" && !this.unlocked.has(page)) throw new ApiError(403, { code: "locked", message: "잠긴 페이지" });
     const html = MOCK_HOMEPAGE[page];
     if (html === undefined) throw new ApiError(404, { code: "page_not_found", message: "없는 페이지" });
     return { page, html };

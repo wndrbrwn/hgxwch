@@ -46,5 +46,6 @@ export const MOCK_HOMEPAGE: Record<string, string> = {
   hp_links: "<a href=\"hp:hp_index\">처음으로</a><p><a href=\"hp:hp_notice\">공지</a> <a href=\"hp:hp_board\">글모음</a> <a href=\"hp:hp_secret\">???</a></p>",
   hp_notice: "<p>공지: 방명록 맞춤법은 제가 고칩니다.</p><a href=\"hp:hp_index\">처음으로</a>",
   hp_board: "<p>쓴 글 모음 (준비 중)</p><a href=\"hp:hp_index\">처음으로</a>",
+  hp_secret: "<p>1998-01-25<br>일곱 집을 찾아갔다. 전부 모른다고 했다.</p><a href=\"hp:hp_index\">처음으로</a>",
   hp_counter: "<center>방문자 000412</center><a href=\"hp:hp_index\">처음으로</a>",
 };
