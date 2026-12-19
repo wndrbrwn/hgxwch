@@ -1,6 +1,6 @@
 // 클라이언트 쪽 게임 상태. 서버 상태(SessionState)를 그대로 비추고,
 // 화면에 찍힌 줄(log)만 클라이언트가 따로 갖는다.
-import type { SessionState, SessionStatePatch, SseEvent } from "../api/types";
+import type { Screen, SessionState, SessionStatePatch, SseEvent } from "../api/types";
 
 export type LogLine =
   | { kind: "system"; text: string }
@@ -22,6 +22,10 @@ export interface GameState {
   fx: { to: string; sec: number } | null;
   /** 줄여 둔 소리 층. 연출 엔진이 읽는다. */
   duck: { layers: string[]; sec: number; hold: boolean; oneByOne: boolean } | null;
+  /** 소리 재생기가 읽을 효과음 이름. 재생기가 비운다. */
+  sfx: string[];
+  /** 이벤트로 얻은 단서 id (화면에는 내지 않는다) */
+  clues: string[];
 }
 
 export type GameMsg =
@@ -38,6 +42,15 @@ export const initialGameState: GameState = {
   mirror: null,
   fx: null,
   duck: null,
+  sfx: [],
+  clues: [],
+};
+
+/** 이벤트 screen step 이름 → 클라이언트 화면. 모르는 이름은 건너뛴다. */
+const STORY_SCREENS: Record<string, Screen> = {
+  y2k_member_check: "member_check",
+  reconnect: "modem",
+  room_vhs: "room_vhs",
 };
 
 /** null을 "비움"으로 받는 필드. 나머지 필드의 null은 "바뀌지 않음"으로 본다. */
@@ -187,6 +200,24 @@ function reduceStory(state: GameState, e: StoryEvent): GameState {
       const handle = state.session?.handle ?? "";
       return { ...state, log: pushLog(state.log, { kind: "me", handle, text: e.text }) };
     }
+    case "sfx":
+      return { ...state, sfx: [...state.sfx, e.name] };
+    case "clue":
+      return state.clues.includes(e.clue_id) ? state : { ...state, clues: [...state.clues, e.clue_id] };
+    case "screen": {
+      const screen = STORY_SCREENS[e.name];
+      if (!screen || !state.session) return state;
+      return { ...state, session: { ...state.session, screen } };
+    }
+    case "letter": {
+      // 서버 state_patch가 먼저 오지 않았을 때만 보충한다
+      const ses = state.session;
+      if (!ses || ses.letters.includes(e.version)) return state;
+      return { ...state, session: { ...ses, letters: [...ses.letters, e.version] } };
+    }
+    case "clock":
+      // 시계 값은 서버 state_patch(game_clock)가 기준이다
+      return state;
     default:
       return state;
   }

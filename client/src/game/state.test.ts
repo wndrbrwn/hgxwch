@@ -122,6 +122,22 @@ describe("story 이벤트", () => {
     expect(s.mirror).toBeNull();
   });
 
+  it("sfx·clue는 상태에 쌓고, screen은 아는 이름만 화면을 바꾼다", () => {
+    let s = reduce(start, ev({ step: "sfx", name: "door_knock_soft" }));
+    expect(s.sfx).toEqual(["door_knock_soft"]);
+    s = reduce(s, ev({ step: "clue", clue_id: "c_letter_v1" }));
+    s = reduce(s, ev({ step: "clue", clue_id: "c_letter_v1" }));
+    expect(s.clues).toEqual(["c_letter_v1"]);
+    const before = s.session?.screen;
+    s = reduce(s, ev({ step: "screen", name: "unknown_x" }));
+    expect(s.session?.screen).toBe(before);
+    s = reduce(s, ev({ step: "screen", name: "room_vhs" }));
+    expect(s.session?.screen).toBe("room_vhs");
+    s = reduce(s, ev({ step: "letter", version: "v1" }));
+    s = reduce(s, ev({ step: "letter", version: "v1" }));
+    expect(s.session?.letters.filter((v) => v === "v1")).toHaveLength(1);
+  });
+
   it("fx_ramp는 3초 미만으로 올리지 않고, audio_duck은 release로 풀린다", () => {
     let s = reduce(start, ev({ step: "fx_ramp", to: "vhs_light", sec: 0 }));
     expect(s.fx).toEqual({ to: "vhs_light", sec: 3 });
