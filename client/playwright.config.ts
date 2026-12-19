@@ -8,7 +8,7 @@ export default defineConfig({
   use: { baseURL: "http://localhost:5173" },
   webServer: [
     {
-      command: "cd ../server && CLOCK_SCALE=400 uv run --with uvicorn uvicorn app.main:app --port 8123",
+      command: "cd ../server && CLOCK_SCALE=15 uv run --with uvicorn uvicorn app.main:app --port 8123",
       url: "http://localhost:8123/docs",
       reuseExistingServer: true,
     },
