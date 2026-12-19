@@ -1,5 +1,5 @@
 import { act, renderHook } from "@testing-library/react";
-import { CRT_FLICKER_HZ, CRT_LIMITS, crtParams } from "./crt";
+import { CRT_FLICKER_HZ, CRT_LIMITS, crtParams, FX_BOOST, fxBoost } from "./crt";
 import { useTypewriter } from "./useTypewriter";
 
 describe("crtParams", () => {
@@ -31,5 +31,19 @@ describe("useTypewriter", () => {
     for (let i = 0; i < 5; i++) act(() => void vi.advanceTimersByTime(100));
     expect(result.current).toBe("가나다");
     vi.useRealTimers();
+  });
+});
+
+describe("fxBoost", () => {
+  it("시간에 따라 천천히 오르고 목표를 넘지 않는다", () => {
+    expect(fxBoost("vhs_light", 4, 0)).toBe(0);
+    expect(fxBoost("vhs_light", 4, 2)).toBeCloseTo(FX_BOOST.vhs_light! / 2);
+    expect(fxBoost("vhs_light", 4, 99)).toBe(FX_BOOST.vhs_light);
+    expect(fxBoost("vhs_light", 4, -1)).toBe(0);
+  });
+  it("3초보다 짧게 올리지 않고, 모르는 이름은 0", () => {
+    expect(fxBoost("vhs_light", 0, 1.5)).toBeCloseTo(FX_BOOST.vhs_light! / 2);
+    expect(fxBoost("nope", 4, 4)).toBe(0);
+    expect(fxBoost("vhs_light", NaN, NaN)).toBe(0);
   });
 });

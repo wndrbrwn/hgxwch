@@ -6,9 +6,13 @@ const FRAME_MS = 1000 / 30; // 잡음은 30fps면 충분하다. 부하를 낮춰
 
 export function CrtOverlay(props: { intensity: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  // 강도가 바뀌어도 GL을 다시 만들지 않고 매 프레임 값만 읽는다 (서서히 올리는 연출용)
+  const live = useRef(props.intensity);
+  live.current = props.intensity;
+  const on = props.intensity > 0;
   useEffect(() => {
     const canvas = ref.current;
-    if (!canvas || props.intensity <= 0) return;
+    if (!canvas || !on) return;
     const gl = canvas.getContext("webgl", { alpha: true, premultipliedAlpha: false, antialias: false });
     if (!gl) return;
     const sh = (type: number, src: string) => {
@@ -31,11 +35,7 @@ export function CrtOverlay(props: { intensity: number }) {
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     const u = (n: string) => gl.getUniformLocation(prog, n);
-    const P = crtParams(props.intensity);
-    gl.uniform1f(u("scan"), P.scanline);
-    gl.uniform1f(u("vig"), P.vignette);
-    gl.uniform1f(u("noise"), P.noise);
-    gl.uniform1f(u("flick"), P.flicker);
+    const uScan = u("scan"), uVig = u("vig"), uNoise = u("noise"), uFlick = u("flick");
     gl.uniform2f(u("res"), canvas.width, canvas.height);
     gl.viewport(0, 0, canvas.width, canvas.height);
     const tUni = u("time");
@@ -46,6 +46,11 @@ export function CrtOverlay(props: { intensity: number }) {
       raf = requestAnimationFrame(draw);
       if (document.hidden || now - last < FRAME_MS) return;
       last = now;
+      const P = crtParams(live.current);
+      gl.uniform1f(uScan, P.scanline);
+      gl.uniform1f(uVig, P.vignette);
+      gl.uniform1f(uNoise, P.noise);
+      gl.uniform1f(uFlick, P.flicker);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.uniform1f(tUni, now / 1000);
@@ -53,7 +58,7 @@ export function CrtOverlay(props: { intensity: number }) {
     };
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
-  }, [props.intensity]);
+  }, [on]);
 
   // 내부 해상도 640x480 기준 (style-guide). 입력은 가리지 않는다.
   return (

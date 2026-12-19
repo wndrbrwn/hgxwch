@@ -36,3 +36,15 @@ void main(){
   a+=flick*sin(time*6.28318*${CRT_FLICKER_HZ.toFixed(2)});
   gl_FragColor=vec4(0.,0.,0.,clamp(a,0.,.6));
 }`;
+
+/** fx_ramp 목표별 CRT 강도 증가분. 모르는 이름은 0. 상한을 둬서 갑자기 어두워지지 않게 한다. */
+export const FX_BOOST: Readonly<Record<string, number>> = { vhs_light: 0.25 };
+export const FX_MIN_SEC = 3;
+
+/** 시작 후 elapsed초 시점의 증가분. 선형으로 천천히 올리고 목표를 넘지 않는다. */
+export function fxBoost(to: string, sec: number, elapsed: number): number {
+  const goal = FX_BOOST[to] ?? 0;
+  const dur = Math.max(FX_MIN_SEC, Number.isFinite(sec) ? sec : FX_MIN_SEC);
+  const t = Number.isFinite(elapsed) ? Math.min(1, Math.max(0, elapsed / dur)) : 0;
+  return goal * t;
+}
