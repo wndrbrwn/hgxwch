@@ -1,18 +1,19 @@
 import { cleanup, render, screen } from "@testing-library/react";
+import type { SessionState } from "../api/types";
 import { MockApiClient } from "../api/mock/server";
 import { GameProvider } from "../game/GameProvider";
 import { Ending, NOTICE } from "./Ending";
 
 afterEach(cleanup);
 
-const show = async (ending: "A" | "bad" | null) => {
+// Provider가 세션을 직접 만들므로, 만들어 돌려주는 상태를 바꿔서 넣는다
+const show = (patch: Partial<SessionState>) => {
   const api = new MockApiClient({ delayMs: 0, random: () => 0 });
-  const s = await api.createSession({ difficulty: "normal", record_input: true });
-  void s;
-  // mock 세션에 엔딩 값을 넣는다
-  const state = await api.getState();
-  state.ending = ending;
-  vi.spyOn(api, "getState").mockResolvedValue(state);
+  const create = api.createSession.bind(api);
+  vi.spyOn(api, "createSession").mockImplementation(async (req) => {
+    const res = await create(req);
+    return { ...res, state: { ...res.state, ...patch } };
+  });
   render(
     <GameProvider api={api} timing={{ modemMs: 0, typeCps: 0, fx: 0 }}>
       <Ending />
@@ -21,21 +22,12 @@ const show = async (ending: "A" | "bad" | null) => {
 };
 
 it("서비스 종료 공지가 나온다", async () => {
-  await show("A");
+  show({ ending: "A" });
   expect(await screen.findByText(NOTICE)).toBeTruthy();
   expect(screen.queryByText(/탈퇴일/)).toBeNull();
 });
 
 it("배드 엔딩은 회원 목록에 내 이름 옆만 탈퇴일이 찍힌다", async () => {
-  const api = new MockApiClient({ delayMs: 0, random: () => 0 });
-  await api.createSession({ difficulty: "normal", record_input: true });
-  await api.action({ type: "signup", real_name: "김철수", handle: "나그네" });
-  const st = await api.getState();
-  vi.spyOn(api, "getState").mockResolvedValue({ ...st, ending: "bad" });
-  render(
-    <GameProvider api={api} timing={{ modemMs: 0, typeCps: 0, fx: 0 }}>
-      <Ending />
-    </GameProvider>,
-  );
+  show({ ending: "bad", handle: "나그네" });
   expect(await screen.findByText("나그네 탈퇴일 1999.12.30")).toBeTruthy();
 });
