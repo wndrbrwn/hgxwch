@@ -221,6 +221,7 @@ state_patch     {partial_state}
 | `delay_sec`, `chance`, `if`, `wait_player`, `group_chat_hint`, `outcomes`, `effects`, `no_npc_reaction` | (보내지 않음) | 서버 전용 |
 
 > shared/ 변경 기록: 2026-12-19 `StoryEvent` 추가, SSE·actions 응답의 `event` 항목을 `DirectionEvent`에서 `StoryEvent`로 연결 (`DirectionEvent`는 삭제하지 않고 남김).
+> shared/ 변경 기록: 2026-12-20 `ChoiceResponse.epilogue` 추가 (`StoryEvent[]`, 기본 빈 배열). 엔딩 확정 시 서비스 종료 공지(`system_msg`)와 `epilogue_2007`(`monologue`)을 담는다.
 
 ## 7. 관측
 
