@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from app.content import load_content
 from app.content.loader import default_content_dir
-from app.game import EventRunner, SessionStore
+from app.game import EventRunner, PuzzleJudge, SessionStore
 from app.main import create_app
 
 
@@ -18,6 +18,7 @@ def client():
     app.state.content = content
     app.state.sessions = SessionStore(content)
     app.state.events = EventRunner(content)
+    app.state.puzzle = PuzzleJudge(content, app.state.events)
     app.state.clock_scale = 20000.0  # 실제 1ms가 게임 20분 가까이 흐른다
     app.state.events_interval = 0
     return TestClient(app)
@@ -61,6 +62,8 @@ def test_signup_then_connect_and_wrong_move(client):
 def test_event_stream_plays_whole_night(client):
     base, h = _start(client)
     _play_in(client, base, h)
+    for screen in ("club", "chat_room"):  # 밤은 대화방에 앉은 뒤부터 흐른다
+        client.post(f"{base}/actions", headers=h, json={"type": "move", "screen": screen})
     events = []
     with client.stream("GET", f"{base}/events", headers=h) as res:
         for line in res.iter_lines():
@@ -85,3 +88,17 @@ def test_move_to_club_after_connect(client):
     assert (
         client.post(f"{base}/actions", headers=h, json={"type": "move", "screen": "club"}).status_code == 200
     )
+
+
+def test_password_action_rejected_before_area_open(client):
+    base, h = _start(client)
+    _play_in(client, base, h)
+    res = client.post(
+        f"{base}/actions", headers=h, json={"type": "password", "target": "homepage_secret", "value": "1004"}
+    )
+    assert res.status_code == 200 and res.json() == {
+        "accepted": False,
+        "events": [],
+        "post": None,
+        "log": None,
+    }

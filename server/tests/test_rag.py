@@ -11,6 +11,7 @@ from app.content import load_content
 from app.content.loader import default_content_dir
 from app.content.schemas import BbsFrontMatter, BbsPost
 from app.game import EventRunner, SessionStore
+from app.game.tells import TellUnlocker
 from app.llm.fake import FakeProvider
 from app.main import create_app
 
@@ -91,6 +92,7 @@ def client():
     app.state.sessions = SessionStore(content)
     app.state.events = EventRunner(content)
     app.state.bbs = BbsIndex(content.bbs)
+    app.state.tells = TellUnlocker(content)
     app.state.events_interval = 0
     return TestClient(app)
 

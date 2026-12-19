@@ -1,0 +1,171 @@
+"""엔딩 판정과 4막 규칙 작성자 지목. 전부 코드 조건으로만 정하고 LLM은 관여하지 않는다.
+
+- 우선순위: 배드 → D → A → C → B (content/acts/act4.yaml endings.priority)
+- 지목: 규칙당 1회. 근거 단서가 있어야 NPC가 인정한다. 찍어서 맞히기는 안 통한다.
+- 엔딩 D: 답장은 판정 없이 PII 필터를 거쳐 기록만 한다. 통과 못 하면 '…'. 상우의 대답은 만들지 않는다.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Literal
+
+from app.api.models import ChoiceId, RuleNoteEntry
+from app.content import ContentBundle
+from app.game.rules import RuleEngine
+from app.game.session import GameError, GameSession
+from app.game.traces import PiiFilter
+
+EndingId = Literal["A", "B", "C", "D", "bad"]
+Verdict = Literal["acknowledged", "denied", "confused"]
+
+TOTAL_LETTERS = 7
+# 규칙 5는 단서 이름이 따로 없는 흔적 단서도 근거가 된다 (common.yaml rule_note.act4_accusation)
+_EXTRA_EVIDENCE: dict[int, tuple[str, ...]] = {5: ("c_rule5_trace",)}
+_BLANK = "…"
+
+
+@dataclass(frozen=True)
+class AccuseResult:
+    verdict: Verdict
+    rule_no: int
+    # 인정 시 그 규칙을 쓴 NPC id. 그 밖에는 None (정답을 흘리지 않는다)
+    npc: str | None = None
+
+
+class EndingJudge:
+    def __init__(
+        self, content: ContentBundle, engine: RuleEngine | None = None, pii: PiiFilter | None = None
+    ) -> None:
+        self._content = content
+        self._engine = engine or RuleEngine(content)
+        self._pii = pii or PiiFilter()
+        self._rules = {r.no: r for r in content.rules.rules}
+        self._by_handle = {c.handle: c.id for c in content.characters.values() if c.controlled_by != "script"}
+        self._evidence = self._collect_evidence()
+
+    # ------------------------------------------------------------------ 근거 단서
+
+    def _collect_evidence(self) -> dict[int, set[str]]:
+        ev: dict[int, set[str]] = {n: set() for n in self._rules}
+        for t in self._content.common.tell_clues:
+            if t.id == "c_tell_decoy":  # 함정 단서는 근거가 아니다
+                continue
+            for rid in t.rules:
+                ev.setdefault(int(rid[1:]), set()).add(t.id)
+        for r in self._content.common.reaction_events:
+            rules = r.when.get("rules", []) if isinstance(r.when, dict) else []
+            for eff in r.effects:
+                clue = eff.get("unlock_clue") if isinstance(eff, dict) else None
+                if clue:
+                    for rid in rules:
+                        ev.setdefault(int(rid[1:]), set()).add(clue)
+        for n, ids in _EXTRA_EVIDENCE.items():
+            ev.setdefault(n, set()).update(ids)
+        return ev
+
+    def has_evidence(self, s: GameSession, rule_no: int) -> bool:
+        return bool(self._evidence.get(rule_no, set()) & s.clues)
+
+    # ------------------------------------------------------------------ 지목
+
+    def accuse(self, s: GameSession, rule_no: int, handle: str) -> AccuseResult:
+        if s.act != 4:
+            raise GameError("not_act4")
+        rule = self._rules.get(rule_no)
+        if rule is None:
+            raise GameError("unknown_rule")
+        note = s.rule_notes.get(rule_no) or RuleNoteEntry(rule_no=rule_no)
+        if note.accused:
+            raise GameError("already_accused")
+        s.rule_notes[rule_no] = note.model_copy(update={"accused": True})  # 맞든 틀리든 한 번 쓴다
+        if handle == "none":
+            # 작성자 없음 지목은 NPC 인정 대상이 아니다. 기록만 남긴다
+            return AccuseResult("confused", rule_no)
+        npc = self._by_handle.get(handle)
+        if rule.author is None:
+            # 아무도 쓰지 않은 규칙 (또는 원본 규칙): 지목당한 쪽이 조용히 당황한다
+            return AccuseResult("confused", rule_no)
+        if npc != rule.author:
+            return AccuseResult("denied", rule_no)
+        if not self.has_evidence(s, rule_no):
+            return AccuseResult("denied", rule_no)  # 맞아도 '증거 있음?'
+        return AccuseResult("acknowledged", rule_no, npc)
+
+    # ------------------------------------------------------------------ 규칙 노트 완벽 (엔딩 D 조건)
+
+    def rule_note_perfect(self, s: GameSession) -> bool:
+        """사람이 쓴 규칙은 작성자를 맞게, r4·r10·r11·r12는 '작성자 없음'으로 적었는가."""
+        for rule in self._rules.values():
+            if rule.origin == "original":
+                continue
+            guess = (s.rule_notes.get(rule.no) or RuleNoteEntry(rule_no=rule.no)).author_guess
+            if rule.origin == "added":
+                if self._by_handle.get(guess or "") != rule.author:
+                    return False
+            elif guess != "none":
+                return False
+        return True
+
+    # ------------------------------------------------------------------ 선택지
+
+    def visible_choices(self, s: GameSession) -> list[ChoiceId]:
+        out: list[ChoiceId] = ["mc_send", "mc_keep"]
+        if "player_confessed" in s.flags:
+            out.append("mc_tell")
+        if "c_pager_number" in s.clues and self.rule_note_perfect(s):
+            out.append("mc_page")  # 숨김 선택지: 조건을 채웠을 때만 보인다
+        return out
+
+    # ------------------------------------------------------------------ 엔딩
+
+    def bad_ending(self, s: GameSession) -> bool:
+        """규칙 위반 누적. 선택과 무관하게 언제든 발동한다."""
+        return self._engine.bad_ending(s.rule_state, s.difficulty)
+
+    def check_bad(self, s: GameSession) -> EndingId | None:
+        if s.ending is None and self.bad_ending(s):
+            s.ending = "bad"
+            return "bad"
+        return None
+
+    def choose(
+        self,
+        s: GameSession,
+        choice: ChoiceId,
+        recipients: list[str] | None = None,
+        reply_text: str | None = None,
+    ) -> EndingId:
+        if s.ending is not None:
+            raise GameError("game_over")
+        if s.act != 4 or "ev_midnight" not in s.events_done:
+            raise GameError("not_midnight")
+        if choice not in self.visible_choices(s):
+            raise GameError("choice_hidden")  # 보이지 않는 선택지는 거절
+        if self.bad_ending(s):
+            s.ending = "bad"
+            return "bad"
+        ending: EndingId
+        if choice == "mc_page":
+            ending = "D"
+            self._record_reply(s, reply_text)
+        elif choice == "mc_send":
+            names = {r.strip() for r in (recipients or []) if r.strip()}
+            if s.letters_sent + len(names) != TOTAL_LETTERS:
+                raise GameError("recipients_mismatch")
+            s.letters_sent += len(names)
+            ending = "A"
+        elif choice == "mc_tell":
+            if "confessed_all" not in s.flags:
+                s.flags.add("eunhasu_said_only_ok")  # 은하수가 '응.'이라고만 하고 떠난다
+                ending = "B"
+            else:
+                ending = "C"
+        else:
+            ending = "B"
+        s.ending = ending
+        return ending
+
+    def _record_reply(self, s: GameSession, text: str | None) -> None:
+        safe = self._pii.safe(text, s.real_name) if text else None
+        s.ending_record["d_reply"] = safe if safe else _BLANK

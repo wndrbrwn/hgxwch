@@ -5,10 +5,17 @@ from __future__ import annotations
 import secrets
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import datetime
+from typing import TYPE_CHECKING, Any
 
-from app.api.models import Difficulty, Screen, SessionState
+from app.api.models import Difficulty, RuleNoteEntry, Screen, SessionState
 from app.content import ContentBundle
 from app.game.clock import GameClock, NightSpan, parse_minute
+from app.game.memory import NpcMemory
+from app.game.traces import PlayerTraces
+
+if TYPE_CHECKING:
+    from app.game.rules import RuleState
 
 
 class GameError(Exception):
@@ -62,14 +69,31 @@ class GameSession:
     scene: str | None = None
     ending: str | None = None
     letters: list[str] = field(default_factory=list)
+    letters_sent: int = 0  # 지금까지 보낸 편지 수 (엔딩 A는 7통)
+    rule_state: RuleState = field(default_factory=lambda: _new_rule_state())  # 위반 기록 (배드 엔딩 판정)
+    ending_record: dict[str, str] = field(default_factory=dict)  # 엔딩 D 답장 등 서버 전용 기록
     # NPC 대화가 읽는 상태. 바꾸는 쪽은 코드 조건뿐이다 (LLM 출력은 여기를 바꾸지 못한다)
     flags: set[str] = field(default_factory=set)
     clues: set[str] = field(default_factory=set)
     npc_trust: dict[str, int] = field(default_factory=dict)
+    npc_memory: dict[str, NpcMemory] = field(default_factory=dict)  # NPC id → 장기 기억 (밤이 바뀌어도 유지)
     chat_log: list[ChatLine] = field(default_factory=list)
     events_done: set[str] = field(default_factory=set)
+    events_running: set[str] = field(default_factory=set)  # 연출 중인 이벤트 (끝나면 events_done)
+    playbacks: list[Any] = field(default_factory=list)  # 진행 중인 연출 (EventRunner가 관리)
+    night_started: bool = False  # 이 밤의 대화방에 처음 앉은 뒤부터 밤 시계가 흐른다
     read_posts: set[str] = field(default_factory=set)  # 열어 본 게시글 id
+    seen: set[str] = field(default_factory=set)  # 본 것 토큰 (letter:r3, post:id, log:id, chat:id)
+    rule_notes: dict[int, RuleNoteEntry] = field(default_factory=dict)  # 규칙 번호 → 플레이어가 적은 노트
+    topics_asked: set[tuple[str, str]] = field(default_factory=set)  # (npc id, topic)
+    areas: set[str] = field(default_factory=set)  # 열린 영역 (홈페이지, 비밀 게시판 등)
+    wrong_passwords: dict[str, int] = field(default_factory=dict)  # 대상별 틀린 횟수
     messages_sent: int = 0
+    traces: PlayerTraces = field(default_factory=PlayerTraces)  # 지운 문장·타자 습관. 세션과 함께 사라진다
+    # 스토리 디렉터: 막힘 타이머(마지막 진전 시각), 단서별 힌트 단계, 선택 근거 로그
+    hint_anchor: datetime | None = None
+    hint_levels: dict[str, int] = field(default_factory=dict)
+    director_log: list[Any] = field(default_factory=list)
     last_wall: float | None = None  # 마지막으로 시계를 흘린 실제 시각 (monotonic 초)
 
     # ------------------------------------------------------------------ 읽기
@@ -95,6 +119,7 @@ class GameSession:
             screen=self.screen,
             connected=self.connected,
             letters=list(self.letters),
+            unlocked_areas=sorted(self.areas),
             ending=self.ending,
         )
 
@@ -128,6 +153,8 @@ class GameSession:
         if allowed_from is not None and self.screen not in allowed_from:
             raise GameError("invalid_screen", f"{self.screen}에서 {target}로 갈 수 없음")
         self.screen = target
+        if target == "chat_room":
+            self.night_started = True
 
     def tick(self, minutes: float) -> bool:
         """시간을 흘린다. 밤이 끝나면 접속을 끊고 True."""
@@ -138,6 +165,12 @@ class GameSession:
             self.connected = False
             return True
         return False
+
+    def memory_of(self, npc_id: str) -> NpcMemory:
+        return self.npc_memory.setdefault(npc_id, NpcMemory())
+
+    def trust_of(self, npc_id: str, initial: int | None) -> int:
+        return self.npc_trust.get(npc_id, initial or 0)
 
     def start_countdown(self) -> None:
         """편지 수신(00:00) 이벤트가 부른다. 이미 시작했으면 변화 없음."""
@@ -150,9 +183,14 @@ class GameSession:
         if self.clock.is_last_night:
             raise GameError("last_night")
         self.clock.set_time(self.clock.night.end)
+        for npc_id, mem in self.npc_memory.items():
+            mem.close_night(self.night, self.npc_trust.get(npc_id, 0))
         self.connected = False
         self.clock.next_night()
         self.scene = None
+        self.night_started = False
+        self.playbacks.clear()
+        self.events_running.clear()
         self.screen = "modem"
 
 
@@ -171,6 +209,7 @@ class SessionStore:
             difficulty=difficulty,
             record_input=record_input,
             clock=self._clock_factory(),
+            traces=PlayerTraces(enabled=record_input),
         )
         self._sessions[sid] = s
         return s
@@ -182,3 +221,9 @@ class SessionStore:
         if not secrets.compare_digest(s.token, token):
             raise GameError("invalid_token")
         return s
+
+
+def _new_rule_state() -> RuleState:
+    from app.game.rules import RuleState  # rules가 ai를 거쳐 session을 다시 불러오므로 늦게 가져온다
+
+    return RuleState()
