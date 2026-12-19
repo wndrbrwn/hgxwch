@@ -533,4 +533,11 @@ class ChoiceRequest(ApiModel):
 
 class ChoiceResponse(ApiModel):
     ending: Literal["A", "B", "C", "D", "bad"] | None = Field(None, description="아직 엔딩이 아니면 null")
+    epilogue: list[StoryEvent] = Field(
+        [],
+        description=(
+            "엔딩 확정 시 2007년 에필로그 연출. 서비스 종료 공지(system_msg)와 마지막 접속(monologue). "
+            "엔딩이 아니면 빈 배열"
+        ),
+    )
     state: SessionState

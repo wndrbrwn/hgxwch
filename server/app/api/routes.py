@@ -306,4 +306,6 @@ def make_choice(request: Request, session_id: SessionId, token: Token, body: Cho
     except GameError as e:
         raise HTTPException(status_code=409, detail=e.code) from e
     s.screen = "ending"
-    return ChoiceResponse(ending=ending, state=_state(request, s))
+    return ChoiceResponse(
+        ending=ending, epilogue=_endings(request).epilogue(ending), state=_state(request, s)
+    )

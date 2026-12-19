@@ -7,10 +7,11 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import Literal
 
-from app.api.models import ChoiceId, RuleNoteEntry
+from app.api.models import ChoiceId, RuleNoteEntry, StoryEvent, StoryMonologueStep, StorySystemMsgStep
 from app.content import ContentBundle
 from app.game.rules import RuleEngine
 from app.game.session import GameError, GameSession
@@ -23,6 +24,8 @@ TOTAL_LETTERS = 7
 # 규칙 5는 단서 이름이 따로 없는 흔적 단서도 근거가 된다 (common.yaml rule_note.act4_accusation)
 _EXTRA_EVIDENCE: dict[int, tuple[str, ...]] = {5: ("c_rule5_trace",)}
 _BLANK = "…"
+_EPILOGUE_EVENT = "ev_epilogue_2007"
+_NOTICE = re.compile(r"공지 '([^']+)'")  # epilogue_frame 안의 서비스 종료 공지 문구
 
 
 @dataclass(frozen=True)
@@ -43,6 +46,13 @@ class EndingJudge:
         self._rules = {r.no: r for r in content.rules.rules}
         self._by_handle = {c.handle: c.id for c in content.characters.values() if c.controlled_by != "script"}
         self._evidence = self._collect_evidence()
+        self._epilogues: dict[str, str] = {}
+        self._notice: str | None = None
+        for act in content.acts.values():
+            if act.endings:
+                m = _NOTICE.search(act.endings.epilogue_frame)
+                self._notice = m.group(1) if m else None
+                self._epilogues = {e.id: e.epilogue_2007 for e in act.endings.items}
 
     # ------------------------------------------------------------------ 근거 단서
 
@@ -165,6 +175,15 @@ class EndingJudge:
             ending = "B"
         s.ending = ending
         return ending
+
+    def epilogue(self, ending: EndingId) -> list[StoryEvent]:
+        """2007년 서비스 종료일의 마지막 접속. content 문장을 그대로 내보내고 설명을 덧붙이지 않는다."""
+        steps: list[StoryEvent] = []
+        if self._notice:
+            steps.append(StorySystemMsgStep(event_id=_EPILOGUE_EVENT, text=self._notice))
+        if ending in self._epilogues:
+            steps.append(StoryMonologueStep(event_id=_EPILOGUE_EVENT, lines=[self._epilogues[ending]]))
+        return steps
 
     def _record_reply(self, s: GameSession, text: str | None) -> None:
         safe = self._pii.safe(text, s.real_name) if text else None

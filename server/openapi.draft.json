@@ -209,6 +209,81 @@
             "description": "아직 엔딩이 아니면 null",
             "title": "Ending"
           },
+          "epilogue": {
+            "default": [],
+            "description": "엔딩 확정 시 2007년 에필로그 연출. 서비스 종료 공지(system_msg)와 마지막 접속(monologue). 엔딩이 아니면 빈 배열",
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "audio_duck": "#/components/schemas/StoryAudioDuckStep",
+                  "audio_release": "#/components/schemas/StoryAudioReleaseStep",
+                  "chat": "#/components/schemas/StoryChatStep",
+                  "clock": "#/components/schemas/StoryClockStep",
+                  "clue": "#/components/schemas/StoryClueStep",
+                  "echo_player": "#/components/schemas/StoryEchoPlayerStep",
+                  "fx_ramp": "#/components/schemas/StoryFxRampStep",
+                  "letter": "#/components/schemas/StoryLetterStep",
+                  "mirror_typing": "#/components/schemas/StoryMirrorTypingStep",
+                  "monologue": "#/components/schemas/StoryMonologueStep",
+                  "offscreen_voice": "#/components/schemas/StoryOffscreenVoiceStep",
+                  "screen": "#/components/schemas/StoryScreenStep",
+                  "sfx": "#/components/schemas/StorySfxStep",
+                  "system_msg": "#/components/schemas/StorySystemMsgStep",
+                  "typing": "#/components/schemas/StoryTypingStep"
+                },
+                "propertyName": "step"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/StorySystemMsgStep"
+                },
+                {
+                  "$ref": "#/components/schemas/StoryChatStep"
+                },
+                {
+                  "$ref": "#/components/schemas/StoryTypingStep"
+                },
+                {
+                  "$ref": "#/components/schemas/StoryMirrorTypingStep"
+                },
+                {
+                  "$ref": "#/components/schemas/StoryEchoPlayerStep"
+                },
+                {
+                  "$ref": "#/components/schemas/StoryAudioDuckStep"
+                },
+                {
+                  "$ref": "#/components/schemas/StoryAudioReleaseStep"
+                },
+                {
+                  "$ref": "#/components/schemas/StoryFxRampStep"
+                },
+                {
+                  "$ref": "#/components/schemas/StorySfxStep"
+                },
+                {
+                  "$ref": "#/components/schemas/StoryScreenStep"
+                },
+                {
+                  "$ref": "#/components/schemas/StoryOffscreenVoiceStep"
+                },
+                {
+                  "$ref": "#/components/schemas/StoryMonologueStep"
+                },
+                {
+                  "$ref": "#/components/schemas/StoryClockStep"
+                },
+                {
+                  "$ref": "#/components/schemas/StoryLetterStep"
+                },
+                {
+                  "$ref": "#/components/schemas/StoryClueStep"
+                }
+              ]
+            },
+            "title": "Epilogue",
+            "type": "array"
+          },
           "state": {
             "$ref": "#/components/schemas/SessionState"
           }
