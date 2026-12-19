@@ -14,5 +14,6 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     passWithNoTests: true,
+    exclude: ["e2e/**", "node_modules/**", "dist/**"],
   },
 });
