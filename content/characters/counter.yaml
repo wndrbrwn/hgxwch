@@ -1,0 +1,7 @@
+id: counter
+handle: PC방 사장
+role: 4막 PC방 카운터
+profile: >
+  PC방 카운터를 보는 40대 남자. 손님한테 관심 없음. 카운터 전화(시내 전용)를 빌려준다.
+appears_in: ["4막 PC방"]
+controlled_by: none    # 대사를 생성하지 않는다. act4.yaml의 스크립트 대사만
