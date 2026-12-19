@@ -47,15 +47,28 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
     for (const event of events) dispatch({ type: "sse", event });
   }, []);
 
-  // 세션 시작과 서버 이벤트 스트림
+  // 세션 시작
   useEffect(() => {
     if (started.current) return; // StrictMode 이중 실행 방지
     started.current = true;
-    const ctrl = new AbortController();
     void (async () => {
       try {
         const res = await api.createSession({ difficulty: "normal", record_input: true });
         dispatch({ type: "session", session: res.state });
+      } catch (err) {
+        console.error(err);
+        dispatch({ type: "system", text: CONN_ERROR });
+      }
+    })();
+  }, [api]);
+
+  // 서버 이벤트 스트림은 접속 중일 때만 연다 (접속 전에는 서버가 바로 끝낸다)
+  const connected = state.session?.connected ?? false;
+  useEffect(() => {
+    if (!connected) return;
+    const ctrl = new AbortController();
+    void (async () => {
+      try {
         for await (const e of api.events(ctrl.signal)) dispatch({ type: "sse", event: e });
       } catch (err) {
         if (!ctrl.signal.aborted) {
@@ -64,13 +77,18 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
         }
       }
     })();
-  }, [api]);
+    return () => ctrl.abort();
+  }, [api, connected]);
 
   const act = useCallback(
     async (action: GameAction) => {
       try {
         const res = await api.action(action);
         feed(res.events);
+        // 서버가 상태 변화를 patch로 알리지 않은 행동(가입, 접속)은 상태를 다시 읽어 맞춘다
+        if (res.accepted && !res.events.some((e) => e.type === "state_patch")) {
+          dispatch({ type: "session", session: await api.getState() });
+        }
         return res;
       } catch (err) {
         console.error(err);
