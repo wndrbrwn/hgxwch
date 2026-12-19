@@ -214,6 +214,7 @@ class EventRunner:
             case "npc_scripted":
                 handle = self._content.characters[arg["npc"]].handle
                 s.chat_log.append(ChatLine(handle, arg["line"]))
+                s.human.human_chars += len(arg["line"])
                 typing = StoryTypingStep(**e, npc=arg["npc"], sec=min(3.0, 0.4 + len(arg["line"]) / 8))
                 return [typing, StoryChatStep(**e, npc=arg["npc"], line=arg["line"], scripted=True)]
             case "audio_duck":

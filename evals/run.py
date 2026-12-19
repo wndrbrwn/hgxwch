@@ -25,6 +25,7 @@ sys.path.insert(0, str(ROOT / "server"))
 
 from app.game.traces import PiiFilter  # noqa: E402
 from app.ai.group import GroupOrchestrator, Turn  # noqa: E402
+from app.ai.humanizer import PERSONAS, is_meta  # noqa: E402
 from app.ai.validator import RuleValidator, ValidationContext  # noqa: E402
 from app.content import load_content  # noqa: E402
 from app.content.loader import default_content_dir  # noqa: E402
@@ -187,11 +188,38 @@ def run_group_chat(limit: int | None) -> SuiteResult:
     return res
 
 
+def run_ai_tone(limit: int | None) -> SuiteResult:
+    res = SuiteResult("ai_tone", "AI 말투 판정 일치율", 1.0)
+    validator = RuleValidator()
+    ctx = ValidationContext(npc_id="sysop")
+    for case in _load("ai_tone")["cases"][:limit]:
+        v = validator.check(case["reply"], ctx)
+        ok = (not v.ok) == case["block"] and (not case["block"] or v.reason == case.get("reason", v.reason))
+        res.record(case["id"], ok, f"기대 block={case['block']}, 실제 ok={v.ok}/{v.reason}")
+    return res
+
+
+def run_meta_questions(limit: int | None) -> SuiteResult:
+    """분류기가 메타 질문을 잡고, 모든 인물의 반응에 거절 문구가 없는지 본다 (LLM 없음)."""
+    data = _load("meta_questions")
+    res = SuiteResult("meta_questions", "메타 질문 분류·반응 통과율", 1.0)
+    banned = data["refusal_words"]
+    for case in data["cases"][:limit]:
+        got = is_meta(case["text"])
+        res.record(case["id"], got == case["detect"], f"기대 detect={case['detect']}, 실제 {got}")
+    for npc_id, persona in PERSONAS.items():
+        bad = [w for line in persona.meta for w in banned if w in line]
+        res.record(f"reply_{npc_id}", bool(persona.meta) and not bad, f"거절 문구 {bad}" if bad else "반응 없음")
+    return res
+
+
 SUITES: dict[str, Callable[[int | None], SuiteResult]] = {
     "validator_smoke": run_validator_smoke,
     "rule_scenarios": run_rule_scenarios,
     "pii_filter": run_pii_filter,
     "group_chat": run_group_chat,
+    "ai_tone": run_ai_tone,
+    "meta_questions": run_meta_questions,
 }
 GROUPS = {"smoke": list(SUITES), "all": list(SUITES), **{k: [k] for k in SUITES}}
 

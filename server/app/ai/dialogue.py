@@ -17,6 +17,7 @@ from dataclasses import replace
 from app.ai.conditions import CondContext, _clock_key
 from app.ai.facts import assemble
 from app.ai.group import GroupOrchestrator, Turn
+from app.ai.humanizer import Humanizer, is_meta
 from app.ai.prompt import build_messages
 from app.ai.rag import BbsIndex
 from app.ai.validator import ReplyValidator, ValidationContext
@@ -57,6 +58,7 @@ class NpcDialogue:
         chars_per_sec: float = 0.0,
         bbs_index: BbsIndex | None = None,
         sleep: Callable[[float], asyncio.Future[None] | None] | None = None,
+        humanizer: Humanizer | None = None,
     ) -> None:
         self._content = content
         self._provider = provider
@@ -66,6 +68,7 @@ class NpcDialogue:
         self._bbs = bbs_index
         self._sleep = sleep or asyncio.sleep
         self._group = GroupOrchestrator()
+        self._human = humanizer
 
     # ------------------------------------------------------------------ 누가 말하나
 
@@ -226,6 +229,19 @@ class NpcDialogue:
         after = session.memory_of(npc.id).apply(before, intent)
         if after != before:
             session.npc_trust[npc.id] = after
+        if self._human is not None:
+            if is_meta(text):  # LLM에 넘기지 않는다. 인물로서 반응하거나 무시한다
+                reply = self._human.meta_reply(npc)
+                if reply is not None:
+                    async for ev in self._emit(session, npc, channel, to, [reply], human=True):
+                        yield ev
+                return
+            gate = self._human.gate(session, npc, channel, text)
+            if gate.kind != "reply":
+                if gate.line:
+                    async for ev in self._emit(session, npc, channel, to, [gate.line], human=True):
+                        yield ev
+                return
         mark = len(session.chat_log)
         async for ev in self._speak(session, npc, channel, to, text):
             yield ev
@@ -244,17 +260,42 @@ class NpcDialogue:
     ) -> AsyncIterator[SseEvent]:
         yield NpcTypingEvent(handle=npc.handle, typing=True)
         body, _ = await self.generate(session, npc, text)
-        sentences = split_sentences(body) or [body]
+        lines = self._human.shape(session, npc, body) if self._human else split_sentences(body) or [body]
+        async for ev in self._emit(session, npc, channel, to, lines, human=False, typing_on=False):
+            yield ev
+
+    async def _emit(
+        self,
+        session: GameSession,
+        npc: Character,
+        channel: Channel,
+        to: str | None,
+        lines: list[str],
+        *,
+        human: bool,
+        typing_on: bool = True,
+    ) -> AsyncIterator[SseEvent]:
+        """줄마다 입력 시간을 두고 내보낸다. human=True는 사람이 쓴 문장(비율 집계용)."""
+        if typing_on:
+            yield NpcTypingEvent(handle=npc.handle, typing=True)
         message_id = uuid.uuid4().hex[:12]
-        for i, sentence in enumerate(sentences):
-            if self._cps > 0:
-                await self._sleep(len(sentence) / self._cps)
+        for i, line in enumerate(lines):
+            if self._human:
+                wait = self._human.typing_seconds(npc, line)
+            else:
+                wait = len(line) / self._cps if self._cps > 0 else 0.0
+            if wait > 0:
+                await self._sleep(wait)
             yield NpcMessageEvent(
                 handle=npc.handle,
                 channel=channel,
                 message_id=f"{message_id}-{i}",
-                chunk=sentence,
+                chunk=line,
                 done=True,
             )
-            session.chat_log.append(ChatLine(npc.handle, sentence, channel, to))
+            session.chat_log.append(ChatLine(npc.handle, line, channel, to))
+            if human:
+                session.human.human_chars += len(line)
+            else:
+                session.human.llm_chars += len(line)
         yield NpcTypingEvent(handle=npc.handle, typing=False)

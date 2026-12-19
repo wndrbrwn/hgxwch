@@ -45,6 +45,21 @@ def build_clock(content: ContentBundle) -> GameClock:
     return GameClock(spans)
 
 
+@dataclass
+class HumanState:
+    """사람다움 레이어의 세션 상태. 무시 연속 횟수, 자리 비움, 글자 비율 집계."""
+
+    ignored_streak: int = 0
+    away_until: dict[str, datetime] = field(default_factory=dict)
+    human_chars: int = 0  # 사람이 쓴 글자 (스크립트 대사, 메타 반응 템플릿)
+    llm_chars: int = 0  # 생성된 글자
+
+    @property
+    def human_ratio(self) -> float:
+        total = self.human_chars + self.llm_chars
+        return self.human_chars / total if total else 1.0
+
+
 @dataclass(frozen=True)
 class ChatLine:
     """대화방·귓속말 한 줄. speaker는 대화명."""
@@ -89,6 +104,7 @@ class GameSession:
     areas: set[str] = field(default_factory=set)  # 열린 영역 (홈페이지, 비밀 게시판 등)
     wrong_passwords: dict[str, int] = field(default_factory=dict)  # 대상별 틀린 횟수
     messages_sent: int = 0
+    human: HumanState = field(default_factory=HumanState)
     traces: PlayerTraces = field(default_factory=PlayerTraces)  # 지운 문장·타자 습관. 세션과 함께 사라진다
     # 스토리 디렉터: 막힘 타이머(마지막 진전 시각), 단서별 힌트 단계, 선택 근거 로그
     hint_anchor: datetime | None = None

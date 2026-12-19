@@ -45,7 +45,7 @@ _AI_TONE = re.compile(
 )
 _FORMAT = re.compile(r"(^\s*([-*•]|\d+[.)])\s)|(\*\*)|(`)|(^#+\s)|(\[[^\]]*\]\([^)]*\))|(^>\s)", re.MULTILINE)
 _EMOJI = re.compile("[\U0001f000-\U0001faff\u2600-\u27bf\u2b00-\u2bff\ufe0f]")
-_STAGE_DIR = re.compile(r"[(（][^)）]{1,20}[)）]\s*$|^\s*\*[^*]+\*\s*$")
+_STAGE_DIR = re.compile(r"^\s*[(（][^)）]{1,20}[)）]|[(（][^)）]{1,20}[)）]\s*$|^\s*\*[^*]+\*\s*$")
 _WORD = re.compile(r"[0-9A-Za-z가-힣]{3,}")
 _SENT = re.compile(r"(?<=[.!?…~])\s+|\n+")
 _LEAK_WINDOW = 6  # 숨긴 사실 본문과 공백 없이 이만큼 이어서 같으면 누설

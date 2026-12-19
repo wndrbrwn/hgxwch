@@ -72,6 +72,7 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
 def _wire_game(app: FastAPI) -> None:
     """콘텐츠, 세션 저장소, NPC 대화를 앱에 연결한다. 콘텐츠가 틀리면 시작 실패 (5.3.2)."""
     from app.ai import BbsIndex, NpcDialogue, RuleValidator
+    from app.ai.humanizer import Humanizer
     from app.content import load_content
     from app.game import EventRunner, PuzzleJudge, SessionStore
     from app.game.tells import TellUnlocker
@@ -89,6 +90,7 @@ def _wire_game(app: FastAPI) -> None:
         create_gateway(LLMSettings.from_env()),
         RuleValidator(),
         chars_per_sec=8.0,
+        humanizer=Humanizer(),
         bbs_index=app.state.bbs,
     )
 
