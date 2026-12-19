@@ -21,9 +21,7 @@ FIXTURE = Path(__file__).parent / "fixtures" / "content_min"
 
 # 실제 content에 있는 알려진 오류. content는 사람이 고친다(에이전트는 고치지 않음).
 # 고쳐지면 이 목록에서 빼야 테스트가 통과한다 → 목록이 항상 현재 상태를 반영한다.
-KNOWN_REAL_CONTENT_ERRORS = {
-    ("ref_missing", "acts/act4.yaml:ev_counter_phone.npc"),  # PC방 사장(counter) 인물 파일 없음
-}
+KNOWN_REAL_CONTENT_ERRORS: set[tuple[str, str]] = set()  # 현재 알려진 오류 없음
 
 
 # ----------------------------------------------------------------------------- 도우미
