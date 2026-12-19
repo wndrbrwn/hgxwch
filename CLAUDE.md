@@ -28,9 +28,14 @@
 | 에이전트 A (클라이언트) | `client/` | 나머지 전부 |
 | 에이전트 B (서버·AI) | `server/`, `evals/` | 나머지 전부 |
 
-- `docs/`, `content/`, `shared/`는 **사람만 수정한다.** 변경이 필요하면 작업을 멈추고 이유와 제안을 남긴다.
+- `docs/`, `content/`는 **사람만 수정한다.** 변경이 필요하면 작업을 멈추고 이유와 제안을 남긴다.
+- `shared/`는 **추가만** 직접 수정할 수 있다 (새 스키마, 새 필드, 새 step).
+  - 근거는 `content/`와 `docs/`에 있는 내용으로 한다. 없는 내용을 지어내지 않는다.
+  - 기존 필드 이름·타입 변경이나 삭제는 여전히 NEED_HUMAN이다. 멈추고 제안을 남긴다.
+  - `shared/` 변경은 기능 코드와 분리해 `spec:` 접두사로 커밋하고, 바로 master에 머지한다 (예: `spec: add StoryEvent schema`).
+  - 바꾼 내용을 `docs/architecture.md`에 한 줄 적는다 (이 경우에 한해 `docs/` 수정 허용).
 - 콘텐츠 초안 제안은 `content/_drafts/`에만 쓴다.
-- API 명세(`shared/openapi.json`)와 다르게 구현하지 않는다. 명세가 부족하면 멈추고 요청한다.
+- API 명세(`shared/openapi.json`)와 다르게 구현하지 않는다. 명세가 부족하면 멈추지 말고 위 규칙대로 `shared/`에 직접 추가한다.
 
 ## 작업 방식
 
@@ -43,7 +48,7 @@
 ## 커밋 규칙
 
 - 브랜치: `agent/client`, `agent/server`에서 작업, main에 직접 커밋하지 않는다.
-- 커밋 메시지: `feat(server): NPC 응답 검증기 v1` 형식 (feat, fix, refactor, test, chore, docs)
+- 커밋 메시지: `feat(server): NPC 응답 검증기 v1` 형식 (feat, fix, refactor, test, chore, docs). `shared/` 변경만 `spec:` 접두사
 - 작은 단위로 자주 커밋한다.
 
 ## 금지 사항
