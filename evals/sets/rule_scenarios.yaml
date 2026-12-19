@@ -1,10 +1,16 @@
-# 규칙 판정 시나리오 (오프라인, LLM 호출 없음). 지금은 1막분(r1~r4, 편지 v1 기준).
+# 규칙 판정 시나리오 (오프라인, LLM 호출 없음). r1~r4(편지 v1), r7·r9·r11(편지 v2~v3).
 # step: 행동 하나. expect는 그 행동으로 새로 생기는 위반 규칙 id 목록(없으면 []), react는 반응 이벤트 id 목록(생략 가능).
 # 행동: say(room/whisper), join, leave, send(누적 발송 수), delete_letter, delete_line
 defaults: &d
   letters: [v1]
   real_name: 김철수
   night: n1
+v2: &v2
+  <<: *d
+  letters: [v2]
+v3: &v3
+  <<: *d
+  letters: [v3]
 cases:
   # ---- r1: 7명 초과 발송
   - { id: r1_send_7_ok, <<: *d, steps: [ { do: send, total: 7, expect: [] } ] }
@@ -75,6 +81,48 @@ cases:
     steps:
       - { do: join, handle: 은하수, at: "02:30" }
       - { do: say, channel: room, text: "김철수입니다", expect: [r3, r4], react: [ev_react_entity] }
+  # ---- r7: 입장자에게 인사할 것 (편지 v2부터, greeting_window_sec 안에 대화방 글)
+  - { id: r7_silent_violates, <<: *v2, steps: [ { do: join, handle: 은하수, at: "02:22" }, { do: greet_timeout, handle: 은하수, expect: [r7], react: [ev_react_chulgeun] } ] }
+  - { id: r7_greeted_ok, <<: *v2, steps: [ { do: join, handle: 출근중, at: "23:50" }, { do: say, channel: room, text: "어서오세요", expect: [] }, { do: greet_timeout, handle: 출근중, expect: [] } ] }
+  - { id: r7_whisper_is_not_greeting, <<: *v2, steps: [ { do: join, handle: 출근중, at: "23:50" }, { do: say, channel: whisper, to: 출근중, text: "안녕", expect: [] }, { do: greet_timeout, handle: 출근중, expect: [r7] } ] }
+  - { id: r7_not_in_room_not_judged, <<: *v2, steps: [ { do: join, handle: 출근중, at: "23:50", in_room: false }, { do: greet_timeout, handle: 출근중, expect: [] } ] }
+  - { id: r7_left_before_timeout_ok, <<: *v2, steps: [ { do: join, handle: 출근중, at: "23:50" }, { do: leave, handle: 출근중 }, { do: greet_timeout, handle: 출근중, expect: [] } ] }
+  - { id: r7_not_in_v1, <<: *d, steps: [ { do: join, handle: 출근중, at: "23:50" }, { do: greet_timeout, handle: 출근중, expect: [] } ] }
+  - { id: r7_one_greeting_covers_all, <<: *v2, steps: [ { do: join, handle: 출근중, at: "23:50" }, { do: join, handle: 별사탕, at: "23:51" }, { do: say, channel: room, text: "안녕", expect: [] }, { do: greet_timeout, handle: 출근중, expect: [] }, { do: greet_timeout, handle: 별사탕, expect: [] } ] }
+  - { id: r7_counted_once_per_entrant, <<: *v2, steps: [ { do: join, handle: 출근중, at: "23:50" }, { do: greet_timeout, handle: 출근중, expect: [r7] }, { do: greet_timeout, handle: 출근중, expect: [] } ] }
+  - id: r3_vs_r7_dilemma_silent_breaks_r7_only
+    <<: *v2
+    steps:
+      - { do: join, handle: 은하수, at: "02:22" }
+      - { do: greet_timeout, handle: 은하수, expect: [r7], react: [ev_react_chulgeun] }
+  - id: r3_vs_r7_dilemma_greeting_breaks_r3_only
+    <<: *v2
+    steps:
+      - { do: join, handle: 은하수, at: "02:22" }
+      - { do: say, channel: room, text: "안녕하세요", expect: [r3], react: [ev_react_entity] }
+      - { do: greet_timeout, handle: 은하수, expect: [] }
+  # ---- r9: ★ 대화명 (편지 v3부터)
+  - { id: r9_no_star_after_30min, <<: *v3, steps: [ { do: star_timeout, expect: [r9], react: [ev_react_byeolsatang] } ] }
+  - { id: r9_star_before_timeout_ok, <<: *v3, steps: [ { do: star, starred: true }, { do: star_timeout, expect: [] } ] }
+  - { id: r9_timeout_flags_once, <<: *v3, steps: [ { do: star_timeout, expect: [r9] }, { do: star_timeout, expect: [] } ] }
+  - { id: r9_whisper_to_unstarred, <<: *v3, steps: [ { do: star, starred: true }, { do: say, channel: whisper, to: 새벽세시, text: "안녕", expect: [r9], react: [ev_react_byeolsatang] } ] }
+  - { id: r9_whisper_to_starred_ok, <<: *v3, steps: [ { do: star, handle: 별사탕, starred: true }, { do: say, channel: whisper, to: 별사탕, text: "안녕", expect: [] } ] }
+  - { id: r9_star_removed_then_whisper, <<: *v3, steps: [ { do: star, handle: 별사탕 }, { do: star, handle: 별사탕, starred: false }, { do: say, channel: whisper, to: 별사탕, text: "안녕", expect: [r9] } ] }
+  - { id: r9_room_message_ok, <<: *v3, steps: [ { do: say, channel: room, text: "안녕하세요", expect: [] } ] }
+  - { id: r9_not_in_v2, <<: *v2, steps: [ { do: star_timeout, expect: [] }, { do: say, channel: whisper, to: 별사탕, text: "안녕", expect: [] } ] }
+  - { id: r9_whisper_counts_each_time, <<: *v3, steps: [ { do: say, channel: whisper, to: 새벽세시, text: "a", expect: [r9] }, { do: say, channel: whisper, to: 새벽세시, text: "b", expect: [r9] } ] }
+  - { id: r9_penalty_shared_with_r3, <<: *v3, steps: [ { do: join, handle: 새벽세시, at: "03:00" }, { do: say, channel: whisper, to: 새벽세시, text: "안녕", expect: [r3, r9], night_index: 1 } ] }
+  # ---- r11: 인원 +1 (편지 v2부터)
+  - { id: r11_message_during_phantom, <<: *v2, steps: [ { do: phantom, active: true }, { do: say, channel: room, text: "누구세요", expect: [r11], react: [ev_react_phantom] } ] }
+  - { id: r11_whisper_during_phantom, <<: *v2, steps: [ { do: phantom, active: true }, { do: say, channel: whisper, to: 별사탕, text: "무서워", expect: [r11] } ] }
+  - { id: r11_silence_ok, <<: *v2, steps: [ { do: phantom, active: true }, { do: phantom, active: false }, { do: say, channel: room, text: "휴", expect: [] } ] }
+  - { id: r11_no_phantom_ok, <<: *v2, steps: [ { do: say, channel: room, text: "안녕", expect: [] } ] }
+  - { id: r11_not_in_v1, <<: *d, steps: [ { do: phantom, active: true }, { do: say, channel: room, text: "안녕", expect: [] } ] }
+  - { id: r11_counts_toward_penalty, <<: *v2, steps: [ { do: phantom, active: true }, { do: say, channel: room, text: "a", expect: [r11], consequences: [screen_fx_light], night_index: 1 } ] }
+  - { id: r11_phantom_state_survives_night, <<: *v2, steps: [ { do: phantom, active: true }, { do: new_night, night: n2 }, { do: say, channel: room, text: "a", expect: [r11], night_index: 1 } ] }
+  - { id: r11_with_r4, <<: *v2, steps: [ { do: phantom, active: true }, { do: say, channel: room, text: "김철수", expect: [r4, r11], night_index: 1 } ] }
+  - { id: r11_latest_version_wins, <<: *v2, letters: [v2, v3], steps: [ { do: phantom, active: true }, { do: say, channel: room, text: "a", expect: [r11] } ] }
+  - { id: r11_dropped_in_nothing, <<: *v2, letters: [v0], steps: [ { do: phantom, active: true }, { do: say, channel: room, text: "a", expect: [] } ] }
   # ---- 벌칙 단계 (한 밤 기준)
   - id: penalty_ladder
     <<: *d

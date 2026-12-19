@@ -8,11 +8,15 @@ import yaml
 from app.content import load_content
 from app.content.loader import default_content_dir
 from app.game.rules import (
+    GreetingTimeout,
     LetterEdit,
     LetterSent,
+    PhantomChanged,
     PlayerMessage,
     RuleEngine,
     RuleState,
+    StarChanged,
+    StarTimeout,
     UserJoined,
     UserLeft,
     name_forms,
@@ -37,9 +41,17 @@ def _obs(step: dict):
         case "say":
             return PlayerMessage(step["channel"], step["text"], step.get("to"))
         case "join":
-            return UserJoined(step["handle"], step["at"])
+            return UserJoined(step["handle"], step["at"], step.get("in_room", True))
         case "leave":
             return UserLeft(step["handle"])
+        case "greet_timeout":
+            return GreetingTimeout(step["handle"])
+        case "star":
+            return StarChanged(step.get("handle"), step.get("starred", True))
+        case "star_timeout":
+            return StarTimeout()
+        case "phantom":
+            return PhantomChanged(step["active"])
         case "send":
             return LetterSent(step["total"])
         case "delete_letter" | "delete_line" as kind:
