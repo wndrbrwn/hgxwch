@@ -2235,7 +2235,13 @@
             "monologue": "#/components/schemas/StoryMonologueStep",
             "clock": "#/components/schemas/StoryClockStep",
             "letter": "#/components/schemas/StoryLetterStep",
-            "clue": "#/components/schemas/StoryClueStep"
+            "clue": "#/components/schemas/StoryClueStep",
+            "lights_off": "#/components/schemas/StoryLightsOffStep",
+            "laptop_clock": "#/components/schemas/StoryLaptopClockStep",
+            "laptop_screen": "#/components/schemas/StoryLaptopScreenStep",
+            "narration": "#/components/schemas/StoryNarrationStep",
+            "screen_insert": "#/components/schemas/StoryScreenInsertStep",
+            "slow_turn": "#/components/schemas/StorySlowTurnStep"
           }
         },
         "oneOf": [
@@ -2283,9 +2289,228 @@
           },
           {
             "$ref": "#/components/schemas/StoryClueStep"
+          },
+          {
+            "$ref": "#/components/schemas/StoryLightsOffStep"
+          },
+          {
+            "$ref": "#/components/schemas/StoryLaptopClockStep"
+          },
+          {
+            "$ref": "#/components/schemas/StoryLaptopScreenStep"
+          },
+          {
+            "$ref": "#/components/schemas/StoryNarrationStep"
+          },
+          {
+            "$ref": "#/components/schemas/StoryScreenInsertStep"
+          },
+          {
+            "$ref": "#/components/schemas/StorySlowTurnStep"
           }
         ],
         "title": "StoryEvent"
+      },
+      "StoryLightsOffStep": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "YAML lights_off. 형광등이 하나씩 꺼진다. 소리 없이 조용히 (act4 ev_seat_23)",
+        "title": "StoryLightsOffStep",
+        "properties": {
+          "type": {
+            "const": "event",
+            "default": "event",
+            "type": "string",
+            "title": "Type"
+          },
+          "event_id": {
+            "type": "string",
+            "title": "Event Id"
+          },
+          "step": {
+            "const": "lights_off",
+            "type": "string",
+            "title": "Step"
+          },
+          "one_by_one": {
+            "type": "boolean"
+          },
+          "over_sec": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "event_id",
+          "step"
+        ]
+      },
+      "StoryLaptopClockStep": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "YAML laptop_clock. 노트북 화면의 시계 문자열 (act4 ev_midnight)",
+        "title": "StoryLaptopClockStep",
+        "properties": {
+          "type": {
+            "const": "event",
+            "default": "event",
+            "type": "string",
+            "title": "Type"
+          },
+          "event_id": {
+            "type": "string",
+            "title": "Event Id"
+          },
+          "step": {
+            "const": "laptop_clock",
+            "type": "string",
+            "title": "Step"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "step",
+          "text"
+        ]
+      },
+      "StoryLaptopScreenStep": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "YAML laptop_screen. 노트북 화면 색이 천천히 바뀐다 (act4 ev_midnight)",
+        "title": "StoryLaptopScreenStep",
+        "properties": {
+          "type": {
+            "const": "event",
+            "default": "event",
+            "type": "string",
+            "title": "Type"
+          },
+          "event_id": {
+            "type": "string",
+            "title": "Event Id"
+          },
+          "step": {
+            "const": "laptop_screen",
+            "type": "string",
+            "title": "Step"
+          },
+          "color_shift": {
+            "type": "string"
+          },
+          "over_sec": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "event_id",
+          "step",
+          "color_shift"
+        ]
+      },
+      "StoryNarrationStep": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "YAML narration. 오프라인 장면의 서술 한 줄 (act4)",
+        "title": "StoryNarrationStep",
+        "properties": {
+          "type": {
+            "const": "event",
+            "default": "event",
+            "type": "string",
+            "title": "Type"
+          },
+          "event_id": {
+            "type": "string",
+            "title": "Event Id"
+          },
+          "step": {
+            "const": "narration",
+            "type": "string",
+            "title": "Step"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "step",
+          "text"
+        ]
+      },
+      "StoryScreenInsertStep": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "YAML screen_insert. 화면에 끼어드는 한 줄 (act4 ev_last_log). from은 보낸 인물 id",
+        "title": "StoryScreenInsertStep",
+        "properties": {
+          "type": {
+            "const": "event",
+            "default": "event",
+            "type": "string",
+            "title": "Type"
+          },
+          "event_id": {
+            "type": "string",
+            "title": "Event Id"
+          },
+          "step": {
+            "const": "screen_insert",
+            "type": "string",
+            "title": "Step"
+          },
+          "text": {
+            "type": "string"
+          },
+          "from_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "step",
+          "text"
+        ]
+      },
+      "StorySlowTurnStep": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "YAML slow_turn. 장면 속 대상이 천천히 고개를 돌린다 (act4 ev_seat_23)",
+        "title": "StorySlowTurnStep",
+        "properties": {
+          "type": {
+            "const": "event",
+            "default": "event",
+            "type": "string",
+            "title": "Type"
+          },
+          "event_id": {
+            "type": "string",
+            "title": "Event Id"
+          },
+          "step": {
+            "const": "slow_turn",
+            "type": "string",
+            "title": "Step"
+          },
+          "target": {
+            "type": "string"
+          },
+          "duration_sec": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "event_id",
+          "step",
+          "target",
+          "duration_sec"
+        ]
       }
     }
   },

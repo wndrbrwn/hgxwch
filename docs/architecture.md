@@ -222,6 +222,7 @@ state_patch     {partial_state}
 | `delay_sec`, `chance`, `if`, `wait_player`, `group_chat_hint`, `outcomes`, `effects`, `no_npc_reaction` | (보내지 않음) | 서버 전용 |
 
 > shared/ 변경 기록: 2026-12-19 `StoryEvent` 추가, SSE·actions 응답의 `event` 항목을 `DirectionEvent`에서 `StoryEvent`로 연결 (`DirectionEvent`는 삭제하지 않고 남김).
+> shared/ 변경 기록: 2026-12-20 `StoryEvent`에 4막 연출 step 추가 (`lights_off`, `laptop_clock`, `laptop_screen`, `narration`, `screen_insert`(YAML `from` → `from_id`), `slow_turn`). 근거: `content/acts/act4.yaml`.
 
 ## 7. 관측
 
