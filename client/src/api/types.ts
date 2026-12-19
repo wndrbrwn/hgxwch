@@ -16,6 +16,7 @@ export type SendMessageRequest = S["SendMessageRequest"];
 export type SseEvent = S["SseEvent"];
 export type ErrorBody = S["ErrorBody"];
 export type LetterView = S["LetterView"];
+export type HomepagePage = S["HomepagePage"];
 
 export type SignupAction = S["SignupAction"];
 export type MoveAction = S["MoveAction"];

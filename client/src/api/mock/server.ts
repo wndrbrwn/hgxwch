@@ -8,6 +8,7 @@ import type {
   CreateSessionRequest,
   CreateSessionResponse,
   GameAction,
+  HomepagePage,
   LetterView,
   Screen,
   SendMessageRequest,
@@ -16,7 +17,7 @@ import type {
   SseEvent,
 } from "../types";
 import { SCREENS } from "../types";
-import { MOCK_LETTERS, MOCK_LINES, MOCK_PRESENT, MOCK_ROOM_ID, MOCK_START_CLOCK } from "./data";
+import { MOCK_HOMEPAGE, MOCK_LETTERS, MOCK_LINES, MOCK_PRESENT, MOCK_ROOM_ID, MOCK_START_CLOCK } from "./data";
 
 export interface MockOptions {
   /** 연출 지연(ms). 테스트에서는 0 */
@@ -159,6 +160,14 @@ export class MockApiClient implements ApiClient {
       throw new ApiError(404, { code: "letter_not_found", message: "받지 않은 편지" });
     }
     return structuredClone(letter);
+  }
+
+  async getHomepage(page: string): Promise<HomepagePage> {
+    this.need();
+    if (page === "hp_secret") throw new ApiError(403, { code: "locked", message: "잠긴 페이지" });
+    const html = MOCK_HOMEPAGE[page];
+    if (html === undefined) throw new ApiError(404, { code: "page_not_found", message: "없는 페이지" });
+    return { page, html };
   }
 
   private enterRoom(): ActionResult {

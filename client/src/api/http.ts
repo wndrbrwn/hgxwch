@@ -8,6 +8,7 @@ import type {
   CreateSessionResponse,
   ErrorBody,
   GameAction,
+  HomepagePage,
   LetterView,
   SendMessageRequest,
   SessionState,
@@ -51,6 +52,11 @@ export class HttpApiClient implements ApiClient {
   async getLetter(version: string): Promise<LetterView> {
     const res = await this.request(this.path(`/letters/${encodeURIComponent(version)}`), { method: "GET" });
     return (await res.json()) as LetterView;
+  }
+
+  async getHomepage(page: string): Promise<HomepagePage> {
+    const res = await this.request(this.path(`/homepage/${encodeURIComponent(page)}`), { method: "GET" });
+    return (await res.json()) as HomepagePage;
   }
 
   async *sendMessage(req: SendMessageRequest, signal?: AbortSignal): AsyncGenerator<SseEvent> {

@@ -34,3 +34,17 @@ export const MOCK_LETTERS: Record<string, LetterView> = {
     footer: "보내면 7년의 행운이, 보내지 않으면 3년의 불행이 있을 것입니다.",
   },
 };
+
+// 홈페이지 임시 페이지 (mock 전용). 실제 내용은 서버와 content가 정한다.
+export const MOCK_HOMEPAGE: Record<string, string> = {
+  hp_index: "<center><font color=\"#c0c0c0\" size=\"5\">~galaxy</font><br>최근 업데이트 12/21<hr></center><p><a href=\"hp:hp_profile\">프로필</a> <a href=\"hp:hp_video\">영상</a> <a href=\"hp:hp_guestbook\">방명록</a> <a href=\"hp:hp_diary\">일기</a></p><p><a href=\"hp:hp_photo\">사진</a> <a href=\"hp:hp_links\">링크</a> <a href=\"hp:hp_notice\">공지</a> <a href=\"hp:hp_board\">글모음</a> <a href=\"hp:hp_counter\">방문자</a></p>",
+  hp_profile: "<p>직업: 교정<br>좋아하는 것: 정확한 문장<br>싫어하는 것: 대답 없는 것</p><a href=\"hp:hp_index\">처음으로</a>",
+  hp_video: "<p>동생 방</p><p>(영상은 준비 중입니다)</p><a href=\"hp:hp_index\">처음으로</a>",
+  hp_guestbook: "<table border=\"1\"><tr><td>별사탕</td><td>왔다 갑니당~</td></tr><tr><td>은하수</td><td>-&gt; \"갑니당\"이 아니라 \"갑니다\". 반갑습니다.</td></tr></table><a href=\"hp:hp_index\">처음으로</a>",
+  hp_diary: "<p>12/20 맑음. 글을 고쳤다.</p><a href=\"hp:hp_index\">처음으로</a>",
+  hp_photo: "<p>사진 없음</p><a href=\"hp:hp_index\">처음으로</a>",
+  hp_links: "<a href=\"hp:hp_index\">처음으로</a><p><a href=\"hp:hp_notice\">공지</a> <a href=\"hp:hp_board\">글모음</a> <a href=\"hp:hp_secret\">???</a></p>",
+  hp_notice: "<p>공지: 방명록 맞춤법은 제가 고칩니다.</p><a href=\"hp:hp_index\">처음으로</a>",
+  hp_board: "<p>쓴 글 모음 (준비 중)</p><a href=\"hp:hp_index\">처음으로</a>",
+  hp_counter: "<center>방문자 000412</center><a href=\"hp:hp_index\">처음으로</a>",
+};

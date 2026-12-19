@@ -6,6 +6,7 @@ import type {
   CreateSessionResponse,
   ErrorBody,
   GameAction,
+  HomepagePage,
   LetterView,
   SendMessageRequest,
   SessionState,
@@ -24,6 +25,8 @@ export interface ApiClient {
   advance(): Promise<AdvanceResponse>;
   /** 받은 편지 본문. 받지 않은 버전은 ApiError(404). */
   getLetter(version: string): Promise<LetterView>;
+  /** 홈페이지 페이지. 잠긴 페이지는 ApiError(403). */
+  getHomepage(page: string): Promise<HomepagePage>;
 }
 
 /** 서버 오류. message는 개발용이라 게임 화면에 그대로 띄우지 않는다. */
