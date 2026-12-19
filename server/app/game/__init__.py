@@ -2,6 +2,7 @@
 
 from app.game.clock import COUNTDOWN_HOURS, GameClock, NightSpan
 from app.game.events import EventRunner
+from app.game.puzzle import PuzzleJudge
 from app.game.session import GameError, GameSession, SessionStore
 
 __all__ = [
@@ -11,5 +12,6 @@ __all__ = [
     "GameError",
     "GameSession",
     "NightSpan",
+    "PuzzleJudge",
     "SessionStore",
 ]

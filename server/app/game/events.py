@@ -97,6 +97,18 @@ class EventRunner:
                 progressed = True
         return out
 
+    def trigger(self, s: GameSession, on: str, value: str) -> list[SseEvent]:
+        """플레이어 행동으로 발동하는 이벤트 (`when: {on, value}`). 값이 정확히 같을 때만, 한 번만."""
+        act = self._content.acts.get(f"act{s.act}")
+        if act is None:
+            return []
+        out: list[SseEvent] = []
+        for ev in act.events:
+            w = ev.when or {}
+            if ev.id not in s.events_done and w.get("on") == on and str(w.get("value")) == value:
+                out += self._run(s, ev)
+        return out
+
     def _run(self, s: GameSession, ev: Any) -> list[SseEvent]:
         s.events_done.add(ev.id)
         out: list[SseEvent] = []
@@ -166,6 +178,8 @@ class EventRunner:
             s.flags.add(arg)
         elif name == "unlock_clue":
             return self._unlock(s, arg, event_id)
+        elif name == "unlock_area":
+            s.areas.add(arg)
         return []
 
     def _unlock(self, s: GameSession, clue_id: str, event_id: str) -> list[SseEvent]:
@@ -181,5 +195,6 @@ class EventRunner:
                 game_clock=s.clock.iso(),
                 countdown_seconds=s.clock.countdown_seconds(),
                 letters=list(s.letters),
+                unlocked_areas=sorted(s.areas),
             )
         )

@@ -107,3 +107,51 @@ def test_mom_voice_is_scripted_and_quiet(play):
     ev = runner.poll(s)
     assert [e.name for e in steps(ev, "sfx")] == ["door_knock_soft"]
     assert [e.text for e in steps(ev, "offscreen_voice")] == ["전화 오래 쓰지 마."]
+
+
+# --- 비밀번호 퍼즐 ---
+
+
+def _act2_session(content):
+    from app.game import PuzzleJudge
+
+    s = SessionStore(content).create()
+    s.signup("김철수", "철수★")
+    s.connect()
+    runner = EventRunner(content)
+    while s.act < 2:  # 2막 첫 밤까지
+        s.clock.advance(10_000)
+        s.clock.next_night()
+    return s, runner, PuzzleJudge(content, runner)
+
+
+def test_secret_board_needs_homepage_first(content):
+    s, _, judge = _act2_session(content)
+    assert judge.submit(s, "homepage_secret", "1004") == (False, [])
+    assert "homepage_secret" not in s.areas
+
+
+def test_wrong_password_changes_nothing_but_count(content):
+    s, _, judge = _act2_session(content)
+    s.areas.add("homepage_galaxy")
+    assert judge.submit(s, "homepage_secret", "0000") == (False, [])
+    assert s.wrong_passwords == {"homepage_secret": 1} and "homepage_secret" not in s.areas
+
+
+def test_secret_board_opens_once(content):
+    s, runner, judge = _act2_session(content)
+    s.areas.add("homepage_galaxy")
+    ok, ev = judge.submit(s, "homepage_secret", " 1004 ")
+    assert ok and "homepage_secret" in s.areas and "c_seven_houses" in s.clues
+    assert [e.clue_id for e in steps(ev, "clue")] == ["c_seven_houses"]
+    assert ev[-1].patch.unlocked_areas == ["homepage_galaxy", "homepage_secret"]
+    assert judge.submit(s, "homepage_secret", "1004") == (True, [])
+
+
+def test_dawn_archive_password(content):
+    s, _, judge = _act2_session(content)
+    assert judge.submit(s, "dawn_archive", "0412")[0] is False  # 자료실이 열리기 전
+    s.areas.add("dawn_archive")
+    assert judge.submit(s, "dawn_archive", "0000") == (False, [])
+    assert judge.submit(s, "dawn_archive", "0412") == (True, [])
+    assert "dawn_archive_open" in s.flags

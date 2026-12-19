@@ -73,13 +73,14 @@ def _wire_game(app: FastAPI) -> None:
     """콘텐츠, 세션 저장소, NPC 대화를 앱에 연결한다. 콘텐츠가 틀리면 시작 실패 (5.3.2)."""
     from app.ai import BbsIndex, NpcDialogue, RuleValidator
     from app.content import load_content
-    from app.game import EventRunner, SessionStore
+    from app.game import EventRunner, PuzzleJudge, SessionStore
     from app.llm import LLMSettings, create_provider
 
     content = load_content()
     app.state.content = content
     app.state.sessions = SessionStore(content)
     app.state.events = EventRunner(content)
+    app.state.puzzle = PuzzleJudge(content, app.state.events)
     app.state.bbs = BbsIndex(content.bbs)
     app.state.dialogue = NpcDialogue(
         content,

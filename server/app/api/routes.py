@@ -29,6 +29,7 @@ from app.api.models import (
     HomepagePage,
     LetterView,
     MoveAction,
+    PasswordAction,
     PostSummary,
     PostView,
     ReadPostAction,
@@ -198,6 +199,9 @@ def do_action(
                 id=m.id, board=m.board, handle=m.handle, date=m.date, title=post.title, body=post.body
             )
             return ActionResult(accepted=True, post=view)
+        elif isinstance(body, PasswordAction):
+            ok, events = request.app.state.puzzle.submit(s, body.target, body.value)
+            return ActionResult(accepted=ok, events=events)
         else:
             return ActionResult(accepted=False)
     except GameError as e:

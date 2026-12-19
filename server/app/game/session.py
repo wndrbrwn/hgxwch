@@ -71,6 +71,8 @@ class GameSession:
     chat_log: list[ChatLine] = field(default_factory=list)
     events_done: set[str] = field(default_factory=set)
     read_posts: set[str] = field(default_factory=set)  # 열어 본 게시글 id
+    areas: set[str] = field(default_factory=set)  # 열린 영역 (홈페이지, 비밀 게시판 등)
+    wrong_passwords: dict[str, int] = field(default_factory=dict)  # 대상별 틀린 횟수
     messages_sent: int = 0
     last_wall: float | None = None  # 마지막으로 시계를 흘린 실제 시각 (monotonic 초)
 
@@ -97,6 +99,7 @@ class GameSession:
             screen=self.screen,
             connected=self.connected,
             letters=list(self.letters),
+            unlocked_areas=sorted(self.areas),
             ending=self.ending,
         )
 
