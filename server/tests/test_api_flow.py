@@ -62,6 +62,8 @@ def test_signup_then_connect_and_wrong_move(client):
 def test_event_stream_plays_whole_night(client):
     base, h = _start(client)
     _play_in(client, base, h)
+    for screen in ("club", "chat_room"):  # 밤은 대화방에 앉은 뒤부터 흐른다
+        client.post(f"{base}/actions", headers=h, json={"type": "move", "screen": screen})
     events = []
     with client.stream("GET", f"{base}/events", headers=h) as res:
         for line in res.iter_lines():

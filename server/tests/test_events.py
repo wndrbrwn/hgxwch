@@ -66,12 +66,21 @@ def test_early_letter_after_20_messages(play):
     assert s.clock.iso().endswith("T00:00:00")  # force_clock
 
 
+def play_out(s, runner, minutes=3):
+    """시계를 조금씩 흘리며 연출이 끝날 때까지 모은다."""
+    ev = runner.poll(s)
+    for _ in range(minutes * 2):
+        s.clock.advance(0.5)
+        ev += runner.poll(s)
+    return ev
+
+
 def test_222_enters_and_asks_name(play):
     s, runner = play
     s.tick(60)
     runner.poll(s)
     s.tick(150)  # 02:30 근처 (02:22 지남)
-    ev = runner.poll(s)
+    ev = play_out(s, runner)
     texts = [e.text for e in steps(ev, "system_msg")]
     assert texts == ["*** 은하수 님이 입장하셨습니다 ***", "*** 은하수 님이 퇴장하셨습니다 ***"]
     (msg,) = steps(ev, "chat")
@@ -94,7 +103,7 @@ def test_story_events_serialize_per_shared_spec(play):
     s, runner = play
     s.tick(60)
     s.tick(150)
-    ev = runner.poll(s)
+    ev = play_out(s, runner)
     dumped = [e.model_dump(mode="json", by_alias=True, exclude_none=True) for e in ev]
     assert all(d["type"] in ("event", "state_patch") for d in dumped)
     mirror = next(d for d in dumped if d.get("step") == "mirror_typing")
@@ -155,3 +164,91 @@ def test_dawn_archive_password(content):
     assert judge.submit(s, "dawn_archive", "0000") == (False, [])
     assert judge.submit(s, "dawn_archive", "0412") == (True, [])
     assert "dawn_archive_open" in s.flags
+
+
+# --- 페이싱: delay_sec와 wait_player ---
+
+
+def names(ev):
+    return [getattr(e, "step", e.type) for e in ev]
+
+
+def test_222_steps_are_paced_by_game_clock(play):
+    s, runner = play
+    s.tick(60)
+    runner.poll(s)
+    s.tick(142)  # 02:22
+    ev = runner.poll(s)
+    # 입장 메시지까지만 나오고, delay_sec 3 뒤에 대사가 온다
+    assert [e.text for e in steps(ev, "system_msg")] == ["*** 은하수 님이 입장하셨습니다 ***"]
+    assert not steps(ev, "chat") and "ev_222" not in s.events_done
+    assert runner.poll(s) == []  # 시계가 그대로면 아무것도 안 나온다
+    s.clock.advance(0.1)  # 6초
+    ev = runner.poll(s)
+    assert [e.line for e in steps(ev, "chat")] == ["너 본명이 뭐야."]
+    assert "mirror_typing" in names(ev) and "ev_222" not in s.events_done  # 아직 플레이어를 기다린다
+
+
+def test_wait_player_holds_until_player_speaks(play):
+    s, runner = play
+    s.tick(60)
+    runner.poll(s)
+    s.tick(142)
+    runner.poll(s)
+    s.clock.advance(0.1)
+    runner.poll(s)
+    s.clock.advance(0.2)  # 12초: 제한(보통 40초) 전
+    assert runner.poll(s) == []
+    s.messages_sent += 1  # 플레이어가 입력
+    ev = runner.poll(s)
+    assert [e.text for e in steps(ev, "system_msg")] == ["*** 은하수 님이 퇴장하셨습니다 ***"]
+    assert "ev_222" in s.events_done and "c_entity_first" in s.clues
+
+
+def test_wait_player_times_out(play):
+    s, runner = play
+    s.tick(60)
+    runner.poll(s)
+    s.tick(142)
+    runner.poll(s)
+    s.clock.advance(0.1)
+    runner.poll(s)
+    s.clock.advance(1)  # 60초 > 40초
+    ev = runner.poll(s)
+    assert "퇴장" in steps(ev, "system_msg")[0].text and "ev_222" in s.events_done
+
+
+def test_order_letter_then_222_and_effects_after_finish(play):
+    s, runner = play
+    s.tick(60)
+    first = runner.poll(s)
+    assert [e.version for e in steps(first, "letter")] == ["v1"] and not steps(first, "chat")[1:]
+    s.tick(142)
+    second = runner.poll(s)
+    assert "letter" not in names(second)
+    assert "c_entity_first" not in s.clues  # 효과는 연출이 끝나야 적용된다
+
+
+def test_night_end_flushes_pending_playback(play):
+    s, runner = play
+    s.tick(60)
+    runner.poll(s)
+    s.tick(142)
+    runner.poll(s)
+    s.clock.advance(10_000)  # 밤이 끝남
+    ev = runner.poll(s)
+    assert "ev_222" in s.events_done and steps(ev, "chat")
+    assert not s.playbacks
+
+
+def test_player_triggered_event_is_not_paced(content):
+    s = SessionStore(content).create()
+    s.signup("김철수", "철수★")
+    s.connect()
+    while s.act < 2:
+        s.clock.advance(10_000)
+        s.clock.next_night()
+    runner = EventRunner(content)
+    assert not s.playbacks
+    runner.trigger(s, "none", "x")
+    assert not s.playbacks

@@ -8,6 +8,7 @@ content/acts의 이벤트 중 `sequence`가 있고 `when`이 조건으로 풀리
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -72,6 +73,17 @@ def _holds(cond: dict[str, Any], s: GameSession, done: set[str]) -> bool:
     return True
 
 
+@dataclass
+class Playback:
+    """진행 중인 이벤트 연출. 단계는 하나씩 꺼내 보내고, 기다림 단계에서 멈춘다."""
+
+    event_id: str
+    steps: list[dict[str, Any]]
+    effects: list[dict[str, Any]]
+    hold_until: datetime | None = None
+    wait_sent_from: int | None = None  # wait_player를 시작할 때의 발화 수
+
+
 class EventRunner:
     def __init__(self, content: ContentBundle) -> None:
         self._content = content
@@ -81,19 +93,19 @@ class EventRunner:
         act = self._content.acts.get(f"act{s.act}")
         if act is None or not s.connected:
             return []
-        out: list[SseEvent] = []
+        out: list[SseEvent] = self._advance(s)
         progressed = True
         while progressed:  # 이벤트 하나가 시계를 옮기면 같은 호출에서 뒤 이벤트도 본다
             progressed = False
             for ev in act.events:
-                if ev.id in s.events_done or not ev.sequence or ev.when is None:
+                if ev.id in s.events_done or ev.id in s.events_running or not ev.sequence or ev.when is None:
                     continue
                 try:
                     if not _holds(ev.when, s, s.events_done):
                         continue
                 except _Unsupported:
                     continue
-                out += self._run(s, ev)
+                out += self._start(s, ev)
                 progressed = True
         return out
 
@@ -118,16 +130,64 @@ class EventRunner:
         return self._run(s, ev)
 
     def _run(self, s: GameSession, ev: Any) -> list[SseEvent]:
-        s.events_done.add(ev.id)
+        """플레이어 행동·디렉터가 부른 이벤트: 기다림 없이 한 번에 내보낸다."""
+        out = self._start(s, ev)
+        pb = next((p for p in s.playbacks if p.event_id == ev.id), None)
+        return out + (self._drain(s, pb, hurry=True) if pb else [])
+
+    def _start(self, s: GameSession, ev: Any) -> list[SseEvent]:
+        """시계 기반 이벤트: 시작 시각만 고정하고, 단계는 시계가 따라올 때마다 하나씩 내보낸다."""
+        s.events_running.add(ev.id)
         out: list[SseEvent] = []
         if ev.force_clock and self._force_clock(s, ev.force_clock):
             out.append(StoryClockStep(event_id=ev.id, mode="force", time=ev.force_clock))
-        for step in [*ev.sequence, *ev.after]:
-            out += self._step(s, ev.id, step)
-        for effect in ev.effects:
-            out += self._effect(s, ev.id, effect)
-        out.append(self._patch(s))
+        pb = Playback(ev.id, [*ev.sequence, *ev.after], list(ev.effects))
+        s.playbacks.append(pb)
+        return out + self._drain(s, pb)
+
+    def _advance(self, s: GameSession) -> list[SseEvent]:
+        out: list[SseEvent] = []
+        for pb in list(s.playbacks):
+            out += self._drain(s, pb)
         return out
+
+    def _drain(self, s: GameSession, pb: Playback, hurry: bool = False) -> list[SseEvent]:
+        """다음 단계로 간다. delay_sec는 게임 시계로, wait_player는 플레이어 발화나 제한 시간까지 기다린다."""
+        out: list[SseEvent] = []
+        hurry = hurry or s.clock.night_over  # 밤이 끝났으면 남은 연출을 기다림 없이 마무리한다
+        while pb.steps:
+            now = s.clock.now
+            if not hurry and pb.hold_until is not None:
+                released = now >= pb.hold_until or (
+                    pb.wait_sent_from is not None and s.messages_sent > pb.wait_sent_from
+                )
+                if not released:
+                    return out
+            pb.hold_until = pb.wait_sent_from = None
+            step = pb.steps.pop(0)
+            (name, arg), *_ = step.items()
+            if name == "delay_sec":
+                pb.hold_until = s.clock.now + timedelta(seconds=float(arg))
+            elif name == "wait_player":
+                pb.hold_until = s.clock.now + timedelta(seconds=self._wait_seconds(s, arg))
+                pb.wait_sent_from = s.messages_sent
+            else:
+                out += self._step(s, pb.event_id, step)
+        if pb.steps or pb.hold_until is not None and not hurry:
+            return out
+        for effect in pb.effects:
+            out += self._effect(s, pb.event_id, effect)
+        out.append(self._patch(s))
+        s.playbacks.remove(pb)
+        s.events_running.discard(pb.event_id)
+        s.events_done.add(pb.event_id)
+        return out
+
+    def _wait_seconds(self, s: GameSession, arg: Any) -> float:
+        if isinstance(arg, dict) and "seconds" in arg:
+            return float(arg["seconds"])
+        mode = self._content.difficulty.modes[s.difficulty]
+        return float(mode.wait_player_sec)
 
     def _force_clock(self, s: GameSession, hhmm: str) -> bool:
         h, m = (int(x) for x in hhmm.split(":"))

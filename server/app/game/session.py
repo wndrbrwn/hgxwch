@@ -79,6 +79,9 @@ class GameSession:
     npc_memory: dict[str, NpcMemory] = field(default_factory=dict)  # NPC id → 장기 기억 (밤이 바뀌어도 유지)
     chat_log: list[ChatLine] = field(default_factory=list)
     events_done: set[str] = field(default_factory=set)
+    events_running: set[str] = field(default_factory=set)  # 연출 중인 이벤트 (끝나면 events_done)
+    playbacks: list[Any] = field(default_factory=list)  # 진행 중인 연출 (EventRunner가 관리)
+    night_started: bool = False  # 이 밤의 대화방에 처음 앉은 뒤부터 밤 시계가 흐른다
     read_posts: set[str] = field(default_factory=set)  # 열어 본 게시글 id
     seen: set[str] = field(default_factory=set)  # 본 것 토큰 (letter:r3, post:id, log:id, chat:id)
     rule_notes: dict[int, RuleNoteEntry] = field(default_factory=dict)  # 규칙 번호 → 플레이어가 적은 노트
@@ -150,6 +153,8 @@ class GameSession:
         if allowed_from is not None and self.screen not in allowed_from:
             raise GameError("invalid_screen", f"{self.screen}에서 {target}로 갈 수 없음")
         self.screen = target
+        if target == "chat_room":
+            self.night_started = True
 
     def tick(self, minutes: float) -> bool:
         """시간을 흘린다. 밤이 끝나면 접속을 끊고 True."""
@@ -183,6 +188,9 @@ class GameSession:
         self.connected = False
         self.clock.next_night()
         self.scene = None
+        self.night_started = False
+        self.playbacks.clear()
+        self.events_running.clear()
         self.screen = "modem"
 
 

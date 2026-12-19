@@ -98,7 +98,7 @@ def _sync_clock(request: Request, s: GameSession) -> None:
     """실제로 흐른 시간만큼 게임 시계를 흘린다. 접속 중에만 흐른다 (밤 끝에서 멈춤)."""
     now = time.monotonic()
     last, s.last_wall = s.last_wall, now
-    if s.connected and last is not None and not s.clock.night_over:
+    if s.connected and s.night_started and last is not None and not s.clock.night_over:
         s.clock.advance((now - last) * request.app.state.clock_scale)
 
 
