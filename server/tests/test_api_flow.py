@@ -102,3 +102,19 @@ def test_password_action_rejected_before_area_open(client):
         "post": None,
         "log": None,
     }
+
+
+def test_healthz_and_cors(monkeypatch):
+    monkeypatch.setenv("CORS_ORIGINS", "https://a.example, https://b.example")
+    c = TestClient(create_app())
+    assert c.get("/healthz").json() == {"status": "ok"}
+    r = c.options(
+        "/api/sessions",
+        headers={"Origin": "https://b.example", "Access-Control-Request-Method": "POST"},
+    )
+    assert r.headers["access-control-allow-origin"] == "https://b.example"
+    r = c.options(
+        "/api/sessions",
+        headers={"Origin": "https://evil.example", "Access-Control-Request-Method": "POST"},
+    )
+    assert "access-control-allow-origin" not in r.headers
