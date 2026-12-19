@@ -18,6 +18,8 @@ interface GameApi {
   move(screen: Screen): Promise<void>;
   act(action: GameAction): Promise<ActionResult | null>;
   say(text: string): Promise<void>;
+  /** 입력창 흔적을 보낸다. 화면에 아무것도 남기지 않고, 실패해도 조용히 넘어간다. */
+  trace(t: Extract<GameAction, { type: "input_trace" }>): void;
   /** 받은 편지 본문 읽기 (화면 전용 조회) */
   getLetter(version: string): Promise<LetterView>;
   /** 홈페이지 페이지 읽기 (화면 전용 조회) */
@@ -119,13 +121,20 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
   );
 
   const getLetter = useCallback((version: string) => api.getLetter(version), [api]);
+  const trace = useCallback(
+    (t: Extract<GameAction, { type: "input_trace" }>) => {
+      api.action(t).catch(() => undefined);
+    },
+    [api],
+  );
+
   const getHomepage = useCallback((page: string) => api.getHomepage(page), [api]);
 
   const clearSfx = useCallback(() => dispatch({ type: "sfx_clear" }), []);
 
   const value = useMemo(
-    () => ({ state, timing, move, act, say, getLetter, getHomepage, clearSfx }),
-    [state, timing, move, act, say, getLetter, getHomepage, clearSfx],
+    () => ({ state, timing, move, act, say, trace, getLetter, getHomepage, clearSfx }),
+    [state, timing, move, act, say, trace, getLetter, getHomepage, clearSfx],
   );
   return <Ctx.Provider value={value}>{props.children}</Ctx.Provider>;
 }

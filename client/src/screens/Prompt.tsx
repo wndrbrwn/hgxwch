@@ -14,8 +14,8 @@ export function Prompt(props: { label?: string; maxLength?: number; onSubmit(tex
         const t = text.trim();
         if (!t) return;
         setText("");
+        props.onSubmit(t); // 전송을 먼저 알린다. 흔적 수집기가 비움과 전송을 구분해야 한다.
         props.onChange?.("");
-        props.onSubmit(t);
       }}
     >
       <span>{props.label ?? "> "}</span>

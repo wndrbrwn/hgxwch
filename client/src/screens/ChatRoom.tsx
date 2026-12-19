@@ -1,6 +1,7 @@
 // 대화방. 일반 입력은 대화로 보내고, 일부 명령어는 화면 이동으로 바꾼다.
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Screen } from "../api/types";
+import { InputTracer } from "../game/inputTrace";
 import { useGame } from "../game/GameProvider";
 import type { LogLine } from "../game/state";
 import { useTypewriter } from "../fx/useTypewriter";
@@ -33,7 +34,14 @@ function Line({ line }: { line: LogLine }) {
 }
 
 export function ChatRoom() {
-  const { state, move, say } = useGame();
+  const { state, move, say, trace } = useGame();
+  const tracer = useRef<InputTracer | null>(null);
+  useEffect(() => {
+    tracer.current = new InputTracer(trace, Date.now());
+    return () => {
+      tracer.current = null;
+    };
+  }, [trace]);
   const room = state.session?.room;
   const [typingNow, setTypingNow] = useState(false);
   // 플레이어가 치는 동안 같이 켜지고 꺼진다. 소리 없음.
@@ -52,8 +60,12 @@ export function ChatRoom() {
       </div>
       {typers.length > 0 && <div className="dim">{`${typers.join(", ")}님이 입력 중…`}</div>}
       <Prompt
-        onChange={(t) => setTypingNow(t.length > 0)}
+        onChange={(t) => {
+          setTypingNow(t.length > 0);
+          tracer.current?.change(t, Date.now());
+        }}
         onSubmit={(t) => {
+          tracer.current?.send(Date.now());
           const to = ROOM_COMMANDS[t];
           if (to) void move(to);
           else void say(t);
