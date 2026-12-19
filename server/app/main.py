@@ -2,20 +2,26 @@
 
 from __future__ import annotations
 
+import os
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from typing import Any
 
 from fastapi import FastAPI
 from pydantic import TypeAdapter
 
-from app.api.models import SseEvent
+from app.api.models import PLAIN_SSE_EVENTS, StoryEvent
 from app.api.routes import router
 
 API_VERSION = "0.1.0"
 
 
 def create_app() -> FastAPI:
-    app = FastAPI(title="HGXWCH", version=API_VERSION)
+    app = FastAPI(title="HGXWCH", version=API_VERSION, lifespan=_lifespan)
     app.include_router(router)
+    # 게임 시계 배속(게임 분/실제 초)과 이벤트 스트림 확인 간격. 테스트가 바꿀 수 있다
+    app.state.clock_scale = float(os.environ.get("CLOCK_SCALE", "0.2"))
+    app.state.events_interval = 1.0
     app.openapi = lambda: build_openapi(app)  # type: ignore[method-assign]
     return app
 
@@ -28,10 +34,23 @@ def build_openapi(app: FastAPI) -> dict[str, Any]:
 
     spec = get_openapi(title=app.title, version=app.version, routes=app.routes)
     schemas = spec.setdefault("components", {}).setdefault("schemas", {})
-    sse = TypeAdapter(SseEvent).json_schema(ref_template="#/components/schemas/{model}", mode="serialization")
-    for name, schema in sse.pop("$defs", {}).items():
+    ref = "#/components/schemas/{model}"
+    story = TypeAdapter(StoryEvent).json_schema(ref_template=ref, mode="serialization")
+    for name, schema in story.pop("$defs", {}).items():
         schemas.setdefault(name, schema)
-    schemas["SseEvent"] = sse
+    story["title"] = "StoryEvent"
+    schemas["StoryEvent"] = story
+    mapping: dict[str, str] = {}
+    one_of: list[dict[str, str]] = []
+    for m in PLAIN_SSE_EVENTS:
+        schemas.setdefault(m.__name__, m.model_json_schema(ref_template=ref, mode="serialization"))
+        mapping[m.model_fields["type"].default] = f"#/components/schemas/{m.__name__}"
+        one_of.append({"$ref": mapping[m.model_fields["type"].default]})
+    mapping["event"] = "#/components/schemas/StoryEvent"
+    one_of.append({"$ref": mapping["event"]})
+    schemas["SseEvent"] = {"discriminator": {"mapping": mapping, "propertyName": "type"}, "oneOf": one_of}
+    if "ActionResult" in schemas:
+        schemas["ActionResult"]["properties"]["events"]["items"] = {"$ref": "#/components/schemas/SseEvent"}
     # FastAPI가 스트리밍 응답에 type: string을 덧붙이므로 SSE 응답은 $ref만 남긴다
     for ops in spec.get("paths", {}).values():
         for op in ops.values():
@@ -41,6 +60,34 @@ def build_openapi(app: FastAPI) -> dict[str, Any]:
                     stream["schema"] = {"$ref": "#/components/schemas/SseEvent"}
     app.openapi_schema = spec
     return spec
+
+
+@asynccontextmanager
+async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
+    if not hasattr(app.state, "dialogue"):  # 테스트는 미리 꽂아 둔다
+        _wire_game(app)
+    yield
+
+
+def _wire_game(app: FastAPI) -> None:
+    """콘텐츠, 세션 저장소, NPC 대화를 앱에 연결한다. 콘텐츠가 틀리면 시작 실패 (5.3.2)."""
+    from app.ai import BbsIndex, NpcDialogue, RuleValidator
+    from app.content import load_content
+    from app.game import EventRunner, SessionStore
+    from app.llm import LLMSettings, create_provider
+
+    content = load_content()
+    app.state.content = content
+    app.state.sessions = SessionStore(content)
+    app.state.events = EventRunner(content)
+    app.state.bbs = BbsIndex(content.bbs)
+    app.state.dialogue = NpcDialogue(
+        content,
+        create_provider(LLMSettings.from_env()),
+        RuleValidator(),
+        chars_per_sec=8.0,
+        bbs_index=app.state.bbs,
+    )
 
 
 app = create_app()

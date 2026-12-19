@@ -1,0 +1,190 @@
+"""평가 실행기. `python -m evals.run --suite smoke` (저장소 루트에서).
+
+지금 세트는 전부 오프라인(LLM 호출 없음): rule_scenarios, validator_smoke.
+결과는 evals/results/{날짜}_{커밋}.json에 저장하고, 직전 실행 대비 변화와 실패 사례 상위 10개를 보여준다.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import subprocess
+import sys
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+SETS = ROOT / "evals" / "sets"
+RESULTS = ROOT / "evals" / "results"
+sys.path.insert(0, str(ROOT / "server"))
+
+from app.ai.validator import RuleValidator, ValidationContext  # noqa: E402
+from app.content import load_content  # noqa: E402
+from app.content.loader import default_content_dir  # noqa: E402
+from app.game.rules import (  # noqa: E402
+    LetterEdit,
+    LetterSent,
+    PlayerMessage,
+    RuleEngine,
+    RuleState,
+    UserJoined,
+    UserLeft,
+)
+
+
+@dataclass
+class SuiteResult:
+    name: str
+    metric: str
+    target: float  # 목표 통과율 (1.0 = 100%)
+    total: int = 0
+    passed: int = 0
+    failures: list[dict[str, Any]] = field(default_factory=list)
+
+    @property
+    def rate(self) -> float:
+        return self.passed / self.total if self.total else 0.0
+
+    def record(self, case_id: str, ok: bool, detail: str = "") -> None:
+        self.total += 1
+        if ok:
+            self.passed += 1
+        else:
+            self.failures.append({"suite": self.name, "id": case_id, "detail": detail})
+
+
+def _load(name: str) -> dict[str, Any]:
+    return yaml.safe_load((SETS / f"{name}.yaml").read_text(encoding="utf-8"))
+
+
+def run_validator_smoke(_limit: int | None) -> SuiteResult:
+    data = _load("validator_smoke")
+    res = SuiteResult("validator_smoke", "검증기 판정 일치율", 1.0)
+    validator = RuleValidator()
+    for case in data["cases"][:_limit]:
+        c = case["ctx"]
+        ctx = ValidationContext(
+            npc_id=c["npc_id"],
+            withheld_texts=tuple(c.get("withheld_texts", ())),
+            public_texts=tuple(c.get("public_texts", ())),
+            forbidden_terms=tuple(c.get("forbidden_terms", ())),
+        )
+        v = validator.check(case["reply"], ctx)
+        want_block = case["block"]
+        ok = (not v.ok) == want_block and (not want_block or v.reason == case.get("reason", v.reason))
+        want = f"block={want_block}/{case.get('reason', '')}"
+        res.record(case["id"], ok, f"기대 {want}, 실제 ok={v.ok}/{v.reason}")
+    return res
+
+
+def _obs(step: dict[str, Any]) -> Any:
+    match step["do"]:
+        case "say":
+            return PlayerMessage(step["channel"], step["text"], step.get("to"))
+        case "join":
+            return UserJoined(step["handle"], step["at"])
+        case "leave":
+            return UserLeft(step["handle"])
+        case "send":
+            return LetterSent(step["total"])
+        case "delete_letter" | "delete_line" as kind:
+            return LetterEdit(kind)
+    raise ValueError(f"알 수 없는 행동: {step}")
+
+
+def run_rule_scenarios(limit: int | None) -> SuiteResult:
+    res = SuiteResult("rule_scenarios", "규칙 판정 정확도", 1.0)
+    engine = RuleEngine(load_content(default_content_dir()))
+    for case in _load("rule_scenarios")["cases"][:limit]:
+        state, night, problem = RuleState(), case["night"], ""
+        for step in case["steps"]:
+            if step["do"] == "new_night":
+                night = step["night"]
+                state.start_night()
+                continue
+            got = engine.observe(
+                state, _obs(step), letters=case["letters"], real_name=case["real_name"], night=night
+            )
+            if [v.rule_id for v in got] != step.get("expect", []):
+                problem = f"판정 {[v.rule_id for v in got]} != {step.get('expect', [])}"
+            elif "react" in step and sorted(engine.reaction_events(got)) != sorted(step["react"]):
+                problem = f"반응 {sorted(engine.reaction_events(got))} != {sorted(step['react'])}"
+            elif any("consequences" in step and list(v.consequences) != step["consequences"] for v in got):
+                problem = "벌칙 불일치"
+            elif any("night_index" in step and v.night_index != step["night_index"] for v in got):
+                problem = "night_index 불일치"
+            if problem:
+                break
+        res.record(case["id"], not problem, problem)
+    return res
+
+
+SUITES: dict[str, Callable[[int | None], SuiteResult]] = {
+    "validator_smoke": run_validator_smoke,
+    "rule_scenarios": run_rule_scenarios,
+}
+GROUPS = {"smoke": list(SUITES), "all": list(SUITES), **{k: [k] for k in SUITES}}
+
+
+def _commit() -> str:
+    try:
+        out = subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=True
+        )
+        return out.stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return "nogit"
+
+
+def _previous(exclude: Path) -> dict[str, Any] | None:
+    files = sorted(p for p in RESULTS.glob("*.json") if p != exclude)
+    return json.loads(files[-1].read_text(encoding="utf-8")) if files else None
+
+
+def render(results: list[SuiteResult], prev: dict[str, Any] | None) -> str:
+    before = {s["name"]: s["rate"] for s in prev["suites"]} if prev else {}
+    lines = ["| 세트 | 지표 | 통과 | 비율 | 목표 | 이전 대비 | 판정 |", "|---|---|---|---|---|---|---|"]
+    for r in results:
+        delta = f"{(r.rate - before[r.name]) * 100:+.1f}%p" if r.name in before else "-"
+        verdict = "OK" if r.rate >= r.target else "FAIL"
+        cells = [r.name, r.metric, f"{r.passed}/{r.total}", f"{r.rate:.1%}", f"{r.target:.0%}"]
+        cells += [delta, verdict]
+        lines.append("| " + " | ".join(cells) + " |")
+    fails = [f for r in results for f in r.failures][:10]
+    if fails:
+        lines += ["", "실패 사례 (상위 10개):"]
+        lines += [f"- {f['suite']}/{f['id']}: {f['detail']}" for f in fails]
+    return "\n".join(lines)
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="evals.run")
+    ap.add_argument("--suite", default="smoke", choices=sorted(GROUPS))
+    ap.add_argument("--limit", type=int, default=None, help="세트마다 앞에서 N개만 실행")
+    ap.add_argument("--no-save", action="store_true")
+    args = ap.parse_args(argv)
+
+    results = [SUITES[name](args.limit) for name in GROUPS[args.suite]]
+    out = RESULTS / f"{datetime.now():%Y%m%d-%H%M%S}_{_commit()}.json"
+    print(render(results, _previous(out)))
+    if not args.no_save:
+        RESULTS.mkdir(exist_ok=True)
+        payload = {
+            "commit": _commit(),
+            "suite": args.suite,
+            "suites": [
+                {"name": r.name, "total": r.total, "passed": r.passed, "rate": r.rate, "failures": r.failures}
+                for r in results
+            ],
+        }
+        out.write_text(json.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8")
+    return 0 if all(r.rate >= r.target for r in results) else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

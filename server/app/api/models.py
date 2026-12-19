@@ -210,12 +210,143 @@ class DirectionEvent(ApiModel):
     payload: dict[str, object] = {}
 
 
+class _Story(ApiModel):
+    """content의 연출 단계 중 클라이언트로 보내는 것 (shared StoryEvent). step으로 구분한다."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+        # step은 기본값이 있어도 명세에서는 필수 (shared와 같게)
+        json_schema_extra=lambda schema: schema.setdefault("required", []).append("step"),  # type: ignore[arg-type]
+    )
+    type: Literal["event"] = "event"
+    event_id: str
+
+
+class StorySystemMsgStep(_Story):
+    step: Literal["system_msg"] = "system_msg"
+    text: str
+
+
+class StoryChatStep(_Story):
+    step: Literal["chat"] = "chat"
+    npc: str
+    line: str
+    scripted: bool
+    channel: Literal["room", "whisper"] = "room"
+
+
+class StoryTypingStep(_Story):
+    step: Literal["typing"] = "typing"
+    npc: str
+    sec: float | None = Field(None, ge=0)
+
+
+class StoryMirrorTypingStep(_Story):
+    step: Literal["mirror_typing"] = "mirror_typing"
+    sec: float | None = Field(None, ge=0)
+    while_: Literal["player_typing"] | None = Field(None, alias="while", serialization_alias="while")
+
+
+class StoryEchoPlayerStep(_Story):
+    step: Literal["echo_player"] = "echo_player"
+    text: str
+
+
+class StoryAudioDuckStep(_Story):
+    step: Literal["audio_duck"] = "audio_duck"
+    layers: list[str]
+    sec: float | None = Field(None, ge=0)
+    hold: bool | None = None
+    one_by_one: bool | None = None
+    over_sec: float | None = Field(None, ge=0)
+
+
+class StoryAudioReleaseStep(_Story):
+    step: Literal["audio_release"] = "audio_release"
+    sec: float = Field(ge=0)
+
+
+class StoryFxRampStep(_Story):
+    step: Literal["fx_ramp"] = "fx_ramp"
+    to: str
+    sec: float = Field(ge=3)
+
+
+class StorySfxStep(_Story):
+    step: Literal["sfx"] = "sfx"
+    name: str
+
+
+class StoryScreenStep(_Story):
+    step: Literal["screen"] = "screen"
+    name: str
+
+
+class StoryOffscreenVoiceStep(_Story):
+    step: Literal["offscreen_voice"] = "offscreen_voice"
+    text: str
+
+
+class StoryMonologueStep(_Story):
+    step: Literal["monologue"] = "monologue"
+    lines: list[str]
+
+
+class StoryClockStep(_Story):
+    step: Literal["clock"] = "clock"
+    mode: Literal["force", "advance"]
+    time: str | None = Field(None, pattern=r"^[0-2][0-9]:[0-5][0-9]$")
+    minutes: float | None = Field(None, ge=0)
+
+
+class StoryLetterStep(_Story):
+    step: Literal["letter"] = "letter"
+    version: str
+
+
+class StoryClueStep(_Story):
+    step: Literal["clue"] = "clue"
+    clue_id: str
+
+
+StoryEvent = Annotated[
+    StorySystemMsgStep
+    | StoryChatStep
+    | StoryTypingStep
+    | StoryMirrorTypingStep
+    | StoryEchoPlayerStep
+    | StoryAudioDuckStep
+    | StoryAudioReleaseStep
+    | StoryFxRampStep
+    | StorySfxStep
+    | StoryScreenStep
+    | StoryOffscreenVoiceStep
+    | StoryMonologueStep
+    | StoryClockStep
+    | StoryLetterStep
+    | StoryClueStep,
+    Field(discriminator="step"),
+]
+
+
 class StatePatchEvent(ApiModel):
     type: Literal["state_patch"] = "state_patch"
     patch: SessionStatePatch
 
 
-SseEvent = Annotated[
+# 판별자(type)는 build_openapi가 명세에 붙인다 (event는 step 판별 StoryEvent를 품어 직접 못 그림).
+PLAIN_SSE_EVENTS = (
+    NpcTypingEvent,
+    NpcMessageEvent,
+    NpcJoinEvent,
+    NpcLeaveEvent,
+    SystemEvent,
+    RuleViolationEvent,
+    ClueUnlockedEvent,
+    StatePatchEvent,
+)
+SseEvent = (
     NpcTypingEvent
     | NpcMessageEvent
     | NpcJoinEvent
@@ -223,10 +354,9 @@ SseEvent = Annotated[
     | SystemEvent
     | RuleViolationEvent
     | ClueUnlockedEvent
-    | DirectionEvent
-    | StatePatchEvent,
-    Field(discriminator="type"),
-]
+    | StoryEvent
+    | StatePatchEvent
+)
 
 
 # ----------------------------------------------------------------------------- 조사 행동

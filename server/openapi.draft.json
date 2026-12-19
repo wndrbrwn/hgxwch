@@ -40,49 +40,7 @@
             "default": [],
             "description": "이 행동으로 생긴 이벤트. 시간이 걸리는 연출은 GET events로 온다",
             "items": {
-              "discriminator": {
-                "mapping": {
-                  "clue_unlocked": "#/components/schemas/ClueUnlockedEvent",
-                  "event": "#/components/schemas/DirectionEvent",
-                  "npc_join": "#/components/schemas/NpcJoinEvent",
-                  "npc_leave": "#/components/schemas/NpcLeaveEvent",
-                  "npc_message": "#/components/schemas/NpcMessageEvent",
-                  "npc_typing": "#/components/schemas/NpcTypingEvent",
-                  "rule_violation": "#/components/schemas/RuleViolationEvent",
-                  "state_patch": "#/components/schemas/StatePatchEvent",
-                  "system": "#/components/schemas/SystemEvent"
-                },
-                "propertyName": "type"
-              },
-              "oneOf": [
-                {
-                  "$ref": "#/components/schemas/NpcTypingEvent"
-                },
-                {
-                  "$ref": "#/components/schemas/NpcMessageEvent"
-                },
-                {
-                  "$ref": "#/components/schemas/NpcJoinEvent"
-                },
-                {
-                  "$ref": "#/components/schemas/NpcLeaveEvent"
-                },
-                {
-                  "$ref": "#/components/schemas/SystemEvent"
-                },
-                {
-                  "$ref": "#/components/schemas/RuleViolationEvent"
-                },
-                {
-                  "$ref": "#/components/schemas/ClueUnlockedEvent"
-                },
-                {
-                  "$ref": "#/components/schemas/DirectionEvent"
-                },
-                {
-                  "$ref": "#/components/schemas/StatePatchEvent"
-                }
-              ]
+              "$ref": "#/components/schemas/SseEvent"
             },
             "title": "Events",
             "type": "array"
@@ -384,41 +342,6 @@
           "state"
         ],
         "title": "CreateSessionResponse",
-        "type": "object"
-      },
-      "DirectionEvent": {
-        "additionalProperties": false,
-        "description": "연출 트리거 (audio_duck, fx_ramp, mirror_typing 등). payload는 content의 연출 단계 그대로.",
-        "properties": {
-          "event_id": {
-            "title": "Event Id",
-            "type": "string"
-          },
-          "payload": {
-            "additionalProperties": true,
-            "default": {},
-            "title": "Payload",
-            "type": "object"
-          },
-          "step": {
-            "examples": [
-              "audio_duck"
-            ],
-            "title": "Step",
-            "type": "string"
-          },
-          "type": {
-            "const": "event",
-            "default": "event",
-            "title": "Type",
-            "type": "string"
-          }
-        },
-        "required": [
-          "event_id",
-          "step"
-        ],
-        "title": "DirectionEvent",
         "type": "object"
       },
       "ErrorBody": {
@@ -1558,7 +1481,7 @@
         "discriminator": {
           "mapping": {
             "clue_unlocked": "#/components/schemas/ClueUnlockedEvent",
-            "event": "#/components/schemas/DirectionEvent",
+            "event": "#/components/schemas/StoryEvent",
             "npc_join": "#/components/schemas/NpcJoinEvent",
             "npc_leave": "#/components/schemas/NpcLeaveEvent",
             "npc_message": "#/components/schemas/NpcMessageEvent",
@@ -1592,10 +1515,10 @@
             "$ref": "#/components/schemas/ClueUnlockedEvent"
           },
           {
-            "$ref": "#/components/schemas/DirectionEvent"
+            "$ref": "#/components/schemas/StatePatchEvent"
           },
           {
-            "$ref": "#/components/schemas/StatePatchEvent"
+            "$ref": "#/components/schemas/StoryEvent"
           }
         ]
       },
@@ -1616,6 +1539,693 @@
           "patch"
         ],
         "title": "StatePatchEvent",
+        "type": "object"
+      },
+      "StoryAudioDuckStep": {
+        "additionalProperties": false,
+        "properties": {
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "hold": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hold"
+          },
+          "layers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Layers",
+            "type": "array"
+          },
+          "one_by_one": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "One By One"
+          },
+          "over_sec": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Over Sec"
+          },
+          "sec": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sec"
+          },
+          "step": {
+            "const": "audio_duck",
+            "default": "audio_duck",
+            "title": "Step",
+            "type": "string"
+          },
+          "type": {
+            "const": "event",
+            "default": "event",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "layers",
+          "step"
+        ],
+        "title": "StoryAudioDuckStep",
+        "type": "object"
+      },
+      "StoryAudioReleaseStep": {
+        "additionalProperties": false,
+        "properties": {
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "sec": {
+            "minimum": 0.0,
+            "title": "Sec",
+            "type": "number"
+          },
+          "step": {
+            "const": "audio_release",
+            "default": "audio_release",
+            "title": "Step",
+            "type": "string"
+          },
+          "type": {
+            "const": "event",
+            "default": "event",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "sec",
+          "step"
+        ],
+        "title": "StoryAudioReleaseStep",
+        "type": "object"
+      },
+      "StoryChatStep": {
+        "additionalProperties": false,
+        "properties": {
+          "channel": {
+            "default": "room",
+            "enum": [
+              "room",
+              "whisper"
+            ],
+            "title": "Channel",
+            "type": "string"
+          },
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "line": {
+            "title": "Line",
+            "type": "string"
+          },
+          "npc": {
+            "title": "Npc",
+            "type": "string"
+          },
+          "scripted": {
+            "title": "Scripted",
+            "type": "boolean"
+          },
+          "step": {
+            "const": "chat",
+            "default": "chat",
+            "title": "Step",
+            "type": "string"
+          },
+          "type": {
+            "const": "event",
+            "default": "event",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "npc",
+          "line",
+          "scripted",
+          "step"
+        ],
+        "title": "StoryChatStep",
+        "type": "object"
+      },
+      "StoryClockStep": {
+        "additionalProperties": false,
+        "properties": {
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "minutes": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minutes"
+          },
+          "mode": {
+            "enum": [
+              "force",
+              "advance"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "step": {
+            "const": "clock",
+            "default": "clock",
+            "title": "Step",
+            "type": "string"
+          },
+          "time": {
+            "anyOf": [
+              {
+                "pattern": "^[0-2][0-9]:[0-5][0-9]$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time"
+          },
+          "type": {
+            "const": "event",
+            "default": "event",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "mode",
+          "step"
+        ],
+        "title": "StoryClockStep",
+        "type": "object"
+      },
+      "StoryClueStep": {
+        "additionalProperties": false,
+        "properties": {
+          "clue_id": {
+            "title": "Clue Id",
+            "type": "string"
+          },
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "step": {
+            "const": "clue",
+            "default": "clue",
+            "title": "Step",
+            "type": "string"
+          },
+          "type": {
+            "const": "event",
+            "default": "event",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "clue_id",
+          "step"
+        ],
+        "title": "StoryClueStep",
+        "type": "object"
+      },
+      "StoryEchoPlayerStep": {
+        "additionalProperties": false,
+        "properties": {
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "step": {
+            "const": "echo_player",
+            "default": "echo_player",
+            "title": "Step",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "type": {
+            "const": "event",
+            "default": "event",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "text",
+          "step"
+        ],
+        "title": "StoryEchoPlayerStep",
+        "type": "object"
+      },
+      "StoryEvent": {
+        "discriminator": {
+          "mapping": {
+            "audio_duck": "#/components/schemas/StoryAudioDuckStep",
+            "audio_release": "#/components/schemas/StoryAudioReleaseStep",
+            "chat": "#/components/schemas/StoryChatStep",
+            "clock": "#/components/schemas/StoryClockStep",
+            "clue": "#/components/schemas/StoryClueStep",
+            "echo_player": "#/components/schemas/StoryEchoPlayerStep",
+            "fx_ramp": "#/components/schemas/StoryFxRampStep",
+            "letter": "#/components/schemas/StoryLetterStep",
+            "mirror_typing": "#/components/schemas/StoryMirrorTypingStep",
+            "monologue": "#/components/schemas/StoryMonologueStep",
+            "offscreen_voice": "#/components/schemas/StoryOffscreenVoiceStep",
+            "screen": "#/components/schemas/StoryScreenStep",
+            "sfx": "#/components/schemas/StorySfxStep",
+            "system_msg": "#/components/schemas/StorySystemMsgStep",
+            "typing": "#/components/schemas/StoryTypingStep"
+          },
+          "propertyName": "step"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/StorySystemMsgStep"
+          },
+          {
+            "$ref": "#/components/schemas/StoryChatStep"
+          },
+          {
+            "$ref": "#/components/schemas/StoryTypingStep"
+          },
+          {
+            "$ref": "#/components/schemas/StoryMirrorTypingStep"
+          },
+          {
+            "$ref": "#/components/schemas/StoryEchoPlayerStep"
+          },
+          {
+            "$ref": "#/components/schemas/StoryAudioDuckStep"
+          },
+          {
+            "$ref": "#/components/schemas/StoryAudioReleaseStep"
+          },
+          {
+            "$ref": "#/components/schemas/StoryFxRampStep"
+          },
+          {
+            "$ref": "#/components/schemas/StorySfxStep"
+          },
+          {
+            "$ref": "#/components/schemas/StoryScreenStep"
+          },
+          {
+            "$ref": "#/components/schemas/StoryOffscreenVoiceStep"
+          },
+          {
+            "$ref": "#/components/schemas/StoryMonologueStep"
+          },
+          {
+            "$ref": "#/components/schemas/StoryClockStep"
+          },
+          {
+            "$ref": "#/components/schemas/StoryLetterStep"
+          },
+          {
+            "$ref": "#/components/schemas/StoryClueStep"
+          }
+        ],
+        "title": "StoryEvent"
+      },
+      "StoryFxRampStep": {
+        "additionalProperties": false,
+        "properties": {
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "sec": {
+            "minimum": 3.0,
+            "title": "Sec",
+            "type": "number"
+          },
+          "step": {
+            "const": "fx_ramp",
+            "default": "fx_ramp",
+            "title": "Step",
+            "type": "string"
+          },
+          "to": {
+            "title": "To",
+            "type": "string"
+          },
+          "type": {
+            "const": "event",
+            "default": "event",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "to",
+          "sec",
+          "step"
+        ],
+        "title": "StoryFxRampStep",
+        "type": "object"
+      },
+      "StoryLetterStep": {
+        "additionalProperties": false,
+        "properties": {
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "step": {
+            "const": "letter",
+            "default": "letter",
+            "title": "Step",
+            "type": "string"
+          },
+          "type": {
+            "const": "event",
+            "default": "event",
+            "title": "Type",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "version",
+          "step"
+        ],
+        "title": "StoryLetterStep",
+        "type": "object"
+      },
+      "StoryMirrorTypingStep": {
+        "additionalProperties": false,
+        "properties": {
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "sec": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sec"
+          },
+          "step": {
+            "const": "mirror_typing",
+            "default": "mirror_typing",
+            "title": "Step",
+            "type": "string"
+          },
+          "type": {
+            "const": "event",
+            "default": "event",
+            "title": "Type",
+            "type": "string"
+          },
+          "while": {
+            "anyOf": [
+              {
+                "const": "player_typing",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "While"
+          }
+        },
+        "required": [
+          "event_id",
+          "step"
+        ],
+        "title": "StoryMirrorTypingStep",
+        "type": "object"
+      },
+      "StoryMonologueStep": {
+        "additionalProperties": false,
+        "properties": {
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "step": {
+            "const": "monologue",
+            "default": "monologue",
+            "title": "Step",
+            "type": "string"
+          },
+          "type": {
+            "const": "event",
+            "default": "event",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "lines",
+          "step"
+        ],
+        "title": "StoryMonologueStep",
+        "type": "object"
+      },
+      "StoryOffscreenVoiceStep": {
+        "additionalProperties": false,
+        "properties": {
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "step": {
+            "const": "offscreen_voice",
+            "default": "offscreen_voice",
+            "title": "Step",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "type": {
+            "const": "event",
+            "default": "event",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "text",
+          "step"
+        ],
+        "title": "StoryOffscreenVoiceStep",
+        "type": "object"
+      },
+      "StoryScreenStep": {
+        "additionalProperties": false,
+        "properties": {
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "step": {
+            "const": "screen",
+            "default": "screen",
+            "title": "Step",
+            "type": "string"
+          },
+          "type": {
+            "const": "event",
+            "default": "event",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "name",
+          "step"
+        ],
+        "title": "StoryScreenStep",
+        "type": "object"
+      },
+      "StorySfxStep": {
+        "additionalProperties": false,
+        "properties": {
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "step": {
+            "const": "sfx",
+            "default": "sfx",
+            "title": "Step",
+            "type": "string"
+          },
+          "type": {
+            "const": "event",
+            "default": "event",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "name",
+          "step"
+        ],
+        "title": "StorySfxStep",
+        "type": "object"
+      },
+      "StorySystemMsgStep": {
+        "additionalProperties": false,
+        "properties": {
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "step": {
+            "const": "system_msg",
+            "default": "system_msg",
+            "title": "Step",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "type": {
+            "const": "event",
+            "default": "event",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "text",
+          "step"
+        ],
+        "title": "StorySystemMsgStep",
+        "type": "object"
+      },
+      "StoryTypingStep": {
+        "additionalProperties": false,
+        "properties": {
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "npc": {
+            "title": "Npc",
+            "type": "string"
+          },
+          "sec": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sec"
+          },
+          "step": {
+            "const": "typing",
+            "default": "typing",
+            "title": "Step",
+            "type": "string"
+          },
+          "type": {
+            "const": "event",
+            "default": "event",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "npc",
+          "step"
+        ],
+        "title": "StoryTypingStep",
         "type": "object"
       },
       "SystemEvent": {
@@ -1763,7 +2373,7 @@
     },
     "/api/sessions/{session_id}/actions": {
       "post": {
-        "description": "조사 행동. 판정은 전부 서버.",
+        "description": "조사 행동. 판정은 전부 서버. 1막은 signup, move까지 (나머지는 이후 작업).",
         "operationId": "do_action_api_sessions__session_id__actions_post",
         "parameters": [
           {
@@ -2222,7 +2832,7 @@
     },
     "/api/sessions/{session_id}/events": {
       "get": {
-        "description": "[제안] 서버가 먼저 보내는 이벤트 SSE. 접속 중 계속 열어 둔다.",
+        "description": "[제안] 서버가 먼저 보내는 이벤트 SSE. 접속 중 계속 열어 두고, 밤이 끝나면 닫는다.",
         "operationId": "stream_events_api_sessions__session_id__events_get",
         "parameters": [
           {

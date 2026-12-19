@@ -102,12 +102,6 @@ def test_draft_matches_code() -> None:
     assert DRAFT.read_text(encoding="utf-8") == render(), "uv run python -m app.api.export 로 다시 만들 것"
 
 
-def test_handlers_not_implemented_yet() -> None:
-    client = TestClient(create_app())
-    res = client.get("/api/sessions/x/state", headers={"X-Session-Token": "t"})
-    assert res.status_code == 501
-
-
 def test_missing_token_rejected() -> None:
     client = TestClient(create_app())
     assert client.get("/api/sessions/x/state").status_code == 422

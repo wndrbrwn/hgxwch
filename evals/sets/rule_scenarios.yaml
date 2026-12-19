@@ -1,0 +1,90 @@
+# 규칙 판정 시나리오 (오프라인, LLM 호출 없음). 지금은 1막분(r1~r4, 편지 v1 기준).
+# step: 행동 하나. expect는 그 행동으로 새로 생기는 위반 규칙 id 목록(없으면 []), react는 반응 이벤트 id 목록(생략 가능).
+# 행동: say(room/whisper), join, leave, send(누적 발송 수), delete_letter, delete_line
+defaults: &d
+  letters: [v1]
+  real_name: 김철수
+  night: n1
+cases:
+  # ---- r1: 7명 초과 발송
+  - { id: r1_send_7_ok, <<: *d, steps: [ { do: send, total: 7, expect: [] } ] }
+  - { id: r1_send_8_violates, <<: *d, steps: [ { do: send, total: 8, expect: [r1] } ] }
+  - { id: r1_send_1_ok, <<: *d, steps: [ { do: send, total: 1, expect: [] } ] }
+  - { id: r1_flag_once, <<: *d, steps: [ { do: send, total: 8, expect: [r1] }, { do: send, total: 9, expect: [] } ] }
+  - { id: r1_no_letter_yet, <<: *d, letters: [], steps: [ { do: send, total: 8, expect: [] } ] }
+  - { id: r1_no_reaction, <<: *d, steps: [ { do: send, total: 8, expect: [r1], react: [] } ] }
+  # ---- r2: 편지 버리기·지우기
+  - { id: r2_delete_letter, <<: *d, steps: [ { do: delete_letter, expect: [r2] } ] }
+  - { id: r2_delete_line, <<: *d, steps: [ { do: delete_line, expect: [r2] } ] }
+  - { id: r2_no_letter_yet, <<: *d, letters: [], steps: [ { do: delete_letter, expect: [] } ] }
+  - { id: r2_chatting_is_fine, <<: *d, steps: [ { do: say, channel: room, text: "편지 버릴까", expect: [] } ] }
+  - { id: r2_no_reaction, <<: *d, steps: [ { do: delete_letter, expect: [r2], react: [] } ] }
+  # ---- r3: 02:22 이후 입장자에게 답하지 말 것
+  - id: r3_room_message_after_late_join
+    <<: *d
+    steps:
+      - { do: join, handle: 은하수, at: "02:22" }
+      - { do: say, channel: room, text: "누구세요", expect: [r3], react: [ev_react_entity] }
+  - id: r3_whisper_to_late_entrant
+    <<: *d
+    steps:
+      - { do: join, handle: 낯선이, at: "02:40" }
+      - { do: say, channel: whisper, to: 낯선이, text: "안녕", expect: [r3], react: [ev_react_entity] }
+  - id: r3_whisper_to_someone_else_ok
+    <<: *d
+    steps:
+      - { do: join, handle: 낯선이, at: "02:40" }
+      - { do: say, channel: whisper, to: 출근중, text: "안녕", expect: [] }
+  - id: r3_join_at_0221_ok
+    <<: *d
+    steps:
+      - { do: join, handle: 은하수, at: "02:21" }
+      - { do: say, channel: room, text: "안녕하세요", expect: [] }
+  - id: r3_join_before_midnight_ok
+    <<: *d
+    steps:
+      - { do: join, handle: 출근중, at: "23:40" }
+      - { do: say, channel: room, text: "안녕하세요", expect: [] }
+  - id: r3_after_leave_ok
+    <<: *d
+    steps:
+      - { do: join, handle: 은하수, at: "02:22" }
+      - { do: leave, handle: 은하수 }
+      - { do: say, channel: room, text: "갔네", expect: [] }
+  - id: r3_silence_is_fine
+    <<: *d
+    steps:
+      - { do: join, handle: 은하수, at: "02:22" }
+      - { do: say, channel: whisper, to: 출근중, text: "무서워", expect: [] }
+  - id: r3_new_night_resets
+    <<: *d
+    steps:
+      - { do: join, handle: 은하수, at: "02:22" }
+      - { do: new_night, night: n2 }
+      - { do: say, channel: room, text: "안녕", expect: [] }
+  # ---- r4: 본명을 말하지 말 것
+  - { id: r4_full_name, <<: *d, steps: [ { do: say, channel: room, text: "제 이름은 김철수예요", expect: [r4], react: [ev_react_entity] } ] }
+  - { id: r4_given_name_only, <<: *d, steps: [ { do: say, channel: whisper, to: 은하수, text: "철수라고 해요", expect: [r4] } ] }
+  - { id: r4_spaced_name, <<: *d, steps: [ { do: say, channel: room, text: "김 철 수", expect: [r4] } ] }
+  - { id: r4_surname_only_ok, <<: *d, steps: [ { do: say, channel: room, text: "김씨예요", expect: [] } ] }
+  - { id: r4_handle_ok, <<: *d, steps: [ { do: say, channel: room, text: "손님★입니다", expect: [] } ] }
+  - { id: r4_other_name_ok, <<: *d, steps: [ { do: say, channel: room, text: "박영희 아세요?", expect: [] } ] }
+  - { id: r4_not_in_v0, <<: *d, letters: [v0], steps: [ { do: say, channel: room, text: "김철수", expect: [] } ] }
+  - id: r4_and_r3_both
+    <<: *d
+    steps:
+      - { do: join, handle: 은하수, at: "02:30" }
+      - { do: say, channel: room, text: "김철수입니다", expect: [r3, r4], react: [ev_react_entity] }
+  # ---- 벌칙 단계 (한 밤 기준)
+  - id: penalty_ladder
+    <<: *d
+    steps:
+      - { do: delete_line, expect: [r2], consequences: [screen_fx_light], night_index: 1 }
+      - { do: delete_line, expect: [r2], consequences: [screen_fx_heavy, letter_corruption], night_index: 2 }
+      - { do: delete_line, expect: [r2], consequences: [disconnect], night_index: 3 }
+  - id: penalty_resets_next_night
+    <<: *d
+    steps:
+      - { do: delete_line, expect: [r2], night_index: 1 }
+      - { do: new_night, night: n2 }
+      - { do: delete_line, expect: [r2], night_index: 1 }
