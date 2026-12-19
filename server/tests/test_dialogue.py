@@ -214,3 +214,11 @@ def test_real_name_and_withheld_fact_in_reply_trigger_fallback(content, session)
         events = collect(d.reply(session, "whisper", "시험맨", "본명이 뭐요"))
         assert [e.chunk for e in events if e.type == "npc_message"] == ["허허."]
         assert len(provider.calls) == 3
+
+
+def test_player_threat_lowers_trust_by_code(content, session):
+    d, _ = make(content)
+    before = session.trust_of("npc_a", 40)
+    collect(d.reply(session, "whisper", "시험맨", "가만 안 둔다"))
+    assert session.npc_trust["npc_a"] < before
+    assert session.memory_of("npc_a").spoken == 1

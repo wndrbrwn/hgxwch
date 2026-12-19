@@ -19,7 +19,9 @@ _FORMAT_RULES = [
 ]
 
 
-def system_prompt(npc: Character, facts: PublicFacts, *, clock_hhmm: str) -> str:
+def system_prompt(
+    npc: Character, facts: PublicFacts, *, clock_hhmm: str, memory: list[str] | None = None
+) -> str:
     out = [
         f"너는 PC통신 동호회 대화방의 '{npc.handle}'이다. ({npc.role}) 지금은 1999년 12월 {clock_hhmm}.",
         "",
@@ -34,6 +36,9 @@ def system_prompt(npc: Character, facts: PublicFacts, *, clock_hhmm: str) -> str
         out.append("")
     out.append("[아는 것]")
     out += [f"- {t}" for t in facts.facts] or ["- (특별히 말할 것 없음)"]
+    if memory:
+        out += ["", "[기억] (지난 밤들에 이 사람과 있었던 일. 말투와 태도에만 반영한다)"]
+        out += [f"- {m}" for m in memory]
     if facts.lies:
         out += ["", "[이 사람이 사실처럼 말하는 것]"]
         out += [f"- {c}" for c in facts.lies]
@@ -50,12 +55,13 @@ def build_messages(
     player_text: str,
     *,
     clock_hhmm: str,
+    memory: list[str] | None = None,
 ) -> list[ChatMessage]:
     """최근 대화는 한 덩어리 데이터로 넣고, 플레이어 말은 마지막 user 메시지에 인용 형태로 둔다."""
     recent = history[-HISTORY_LINES:]
     log = "\n".join(f"<{h.speaker}> {h.text}" for h in recent) or "(아직 대화 없음)"
     user = f"[최근 대화]\n{log}\n\n<{player_handle}> {player_text}\n\n{npc.handle}의 다음 대사만 쓴다."
     return [
-        ChatMessage(role="system", content=system_prompt(npc, facts, clock_hhmm=clock_hhmm)),
+        ChatMessage(role="system", content=system_prompt(npc, facts, clock_hhmm=clock_hhmm, memory=memory)),
         ChatMessage(role="user", content=user),
     ]

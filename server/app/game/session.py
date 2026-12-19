@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from app.api.models import Difficulty, Screen, SessionState
 from app.content import ContentBundle
 from app.game.clock import GameClock, NightSpan, parse_minute
+from app.game.memory import NpcMemory
 
 
 class GameError(Exception):
@@ -66,6 +67,7 @@ class GameSession:
     flags: set[str] = field(default_factory=set)
     clues: set[str] = field(default_factory=set)
     npc_trust: dict[str, int] = field(default_factory=dict)
+    npc_memory: dict[str, NpcMemory] = field(default_factory=dict)  # NPC id → 장기 기억 (밤이 바뀌어도 유지)
     chat_log: list[ChatLine] = field(default_factory=list)
     events_done: set[str] = field(default_factory=set)
     read_posts: set[str] = field(default_factory=set)  # 열어 본 게시글 id
@@ -139,6 +141,12 @@ class GameSession:
             return True
         return False
 
+    def memory_of(self, npc_id: str) -> NpcMemory:
+        return self.npc_memory.setdefault(npc_id, NpcMemory())
+
+    def trust_of(self, npc_id: str, initial: int | None) -> int:
+        return self.npc_trust.get(npc_id, initial or 0)
+
     def start_countdown(self) -> None:
         """편지 수신(00:00) 이벤트가 부른다. 이미 시작했으면 변화 없음."""
         self.clock.start_countdown()
@@ -150,6 +158,8 @@ class GameSession:
         if self.clock.is_last_night:
             raise GameError("last_night")
         self.clock.set_time(self.clock.night.end)
+        for npc_id, mem in self.npc_memory.items():
+            mem.close_night(self.night, self.npc_trust.get(npc_id, 0))
         self.connected = False
         self.clock.next_night()
         self.scene = None

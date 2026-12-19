@@ -22,6 +22,7 @@ from app.ai.validator import ReplyValidator, ValidationContext
 from app.api.models import Channel, NpcMessageEvent, NpcTypingEvent, SseEvent
 from app.content import ContentBundle
 from app.content.schemas import Character
+from app.game.memory import classify
 from app.game.session import ChatLine, GameSession
 from app.llm import GenerationParams, LLMError, LLMProvider, complete
 
@@ -107,7 +108,7 @@ class NpcDialogue:
         return CondContext(
             act=session.act,
             clock_hhmm=session.clock.now.strftime("%H:%M"),
-            trust=session.npc_trust.get(npc.id, npc.trust_initial or 0),
+            trust=session.trust_of(npc.id, npc.trust_initial),
             flags=frozenset(session.flags),
             clues=frozenset(session.clues),
         )
@@ -159,7 +160,13 @@ class NpcDialogue:
         posts = self.recall_posts(session, npc, text)
         facts = replace(facts, facts=[*facts.facts, *posts])
         messages = build_messages(
-            npc, facts, session.chat_log, session.handle or "손님", text, clock_hhmm=ctx.clock_hhmm
+            npc,
+            facts,
+            session.chat_log,
+            session.handle or "손님",
+            text,
+            clock_hhmm=ctx.clock_hhmm,
+            memory=session.memory_of(npc.id).prompt_lines(),
         )
         vctx = ValidationContext(
             npc_id=npc.id,
@@ -187,6 +194,12 @@ class NpcDialogue:
         npc = self.choose_responder(session, channel, to, text)
         if npc is None:
             return  # 아무도 대답하지 않는 것도 정상 동작이다
+        # 신뢰도는 코드 규칙으로만 바뀐다. 응답 생성 전에 반영해 이번 대답의 비밀 공개 조건에도 쓰인다
+        intent = classify(text, has_clues=bool(session.clues))
+        before = session.trust_of(npc.id, npc.trust_initial)
+        after = session.memory_of(npc.id).apply(before, intent)
+        if after != before:
+            session.npc_trust[npc.id] = after
         yield NpcTypingEvent(handle=npc.handle, typing=True)
         body, _ = await self.generate(session, npc, text)
         sentences = split_sentences(body) or [body]
