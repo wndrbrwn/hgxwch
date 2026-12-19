@@ -2373,7 +2373,7 @@
     },
     "/api/sessions/{session_id}/actions": {
       "post": {
-        "description": "조사 행동. 판정은 전부 서버.",
+        "description": "조사 행동. 판정은 전부 서버. 1막은 signup, move까지 (나머지는 이후 작업).",
         "operationId": "do_action_api_sessions__session_id__actions_post",
         "parameters": [
           {
@@ -2832,7 +2832,7 @@
     },
     "/api/sessions/{session_id}/events": {
       "get": {
-        "description": "[제안] 서버가 먼저 보내는 이벤트 SSE. 접속 중 계속 열어 둔다.",
+        "description": "[제안] 서버가 먼저 보내는 이벤트 SSE. 접속 중 계속 열어 두고, 밤이 끝나면 닫는다.",
         "operationId": "stream_events_api_sessions__session_id__events_get",
         "parameters": [
           {

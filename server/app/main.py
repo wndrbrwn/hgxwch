@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
@@ -18,6 +19,9 @@ API_VERSION = "0.1.0"
 def create_app() -> FastAPI:
     app = FastAPI(title="HGXWCH", version=API_VERSION, lifespan=_lifespan)
     app.include_router(router)
+    # 게임 시계 배속(게임 분/실제 초)과 이벤트 스트림 확인 간격. 테스트가 바꿀 수 있다
+    app.state.clock_scale = float(os.environ.get("CLOCK_SCALE", "0.2"))
+    app.state.events_interval = 1.0
     app.openapi = lambda: build_openapi(app)  # type: ignore[method-assign]
     return app
 
@@ -69,12 +73,13 @@ def _wire_game(app: FastAPI) -> None:
     """콘텐츠, 세션 저장소, NPC 대화를 앱에 연결한다. 콘텐츠가 틀리면 시작 실패 (5.3.2)."""
     from app.ai import NpcDialogue, RuleValidator
     from app.content import load_content
-    from app.game import SessionStore
+    from app.game import EventRunner, SessionStore
     from app.llm import LLMSettings, create_provider
 
     content = load_content()
     app.state.content = content
     app.state.sessions = SessionStore(content)
+    app.state.events = EventRunner(content)
     app.state.dialogue = NpcDialogue(
         content, create_provider(LLMSettings.from_env()), RuleValidator(), chars_per_sec=8.0
     )

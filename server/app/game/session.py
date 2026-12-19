@@ -69,6 +69,7 @@ class GameSession:
     chat_log: list[ChatLine] = field(default_factory=list)
     events_done: set[str] = field(default_factory=set)
     messages_sent: int = 0
+    last_wall: float | None = None  # 마지막으로 시계를 흘린 실제 시각 (monotonic 초)
 
     # ------------------------------------------------------------------ 읽기
 

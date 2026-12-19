@@ -7,6 +7,8 @@ architecture.md 6장 표의 8개 경로 + 제안 2개(x-proposal: true):
 
 from __future__ import annotations
 
+import asyncio
+import time
 from collections.abc import AsyncIterator
 from typing import Annotated, Any, NoReturn
 
@@ -20,15 +22,20 @@ from app.api.models import (
     BbsSearchResponse,
     ChoiceRequest,
     ChoiceResponse,
+    ClueView,
     CreateSessionRequest,
     CreateSessionResponse,
     ErrorBody,
     HomepagePage,
     LetterView,
+    MoveAction,
     SendMessageRequest,
     SessionState,
+    SessionStatePatch,
+    SignupAction,
+    StatePatchEvent,
 )
-from app.game import GameError
+from app.game import GameError, GameSession
 
 
 class SseResponse(StreamingResponse):
@@ -60,16 +67,52 @@ def _not_implemented() -> NoReturn:
     raise HTTPException(status_code=501, detail="not implemented")
 
 
+def _find(request: Request, session_id: str, token: str) -> GameSession:
+    try:
+        session: GameSession = request.app.state.sessions.get(session_id, token)
+    except GameError as e:
+        status = 401 if e.code == "invalid_token" else 404
+        raise HTTPException(status_code=status, detail=e.code) from e
+    return session
+
+
+def _sync_clock(request: Request, s: GameSession) -> None:
+    """실제로 흐른 시간만큼 게임 시계를 흘린다. 접속 중에만 흐른다 (밤 끝에서 멈춤)."""
+    now = time.monotonic()
+    last, s.last_wall = s.last_wall, now
+    if s.connected and last is not None and not s.clock.night_over:
+        s.clock.advance((now - last) * request.app.state.clock_scale)
+
+
+def _state(request: Request, s: GameSession) -> SessionState:
+    state = s.to_state()
+    clues = {c.id: c for a in request.app.state.content.acts.values() for c in a.clues}
+    state.clues = [
+        ClueView(id=i, name=clues[i].name, description=clues[i].description) for i in sorted(s.clues)
+    ]
+    return state
+
+
+def _end_night_if_over(s: GameSession) -> list[StatePatchEvent]:
+    if s.connected and s.clock.night_over:
+        s.connected = False
+        return [StatePatchEvent(patch=SessionStatePatch(connected=False, game_clock=s.clock.iso()))]
+    return []
+
+
 @router.post("/sessions", response_model=CreateSessionResponse, status_code=201, tags=["session"])
-def create_session(body: CreateSessionRequest) -> CreateSessionResponse:
+def create_session(request: Request, body: CreateSessionRequest) -> CreateSessionResponse:
     """새 게임 시작."""
-    _not_implemented()
+    s = request.app.state.sessions.create(body.difficulty, body.record_input)
+    return CreateSessionResponse(session_id=s.session_id, token=s.token, state=_state(request, s))
 
 
 @router.get("/sessions/{session_id}/state", response_model=SessionState, tags=["session"])
-def get_state(session_id: SessionId, token: Token) -> SessionState:
+def get_state(request: Request, session_id: SessionId, token: Token) -> SessionState:
     """현재 상태 (클라이언트에 보여도 되는 것만)."""
-    _not_implemented()
+    s = _find(request, session_id, token)
+    _sync_clock(request, s)
+    return _state(request, s)
 
 
 @router.post(
@@ -84,15 +127,12 @@ def send_message(
 ) -> SseResponse:
     """대화방/귓속말/오프라인 메시지 전송. 응답은 이 메시지에 대한 반응 SSE 스트림."""
     app_state = request.app.state
-    try:
-        session = app_state.sessions.get(session_id, token)
-    except GameError as e:
-        status = 401 if e.code == "invalid_token" else 404
-        raise HTTPException(status_code=status, detail=e.code) from e
+    session = _find(request, session_id, token)
     if not session.connected or session.screen not in ("chat_room", "club"):
         raise HTTPException(status_code=409, detail="not_in_chat")
     if body.channel == "whisper" and not body.to:
         raise HTTPException(status_code=422, detail="whisper_requires_to")
+    session.messages_sent += 1
 
     async def stream() -> AsyncIterator[str]:
         async for event in app_state.dialogue.reply(session, body.channel, body.to, body.text):
@@ -109,15 +149,45 @@ def send_message(
     tags=["chat"],
     openapi_extra={"x-proposal": True},
 )
-def stream_events(session_id: SessionId, token: Token) -> None:
-    """[제안] 서버가 먼저 보내는 이벤트 SSE. 접속 중 계속 열어 둔다."""
-    _not_implemented()
+def stream_events(request: Request, session_id: SessionId, token: Token) -> SseResponse:
+    """[제안] 서버가 먼저 보내는 이벤트 SSE. 접속 중 계속 열어 두고, 밤이 끝나면 닫는다."""
+    s = _find(request, session_id, token)
+    runner = request.app.state.events
+    interval: float = request.app.state.events_interval
+
+    async def stream() -> AsyncIterator[str]:
+        while s.connected:
+            _sync_clock(request, s)
+            for event in [*runner.poll(s), *_end_night_if_over(s)]:
+                yield f"data: {event.model_dump_json(by_alias=True, exclude_none=True)}\n\n"
+            if not s.connected or await request.is_disconnected():
+                return
+            await asyncio.sleep(interval)
+
+    return SseResponse(stream())
 
 
 @router.post("/sessions/{session_id}/actions", response_model=ActionResult, tags=["play"])
-def do_action(session_id: SessionId, token: Token, body: Annotated[Action, Body()]) -> ActionResult:
-    """조사 행동. 판정은 전부 서버."""
-    _not_implemented()
+def do_action(
+    request: Request, session_id: SessionId, token: Token, body: Annotated[Action, Body()]
+) -> ActionResult:
+    """조사 행동. 판정은 전부 서버. 1막은 signup, move까지 (나머지는 이후 작업)."""
+    s = _find(request, session_id, token)
+    _sync_clock(request, s)
+    try:
+        if isinstance(body, SignupAction):
+            s.signup(body.real_name, body.handle)
+        elif isinstance(body, MoveAction):
+            if s.screen == "modem" and body.screen == "main_menu":
+                s.connect()
+                s.last_wall = time.monotonic()
+            else:
+                s.move(body.screen)
+        else:
+            return ActionResult(accepted=False)
+    except GameError as e:
+        raise HTTPException(status_code=409, detail=e.code) from e
+    return ActionResult(accepted=True, events=request.app.state.events.poll(s))
 
 
 @router.get(
