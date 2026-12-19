@@ -67,6 +67,8 @@ class GameSession:
     clues: set[str] = field(default_factory=set)
     npc_trust: dict[str, int] = field(default_factory=dict)
     chat_log: list[ChatLine] = field(default_factory=list)
+    events_done: set[str] = field(default_factory=set)
+    messages_sent: int = 0
 
     # ------------------------------------------------------------------ 읽기
 

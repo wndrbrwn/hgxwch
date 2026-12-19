@@ -1,6 +1,15 @@
-"""게임 로직: 시계, 상태 머신, 세션."""
+"""게임 로직: 시계, 상태 머신, 세션, 스크립트 이벤트."""
 
 from app.game.clock import COUNTDOWN_HOURS, GameClock, NightSpan
+from app.game.events import EventRunner
 from app.game.session import GameError, GameSession, SessionStore
 
-__all__ = ["COUNTDOWN_HOURS", "GameClock", "GameError", "GameSession", "NightSpan", "SessionStore"]
+__all__ = [
+    "COUNTDOWN_HOURS",
+    "EventRunner",
+    "GameClock",
+    "GameError",
+    "GameSession",
+    "NightSpan",
+    "SessionStore",
+]
