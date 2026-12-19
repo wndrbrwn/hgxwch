@@ -109,6 +109,14 @@ class EventRunner:
                 out += self._run(s, ev)
         return out
 
+    def fire(self, s: GameSession, event_id: str) -> list[SseEvent]:
+        """스토리 디렉터가 고른 이벤트를 한 번만 발동한다 (조건과 상관없이)."""
+        act = self._content.acts.get(f"act{s.act}")
+        ev = next((e for e in act.events if e.id == event_id), None) if act else None
+        if ev is None or ev.id in s.events_done:
+            return []
+        return self._run(s, ev)
+
     def _run(self, s: GameSession, ev: Any) -> list[SseEvent]:
         s.events_done.add(ev.id)
         out: list[SseEvent] = []

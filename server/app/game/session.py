@@ -5,6 +5,8 @@ from __future__ import annotations
 import secrets
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Any
 
 from app.api.models import Difficulty, Screen, SessionState
 from app.content import ContentBundle
@@ -76,6 +78,10 @@ class GameSession:
     wrong_passwords: dict[str, int] = field(default_factory=dict)  # 대상별 틀린 횟수
     messages_sent: int = 0
     traces: PlayerTraces = field(default_factory=PlayerTraces)  # 지운 문장·타자 습관. 세션과 함께 사라진다
+    # 스토리 디렉터: 막힘 타이머(마지막 진전 시각), 단서별 힌트 단계, 선택 근거 로그
+    hint_anchor: datetime | None = None
+    hint_levels: dict[str, int] = field(default_factory=dict)
+    director_log: list[Any] = field(default_factory=list)
     last_wall: float | None = None  # 마지막으로 시계를 흘린 실제 시각 (monotonic 초)
 
     # ------------------------------------------------------------------ 읽기
