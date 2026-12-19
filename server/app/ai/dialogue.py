@@ -25,7 +25,8 @@ from app.content import ContentBundle
 from app.content.schemas import Character
 from app.game.memory import classify
 from app.game.session import ChatLine, GameSession
-from app.llm import GenerationParams, LLMError, LLMProvider, complete
+from app.llm import ChatMessage, GenerationParams, LLMError, LLMGateway, LLMProvider, complete
+from app.llm.gateway import cache_key
 
 MAX_RETRIES = 2
 RAG_TOP_K = 2  # NPC 프롬프트에 넣는 게시글 수
@@ -49,7 +50,7 @@ class NpcDialogue:
     def __init__(
         self,
         content: ContentBundle,
-        provider: LLMProvider,
+        provider: LLMProvider | LLMGateway,
         validator: ReplyValidator,
         *,
         params: GenerationParams | None = None,
@@ -153,6 +154,26 @@ class NpcDialogue:
             for h in hits
         ]
 
+    async def _complete(self, session: GameSession, messages: list[ChatMessage], key: str | None) -> str:
+        if isinstance(self._provider, LLMGateway):
+            done = await self._provider.run("npc", session.session_id, messages, self._params, key=key)
+        else:
+            done = await complete(self._provider, messages, self._params)
+        return done.text
+
+    def _cache_key(self, session: GameSession, npc: Character, text: str) -> str | None:
+        if not isinstance(self._provider, LLMGateway):
+            return None
+        trust = session.trust_of(npc.id, npc.trust_initial) // 10
+        state = [
+            f"act{session.act}",
+            session.night,
+            f"trust{trust}",
+            *sorted(session.clues),
+            *sorted(session.flags),
+        ]
+        return cache_key("npc", npc.id, state, text)
+
     async def generate(self, session: GameSession, npc: Character, text: str) -> tuple[str, int]:
         """검증을 통과한 응답 한 덩어리. 실패가 이어지면 fallback 대사. (본문, 시도 횟수)"""
         ctx = self._ctx(session, npc)
@@ -175,15 +196,20 @@ class NpcDialogue:
             public_texts=tuple(facts.facts),
             forbidden_terms=self._forbidden_terms(npc),
         )
+        key = self._cache_key(session, npc, text)
         attempts = 0
         for _ in range(1 + MAX_RETRIES):
             attempts += 1
             try:
-                reply = _clean((await complete(self._provider, messages, self._params)).text, npc.handle)
+                # 재시도는 캐시를 쓰지 않는다 (같은 원문이 또 나오므로)
+                raw = await self._complete(session, messages, key if attempts == 1 else None)
+                reply = _clean(raw, npc.handle)
             except LLMError:
-                break  # 같은 Provider로 다시 불러도 소용없는 상황이 많다. 바로 fallback
+                break  # 상한 초과, Provider 장애 등. 같은 방법으로 다시 불러도 소용없다. 바로 fallback
             if self._validator.check(reply, vctx).ok:
                 return reply, attempts
+            if key is not None and isinstance(self._provider, LLMGateway):
+                self._provider.invalidate(key)  # 검증을 못 넘은 원문은 캐시에 남기지 않는다
         return self.fallback_line(npc, session), attempts
 
     async def reply(

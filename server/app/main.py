@@ -75,7 +75,7 @@ def _wire_game(app: FastAPI) -> None:
     from app.content import load_content
     from app.game import EventRunner, PuzzleJudge, SessionStore
     from app.game.tells import TellUnlocker
-    from app.llm import LLMSettings, create_provider
+    from app.llm import LLMSettings, create_gateway
 
     content = load_content()
     app.state.content = content
@@ -86,7 +86,7 @@ def _wire_game(app: FastAPI) -> None:
     app.state.bbs = BbsIndex(content.bbs)
     app.state.dialogue = NpcDialogue(
         content,
-        create_provider(LLMSettings.from_env()),
+        create_gateway(LLMSettings.from_env()),
         RuleValidator(),
         chars_per_sec=8.0,
         bbs_index=app.state.bbs,

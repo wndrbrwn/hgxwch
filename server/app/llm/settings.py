@@ -22,6 +22,18 @@ class LLMSettings(BaseModel):
     model: str | None = None
     api_key: SecretStr | None = None
     timeout_sec: float = Field(60.0, gt=0)
+    # 작업별 모델 (없으면 model). 분류·요약은 소형, NPC 대사는 중형
+    model_small: str | None = None
+    # 비용 제어. 가격은 1000토큰당 달러. 로컬 Provider는 0
+    session_call_limit: int = Field(300, ge=1)
+    daily_cost_limit_usd: float = Field(0.0, ge=0)
+    price_in_per_1k: float = Field(0.0, ge=0)
+    price_out_per_1k: float = Field(0.0, ge=0)
+    # 대체 Provider (주 Provider가 재시도할 만한 오류를 낼 때). 비우면 없음
+    fallback_provider: ProviderKind | None = None
+    fallback_base_url: str | None = None
+    fallback_model: str | None = None
+    fallback_api_key: SecretStr | None = None
 
     @model_validator(mode="after")
     def _required_for_remote(self) -> LLMSettings:
@@ -54,6 +66,18 @@ class LLMSettings(BaseModel):
             "model": get("LLM_MODEL"),
             "api_key": get("LLM_API_KEY"),
         }
-        if timeout := get("LLM_TIMEOUT_SEC"):
-            data["timeout_sec"] = timeout
+        for field_name, key in (
+            ("timeout_sec", "LLM_TIMEOUT_SEC"),
+            ("model_small", "LLM_MODEL_SMALL"),
+            ("session_call_limit", "LLM_SESSION_CALL_LIMIT"),
+            ("daily_cost_limit_usd", "LLM_DAILY_COST_LIMIT_USD"),
+            ("price_in_per_1k", "LLM_PRICE_IN_PER_1K"),
+            ("price_out_per_1k", "LLM_PRICE_OUT_PER_1K"),
+            ("fallback_provider", "LLM_FALLBACK_PROVIDER"),
+            ("fallback_base_url", "LLM_FALLBACK_BASE_URL"),
+            ("fallback_model", "LLM_FALLBACK_MODEL"),
+            ("fallback_api_key", "LLM_FALLBACK_API_KEY"),
+        ):
+            if (value := get(key)) is not None:
+                data[field_name] = value
         return cls.model_validate(data)

@@ -13,11 +13,16 @@ from app.llm.base import (
     LLMUnavailable,
     complete,
 )
-from app.llm.factory import create_provider
+from app.llm.factory import create_gateway, create_provider
+from app.llm.gateway import GatewayConfig, LLMBudgetExceeded, LLMGateway
 from app.llm.settings import LLMSettings
 
 __all__ = [
     "CallStats",
+    "GatewayConfig",
+    "LLMBudgetExceeded",
+    "LLMGateway",
+    "create_gateway",
     "ChatMessage",
     "Completion",
     "GenerationParams",
