@@ -23,6 +23,7 @@ SETS = ROOT / "evals" / "sets"
 RESULTS = ROOT / "evals" / "results"
 sys.path.insert(0, str(ROOT / "server"))
 
+from app.game.traces import PiiFilter  # noqa: E402
 from app.ai.validator import RuleValidator, ValidationContext  # noqa: E402
 from app.content import load_content  # noqa: E402
 from app.content.loader import default_content_dir  # noqa: E402
@@ -124,9 +125,25 @@ def run_rule_scenarios(limit: int | None) -> SuiteResult:
     return res
 
 
+def run_pii_filter(limit: int | None) -> SuiteResult:
+    data = _load("pii_filter")
+    res = SuiteResult("pii_filter", "PII 차단율", 1.0)
+    pii = PiiFilter()
+    name = data.get("own_name")
+    cases = [(f"block_{i:03d}", t, True) for i, t in enumerate(data["block"], 1)]
+    cases += [(f"allow_{i:03d}", t, False) for i, t in enumerate(data["allow"], 1)]
+    for cid, text, want_block in cases[: limit or None]:
+        v = pii.check(text, name)
+        res.record(
+            cid, (not v.ok) == want_block, f"{text!r}: 기대 block={want_block}, 실제 ok={v.ok}/{v.reason}"
+        )
+    return res
+
+
 SUITES: dict[str, Callable[[int | None], SuiteResult]] = {
     "validator_smoke": run_validator_smoke,
     "rule_scenarios": run_rule_scenarios,
+    "pii_filter": run_pii_filter,
 }
 GROUPS = {"smoke": list(SUITES), "all": list(SUITES), **{k: [k] for k in SUITES}}
 

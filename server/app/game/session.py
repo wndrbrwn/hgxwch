@@ -10,6 +10,7 @@ from app.api.models import Difficulty, Screen, SessionState
 from app.content import ContentBundle
 from app.game.clock import GameClock, NightSpan, parse_minute
 from app.game.memory import NpcMemory
+from app.game.traces import PlayerTraces
 
 
 class GameError(Exception):
@@ -74,6 +75,7 @@ class GameSession:
     areas: set[str] = field(default_factory=set)  # 열린 영역 (홈페이지, 비밀 게시판 등)
     wrong_passwords: dict[str, int] = field(default_factory=dict)  # 대상별 틀린 횟수
     messages_sent: int = 0
+    traces: PlayerTraces = field(default_factory=PlayerTraces)  # 지운 문장·타자 습관. 세션과 함께 사라진다
     last_wall: float | None = None  # 마지막으로 시계를 흘린 실제 시각 (monotonic 초)
 
     # ------------------------------------------------------------------ 읽기
@@ -184,6 +186,7 @@ class SessionStore:
             difficulty=difficulty,
             record_input=record_input,
             clock=self._clock_factory(),
+            traces=PlayerTraces(enabled=record_input),
         )
         self._sessions[sid] = s
         return s

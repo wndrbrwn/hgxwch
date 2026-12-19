@@ -27,6 +27,7 @@ from app.api.models import (
     CreateSessionResponse,
     ErrorBody,
     HomepagePage,
+    InputTraceAction,
     LetterView,
     MoveAction,
     PasswordAction,
@@ -202,6 +203,11 @@ def do_action(
         elif isinstance(body, PasswordAction):
             ok, events = request.app.state.puzzle.submit(s, body.target, body.value)
             return ActionResult(accepted=ok, events=events)
+        elif isinstance(body, InputTraceAction):
+            stored = s.traces.record(
+                s.night, s.act, body.deleted_text, body.hesitation_ms, body.chars_per_sec
+            )
+            return ActionResult(accepted=stored)
         else:
             return ActionResult(accepted=False)
     except GameError as e:
