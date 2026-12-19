@@ -11,22 +11,27 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from typing import Any
 
+from app.api.models import SessionStatePatch as Patch
 from app.api.models import (
-    ClueUnlockedEvent,
-    ClueView,
-    DirectionEvent,
-    NpcMessageEvent,
     SseEvent,
     StatePatchEvent,
-    SystemEvent,
+    StoryAudioDuckStep,
+    StoryAudioReleaseStep,
+    StoryChatStep,
+    StoryClockStep,
+    StoryClueStep,
+    StoryFxRampStep,
+    StoryLetterStep,
+    StoryMirrorTypingStep,
+    StoryMonologueStep,
+    StoryOffscreenVoiceStep,
+    StoryScreenStep,
+    StorySfxStep,
+    StorySystemMsgStep,
+    StoryTypingStep,
 )
-from app.api.models import SessionStatePatch as Patch
 from app.content import ContentBundle
 from app.game.session import ChatLine, GameSession
-
-_DIRECTION_STEPS = frozenset(
-    {"audio_duck", "audio_release", "fx_ramp", "delay_sec", "mirror_typing", "wait_player"}
-)
 
 
 class _Unsupported(Exception):
@@ -70,7 +75,6 @@ def _holds(cond: dict[str, Any], s: GameSession, done: set[str]) -> bool:
 class EventRunner:
     def __init__(self, content: ContentBundle) -> None:
         self._content = content
-        self._clues = {c.id: c for a in content.acts.values() for c in a.clues}
 
     def poll(self, s: GameSession) -> list[SseEvent]:
         """지금 발동해야 할 이벤트를 한 번씩 실행하고 클라이언트로 보낼 이벤트를 돌려준다."""
@@ -96,63 +100,79 @@ class EventRunner:
     def _run(self, s: GameSession, ev: Any) -> list[SseEvent]:
         s.events_done.add(ev.id)
         out: list[SseEvent] = []
-        if ev.force_clock:
-            self._force_clock(s, ev.force_clock)
+        if ev.force_clock and self._force_clock(s, ev.force_clock):
+            out.append(StoryClockStep(event_id=ev.id, mode="force", time=ev.force_clock))
         for step in [*ev.sequence, *ev.after]:
             out += self._step(s, ev.id, step)
         for effect in ev.effects:
-            out += self._effect(s, effect)
+            out += self._effect(s, ev.id, effect)
         out.append(self._patch(s))
         return out
 
-    def _force_clock(self, s: GameSession, hhmm: str) -> None:
+    def _force_clock(self, s: GameSession, hhmm: str) -> bool:
         h, m = (int(x) for x in hhmm.split(":"))
         target = s.clock.now.replace(hour=h, minute=m, second=0)
         if h < 12 and s.clock.now.hour >= 12:
             target += timedelta(days=1)
         target = self._clamp(s, target)
-        if target > s.clock.now:
-            s.clock.set_time(target)
+        if target <= s.clock.now:
+            return False
+        s.clock.set_time(target)
+        return True
 
     @staticmethod
     def _clamp(s: GameSession, t: datetime) -> datetime:
         return min(t, s.clock.night.end)
 
     def _step(self, s: GameSession, event_id: str, step: dict[str, Any]) -> list[SseEvent]:
+        """YAML 연출 단계를 StoryEvent로 바꾼다 (architecture.md 6장 표). 서버 전용 단계는 보내지 않는다."""
         (name, arg), *_ = step.items()
-        if name == "system_msg":
-            return [SystemEvent(text=arg)]
-        if name == "npc_scripted":
-            handle = self._content.characters[arg["npc"]].handle
-            mid = f"{event_id}:{len(s.chat_log)}"
-            s.chat_log.append(ChatLine(handle, arg["line"]))
-            return [
-                NpcMessageEvent(handle=handle, channel="room", message_id=mid, chunk=arg["line"], done=True)
-            ]
-        if name in _DIRECTION_STEPS:
-            payload = arg if isinstance(arg, dict) else {"value": arg}
-            return [DirectionEvent(event_id=event_id, step=name, payload=payload)]
-        return []
+        e = {"event_id": event_id}
+        match name:
+            case "system_msg":
+                return [StorySystemMsgStep(**e, text=arg)]
+            case "npc_scripted":
+                handle = self._content.characters[arg["npc"]].handle
+                s.chat_log.append(ChatLine(handle, arg["line"]))
+                typing = StoryTypingStep(**e, npc=arg["npc"], sec=min(3.0, 0.4 + len(arg["line"]) / 8))
+                return [typing, StoryChatStep(**e, npc=arg["npc"], line=arg["line"], scripted=True)]
+            case "audio_duck":
+                return [StoryAudioDuckStep(**e, **arg)]
+            case "audio_release":
+                return [StoryAudioReleaseStep(**e, **arg)]
+            case "fx_ramp":
+                return [StoryFxRampStep(**e, **arg)]
+            case "sfx":
+                return [StorySfxStep(**e, name=arg)]
+            case "screen":
+                return [StoryScreenStep(**e, name=arg)]
+            case "offscreen_voice":
+                return [StoryOffscreenVoiceStep(**e, text=arg)]
+            case "monologue":
+                return [StoryMonologueStep(**e, lines=arg)]
+            case "mirror_typing":
+                return [StoryMirrorTypingStep(**e, **{"while": arg.get("while")} if arg else {})]
+        return []  # delay_sec, wait_player 등 서버 전용
 
-    def _effect(self, s: GameSession, effect: dict[str, Any]) -> list[SseEvent]:
+    def _effect(self, s: GameSession, event_id: str, effect: dict[str, Any]) -> list[SseEvent]:
         (name, arg), *_ = effect.items()
         if name == "give_letter":
             if arg not in s.letters:
                 s.letters.append(arg)
+                return [StoryLetterStep(event_id=event_id, version=arg)]
         elif name == "start_countdown":
             s.clock.start_countdown(int(arg))
         elif name == "set_flag":
             s.flags.add(arg)
         elif name == "unlock_clue":
-            return self._unlock(s, arg)
+            return self._unlock(s, arg, event_id)
         return []
 
-    def _unlock(self, s: GameSession, clue_id: str) -> list[SseEvent]:
+    def _unlock(self, s: GameSession, clue_id: str, event_id: str) -> list[SseEvent]:
         if clue_id in s.clues:
             return []
         s.clues.add(clue_id)
-        c = self._clues[clue_id]
-        return [ClueUnlockedEvent(clue=ClueView(id=c.id, name=c.name, description=c.description))]
+        return [StoryClueStep(event_id=event_id, clue_id=clue_id)]
 
     @staticmethod
     def _patch(s: GameSession) -> StatePatchEvent:

@@ -9,7 +9,7 @@ from typing import Any
 from fastapi import FastAPI
 from pydantic import TypeAdapter
 
-from app.api.models import SseEvent
+from app.api.models import PLAIN_SSE_EVENTS, StoryEvent
 from app.api.routes import router
 
 API_VERSION = "0.1.0"
@@ -30,10 +30,23 @@ def build_openapi(app: FastAPI) -> dict[str, Any]:
 
     spec = get_openapi(title=app.title, version=app.version, routes=app.routes)
     schemas = spec.setdefault("components", {}).setdefault("schemas", {})
-    sse = TypeAdapter(SseEvent).json_schema(ref_template="#/components/schemas/{model}", mode="serialization")
-    for name, schema in sse.pop("$defs", {}).items():
+    ref = "#/components/schemas/{model}"
+    story = TypeAdapter(StoryEvent).json_schema(ref_template=ref, mode="serialization")
+    for name, schema in story.pop("$defs", {}).items():
         schemas.setdefault(name, schema)
-    schemas["SseEvent"] = sse
+    story["title"] = "StoryEvent"
+    schemas["StoryEvent"] = story
+    mapping: dict[str, str] = {}
+    one_of: list[dict[str, str]] = []
+    for m in PLAIN_SSE_EVENTS:
+        schemas.setdefault(m.__name__, m.model_json_schema(ref_template=ref, mode="serialization"))
+        mapping[m.model_fields["type"].default] = f"#/components/schemas/{m.__name__}"
+        one_of.append({"$ref": mapping[m.model_fields["type"].default]})
+    mapping["event"] = "#/components/schemas/StoryEvent"
+    one_of.append({"$ref": mapping["event"]})
+    schemas["SseEvent"] = {"discriminator": {"mapping": mapping, "propertyName": "type"}, "oneOf": one_of}
+    if "ActionResult" in schemas:
+        schemas["ActionResult"]["properties"]["events"]["items"] = {"$ref": "#/components/schemas/SseEvent"}
     # FastAPI가 스트리밍 응답에 type: string을 덧붙이므로 SSE 응답은 $ref만 남긴다
     for ops in spec.get("paths", {}).values():
         for op in ops.values():
