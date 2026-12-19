@@ -1,4 +1,5 @@
 // 대화방. 일반 입력은 대화로 보내고, 일부 명령어는 화면 이동으로 바꾼다.
+import { useState } from "react";
 import type { Screen } from "../api/types";
 import { useGame } from "../game/GameProvider";
 import type { LogLine } from "../game/state";
@@ -34,6 +35,9 @@ function Line({ line }: { line: LogLine }) {
 export function ChatRoom() {
   const { state, move, say } = useGame();
   const room = state.session?.room;
+  const [typingNow, setTypingNow] = useState(false);
+  // 플레이어가 치는 동안 같이 켜지고 꺼진다. 소리 없음.
+  const typers = state.mirror && typingNow && !state.typing.includes(state.mirror) ? [...state.typing, state.mirror] : state.typing;
   return (
     <div>
       <div className="hi">
@@ -46,8 +50,9 @@ export function ChatRoom() {
           <Line key={l.kind === "npc" ? l.id : `${l.kind}-${i}`} line={l} />
         ))}
       </div>
-      {state.typing.length > 0 && <div className="dim">{`${state.typing.join(", ")}님이 입력 중…`}</div>}
+      {typers.length > 0 && <div className="dim">{`${typers.join(", ")}님이 입력 중…`}</div>}
       <Prompt
+        onChange={(t) => setTypingNow(t.length > 0)}
         onSubmit={(t) => {
           const to = ROOM_COMMANDS[t];
           if (to) void move(to);

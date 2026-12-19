@@ -108,7 +108,26 @@ describe("story 이벤트", () => {
   it("echo_player는 내 줄로, 소리·효과 step은 무시한다", () => {
     let s = reduce(start, ev({ step: "echo_player", text: "저 여기 있어요" }));
     expect(s.log[0]).toMatchObject({ kind: "me", handle: "나그네" });
-    s = reduce(s, ev({ step: "fx_ramp", to: "heavy", sec: 5 }));
+    s = reduce(s, ev({ step: "sfx", name: "door_knock_soft" }));
     expect(s.log).toHaveLength(1);
+  });
+
+  it("mirror_typing은 직전 화자를 따라 치고, 그 인물이 나가면 멈춘다", () => {
+    let s = reduce(start, ev({ step: "mirror_typing", while: "player_typing" }));
+    expect(s.mirror).toBeNull(); // 화자가 없으면 건너뛴다
+    s = reduce(s, ev({ step: "chat", npc: "entity_222", handle: "은하수", line: "너 본명이 뭐야.", scripted: true }));
+    s = reduce(s, ev({ step: "mirror_typing", while: "player_typing" }));
+    expect(s.mirror).toBe("은하수");
+    s = reduce(s, ev({ step: "system_msg", text: "*** 은하수 님이 퇴장하셨습니다 ***" }));
+    expect(s.mirror).toBeNull();
+  });
+
+  it("fx_ramp는 3초 미만으로 올리지 않고, audio_duck은 release로 풀린다", () => {
+    let s = reduce(start, ev({ step: "fx_ramp", to: "vhs_light", sec: 0 }));
+    expect(s.fx).toEqual({ to: "vhs_light", sec: 3 });
+    s = reduce(s, ev({ step: "audio_duck", layers: ["fluorescent"], sec: 0, hold: true }));
+    expect(s.duck).toMatchObject({ layers: ["fluorescent"], hold: true });
+    s = reduce(s, ev({ step: "audio_release", sec: 6 }));
+    expect(s.duck).toBeNull();
   });
 });

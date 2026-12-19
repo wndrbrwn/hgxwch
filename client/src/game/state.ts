@@ -14,6 +14,14 @@ export interface GameState {
   log: LogLine[];
   /** 지금 "입력 중…"인 대화명 */
   typing: string[];
+  /** 마지막으로 말한 이벤트 인물의 대화명. mirror_typing이 누구를 따라 칠지 정한다. */
+  speaker: string | null;
+  /** 플레이어가 칠 때 같이 "입력 중…"이 켜지는 대화명 (mirror_typing) */
+  mirror: string | null;
+  /** 서버가 올린 화면 효과 목표. 실제 연출은 공포 연출 엔진이 맡는다. */
+  fx: { to: string; sec: number } | null;
+  /** 줄여 둔 소리 층. 연출 엔진이 읽는다. */
+  duck: { layers: string[]; sec: number; hold: boolean; oneByOne: boolean } | null;
 }
 
 export type GameMsg =
@@ -22,7 +30,15 @@ export type GameMsg =
   | { type: "me"; text: string }
   | { type: "system"; text: string };
 
-export const initialGameState: GameState = { session: null, log: [], typing: [] };
+export const initialGameState: GameState = {
+  session: null,
+  log: [],
+  typing: [],
+  speaker: null,
+  mirror: null,
+  fx: null,
+  duck: null,
+};
 
 /** null을 "비움"으로 받는 필드. 나머지 필드의 null은 "바뀌지 않음"으로 본다. */
 const NULLABLE = new Set<keyof SessionStatePatch>(["room", "handle", "countdown_seconds", "ending", "scene"]);
@@ -113,13 +129,33 @@ type StoryEvent = Extract<SseEvent, { type: "event" }>;
 /** 이벤트 step 중 글줄로 찍는 것만 다룬다. 소리·효과·화면 전환 step은 이후 작업에서 다룬다. */
 function reduceStory(state: GameState, e: StoryEvent): GameState {
   switch (e.step) {
-    case "system_msg":
-      return { ...state, log: pushLog(state.log, { kind: "system", text: e.text }) };
+    case "system_msg": {
+      // 따라 치던 인물이 나가면 따라 치기를 멈춘다
+      const left = state.mirror !== null && e.text.includes(`${state.mirror} 님이 퇴장`);
+      return {
+        ...state,
+        mirror: left ? null : state.mirror,
+        log: pushLog(state.log, { kind: "system", text: e.text }),
+      };
+    }
+    case "mirror_typing":
+      // 대상은 직전에 말한 인물. 없으면 건너뛴다 (대화명 없이 "입력 중"을 낼 수 없다)
+      return state.speaker ? { ...state, mirror: state.speaker } : state;
+    case "fx_ramp":
+      // 효과는 소리 없이 서서히: 3초 미만으로 올리지 않는다 (horror_direction)
+      return { ...state, fx: { to: e.to, sec: Math.max(3, e.sec) } };
+    case "audio_duck":
+      return {
+        ...state,
+        duck: { layers: e.layers, sec: e.sec ?? 0, hold: !!e.hold, oneByOne: !!e.one_by_one },
+      };
+    case "audio_release":
+      return { ...state, duck: null };
     case "typing": {
       // handle이 없으면 대화명을 알 수 없으므로 건너뛴다 (npc id를 화면에 내지 않는다)
       if (!e.handle) return state;
       const handle = e.handle;
-      return { ...state, typing: [...state.typing.filter((h) => h !== handle), handle] };
+      return { ...state, speaker: handle, typing: [...state.typing.filter((h) => h !== handle), handle] };
     }
     case "chat": {
       if (!e.handle) return state;
@@ -132,7 +168,12 @@ function reduceStory(state: GameState, e: StoryEvent): GameState {
         done: true,
         stamp: null,
       };
-      return { ...state, typing: state.typing.filter((h) => h !== handle), log: pushLog(state.log, line) };
+      return {
+        ...state,
+        speaker: handle,
+        typing: state.typing.filter((h) => h !== handle),
+        log: pushLog(state.log, line),
+      };
     }
     case "monologue": {
       let log = state.log;
