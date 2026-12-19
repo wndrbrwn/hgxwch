@@ -12,10 +12,12 @@ import asyncio
 import re
 import uuid
 from collections.abc import AsyncIterator, Callable
+from dataclasses import replace
 
 from app.ai.conditions import CondContext, _clock_key
 from app.ai.facts import assemble
 from app.ai.prompt import build_messages
+from app.ai.rag import BbsIndex
 from app.ai.validator import ReplyValidator, ValidationContext
 from app.api.models import Channel, NpcMessageEvent, NpcTypingEvent, SseEvent
 from app.content import ContentBundle
@@ -24,6 +26,8 @@ from app.game.session import ChatLine, GameSession
 from app.llm import GenerationParams, LLMError, LLMProvider, complete
 
 MAX_RETRIES = 2
+RAG_TOP_K = 2  # NPC 프롬프트에 넣는 게시글 수
+RAG_CHARS = 160  # 글당 최대 글자 수
 _SENTENCE_END = re.compile(r"(?<=[.!?…~])\s+|\n+")
 _CLEAN = re.compile(r"^\s*<?[^>\s]{1,12}>\s*")  # 모델이 붙이는 "<대화명> " 머리말
 
@@ -48,6 +52,7 @@ class NpcDialogue:
         *,
         params: GenerationParams | None = None,
         chars_per_sec: float = 0.0,
+        bbs_index: BbsIndex | None = None,
         sleep: Callable[[float], asyncio.Future[None] | None] | None = None,
     ) -> None:
         self._content = content
@@ -55,6 +60,7 @@ class NpcDialogue:
         self._validator = validator
         self._params = params or GenerationParams()
         self._cps = chars_per_sec
+        self._bbs = bbs_index
         self._sleep = sleep or asyncio.sleep
 
     # ------------------------------------------------------------------ 누가 말하나
@@ -135,10 +141,23 @@ class NpcDialogue:
                     out.append(v)
         return tuple(out)
 
+    def recall_posts(self, session: GameSession, npc: Character, text: str) -> list[str]:
+        """질문과 관련된, 이 NPC가 읽었을 수 있는 게시글 요약. 권한은 BbsIndex가 코드로 거른다."""
+        if self._bbs is None:
+            return []
+        hits = self._bbs.search(text, session.clock.now, npc_id=npc.id, limit=RAG_TOP_K)
+        return [
+            f"게시판 글 '{h.post.title}' ({h.post.meta.handle}, {h.post.meta.date}): "
+            + " ".join(h.post.body.split("---")[0].split())[:RAG_CHARS]
+            for h in hits
+        ]
+
     async def generate(self, session: GameSession, npc: Character, text: str) -> tuple[str, int]:
         """검증을 통과한 응답 한 덩어리. 실패가 이어지면 fallback 대사. (본문, 시도 횟수)"""
         ctx = self._ctx(session, npc)
         facts = assemble(self._content, npc, ctx)
+        posts = self.recall_posts(session, npc, text)
+        facts = replace(facts, facts=[*facts.facts, *posts])
         messages = build_messages(
             npc, facts, session.chat_log, session.handle or "손님", text, clock_hhmm=ctx.clock_hhmm
         )

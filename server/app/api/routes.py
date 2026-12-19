@@ -29,6 +29,9 @@ from app.api.models import (
     HomepagePage,
     LetterView,
     MoveAction,
+    PostSummary,
+    PostView,
+    ReadPostAction,
     SendMessageRequest,
     SessionState,
     SessionStatePatch,
@@ -36,6 +39,8 @@ from app.api.models import (
     StatePatchEvent,
 )
 from app.game import GameError, GameSession
+
+BBS_PAGE_SIZE = 10
 
 
 class SseResponse(StreamingResponse):
@@ -183,6 +188,16 @@ def do_action(
                 s.last_wall = time.monotonic()
             else:
                 s.move(body.screen)
+        elif isinstance(body, ReadPostAction):
+            post = request.app.state.bbs.get(body.post_id, s.clock.now)
+            if post is None:  # 없거나 아직 올라오지 않은 글
+                return ActionResult(accepted=False)
+            s.read_posts.add(post.meta.id)
+            m = post.meta
+            view = PostView(
+                id=m.id, board=m.board, handle=m.handle, date=m.date, title=post.title, body=post.body
+            )
+            return ActionResult(accepted=True, post=view)
         else:
             return ActionResult(accepted=False)
     except GameError as e:
@@ -203,6 +218,7 @@ def get_letter(session_id: SessionId, token: Token, version: Annotated[str, Path
 
 @router.get("/sessions/{session_id}/bbs/search", response_model=BbsSearchResponse, tags=["play"])
 def search_bbs(
+    request: Request,
     session_id: SessionId,
     token: Token,
     q: Annotated[str, Query(max_length=40, description="비우면 최신 글 목록")] = "",
@@ -210,7 +226,22 @@ def search_bbs(
     page: Annotated[int, Query(ge=1)] = 1,
 ) -> BbsSearchResponse:
     """게시판 검색. 글 본문은 actions read_post로 연다 (읽은 글 추적)."""
-    _not_implemented()
+    s = _find(request, session_id, token)
+    _sync_clock(request, s)
+    hits = request.app.state.bbs.search(q, s.clock.now, board=board)
+    start = (page - 1) * BBS_PAGE_SIZE
+    posts = [
+        PostSummary(
+            id=h.post.meta.id,
+            board=h.post.meta.board,
+            handle=h.post.meta.handle,
+            date=h.post.meta.date,
+            title=h.post.title,
+            read=h.post.meta.id in s.read_posts,
+        )
+        for h in hits[start : start + BBS_PAGE_SIZE]
+    ]
+    return BbsSearchResponse(query=q, total=len(hits), posts=posts)
 
 
 @router.get("/sessions/{session_id}/homepage/{page}", response_model=HomepagePage, tags=["play"])

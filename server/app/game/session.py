@@ -68,6 +68,7 @@ class GameSession:
     npc_trust: dict[str, int] = field(default_factory=dict)
     chat_log: list[ChatLine] = field(default_factory=list)
     events_done: set[str] = field(default_factory=set)
+    read_posts: set[str] = field(default_factory=set)  # 열어 본 게시글 id
     messages_sent: int = 0
     last_wall: float | None = None  # 마지막으로 시계를 흘린 실제 시각 (monotonic 초)
 
