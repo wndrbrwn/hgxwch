@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
-from app.api.models import Difficulty, Screen, SessionState
+from app.api.models import Difficulty, RuleNoteEntry, Screen, SessionState
 from app.content import ContentBundle
 from app.game.clock import GameClock, NightSpan, parse_minute
 from app.game.memory import NpcMemory
@@ -74,6 +74,9 @@ class GameSession:
     chat_log: list[ChatLine] = field(default_factory=list)
     events_done: set[str] = field(default_factory=set)
     read_posts: set[str] = field(default_factory=set)  # 열어 본 게시글 id
+    seen: set[str] = field(default_factory=set)  # 본 것 토큰 (letter:r3, post:id, log:id, chat:id)
+    rule_notes: dict[int, RuleNoteEntry] = field(default_factory=dict)  # 규칙 번호 → 플레이어가 적은 노트
+    topics_asked: set[tuple[str, str]] = field(default_factory=set)  # (npc id, topic)
     areas: set[str] = field(default_factory=set)  # 열린 영역 (홈페이지, 비밀 게시판 등)
     wrong_passwords: dict[str, int] = field(default_factory=dict)  # 대상별 틀린 횟수
     messages_sent: int = 0

@@ -34,13 +34,15 @@ from app.api.models import (
     PostSummary,
     PostView,
     ReadPostAction,
+    RuleNoteAction,
     SendMessageRequest,
     SessionState,
     SessionStatePatch,
     SignupAction,
     StatePatchEvent,
+    StoryClueStep,
 )
-from app.game import GameError, GameSession
+from app.game import GameError, GameSession, tells
 
 BBS_PAGE_SIZE = 10
 
@@ -94,10 +96,19 @@ def _sync_clock(request: Request, s: GameSession) -> None:
 def _state(request: Request, s: GameSession) -> SessionState:
     state = s.to_state()
     clues = {c.id: c for a in request.app.state.content.acts.values() for c in a.clues}
+    tell_names = {t.id: t.name for t in request.app.state.content.common.tell_clues}
     state.clues = [
-        ClueView(id=i, name=clues[i].name, description=clues[i].description) for i in sorted(s.clues)
+        ClueView(id=i, name=clues[i].name, description=clues[i].description)
+        if i in clues
+        else ClueView(id=i, name=tell_names[i], description="")
+        for i in sorted(s.clues)
     ]
     return state
+
+
+def _tell_events(request: Request, s: GameSession) -> list[StoryClueStep]:
+    """본 것·노트·질문이 바뀐 뒤 새로 풀린 버릇 단서."""
+    return [StoryClueStep(event_id="tell_unlock", clue_id=c) for c in request.app.state.tells.sync(s)]
 
 
 def _end_night_if_over(s: GameSession) -> list[StatePatchEvent]:
@@ -190,19 +201,27 @@ def do_action(
                 s.last_wall = time.monotonic()
             else:
                 s.move(body.screen)
+                if body.screen == "letter" and s.letters:
+                    tells.see_letter(s, request.app.state.content, s.letters[-1])
+                    return ActionResult(accepted=True, events=_tell_events(request, s))
         elif isinstance(body, ReadPostAction):
             post = request.app.state.bbs.get(body.post_id, s.clock.now)
             if post is None:  # 없거나 아직 올라오지 않은 글
                 return ActionResult(accepted=False)
             s.read_posts.add(post.meta.id)
+            tells.see_post(s, post.meta.id)
+            tell_events = _tell_events(request, s)
             m = post.meta
             view = PostView(
                 id=m.id, board=m.board, handle=m.handle, date=m.date, title=post.title, body=post.body
             )
-            return ActionResult(accepted=True, post=view)
+            return ActionResult(accepted=True, post=view, events=tell_events)
         elif isinstance(body, PasswordAction):
             ok, events = request.app.state.puzzle.submit(s, body.target, body.value)
             return ActionResult(accepted=ok, events=events)
+        elif isinstance(body, RuleNoteAction):
+            s.rule_notes[body.entry.rule_no] = body.entry
+            return ActionResult(accepted=True, events=_tell_events(request, s))
         elif isinstance(body, InputTraceAction):
             stored = s.traces.record(
                 s.night, s.act, body.deleted_text, body.hesitation_ms, body.chars_per_sec
