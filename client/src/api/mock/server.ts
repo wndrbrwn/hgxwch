@@ -108,6 +108,11 @@ export class MockApiClient implements ApiClient {
         this.unlocked.add("hp_secret");
         return { accepted: true, events: [] };
       }
+      case "rule_note": {
+        const e = action.entry;
+        s.rule_notes = [...s.rule_notes.filter((n) => n.rule_no !== e.rule_no), e];
+        return { accepted: true, events: [] };
+      }
       default:
         // 다른 행동은 뼈대 단계에서 흉내 내지 않는다
         return { accepted: false, events: [] };

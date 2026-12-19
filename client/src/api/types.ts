@@ -53,3 +53,4 @@ export const SCREENS = [
   "offline",
   "ending",
 ] as const satisfies readonly Screen[];
+export type RuleNoteEntry = S["RuleNoteEntry"];
