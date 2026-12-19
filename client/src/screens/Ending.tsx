@@ -10,11 +10,13 @@ export function Ending() {
   const { state } = useGame();
   const s = state.session;
   const handle = s?.handle ?? "";
+  // 서버 에필로그(system_msg)가 같은 공지를 이미 보냈으면 틀의 공지는 겹치지 않게 뺀다
+  const sent = state.log.some((l) => l.kind === "system" && l.text.includes(NOTICE));
   return (
     <div className="ep">
       <div className="hi">{"[공지] 누리넷 서비스 종료 안내"}</div>
       <div>{"─".repeat(60)}</div>
-      <div>{NOTICE}</div>
+      {!sent && <div>{NOTICE}</div>}
       {s?.ending === "bad" && (
         <>
           <div> </div>
