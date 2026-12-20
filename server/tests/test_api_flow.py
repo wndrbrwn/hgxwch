@@ -118,3 +118,31 @@ def test_healthz_and_cors(monkeypatch):
         headers={"Origin": "https://evil.example", "Access-Control-Request-Method": "POST"},
     )
     assert "access-control-allow-origin" not in r.headers
+
+
+def test_advance_moves_to_next_night_and_rejects_after_last(client):
+    base, h = _start(client)
+    _play_in(client, base, h)
+    before = client.get(f"{base}/state", headers=h).json()
+    res = client.post(f"{base}/advance", headers=h)
+    assert res.status_code == 200
+    body = res.json()
+    assert body["state"]["night"] != before["night"]
+    assert body["state"]["connected"] is False and body["state"]["screen"] == "modem"
+    assert isinstance(body["monologue"], list)
+    assert client.post(f"{base}/advance", headers={"X-Session-Token": "bad"}).status_code == 401
+
+
+def test_advance_walks_every_night_then_409_on_last(client):
+    base, h = _start(client)
+    _play_in(client, base, h)
+    for _ in range(20):
+        res = client.post(f"{base}/advance", headers=h)
+        if res.status_code == 409:
+            assert res.json()["detail"] == "last_night"
+            return
+        assert res.status_code == 200
+        # 다시 접속해야 다음 밤을 이어 간다
+        back = client.post(f"{base}/actions", headers=h, json={"type": "move", "screen": "main_menu"})
+        assert back.status_code == 200 and back.json()["accepted"]
+    raise AssertionError("마지막 밤에서 409가 나오지 않았다")

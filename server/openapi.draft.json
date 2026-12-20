@@ -2599,7 +2599,7 @@
     },
     "/api/sessions/{session_id}/advance": {
       "post": {
-        "description": "접속 종료, 다음 밤으로.",
+        "description": "접속 종료, 다음 밤으로. 마지막 밤이거나 엔딩 뒤에는 409.",
         "operationId": "advance_api_sessions__session_id__advance_post",
         "parameters": [
           {

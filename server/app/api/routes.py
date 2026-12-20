@@ -120,6 +120,18 @@ def _tell_events(request: Request, s: GameSession) -> list[StoryClueStep]:
     return [StoryClueStep(event_id="tell_unlock", clue_id=c) for c in request.app.state.tells.sync(s)]
 
 
+def _night_end_monologue(request: Request, s: GameSession) -> list[str]:
+    """이미 발동한 밤 끝 이벤트(ev_night_end_*)의 독백. content 문장 그대로."""
+    act = request.app.state.content.acts.get(f"act{s.act}")
+    lines: list[str] = []
+    for ev in act.events if act else []:
+        if ev.id.startswith("ev_night_end") and ev.id in s.events_done:
+            for step in ev.sequence or []:
+                if isinstance(step, dict) and "monologue" in step:
+                    lines.extend(step["monologue"])
+    return lines
+
+
 def _end_night_if_over(s: GameSession) -> list[StatePatchEvent]:
     if s.connected and s.clock.night_over:
         s.connected = False
@@ -292,9 +304,15 @@ def get_homepage(session_id: SessionId, token: Token, page: Annotated[str, Path(
 
 
 @router.post("/sessions/{session_id}/advance", response_model=AdvanceResponse, tags=["session"])
-def advance(session_id: SessionId, token: Token) -> AdvanceResponse:
-    """접속 종료, 다음 밤으로."""
-    _not_implemented()
+def advance(request: Request, session_id: SessionId, token: Token) -> AdvanceResponse:
+    """접속 종료, 다음 밤으로. 마지막 밤이거나 엔딩 뒤에는 409."""
+    s = _find(request, session_id, token)
+    monologue = _night_end_monologue(request, s)
+    try:
+        s.advance_night()
+    except GameError as e:
+        raise HTTPException(status_code=409, detail=e.code) from e
+    return AdvanceResponse(state=_state(request, s), monologue=monologue)
 
 
 @router.post("/sessions/{session_id}/choices", response_model=ChoiceResponse, tags=["session"])
