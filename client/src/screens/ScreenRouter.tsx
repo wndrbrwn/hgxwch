@@ -13,6 +13,7 @@ import { Modem } from "./Modem";
 import { Ending } from "./Ending";
 import { Offline } from "./Offline";
 import { Placeholder } from "./Placeholder";
+import { RoomVhs } from "./RoomVhs";
 import { RuleNote } from "./RuleNote";
 
 // Record<Screen, …>라서 명세에 화면이 늘면 여기서 타입 오류가 난다.
@@ -27,7 +28,7 @@ export const SCREEN_VIEWS: Record<Screen, () => ReactElement> = {
   homepage: () => <Homepage />,
   letter: () => <Letter />,
   rule_note: () => <RuleNote />,
-  room_vhs: () => <Placeholder title="방" back="main_menu" />,
+  room_vhs: () => <RoomVhs />,
   offline: () => <Offline />,
   ending: () => <Ending />,
 };
