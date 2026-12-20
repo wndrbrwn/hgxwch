@@ -1,9 +1,9 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { SessionState, SseEvent } from "../api/types";
 import { MockApiClient } from "../api/mock/server";
 import { GameProvider } from "../game/GameProvider";
 import { initialGameState, reduce, type GameState } from "../game/state";
-import { fmtCountdown, lightOffDelay, Offline } from "./Offline";
+import { fmtCountdown, lightOffDelay, Offline, parseRecipients } from "./Offline";
 
 afterEach(cleanup);
 
@@ -56,4 +56,73 @@ it("화면: VHS 표시, 남은 시간, 형광등 6개, 노트북 시계가 나�
   );
   expect(screen.getByLabelText("형광등").children).toHaveLength(6);
   expect(document.body.textContent).toContain("▶ PLAY");
+});
+
+describe("자정 선택", () => {
+  const setup = async (options: { id: string; label: string }[]) => {
+    const api = new MockApiClient({ delayMs: 0, random: () => 0 });
+    const create = api.createSession.bind(api);
+    vi.spyOn(api, "createSession").mockImplementation(async (req) => {
+      const res = await create(req);
+      return { ...res, state: { ...res.state, connected: true, screen: "offline" } };
+    });
+    vi.spyOn(api, "events").mockImplementation(async function* () {
+      yield { type: "event", event_id: "c", step: "choice", options } as never;
+    });
+    const choose = vi.spyOn(api, "choose");
+    render(
+      <GameProvider api={api} timing={{ modemMs: 0, typeCps: 0, fx: 0 }}>
+        <Offline />
+      </GameProvider>,
+    );
+    const type = async (v: string) => {
+      const input = screen.getByLabelText("입력");
+      await act(async () => {
+        fireEvent.change(input, { target: { value: v } });
+        fireEvent.submit(input.closest("form")!);
+      });
+    };
+    return { choose, type };
+  };
+
+  it("서버가 보낸 선택지만 번호로 보여 주고, 안 보인 것은 고를 수 없다", async () => {
+    const { choose, type } = await setup([{ id: "mc_send", label: "편지를 보낸다" }, { id: "mc_keep", label: "보내지 않는다" }]);
+    await screen.findByText("1. 편지를 보낸다");
+    expect(screen.queryByText(/카운터 전화/)).toBeNull();
+    await type("7");
+    expect(choose).not.toHaveBeenCalled();
+    await type("2");
+    expect(choose).toHaveBeenCalledWith({ choice: "mc_keep", recipients: [] });
+  });
+
+  it("편지를 보낸다: 받는 사람을 적어야 넘어가고, 중복은 한 번만", async () => {
+    const { choose, type } = await setup([{ id: "mc_send", label: "편지를 보낸다" }]);
+    await screen.findByText("1. 편지를 보낸다");
+    await type("1");
+    await type(" , ");
+    expect(choose).not.toHaveBeenCalled();
+    await type("별사탕, 0000 별사탕");
+    expect(choose).toHaveBeenCalledWith({ choice: "mc_send", recipients: ["별사탕", "0000"] });
+  });
+
+  it("전화 선택은 할 말을 그대로 기록용으로 보낸다", async () => {
+    const { choose, type } = await setup([{ id: "mc_page", label: "카운터 전화로 그 번호를 누른다" }]);
+    await screen.findByText(/카운터 전화/);
+    await type("1");
+    await type("여보세요");
+    expect(choose).toHaveBeenCalledWith({ choice: "mc_page", recipients: [], reply_text: "여보세요" });
+  });
+});
+
+it("받는 사람 목록은 7명까지만", () => {
+  expect(parseRecipients("a b c d e f g h i")).toHaveLength(7);
+});
+
+it("선택을 보내면 선택지를 걷고 대화 기록을 비워 에필로그가 새로 시작한다", () => {
+  let s = run([ev({ step: "narration", text: "배터리." }), ev({ step: "choice", options: [{ id: "mc_keep", label: "x" }] })]);
+  expect(s.stage.choice).toHaveLength(1);
+  s = reduce(s, { type: "chose", session: { ...ses, screen: "ending", ending: "B" } });
+  expect(s.stage.choice).toBeNull();
+  expect(s.log).toEqual([]);
+  expect(s.session?.screen).toBe("ending");
 });

@@ -16,9 +16,11 @@ export interface Stage {
   laptop: { on: boolean; clock: string | null; shift: { to: string; overSec: number } | null };
   /** 장면 속 대상이 천천히 고개를 돌린다 */
   turn: { target: string; sec: number } | null;
+  /** 지금 보이는 선택지 (서버가 보낸 것만). 고르면 비운다. */
+  choice: { id: string; label: string }[] | null;
 }
 
-export const initialStage: Stage = { lights: null, laptop: { on: false, clock: null, shift: null }, turn: null };
+export const initialStage: Stage = { lights: null, laptop: { on: false, clock: null, shift: null }, turn: null, choice: null };
 
 export interface GameState {
   session: SessionState | null;
@@ -47,7 +49,9 @@ export type GameMsg =
   | { type: "me"; text: string }
   | { type: "system"; text: string }
   /** 재생기가 효과음 큐를 가져간 뒤 비운다 */
-  | { type: "sfx_clear" };
+  | { type: "sfx_clear" }
+  /** 선택을 보냈다. 선택지를 걷고 서버가 준 세션 상태로 맞춘다. */
+  | { type: "chose"; session: SessionState };
 
 export const initialGameState: GameState = {
   session: null,
@@ -99,6 +103,8 @@ export function reduce(state: GameState, msg: GameMsg): GameState {
     }
     case "system":
       return { ...state, log: pushLog(state.log, { kind: "system", text: msg.text }) };
+    case "chose":
+      return { ...state, session: msg.session, stage: { ...state.stage, choice: null }, log: [] };
     case "sfx_clear":
       return state.sfx.length ? { ...state, sfx: [] } : state;
     case "sse":
@@ -245,6 +251,8 @@ function reduceStory(state: GameState, e: StoryEvent): GameState {
       const shift = { to: e.color_shift.split("→").pop()?.trim() ?? e.color_shift, overSec: Math.max(3, e.over_sec ?? 3) };
       return { ...state, stage: { ...state.stage, laptop: { ...state.stage.laptop, shift } } };
     }
+    case "choice":
+      return { ...state, stage: { ...state.stage, choice: e.options.length ? e.options : null } };
     case "narration":
       return { ...state, log: pushLog(state.log, { kind: "aside", text: e.text }) };
     case "screen_insert":

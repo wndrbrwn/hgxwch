@@ -67,6 +67,52 @@ function Laptop({ laptop }: { laptop: Stage["laptop"] }) {
   );
 }
 
+/** 받는 사람 입력("a, b c")을 대화명 목록으로. 빈 값과 중복은 버리고 7명까지만 받는다. */
+export function parseRecipients(text: string): string[] {
+  return [...new Set(text.split(/[,\s]+/).map((t) => t.trim()).filter(Boolean))].slice(0, 7);
+}
+
+type Step = { kind: "pick" } | { kind: "send" } | { kind: "page" };
+
+/** 자정 선택. 서버가 보낸(지금 보이는) 선택지만 번호로 보여 준다. */
+function Choices({ options }: { options: { id: string; label: string }[] }) {
+  const { choose } = useGame();
+  const [step, setStep] = useState<Step>({ kind: "pick" });
+  const [msg, setMsg] = useState<string | null>(null);
+  const send = async (req: Omit<Parameters<typeof choose>[0], "recipients"> & { recipients?: string[] }) => {
+    if (!(await choose({ recipients: [], ...req }))) setMsg("*** 통신 상태가 고르지 않습니다 ***");
+  };
+  return (
+    <div>
+      {step.kind === "pick" &&
+        options.map((o, i) => (
+          <div key={o.id} className="hi">
+            {`${i + 1}. ${o.label}`}
+          </div>
+        ))}
+      {step.kind === "send" && <div className="dim">받는 사람의 대화명을 적어 주십시오. (최대 7명, 쉼표로 구분)</div>}
+      {step.kind === "page" && <div className="dim">전화가 연결됩니다. 하고 싶은 말을 적어 주십시오.</div>}
+      {msg && <div className="sys">{msg}</div>}
+      <Prompt
+        label={step.kind === "pick" ? "선택 > " : "> "}
+        onSubmit={(t) => {
+          setMsg(null);
+          if (step.kind === "send") {
+            const recipients = parseRecipients(t);
+            return void (recipients.length ? send({ choice: "mc_send", recipients }) : setMsg("대화명을 적어 주십시오."));
+          }
+          if (step.kind === "page") return void send({ choice: "mc_page", reply_text: t.slice(0, 200) });
+          const o = options[Number(t) - 1];
+          if (!o) return;
+          if (o.id === "mc_send") setStep({ kind: "send" });
+          else if (o.id === "mc_page") setStep({ kind: "page" });
+          else if (o.id === "mc_keep" || o.id === "mc_tell") void send({ choice: o.id });
+        }}
+      />
+    </div>
+  );
+}
+
 export function Offline() {
   const { state, say } = useGame();
   const s = state.session;
@@ -93,7 +139,7 @@ export function Offline() {
           <Line key={l.kind === "npc" ? l.id : `${l.kind}-${i}`} line={l} />
         ))}
       </div>
-      <Prompt onSubmit={(t) => void say(t)} />
+      {stage.choice ? <Choices options={stage.choice} /> : <Prompt onSubmit={(t) => void say(t)} />}
     </div>
   );
 }

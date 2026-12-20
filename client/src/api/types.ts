@@ -54,3 +54,5 @@ export const SCREENS = [
   "ending",
 ] as const satisfies readonly Screen[];
 export type RuleNoteEntry = S["RuleNoteEntry"];
+export type ChoiceRequest = S["ChoiceRequest"];
+export type ChoiceResponse = S["ChoiceResponse"];

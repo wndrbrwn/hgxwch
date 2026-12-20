@@ -1243,7 +1243,7 @@ export interface components {
          * StoryEvent
          * @description content/acts/*.yaml의 sequence 단계 중 클라이언트로 보내는 것. step으로 구분. 서버 전용(보내지 않음): delay_sec, chance, if, wait_player, group_chat_hint, outcomes, effects, no_npc_reaction. YAML 키와 step 대응은 docs/architecture.md.
          */
-        StoryEvent: components["schemas"]["StorySystemMsgStep"] | components["schemas"]["StoryChatStep"] | components["schemas"]["StoryTypingStep"] | components["schemas"]["StoryMirrorTypingStep"] | components["schemas"]["StoryEchoPlayerStep"] | components["schemas"]["StoryAudioDuckStep"] | components["schemas"]["StoryAudioReleaseStep"] | components["schemas"]["StoryFxRampStep"] | components["schemas"]["StorySfxStep"] | components["schemas"]["StoryScreenStep"] | components["schemas"]["StoryOffscreenVoiceStep"] | components["schemas"]["StoryMonologueStep"] | components["schemas"]["StoryClockStep"] | components["schemas"]["StoryLetterStep"] | components["schemas"]["StoryClueStep"] | components["schemas"]["StoryLightsOffStep"] | components["schemas"]["StoryLaptopClockStep"] | components["schemas"]["StoryLaptopScreenStep"] | components["schemas"]["StoryNarrationStep"] | components["schemas"]["StoryScreenInsertStep"] | components["schemas"]["StorySlowTurnStep"];
+        StoryEvent: components["schemas"]["StorySystemMsgStep"] | components["schemas"]["StoryChatStep"] | components["schemas"]["StoryTypingStep"] | components["schemas"]["StoryMirrorTypingStep"] | components["schemas"]["StoryEchoPlayerStep"] | components["schemas"]["StoryAudioDuckStep"] | components["schemas"]["StoryAudioReleaseStep"] | components["schemas"]["StoryFxRampStep"] | components["schemas"]["StorySfxStep"] | components["schemas"]["StoryScreenStep"] | components["schemas"]["StoryOffscreenVoiceStep"] | components["schemas"]["StoryMonologueStep"] | components["schemas"]["StoryClockStep"] | components["schemas"]["StoryLetterStep"] | components["schemas"]["StoryClueStep"] | components["schemas"]["StoryLightsOffStep"] | components["schemas"]["StoryLaptopClockStep"] | components["schemas"]["StoryLaptopScreenStep"] | components["schemas"]["StoryNarrationStep"] | components["schemas"]["StoryScreenInsertStep"] | components["schemas"]["StorySlowTurnStep"] | components["schemas"]["StoryChoiceStep"];
         /**
          * StoryLightsOffStep
          * @description YAML lights_off. 형광등이 하나씩 꺼진다. 소리 없이 조용히 (act4 ev_seat_23)
@@ -1367,6 +1367,30 @@ export interface components {
             step: "slow_turn";
             target: string;
             duration_sec: number;
+        };
+        /**
+         * StoryChoiceStep
+         * @description YAML choice. 지금 보이는 선택지만 담는다 (조건 미충족·hidden 선택지는 보내지 않는다). 고르면 POST /choices
+         */
+        StoryChoiceStep: {
+            /**
+             * Type
+             * @default event
+             * @constant
+             */
+            type: "event";
+            /** Event Id */
+            event_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            step: "choice";
+            options: {
+                /** @enum {string} */
+                id: "mc_send" | "mc_keep" | "mc_tell" | "mc_page";
+                label: string;
+            }[];
         };
     };
     responses: never;

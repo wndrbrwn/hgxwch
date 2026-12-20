@@ -1,6 +1,6 @@
 import { createContext, useState, useCallback, useContext, useEffect, useMemo, useReducer, useRef, type ReactNode } from "react";
 import type { ApiClient } from "../api/client";
-import type { ActionResult, GameAction, HomepagePage, LetterView, Screen, SseEvent } from "../api/types";
+import type { ActionResult, ChoiceRequest, GameAction, HomepagePage, LetterView, Screen, SseEvent } from "../api/types";
 import { loadSettings, saveSettings, fxIntensity, type Settings } from "./settings";
 import { initialGameState, reduce, type GameState } from "./state";
 
@@ -19,6 +19,8 @@ interface GameApi {
   settings: Settings;
   setSettings(s: Settings): void;
   move(screen: Screen): Promise<void>;
+  /** 자정 선택. 성공하면 엔딩 화면으로 넘어가고 2007 에필로그가 이어진다. 실패하면 false. */
+  choose(req: ChoiceRequest): Promise<boolean>;
   act(action: GameAction): Promise<ActionResult | null>;
   say(text: string): Promise<void>;
   /** 입력창 흔적을 보낸다. 화면에 아무것도 남기지 않고, 실패해도 조용히 넘어간다. */
@@ -130,6 +132,22 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
   );
 
   const getLetter = useCallback((version: string) => api.getLetter(version), [api]);
+  const choose = useCallback(
+    async (req: ChoiceRequest) => {
+      try {
+        const res = await api.choose(req);
+        dispatch({ type: "chose", session: res.state });
+        feed(res.epilogue ?? []);
+        return true;
+      } catch (err) {
+        console.error(err);
+        dispatch({ type: "system", text: CONN_ERROR });
+        return false;
+      }
+    },
+    [api, feed],
+  );
+
   const trace = useCallback(
     (t: Extract<GameAction, { type: "input_trace" }>) => {
       if (!settings.record) return;
@@ -143,8 +161,8 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
   const clearSfx = useCallback(() => dispatch({ type: "sfx_clear" }), []);
 
   const value = useMemo(
-    () => ({ state, timing, settings, setSettings, move, act, say, trace, getLetter, getHomepage, clearSfx }),
-    [state, timing, settings, setSettings, move, act, say, trace, getLetter, getHomepage, clearSfx],
+    () => ({ state, timing, settings, setSettings, move, choose, act, say, trace, getLetter, getHomepage, clearSfx }),
+    [state, timing, settings, setSettings, move, choose, act, say, trace, getLetter, getHomepage, clearSfx],
   );
   return <Ctx.Provider value={value}>{props.children}</Ctx.Provider>;
 }

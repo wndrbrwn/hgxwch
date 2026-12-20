@@ -5,6 +5,8 @@ import { ApiError } from "../client";
 import type {
   ActionResult,
   AdvanceResponse,
+  ChoiceRequest,
+  ChoiceResponse,
   CreateSessionRequest,
   CreateSessionResponse,
   GameAction,
@@ -172,6 +174,22 @@ export class MockApiClient implements ApiClient {
       throw new ApiError(404, { code: "letter_not_found", message: "받지 않은 편지" });
     }
     return structuredClone(letter);
+  }
+
+  async choose(req: ChoiceRequest): Promise<ChoiceResponse> {
+    const s = this.need();
+    const ending = { mc_send: "A", mc_keep: "B", mc_tell: "C", mc_page: "D" } as const;
+    if (req.choice === "mc_send" && (req.recipients ?? []).length === 0) {
+      throw new ApiError(422, { code: "recipients_required", message: "받는 사람" });
+    }
+    if (req.choice === "mc_page" && !req.reply_text) throw new ApiError(422, { code: "reply_required", message: "답장" });
+    s.screen = "ending";
+    s.ending = ending[req.choice];
+    return {
+      state: structuredClone(s),
+      ending: ending[req.choice],
+      epilogue: [{ type: "event", event_id: "mock_epilogue", step: "system_msg", text: "*** 그동안 누리넷을 이용해 주셔서 감사합니다. ***" }],
+    };
   }
 
   async getHomepage(page: string): Promise<HomepagePage> {

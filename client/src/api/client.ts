@@ -2,6 +2,8 @@
 import type {
   ActionResult,
   AdvanceResponse,
+  ChoiceRequest,
+  ChoiceResponse,
   CreateSessionRequest,
   CreateSessionResponse,
   ErrorBody,
@@ -27,6 +29,8 @@ export interface ApiClient {
   getLetter(version: string): Promise<LetterView>;
   /** 홈페이지 페이지. 잠긴 페이지는 ApiError(403). */
   getHomepage(page: string): Promise<HomepagePage>;
+  /** 막 결정·엔딩 선택. 보이지 않는 선택지는 ApiError(409). */
+  choose(req: ChoiceRequest): Promise<ChoiceResponse>;
 }
 
 /** 서버 오류. message는 개발용이라 게임 화면에 그대로 띄우지 않는다. */

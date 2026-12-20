@@ -13,6 +13,8 @@ import type {
   SendMessageRequest,
   SessionState,
   SseEvent,
+  ChoiceRequest,
+  ChoiceResponse,
 } from "./types";
 
 type FetchFn = typeof fetch;
@@ -52,6 +54,11 @@ export class HttpApiClient implements ApiClient {
   async getLetter(version: string): Promise<LetterView> {
     const res = await this.request(this.path(`/letters/${encodeURIComponent(version)}`), { method: "GET" });
     return (await res.json()) as LetterView;
+  }
+
+  async choose(req: ChoiceRequest): Promise<ChoiceResponse> {
+    const res = await this.request(this.path("/choices"), { method: "POST", body: req });
+    return (await res.json()) as ChoiceResponse;
   }
 
   async getHomepage(page: string): Promise<HomepagePage> {
