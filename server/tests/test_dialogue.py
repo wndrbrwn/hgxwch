@@ -142,6 +142,18 @@ def test_validator_failures_fall_back_after_two_retries(content, session):
     assert [e.chunk for e in events if e.type == "npc_message"] == ["허허."]
 
 
+def test_retry_adds_a_nudge_for_the_failure_reason(content, session):
+    from app.ai.dialogue import RETRY_NUDGES
+
+    d, provider = make(content, "카톡으로 보내줘", "Hello there how are you", "응 그래")
+    collect(d.reply(session, "whisper", "시험맨", "야"))
+    first, second, third = (msgs for msgs, _ in provider.calls)
+    assert first[-1].role == "user"  # 첫 시도는 지시 없이
+    assert second[-1].content == RETRY_NUDGES["anachronism"]
+    assert third[-1].content == RETRY_NUDGES["english"]
+    assert second[:-1] == first and third[:-1] == first  # 지시는 쌓지 않고 바꾼다
+
+
 def test_llm_error_falls_back_without_crash(content, session):
     d, _ = make(content, LLMUnavailable("down"))
     events = collect(d.reply(session, "whisper", "시험맨", "야"))

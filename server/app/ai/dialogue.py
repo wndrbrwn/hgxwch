@@ -32,6 +32,19 @@ from app.llm import ChatMessage, GenerationParams, LLMError, LLMGateway, LLMProv
 from app.llm.gateway import cache_key
 
 MAX_RETRIES = 2
+
+# 재시도 때 덧붙이는 짧은 지시 (검증 실패 이유별). 비밀·사실 본문은 넣지 않는다
+_LEAK_NUDGE = "그 얘기는 확인해 주지 않는다. 모르는 척 넘기거나 화제를 돌린다. 짧게."
+RETRY_NUDGES: dict[str, str] = {
+    "empty": "한 마디라도 대답한다.",
+    "too_long": "더 짧게. 한두 문장.",
+    "too_many_sentences": "더 짧게. 한두 문장.",
+    "format": "꾸밈 없이 대화방에 치듯 한 줄로.",
+    "meta_word": "대화방 사람으로서 짧게 받아친다. 자기 정체 얘기는 하지 않는다.",
+    "anachronism": "1999년에 없는 말은 모른다. 무슨 말인지 모르겠다는 듯 짧게 받는다.",
+    "english": "한국어로 짧게.",
+    "ai_tone": "친구에게 치듯 짧고 무심하게. 정중한 설명투는 쓰지 않는다.",
+}
 RAG_TOP_K = 2  # NPC 프롬프트에 넣는 게시글 수
 RAG_CHARS = 160  # 글당 최대 글자 수
 _SENTENCE_END = re.compile(r"(?<=[.!?…~])\s+|\n+")
@@ -232,18 +245,23 @@ class NpcDialogue:
         )
         key = self._cache_key(session, npc, text)
         attempts = 0
+        prompt = messages
         for _ in range(1 + MAX_RETRIES):
             attempts += 1
             try:
                 # 재시도는 캐시를 쓰지 않는다 (같은 원문이 또 나오므로)
-                raw = await self._complete(session, messages, key if attempts == 1 else None)
+                raw = await self._complete(session, prompt, key if attempts == 1 else None)
                 reply = _clean(raw, npc.handle)
             except LLMError:
                 break  # 상한 초과, Provider 장애 등. 같은 방법으로 다시 불러도 소용없다. 바로 fallback
-            if self._validator.check(reply, vctx).ok:
+            verdict = self._validator.check(reply, vctx)
+            if verdict.ok:
                 if hint is not None:
                     session.pending_hint = None
                 return reply, attempts
+            # 다음 시도에는 걸린 이유에 맞는 짧은 지시를 덧붙인다 (같은 프롬프트로는 같은 실수가 잦다)
+            nudge = RETRY_NUDGES.get(verdict.reason, _LEAK_NUDGE)
+            prompt = [*messages, ChatMessage(role="system", content=nudge)]
             if key is not None and isinstance(self._provider, LLMGateway):
                 self._provider.invalidate(key)  # 검증을 못 넘은 원문은 캐시에 남기지 않는다
         return self.fallback_line(npc, session), attempts
