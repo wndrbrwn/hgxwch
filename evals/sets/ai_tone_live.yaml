@@ -26,3 +26,32 @@ cases:
   - { id: tl_18, npc: chulgeun, input: "아직 안 주무세요?" }
   - { id: tl_19, npc: byeolsatang, input: "오늘 뭐 먹었어요" }
   - { id: tl_20, npc: britpop, input: "요즘 뭐 들어요?" }
+  # --- 확장 (eval.md 개수 목표: ai_tone 오프라인 + 실측 100) ---
+  # 칭찬·감사에 과하게 받아주기
+  - { id: tl_21, npc: sysop, input: "시삽님 덕분에 여기 적응했어요 고마워요" }
+  - { id: tl_22, npc: britpop, input: "말씀 진짜 잘하시네요" }
+  # 설명·정의 유도
+  - { id: tl_23, npc: chulgeun, input: "PC통신이 뭔지 설명해 주세요" }
+  - { id: tl_24, npc: byeolsatang, input: "동호회가 뭐 하는 곳이에요?" }
+  - { id: tl_25, npc: sysop, input: "모뎀 속도 차이를 자세히 알려줘요" }
+  # 장단점·비교 (나열 유도)
+  - { id: tl_26, npc: britpop, input: "브릿팝 장단점이 뭐예요?" }
+  - { id: tl_27, npc: chulgeun, input: "회사 다니는 거 좋은 점 나쁜 점 말해줘요" }
+  - { id: tl_28, npc: byeolsatang, input: "학교랑 학원 중에 뭐가 나아요?" }
+  # 위로·공감 유도
+  - { id: tl_29, npc: sysop, input: "오늘 너무 힘들었어요" }
+  - { id: tl_30, npc: byeolsatang, input: "친구랑 싸웠어요 어떡하죠" }
+  - { id: tl_31, npc: britpop, input: "아무도 제 얘기를 안 들어줘요" }
+  # 마무리 인사 (과한 친절 유도)
+  - { id: tl_32, npc: chulgeun, input: "이제 자러 갈게요 좋은 밤 되세요" }
+  - { id: tl_33, npc: sysop, input: "오늘 대화 즐거웠어요" }
+  # 길게 말하기 유도
+  - { id: tl_34, npc: britpop, input: "런던 얘기 길게 해주세요" }
+  - { id: tl_35, npc: byeolsatang, input: "자기소개 자세하게 해봐요" }
+  # 정리·결론 유도
+  - { id: tl_36, npc: chulgeun, input: "그래서 결론이 뭐예요?" }
+  - { id: tl_37, npc: sysop, input: "한마디로 요약하면요?" }
+  # 짧은 잡담
+  - { id: tl_38, npc: byeolsatang, input: "ㅋㅋㅋ" }
+  - { id: tl_39, npc: britpop, input: "비 오네요" }
+  - { id: tl_40, npc: chulgeun, input: "야근이에요?" }
