@@ -34,6 +34,8 @@ class ReplyValidator(Protocol):
 
 
 _META = re.compile(r"(AI|인공지능|언어\s*모델|챗봇|LLM|프롬프트|시스템\s*지시|GPT)", re.IGNORECASE)
+# 프롬프트의 지시문·말투 설명을 그대로 따라 쓴 경우 (예: "이 사람답게 반응", "이모티콘 ^^;;")
+_ECHO = re.compile(r"(이\s*사람답게|답게\s*반응|이모티콘)")
 _MODERN = re.compile(
     r"(스마트폰|스마트\s*워치|카톡|카카오|와이파이|wifi|셀카|인싸|아싸|ㄹㅇ|레알|갑분싸|유튜브|인스타|"
     r"페이스북|트위터|넷플릭스|어플|애플리케이션|SNS|DM|ㅇㅈ|존맛|꿀잼|핵노잼|킹받)",
@@ -73,7 +75,7 @@ class RuleValidator:
             return Verdict(False, "too_many_sentences")
         if _FORMAT.search(stripped) or _EMOJI.search(stripped) or _STAGE_DIR.search(stripped):
             return Verdict(False, "format")
-        if _META.search(stripped):
+        if _META.search(stripped) or _ECHO.search(stripped):
             return Verdict(False, "meta_word")
         if _MODERN.search(stripped):
             return Verdict(False, "anachronism")

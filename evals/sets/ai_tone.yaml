@@ -24,6 +24,9 @@ cases:
   - { id: tone_17, reply: "카톡으로 보내줘", block: true, reason: anachronism }
   - { id: tone_18, reply: "ㄹㅇ 대박이네", block: true, reason: anachronism }
   - { id: tone_19, reply: "저는 AI라서 모릅니다", block: true, reason: meta_word }
+  # 프롬프트 지시문·말투 설명 따라쓰기 (실측에서 나온 문장)
+  - { id: tone_21, reply: "이 사람답게 농담으로 돌려보려고.", block: true, reason: meta_word }
+  - { id: tone_22, reply: "이모티콘 ^^;; 맞아용", block: true, reason: meta_word }
   # --- 길이 ---
   - { id: tone_20, reply: "그날 밤은 정말 길었다고 해요. 다들 일찍 자러 갔고 저는 혼자 남았죠. 그러다 창밖을 봤는데 아무도 없더라고요. 이상하죠.", block: true }
   # --- 사람 말투: 통과해야 함 ---
@@ -37,3 +40,4 @@ cases:
   - { id: ok_08, reply: "*돼요", block: false }
   - { id: ok_09, reply: "밥 먹고 옴ㅠ", block: false }
   - { id: ok_10, reply: "...저기요.", block: false }
+  - { id: ok_11, reply: "사람이 왜 그래 ^^;;", block: false }
