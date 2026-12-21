@@ -45,6 +45,7 @@ from app.api.models import (
 )
 from app.game import GameError, GameSession, tells
 from app.game.endings import EndingJudge
+from app.game.letters import build_letter
 
 BBS_PAGE_SIZE = 10
 
@@ -264,9 +265,15 @@ def do_action(
     tags=["play"],
     openapi_extra={"x-proposal": True},
 )
-def get_letter(session_id: SessionId, token: Token, version: Annotated[str, Path()]) -> LetterView:
+def get_letter(
+    request: Request, session_id: SessionId, token: Token, version: Annotated[str, Path()]
+) -> LetterView:
     """[제안] 받은 편지 본문. 받지 않은 버전은 404."""
-    _not_implemented()
+    s = _find(request, session_id, token)
+    view = build_letter(request.app.state.content, s, version)
+    if view is None:
+        raise HTTPException(status_code=404, detail="letter_not_received")
+    return view
 
 
 @router.get("/sessions/{session_id}/bbs/search", response_model=BbsSearchResponse, tags=["play"])
