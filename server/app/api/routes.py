@@ -20,17 +20,23 @@ from app.api.models import (
     Action,
     ActionResult,
     AdvanceResponse,
+    AnomalyView,
     BbsSearchResponse,
+    ChangeHandleAction,
     ChoiceRequest,
     ChoiceResponse,
+    ChulgeunGreetingView,
     ClueView,
+    CommandAction,
     CreateSessionRequest,
     CreateSessionResponse,
     ErrorBody,
     HomepagePage,
     InputTraceAction,
     LetterView,
+    MediaAction,
     MoveAction,
+    OpenLogAction,
     PasswordAction,
     PostSummary,
     PostView,
@@ -40,11 +46,21 @@ from app.api.models import (
     SessionState,
     SessionStatePatch,
     SignupAction,
+    SseEvent,
     StatePatchEvent,
     StoryClueStep,
 )
 from app.game import GameError, GameSession, tells
+from app.game.anomalies import PLACEHOLDER as NEIGHBORHOOD
+from app.game.anomalies import AnomalyScheduler
+from app.game.archive import open_log
+from app.game.director import StoryDirector
 from app.game.endings import EndingJudge
+from app.game.events import EventRunner
+from app.game.letters import build_letter
+from app.game.live import LiveRules
+from app.game.tells import TellUnlocker
+from app.game.topics import TopicTracker
 
 BBS_PAGE_SIZE = 10
 
@@ -94,6 +110,52 @@ def _endings(request: Request) -> EndingJudge:
     return judge
 
 
+def _live(request: Request) -> LiveRules:
+    live: LiveRules | None = getattr(request.app.state, "live", None)
+    if live is None:
+        st = request.app.state
+        runner = getattr(st, "events", None) or EventRunner(st.content)
+        live = st.live = LiveRules(st.content, runner, _endings(request))
+    return live
+
+
+def _topics(request: Request) -> TopicTracker:
+    t: TopicTracker | None = getattr(request.app.state, "topics", None)
+    if t is None:
+        t = request.app.state.topics = TopicTracker(request.app.state.content)
+    return t
+
+
+def _director(request: Request) -> StoryDirector:
+    d: StoryDirector | None = getattr(request.app.state, "director", None)
+    if d is None:
+        d = request.app.state.director = StoryDirector(request.app.state.content)
+    return d
+
+
+def _story_tick(request: Request, s: GameSession) -> list[SseEvent]:
+    """디렉터: unlock_when 단서, 막힘 힌트(다음에 그 NPC가 화제를 꺼냄), 막 끝 안전장치."""
+    d = _director(request)
+    out: list[SseEvent] = [StoryClueStep(event_id="clue_sync", clue_id=c) for c in d.sync_clues(s)]
+    decision = d.poll(s)
+    if decision is not None:
+        content = request.app.state.content
+        # 화제를 꺼낼 사람은 지금 방에 있는 LLM NPC. 연결된 NPC가 없으면 방에 있는 다른 사람이 꺼낸다
+        present = [
+            c.id for c in content.characters.values() if c.handle in s.live.room and c.controlled_by is None
+        ]
+        npc = decision.npc if decision.npc in present else (present[0] if present else None)
+        if npc is not None:
+            post = content.bbs.get(decision.post_id) if decision.post_id else None
+            topic = f"게시판의 '{post.title}' 글" if post is not None else f"'{decision.topic}'"
+            s.pending_hint = (npc, f"{topic} 얘기를 꺼낸다")
+    if s.clock.night_over:
+        runner = request.app.state.events
+        for event_id in d.safety_events(s):
+            out += runner.fire(s, event_id)
+    return out
+
+
 def _sync_clock(request: Request, s: GameSession) -> None:
     """실제로 흐른 시간만큼 게임 시계를 흘린다. 접속 중에만 흐른다 (밤 끝에서 멈춤)."""
     now = time.monotonic()
@@ -102,8 +164,25 @@ def _sync_clock(request: Request, s: GameSession) -> None:
         s.clock.advance((now - last) * request.app.state.clock_scale)
 
 
+def _anomalies(request: Request, s: GameSession) -> AnomalyView:
+    sched: AnomalyScheduler | None = getattr(request.app.state, "anomalies", None)
+    if sched is None:
+        sched = request.app.state.anomalies = AnomalyScheduler(request.app.state.content)
+    a = sched.state(s)
+    return AnomalyView(
+        hgxwch_count=a.hgxwch_count,
+        photo_stage=a.photo_stage,  # type: ignore[arg-type]
+        # 동네는 받지 않으므로 자리표시자를 지운다 (지어내지 않는다)
+        chulgeun_greetings=[
+            ChulgeunGreetingView(at=g.at, place=g.place.replace(NEIGHBORHOOD, "").strip())
+            for g in a.chulgeun_greetings
+        ],
+    )
+
+
 def _state(request: Request, s: GameSession) -> SessionState:
     state = s.to_state()
+    state.anomalies = _anomalies(request, s)
     clues = {c.id: c for a in request.app.state.content.acts.values() for c in a.clues}
     tell_names = {t.id: t.name for t in request.app.state.content.common.tell_clues}
     state.clues = [
@@ -117,7 +196,10 @@ def _state(request: Request, s: GameSession) -> SessionState:
 
 def _tell_events(request: Request, s: GameSession) -> list[StoryClueStep]:
     """본 것·노트·질문이 바뀐 뒤 새로 풀린 버릇 단서."""
-    return [StoryClueStep(event_id="tell_unlock", clue_id=c) for c in request.app.state.tells.sync(s)]
+    unlocker: TellUnlocker | None = getattr(request.app.state, "tells", None)
+    if unlocker is None:
+        unlocker = request.app.state.tells = TellUnlocker(request.app.state.content)
+    return [StoryClueStep(event_id="tell_unlock", clue_id=c) for c in unlocker.sync(s)]
 
 
 def _end_night_if_over(s: GameSession) -> list[StatePatchEvent]:
@@ -160,8 +242,17 @@ def send_message(
     if body.channel == "whisper" and not body.to:
         raise HTTPException(status_code=422, detail="whisper_requires_to")
     session.messages_sent += 1
+    # 규칙 판정이 먼저다 (코드). 위반 반응이 NPC 대답보다 앞에 나간다
+    judged = _live(request).on_message(session, body.channel, body.text, body.to)
+    # 주제 분류(코드)는 NPC 대답 전에. 이 말로 풀리는 이벤트·단서는 다음 events 폴링과 디렉터가 처리한다
+    _topics(request).hear(session, body.channel, body.to, body.text)
+    judged += [*_tell_events(request, session), *_story_tick(request, session)]
 
     async def stream() -> AsyncIterator[str]:
+        for event in judged:
+            yield f"data: {event.model_dump_json(by_alias=True, exclude_none=True)}\n\n"
+        if not session.connected:  # 강제 종료·배드 엔딩이면 아무도 대답하지 않는다
+            return
         async for event in app_state.dialogue.reply(session, body.channel, body.to, body.text):
             yield f"data: {event.model_dump_json()}\n\n"
 
@@ -180,12 +271,15 @@ def stream_events(request: Request, session_id: SessionId, token: Token) -> SseR
     """[제안] 서버가 먼저 보내는 이벤트 SSE. 접속 중 계속 열어 두고, 밤이 끝나면 닫는다."""
     s = _find(request, session_id, token)
     runner = request.app.state.events
+    live = _live(request)
     interval: float = request.app.state.events_interval
 
     async def stream() -> AsyncIterator[str]:
         while s.connected:
             _sync_clock(request, s)
-            for event in [*runner.poll(s), *_end_night_if_over(s)]:
+            polled = runner.poll(s)
+            ticked = [*polled, *live.tick(s, polled), *_story_tick(request, s)]
+            for event in [*ticked, *_end_night_if_over(s)]:
                 yield f"data: {event.model_dump_json(by_alias=True, exclude_none=True)}\n\n"
             if not s.connected or await request.is_disconnected():
                 return
@@ -219,7 +313,7 @@ def do_action(
                 return ActionResult(accepted=False)
             s.read_posts.add(post.meta.id)
             tells.see_post(s, post.meta.id)
-            tell_events = _tell_events(request, s)
+            tell_events = [*_tell_events(request, s), *_story_tick(request, s)]
             m = post.meta
             view = PostView(
                 id=m.id, board=m.board, handle=m.handle, date=m.date, title=post.title, body=post.body
@@ -234,6 +328,25 @@ def do_action(
         elif isinstance(body, AccuseAction):
             result = _endings(request).accuse(s, body.rule_no, body.accused_handle)
             return ActionResult(accepted=result.verdict == "acknowledged")
+        elif isinstance(body, MediaAction):
+            events = request.app.state.events.act_on(
+                s, "player_action", action=body.action, target=body.target, region=body.region
+            )
+            return ActionResult(accepted=True, events=events)
+        elif isinstance(body, CommandAction):
+            events = request.app.state.events.act_on(
+                s, "player_command", command=body.command, target=body.target
+            )
+            return ActionResult(accepted=True, events=events)
+        elif isinstance(body, ChangeHandleAction):
+            if not s.connected:
+                raise GameError("not_connected")
+            return ActionResult(accepted=True, events=_live(request).on_handle(s, body.handle))
+        elif isinstance(body, OpenLogAction):
+            log, clue_steps = open_log(request.app.state.content, s, body.log_id)
+            if log is None:
+                return ActionResult(accepted=False)
+            return ActionResult(accepted=True, log=log, events=[*clue_steps, *_tell_events(request, s)])
         elif isinstance(body, InputTraceAction):
             stored = s.traces.record(
                 s.night, s.act, body.deleted_text, body.hesitation_ms, body.chars_per_sec
@@ -252,9 +365,15 @@ def do_action(
     tags=["play"],
     openapi_extra={"x-proposal": True},
 )
-def get_letter(session_id: SessionId, token: Token, version: Annotated[str, Path()]) -> LetterView:
+def get_letter(
+    request: Request, session_id: SessionId, token: Token, version: Annotated[str, Path()]
+) -> LetterView:
     """[제안] 받은 편지 본문. 받지 않은 버전은 404."""
-    _not_implemented()
+    s = _find(request, session_id, token)
+    view = build_letter(request.app.state.content, s, version)
+    if view is None:
+        raise HTTPException(status_code=404, detail="letter_not_received")
+    return view
 
 
 @router.get("/sessions/{session_id}/bbs/search", response_model=BbsSearchResponse, tags=["play"])
@@ -292,9 +411,24 @@ def get_homepage(session_id: SessionId, token: Token, page: Annotated[str, Path(
 
 
 @router.post("/sessions/{session_id}/advance", response_model=AdvanceResponse, tags=["session"])
-def advance(session_id: SessionId, token: Token) -> AdvanceResponse:
-    """접속 종료, 다음 밤으로."""
-    _not_implemented()
+def advance(request: Request, session_id: SessionId, token: Token) -> AdvanceResponse:
+    """접속 종료, 다음 밤으로. 마지막 밤이거나 엔딩 뒤에는 409."""
+    s = _find(request, session_id, token)
+    if s.ending is not None:
+        raise HTTPException(status_code=409, detail="game_over")
+    if s.clock.is_last_night:
+        raise HTTPException(status_code=409, detail="last_night")
+    _sync_clock(request, s)
+    interrupted, monologue = request.app.state.events.quit(s)
+    if interrupted:  # 종료가 가로막혔다. 연출은 events 스트림으로 이어진다
+        raise HTTPException(status_code=409, detail="quit_interrupted")
+    s.clock.set_time(s.clock.night.end)
+    _story_tick(request, s)  # 막의 마지막 밤이면 안전장치가 모자란 이벤트를 발동한다
+    try:
+        s.advance_night()
+    except GameError as e:
+        raise HTTPException(status_code=409, detail=e.code) from e
+    return AdvanceResponse(state=_state(request, s), monologue=monologue)
 
 
 @router.post("/sessions/{session_id}/choices", response_model=ChoiceResponse, tags=["session"])
@@ -306,4 +440,6 @@ def make_choice(request: Request, session_id: SessionId, token: Token, body: Cho
     except GameError as e:
         raise HTTPException(status_code=409, detail=e.code) from e
     s.screen = "ending"
-    return ChoiceResponse(ending=ending, state=_state(request, s))
+    return ChoiceResponse(
+        ending=ending, epilogue=_endings(request).epilogue(ending), state=_state(request, s)
+    )

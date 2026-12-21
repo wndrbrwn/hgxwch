@@ -1,13 +1,16 @@
 """1막 흐름을 HTTP로: 가입 → 접속 → 이벤트 스트림(00:00 편지, 02:22) → 밤 끝."""
 
 import json
+from datetime import timedelta
 
 import pytest
 from fastapi.testclient import TestClient
 
+from app.ai import BbsIndex
 from app.content import load_content
 from app.content.loader import default_content_dir
 from app.game import EventRunner, PuzzleJudge, SessionStore
+from app.game.tells import TellUnlocker
 from app.main import create_app
 
 
@@ -19,6 +22,8 @@ def client():
     app.state.sessions = SessionStore(content)
     app.state.events = EventRunner(content)
     app.state.puzzle = PuzzleJudge(content, app.state.events)
+    app.state.bbs = BbsIndex(content.bbs)
+    app.state.tells = TellUnlocker(content)
     app.state.clock_scale = 20000.0  # 실제 1ms가 게임 20분 가까이 흐른다
     app.state.events_interval = 0
     return TestClient(app)
@@ -102,3 +107,124 @@ def test_password_action_rejected_before_area_open(client):
         "post": None,
         "log": None,
     }
+
+
+def test_healthz_and_cors(monkeypatch):
+    monkeypatch.setenv("CORS_ORIGINS", "https://a.example, https://b.example")
+    c = TestClient(create_app())
+    assert c.get("/healthz").json() == {"status": "ok"}
+    r = c.options(
+        "/api/sessions",
+        headers={"Origin": "https://b.example", "Access-Control-Request-Method": "POST"},
+    )
+    assert r.headers["access-control-allow-origin"] == "https://b.example"
+    r = c.options(
+        "/api/sessions",
+        headers={"Origin": "https://evil.example", "Access-Control-Request-Method": "POST"},
+    )
+    assert "access-control-allow-origin" not in r.headers
+
+
+def _session(client, base, h):
+    sid = base.rsplit("/", 1)[1]
+    return client.app.state.sessions.get(sid, h["X-Session-Token"])
+
+
+def _finish_night(client, base, h):
+    """밤 끝까지 시계를 보내고 남은 이벤트를 흘려보낸다."""
+    s = _session(client, base, h)
+    s.clock.set_time(s.clock.night.end)
+    client.app.state.events.poll(s)
+
+
+def test_quit_before_222_is_interrupted_by_222(client):
+    base, h = _start(client)
+    _play_in(client, base, h)
+    res = client.post(f"{base}/advance", headers=h)
+    assert res.status_code == 409 and res.json()["detail"] == "quit_interrupted"
+    s = _session(client, base, h)
+    assert s.connected and "ev_222" in s.events_running | s.events_done
+    assert s.clock.now.strftime("%H:%M") == "02:22"
+
+
+def test_advance_after_night_end_returns_monologue(client):
+    base, h = _start(client)
+    _play_in(client, base, h)
+    before = client.get(f"{base}/state", headers=h).json()
+    _finish_night(client, base, h)
+    res = client.post(f"{base}/advance", headers=h)
+    assert res.status_code == 200
+    body = res.json()
+    assert body["state"]["night"] != before["night"]
+    assert body["state"]["connected"] is False and body["state"]["screen"] == "modem"
+    assert "ev_night_end_1" in _session(client, base, h).events_done
+    assert body["monologue"] == ["행운의 편지라니. 고등학교 때 받아본 것 같기도 하고."]
+    assert client.post(f"{base}/advance", headers={"X-Session-Token": "bad"}).status_code == 401
+
+
+def test_advance_walks_every_night_then_409_on_last(client):
+    base, h = _start(client)
+    _play_in(client, base, h)
+    for _ in range(20):
+        _finish_night(client, base, h)
+        res = client.post(f"{base}/advance", headers=h)
+        if res.status_code == 409:
+            assert res.json()["detail"] == "last_night"
+            return
+        assert res.status_code == 200, res.json()
+        back = client.post(f"{base}/actions", headers=h, json={"type": "move", "screen": "main_menu"})
+        assert back.status_code == 200 and back.json()["accepted"]
+    raise AssertionError("마지막 밤에서 409가 나오지 않았다")
+
+
+def test_reading_post_unlocks_clue_via_director(client):
+    base, h = _start(client)
+    _play_in(client, base, h)
+    res = client.post(
+        f"{base}/actions", headers=h, json={"type": "read_post", "post_id": "bbs_a1_eunhasu_96h"}
+    )
+    assert res.json()["accepted"]
+    clue_steps = [e for e in res.json()["events"] if e.get("step") == "clue"]
+    assert any(e["clue_id"] == "c_last_login" for e in clue_steps)
+    state = client.get(f"{base}/state", headers=h).json()
+    assert "c_last_login" in {c["id"] for c in state["clues"]}
+
+
+def test_stuck_player_gets_npc_hint_once(client):
+    from app.ai.facts import PublicFacts
+    from app.ai.prompt import system_prompt
+
+    base, h = _start(client)
+    _play_in(client, base, h)
+    s = _session(client, base, h)
+    s.letters.append("v1")
+    s.live.room.add("0000")
+    s.hint_anchor = s.clock.night.start
+    s.clock.set_time(s.clock.night.start.replace(hour=23, minute=0) + timedelta(minutes=90))
+    from app.api.routes import _story_tick
+
+    class _Req:
+        app = client.app
+
+    _story_tick(_Req(), s)
+    assert s.pending_hint is not None and s.pending_hint[0] == "sysop"
+    npc_id, line = s.pending_hint
+    npc = client.app.state.content.characters[npc_id]
+    facts = PublicFacts(facts=[], lies=[], revealed_secret_ids=[], withheld_fact_ids=frozenset())
+    prompt = system_prompt(npc, facts, clock_hhmm="00:30", hint=line)
+    assert line in prompt and "슬쩍" in prompt
+
+
+def test_state_carries_anomalies_without_placeholder(client):
+    base, h = _start(client)
+    _play_in(client, base, h)
+    s = _session(client, base, h)
+    while s.night != "n4":
+        s.clock.set_time(s.clock.night.end)
+        s.clock.next_night()
+    s.clock.set_time(s.clock.night.start.replace(hour=23, minute=50))
+    a = client.get(f"{base}/state", headers=h).json()["anomalies"]
+    assert a["hgxwch_count"] == 343 and a["photo_stage"] == "album_past"
+    places = [g["place"] for g in a["chulgeun_greetings"]]
+    assert places == ["회사", "PC방", "집", "반지하"]
+    assert "player_neighborhood" not in json.dumps(a, ensure_ascii=False)

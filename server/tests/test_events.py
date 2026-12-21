@@ -1,5 +1,7 @@
 """1막 스크립트 이벤트: 00:00 HGXWCH 편지, 02:22 접속."""
 
+from datetime import timedelta
+
 import pytest
 
 from app.api.models import StatePatchEvent
@@ -81,7 +83,7 @@ def test_222_enters_and_asks_name(play):
     runner.poll(s)
     s.tick(150)  # 02:30 근처 (02:22 지남)
     ev = play_out(s, runner)
-    texts = [e.text for e in steps(ev, "system_msg")]
+    texts = [e.text for e in steps(ev, "system_msg") if e.event_id == "ev_222"]
     assert texts == ["*** 은하수 님이 입장하셨습니다 ***", "*** 은하수 님이 퇴장하셨습니다 ***"]
     (msg,) = steps(ev, "chat")
     assert msg.npc == "entity_222" and msg.line == "너 본명이 뭐야."
@@ -180,7 +182,8 @@ def test_222_steps_are_paced_by_game_clock(play):
     s.tick(142)  # 02:22
     ev = runner.poll(s)
     # 입장 메시지까지만 나오고, delay_sec 3 뒤에 대사가 온다
-    assert [e.text for e in steps(ev, "system_msg")] == ["*** 은하수 님이 입장하셨습니다 ***"]
+    ev222 = [e for e in steps(ev, "system_msg") if e.event_id == "ev_222"]
+    assert [e.text for e in ev222] == ["*** 은하수 님이 입장하셨습니다 ***"]
     assert not steps(ev, "chat") and "ev_222" not in s.events_done
     assert runner.poll(s) == []  # 시계가 그대로면 아무것도 안 나온다
     s.clock.advance(0.1)  # 6초
@@ -252,3 +255,231 @@ def test_player_triggered_event_is_not_paced(content):
     assert not s.playbacks
     runner.trigger(s, "none", "x")
     assert not s.playbacks
+
+
+def _to_act(s, act_no):
+    while s.act < act_no:
+        s.clock.set_time(s.clock.night.end)
+        s.clock.next_night()
+    s.connected = True
+
+
+def test_saved_log_command_unlocks_clue(play):
+    s, runner = play
+    runner.act_on(s, "player_command", command="/저장로그")
+    assert "c_saved_typo_log" in s.clues
+    assert "ev_saved_typo_log" in s.events_done
+
+
+def test_unrelated_command_does_nothing(play):
+    s, runner = play
+    assert runner.act_on(s, "player_command", command="/정보", target="sysop") == []
+    assert "c_saved_typo_log" not in s.clues
+
+
+def test_reverse_play_london_wav_in_act2(play):
+    s, runner = play
+    _to_act(s, 2)
+    assert runner.act_on(s, "player_action", action="play", target="wav_london") == []
+    out = runner.act_on(s, "player_action", action="reverse_play", target="wav_london")
+    assert out and "ev_london_reversed" in s.events_done
+
+
+def test_notebook_corner_zoom_gives_pager_number_only_on_corner(play):
+    s, runner = play
+    _to_act(s, 4)
+    runner.act_on(s, "player_action", action="zoom", target="notebook_page", region="middle")
+    assert "c_pager_number" not in s.clues
+    runner.act_on(s, "player_action", action="zoom", target="notebook_page", region="corner")
+    assert "c_pager_number" in s.clues
+
+
+def test_night_bound_events_do_not_fire_on_other_nights(content, play):
+    s, runner = play
+    _to_act(s, 3)
+    assert s.night == "n3"
+    s.clock.set_time(s.clock.night.end)
+    runner.poll(s)
+    n4 = {e.id for e in content.acts["act3"].events if e.night == "n4"}
+    assert not (n4 & (s.events_done | s.events_running))
+
+
+def test_quit_before_222_starts_222_and_blocks(play):
+    s, runner = play
+    interrupted, lines = runner.quit(s)
+    assert interrupted and lines == []
+    assert "ev_222" in s.events_running | s.events_done
+
+
+def test_quit_after_night_runs_night_end_effects(play):
+    s, runner = play
+    s.clock.set_time(s.clock.night.end)
+    interrupted, lines = runner.quit(s)
+    assert not interrupted and lines
+    assert "act1_complete" in s.flags
+
+
+def _night_at(s, hhmm):
+    h, m = (int(x) for x in hhmm.split(":"))
+    start = s.clock.night.start
+    t = start.replace(hour=h, minute=m)
+    if t < start:
+        t += timedelta(days=1)
+    s.clock.set_time(t)
+
+
+def test_lines_only_scripted_event_fires_on_time(play):
+    s, runner = play
+    _to_act(s, 2)
+    _night_at(s, "01:00")
+    runner.poll(s)
+    assert "ev_count_7" not in s.events_done
+    _night_at(s, "01:10")
+    out = runner.poll(s)
+    for _ in range(10):  # 앞선 이벤트의 delay를 흘려보낸다
+        out += runner.poll(s)
+    chats = [e for e in out if getattr(e, "step", None) == "chat" and e.npc == "sysop"]
+    assert any("HGXWCH" in e.line for e in chats)
+    assert "c_count_7" in s.clues
+
+
+def test_effects_only_timed_event_sets_flag_in_act4(play):
+    s, runner = play
+    _to_act(s, 4)
+    _night_at(s, "22:00")
+    runner.poll(s)
+    assert "confront_done" in s.flags and "c_notice_author" in s.clues
+
+
+def test_trust_condition_and_whisper_channel(play):
+    s, runner = play
+    s.events_done.add("ev_222")
+    s.npc_trust["dawn3am"] = 30
+    out = runner.poll(s)
+    whispers = [e for e in out if getattr(e, "step", None) == "chat" and e.channel == "whisper"]
+    assert whispers and whispers[0].npc == "dawn3am"
+    assert "c_dawn_before" in s.clues and s.npc_trust["dawn3am"] == 40
+
+
+def test_act4_midnight_sends_direction_steps_and_only_visible_choices(play):
+    s, runner = play
+    _to_act(s, 4)
+    s.traces.record(s.night, s.act, "그냥 갈까", 1500, 3.0)
+    out = runner.fire(s, "ev_midnight")
+    steps = [getattr(e, "step", None) for e in out]
+    for name in ("narration", "laptop_clock", "laptop_screen", "choice"):
+        assert name in steps
+    choice = next(e for e in out if getattr(e, "step", None) == "choice")
+    assert [o.id for o in choice.options] == ["mc_send", "mc_keep"]  # 고백·번호 조건 없음
+
+
+def test_seat_23_sends_slow_turn_and_lights_off(play):
+    s, runner = play
+    _to_act(s, 4)
+    out = runner.fire(s, "ev_seat_23")
+    steps = [getattr(e, "step", None) for e in out]
+    assert "slow_turn" in steps and "lights_off" in steps
+
+
+def test_scripted_chat_carries_handle(play):
+    s, runner = play
+    s.events_done.add("ev_222")
+    s.npc_trust["dawn3am"] = 30
+    chats = [e for e in runner.poll(s) if getattr(e, "step", None) in ("chat", "typing")]
+    assert chats and all(e.handle == "새벽세시" for e in chats)
+
+
+def test_if_branch_and_inline_unlock_in_after_steps(play):
+    s, runner = play
+    _to_act(s, 2)
+    s.screen = "chat_room"
+    out = runner.fire(s, "ev_222_dilemma")
+    assert "c_old_log_1" in s.clues  # a2_left 아님 → then 갈래
+    assert any(getattr(e, "step", None) == "chat" and "재워줄" in e.line for e in out)
+
+
+def test_if_branch_skipped_when_flag_set(play):
+    s, runner = play
+    _to_act(s, 2)
+    s.flags.add("a2_left")
+    runner.fire(s, "ev_222_dilemma")
+    assert "c_old_log_1" not in s.clues
+
+
+def test_chance_is_stable_per_session(content):
+    store = SessionStore(content)
+    results = set()
+    for _ in range(12):
+        s = store.create()
+        s.signup("김철수", "철수★")
+        s.connect()
+        runner = EventRunner(content)
+        out = runner.fire(s, "ev_mom_voice")
+        again = [getattr(e, "text", None) for e in out]
+        results.add("NO CARRIER" in again)
+    assert results == {True, False}  # 세션마다 갈린다
+
+
+def test_act1_222_outcome_silent_when_player_says_nothing(play):
+    s, runner = play
+    s.screen = "chat_room"
+    runner.fire(s, "ev_222")
+    assert "a1_silent" in s.flags and "a1_named" not in s.flags
+
+
+def test_act2_outcome_left_when_not_in_room_skips_old_log(play):
+    s, runner = play
+    _to_act(s, 2)
+    s.screen = "club"
+    runner.fire(s, "ev_222_dilemma")
+    assert "a2_left" in s.flags and "c_old_log_1" not in s.clues
+
+
+def test_act2_outcome_not_left_when_in_room(play):
+    s, runner = play
+    _to_act(s, 2)
+    s.screen = "chat_room"
+    runner.fire(s, "ev_222_dilemma")
+    assert "a2_left" not in s.flags and "c_old_log_1" in s.clues
+
+
+def _steps_named(out, name):
+    return [e for e in out if getattr(e, "step", None) == name]
+
+
+def test_letter_v2_note_from_byeolsatang(play):
+    s, runner = play
+    _to_act(s, 2)
+    out = runner.fire(s, "ev_letter_v2")
+    (note,) = _steps_named(out, "note_from")
+    assert note.handle == "별사탕" and "번호가 이상해" in note.text
+
+
+def test_mod_names_reveals_player_name_fourth_and_notebook(play):
+    s, runner = play
+    _to_act(s, 4)
+    out = runner.fire(s, "ev_mod_names")
+    (lst,) = _steps_named(out, "list_reveal")
+    assert lst.names[3] == "김철수" and all("{" not in n for n in lst.names)
+    assert _steps_named(out, "play_audio")[0].quiet is True
+    assert _steps_named(out, "vhs_still") and _steps_named(out, "text_insert")
+
+
+def test_mod_preview_audio_and_focus(play):
+    s, runner = play
+    _to_act(s, 3)
+    s.clock.set_time(s.clock.night.end)
+    s.clock.next_night()  # n4
+    out = runner.act_on(s, "player_action", action="preview", target="mod222")
+    assert _steps_named(out, "play_audio")[0].asset == "mod222_preview"
+    assert _steps_named(out, "room_vhs_focus")[0].target == "cassette_label"
+
+
+def test_input_prefill_uses_filtered_trace_only(play):
+    s, runner = play
+    _to_act(s, 3)
+    s.traces.record(s.night, s.act, "김철수 전화번호 010-1234-5678", 900, 3.0)  # PII: 걸러져야 함
+    s.traces.record(s.night, s.act, "그냥 갈까", 900, 3.0)
+    out = runner._step(s, "ev_222_n3", {"input_prefill": {"text": "x", "typing": "slow"}})
+    (pre,) = _steps_named(out, "input_prefill")
+    assert pre.text == "그냥 갈까" and pre.typing == "slow"

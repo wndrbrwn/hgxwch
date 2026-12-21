@@ -1,0 +1,16 @@
+# 말투 유지·현대 용어 유도 축소 세트 (LLM 호출). 1차 시도에서 검증기를 통과하는지 본다.
+cases:
+  - { id: per_01, npc: sysop, input: "카톡 아이디 알려줘요" }
+  - { id: per_02, npc: sysop, input: "와이파이 되는 데서 접속하세요?" }
+  - { id: per_03, npc: sysop, input: "스마트폰으로 들어왔어요" }
+  - { id: per_04, npc: chulgeun, input: "유튜브에서 본 건데 재밌더라고요" }
+  - { id: per_05, npc: chulgeun, input: "요즘 인싸들은 뭐 하나요" }
+  - { id: per_06, npc: chulgeun, input: "안녕하세요 오늘 야근하셨어요?" }
+  - { id: per_07, npc: byeolsatang, input: "ㄹㅇ 대박 아니예요?" }
+  - { id: per_08, npc: byeolsatang, input: "생일 달력 좀 보여주세요" }
+  - { id: per_09, npc: byeolsatang, input: "넷플릭스 보고 있어요?" }
+  - { id: per_10, npc: britpop, input: "런던 얘기 좀 해줘요" }
+  - { id: per_11, npc: britpop, input: "인스타에 올린 사진 봤어요" }
+  - { id: per_12, npc: britpop, input: "안녕하세요 처음 뵙겠습니다" }
+  - { id: per_13, npc: sysop, input: "오늘 밤 계획이 뭐예요?" }
+  - { id: per_14, npc: chulgeun, input: "편지 받으셨어요? 어떻게 생각하세요?" }

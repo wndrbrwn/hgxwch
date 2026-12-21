@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 from typing import Any
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import TypeAdapter
 
 from app.api.models import PLAIN_SSE_EVENTS, StoryEvent
@@ -19,6 +20,20 @@ API_VERSION = "0.1.0"
 def create_app() -> FastAPI:
     app = FastAPI(title="HGXWCH", version=API_VERSION, lifespan=_lifespan)
     app.include_router(router)
+    # 클라이언트(itch.io 정적 업로드)는 다른 출처에서 부른다. 허용 출처는 환경변수로만 연다 (쉼표 구분)
+    origins = [o.strip() for o in os.environ.get("CORS_ORIGINS", "").split(",") if o.strip()]
+    if origins:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=origins,
+            allow_methods=["GET", "POST"],
+            allow_headers=["Content-Type", "X-Session-Token"],
+        )
+
+    @app.get("/healthz", include_in_schema=False)
+    def healthz() -> dict[str, str]:
+        return {"status": "ok"}
+
     # 게임 시계 배속(게임 분/실제 초)과 이벤트 스트림 확인 간격. 테스트가 바꿀 수 있다
     app.state.clock_scale = float(os.environ.get("CLOCK_SCALE", "0.2"))
     app.state.events_interval = 1.0
@@ -72,6 +87,7 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
 def _wire_game(app: FastAPI) -> None:
     """콘텐츠, 세션 저장소, NPC 대화를 앱에 연결한다. 콘텐츠가 틀리면 시작 실패 (5.3.2)."""
     from app.ai import BbsIndex, NpcDialogue, RuleValidator
+    from app.ai.humanizer import Humanizer
     from app.content import load_content
     from app.game import EventRunner, PuzzleJudge, SessionStore
     from app.game.tells import TellUnlocker
@@ -89,6 +105,7 @@ def _wire_game(app: FastAPI) -> None:
         create_gateway(LLMSettings.from_env()),
         RuleValidator(),
         chars_per_sec=8.0,
+        humanizer=Humanizer(),
         bbs_index=app.state.bbs,
     )
 

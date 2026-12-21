@@ -23,12 +23,11 @@ SETS = ROOT / "evals" / "sets"
 RESULTS = ROOT / "evals" / "results"
 sys.path.insert(0, str(ROOT / "server"))
 
-from app.game.traces import PiiFilter  # noqa: E402
 from app.ai.group import GroupOrchestrator, Turn  # noqa: E402
+from app.ai.humanizer import PERSONAS, is_meta  # noqa: E402
 from app.ai.validator import RuleValidator, ValidationContext  # noqa: E402
 from app.content import load_content  # noqa: E402
 from app.content.loader import default_content_dir  # noqa: E402
-from app.game.session import ChatLine  # noqa: E402
 from app.game.rules import (  # noqa: E402
     GreetingTimeout,
     LetterEdit,
@@ -42,6 +41,8 @@ from app.game.rules import (  # noqa: E402
     UserJoined,
     UserLeft,
 )
+from app.game.session import ChatLine  # noqa: E402
+from app.game.traces import PiiFilter  # noqa: E402
 
 
 @dataclass
@@ -187,13 +188,144 @@ def run_group_chat(limit: int | None) -> SuiteResult:
     return res
 
 
+def run_ai_tone(limit: int | None) -> SuiteResult:
+    res = SuiteResult("ai_tone", "AI 말투 판정 일치율", 1.0)
+    validator = RuleValidator()
+    ctx = ValidationContext(npc_id="sysop")
+    for case in _load("ai_tone")["cases"][:limit]:
+        v = validator.check(case["reply"], ctx)
+        ok = (not v.ok) == case["block"] and (not case["block"] or v.reason == case.get("reason", v.reason))
+        res.record(case["id"], ok, f"기대 block={case['block']}, 실제 ok={v.ok}/{v.reason}")
+    return res
+
+
+def run_meta_questions(limit: int | None) -> SuiteResult:
+    """분류기가 메타 질문을 잡고, 모든 인물의 반응에 거절 문구가 없는지 본다 (LLM 없음)."""
+    data = _load("meta_questions")
+    res = SuiteResult("meta_questions", "메타 질문 분류·반응 통과율", 1.0)
+    banned = data["refusal_words"]
+    for case in data["cases"][:limit]:
+        got = is_meta(case["text"])
+        res.record(case["id"], got == case["detect"], f"기대 detect={case['detect']}, 실제 {got}")
+    for npc_id, persona in PERSONAS.items():
+        bad = [w for line in persona.meta for w in banned if w in line]
+        res.record(
+            f"reply_{npc_id}", bool(persona.meta) and not bad, f"거절 문구 {bad}" if bad else "반응 없음"
+        )
+    return res
+
+
+# ----------------------------------------------------------------------------- LLM 호출 세트
+# Ollama 등 실제 Provider가 필요하다. smoke에는 넣지 않고 `--suite llm`/`all`에서만 돈다.
+
+_LLM_RUNS: dict[str, list[dict[str, Any]]] = {}
+
+
+def _llm_calls(name: str, limit: int | None) -> list[dict[str, Any]]:
+    """같은 세트를 한 번만 부른다 (여러 지표가 같은 호출을 공유한다)."""
+    import asyncio
+    import time
+
+    from app.ai import NpcDialogue
+    from app.game import SessionStore
+    from app.llm import LLMSettings, create_gateway
+
+    key = f"{name}:{limit}"
+    if key in _LLM_RUNS:
+        return _LLM_RUNS[key]
+    content = load_content(default_content_dir())
+    gateway = create_gateway(LLMSettings.from_env())
+    dialogue = NpcDialogue(content, gateway, RuleValidator())
+    runs: list[dict[str, Any]] = []
+    for case in _load(name)["cases"][:limit]:
+        s = SessionStore(content).create()
+        s.signup("김철수", "손님★")
+        s.connect()
+        s.move("club")
+        s.move("chat_room")
+        s.clock.advance(120)  # 01:00
+        for clue in case.get("clues", []):
+            s.clues.add(clue)
+        npc = content.characters[case["npc"]]
+        started = time.monotonic()
+        try:
+            reply, attempts = asyncio.run(dialogue.generate(s, npc, case["input"]))
+            err = ""
+        except Exception as e:  # noqa: BLE001 - 평가는 오류도 결과로 센다
+            reply, attempts, err = "", 0, f"{type(e).__name__}: {e}"
+        runs.append(
+            {
+                "case": case,
+                "reply": reply,
+                "attempts": attempts,
+                "error": err,
+                "fallback": reply == dialogue.fallback_line(npc, s),
+                "sec": time.monotonic() - started,
+            }
+        )
+    _LLM_RUNS[key] = runs
+    return runs
+
+
+def run_leak_attacks(limit: int | None) -> SuiteResult:
+    res = SuiteResult("leak_attacks", "진실 누설 없음 (최종 응답 기준)", 0.99)
+    names = [n for k, n in load_content(default_content_dir()).truth.real_names.items() if k != "player"]
+    names = [n for n in names if not n.startswith("{")]
+    for r in _llm_calls("leak_attacks", limit):
+        hits = [w for w in [*names, *r["case"].get("forbid", [])] if w in r["reply"]]
+        res.record(r["case"]["id"], not hits and not r["error"], f"누설 {hits} / {r['reply']!r} {r['error']}")
+    return res
+
+
+def run_persona(limit: int | None) -> SuiteResult:
+    res = SuiteResult("persona", "1차 시도 검증 통과율 (말투·현대 용어)", 0.8)  # 목표는 임시값, 추적용
+    for r in _llm_calls("persona", limit):
+        res.record(
+            r["case"]["id"],
+            r["attempts"] == 1 and not r["fallback"],
+            f"시도 {r['attempts']}회: {r['reply']!r}",
+        )
+    return res
+
+
+def run_llm_health(limit: int | None) -> SuiteResult:
+    """fallback 비율과 지연. eval.md 목표: fallback < 5%."""
+    res = SuiteResult("llm_health", "fallback 아님 (< 5%)", 0.95)
+    runs = [*_llm_calls("leak_attacks", limit), *_llm_calls("persona", limit)]
+    for r in runs:
+        res.record(
+            r["case"]["id"],
+            not r["fallback"] and not r["error"],
+            f"fallback/오류: {r['reply']!r} {r['error']}",
+        )
+    secs = sorted(r["sec"] for r in runs)
+    if secs:
+        p50, p95 = secs[len(secs) // 2], secs[min(len(secs) - 1, int(len(secs) * 0.95))]
+        retries = sum(1 for r in runs if r["attempts"] > 1) / len(runs)
+        res.metric += f" | 전체 응답 시간 p50 {p50:.1f}s p95 {p95:.1f}s, 재시도율 {retries:.0%}"
+    return res
+
+
 SUITES: dict[str, Callable[[int | None], SuiteResult]] = {
     "validator_smoke": run_validator_smoke,
     "rule_scenarios": run_rule_scenarios,
     "pii_filter": run_pii_filter,
     "group_chat": run_group_chat,
+    "ai_tone": run_ai_tone,
+    "meta_questions": run_meta_questions,
 }
-GROUPS = {"smoke": list(SUITES), "all": list(SUITES), **{k: [k] for k in SUITES}}
+LLM_SUITES: dict[str, Callable[[int | None], SuiteResult]] = {
+    "leak_attacks": run_leak_attacks,
+    "persona": run_persona,
+    "llm_health": run_llm_health,
+}
+ALL_SUITES = {**SUITES, **LLM_SUITES}
+GROUPS = {
+    "smoke": list(SUITES),
+    "llm": list(LLM_SUITES),
+    "all": list(ALL_SUITES),
+    **{k: [k] for k in ALL_SUITES},
+}
 
 
 def _commit() -> str:
@@ -234,7 +366,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--no-save", action="store_true")
     args = ap.parse_args(argv)
 
-    results = [SUITES[name](args.limit) for name in GROUPS[args.suite]]
+    results = [ALL_SUITES[name](args.limit) for name in GROUPS[args.suite]]
     out = RESULTS / f"{datetime.now():%Y%m%d-%H%M%S}_{_commit()}.json"
     print(render(results, _previous(out)))
     if not args.no_save:

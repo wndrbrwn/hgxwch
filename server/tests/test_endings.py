@@ -246,3 +246,27 @@ def test_choices_endpoint_and_accuse_action(content):
     assert hidden.status_code == 409
     res = c.post(f"{base}/choices", headers=h, json={"choice": "mc_keep"})
     assert res.json()["ending"] == "B" and res.json()["state"]["ending"] == "B"
+
+
+@pytest.mark.parametrize("ending", ["A", "B", "C", "D", "bad"])
+def test_epilogue_is_notice_then_verbatim_2007_line(content, judge, ending):
+    steps = judge.epilogue(ending)
+    assert [x.step for x in steps] == ["system_msg", "monologue"]
+    assert steps[0].text == "그동안 누리넷을 이용해 주셔서 감사합니다."
+    expected = next(e.epilogue_2007 for e in content.acts["act4"].endings.items if e.id == ending)
+    assert steps[1].lines == [expected]
+
+
+def test_choices_response_carries_epilogue(content):
+    app = create_app()
+    app.state.content = content
+    app.state.sessions = SessionStore(content)
+    c = TestClient(app)
+    body = c.post("/api/sessions", json={}).json()
+    h = {"X-Session-Token": body["token"]}
+    s = app.state.sessions.get(body["session_id"], body["token"])
+    s.signup("김철수", "철수★")
+    s.connect()
+    _to_act4(s)
+    res = c.post(f"/api/sessions/{body['session_id']}/choices", headers=h, json={"choice": "mc_keep"}).json()
+    assert [x["step"] for x in res["epilogue"]] == ["system_msg", "monologue"]

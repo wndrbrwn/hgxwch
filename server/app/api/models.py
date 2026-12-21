@@ -93,6 +93,19 @@ class RoomView(ApiModel):
     displayed_count: int = Field(description="화면 인원 표시. 목록 수와 다를 수 있다")
 
 
+class ChulgeunGreetingView(ApiModel):
+    at: str = Field(description="게시 시각 YYYY-MM-DDTHH:MM")
+    place: str = Field(description="접속 위치 표시 (회사, PC방, 집, 반지하)")
+
+
+class AnomalyView(ApiModel):
+    """지금 세상이 어떻게 이상해져 있는가 (코드 스케줄). 이유나 정체는 담지 않는다."""
+
+    hgxwch_count: int | None = Field(None, description="HGXWCH 회원 검색 수. 아직 아무도 안 찾았으면 null")
+    photo_stage: Literal["none", "back_small", "album_past", "lens_front", "all_faces"] = "none"
+    chulgeun_greetings: list[ChulgeunGreetingView] = Field([], description="오늘 올라온 출근중의 인사")
+
+
 class SessionState(ApiModel):
     """클라이언트에 보여도 되는 게임 상태 전부."""
 
@@ -112,6 +125,7 @@ class SessionState(ApiModel):
     rule_notes: list[RuleNoteEntry] = []
     unlocked_areas: list[str] = []
     ending: str | None = None
+    anomalies: AnomalyView | None = None
 
 
 class SessionStatePatch(ApiModel):
@@ -228,9 +242,16 @@ class StorySystemMsgStep(_Story):
     text: str
 
 
+_HANDLE_DOC = (
+    "화면에 찍을 대화명. 서버가 characters의 handle로 채운다. "
+    "없으면 클라이언트는 npc id를 쓰지 않고 줄을 건너뛴다"
+)
+
+
 class StoryChatStep(_Story):
     step: Literal["chat"] = "chat"
     npc: str
+    handle: str | None = Field(None, description=_HANDLE_DOC)
     line: str
     scripted: bool
     channel: Literal["room", "whisper"] = "room"
@@ -239,6 +260,7 @@ class StoryChatStep(_Story):
 class StoryTypingStep(_Story):
     step: Literal["typing"] = "typing"
     npc: str
+    handle: str | None = Field(None, description=_HANDLE_DOC)
     sec: float | None = Field(None, ge=0)
 
 
@@ -310,6 +332,99 @@ class StoryClueStep(_Story):
     clue_id: str
 
 
+# 4막 연출 (content/acts/act4.yaml)
+class StoryNarrationStep(_Story):
+    step: Literal["narration"] = "narration"
+    text: str
+
+
+class StoryLightsOffStep(_Story):
+    step: Literal["lights_off"] = "lights_off"
+    one_by_one: bool | None = None
+    over_sec: float | None = Field(None, ge=0)
+
+
+class StoryLaptopClockStep(_Story):
+    step: Literal["laptop_clock"] = "laptop_clock"
+    text: str
+
+
+class StoryLaptopScreenStep(_Story):
+    step: Literal["laptop_screen"] = "laptop_screen"
+    color_shift: str
+    over_sec: float | None = Field(None, ge=0)
+
+
+class StoryScreenInsertStep(_Story):
+    step: Literal["screen_insert"] = "screen_insert"
+    text: str
+    from_id: str | None = None
+
+
+class StorySlowTurnStep(_Story):
+    step: Literal["slow_turn"] = "slow_turn"
+    target: str
+    duration_sec: float = Field(ge=0)
+
+
+class StoryChoiceOption(ApiModel):
+    id: Literal["mc_send", "mc_keep", "mc_tell", "mc_page"]
+    label: str
+
+
+class StoryChoiceStep(_Story):
+    """지금 보이는 선택지만. 조건 미충족·숨김 선택지는 보내지 않는다."""
+
+    step: Literal["choice"] = "choice"
+    options: list[StoryChoiceOption]
+
+
+# 2~4막 연출 (content/acts/act2~4.yaml). 개발 메모(note)는 보내지 않는다
+class StoryPlayAudioStep(_Story):
+    step: Literal["play_audio"] = "play_audio"
+    asset: str
+    sec: float | None = Field(None, ge=0)
+    quiet: bool | None = None
+
+
+class StoryVhsStillStep(_Story):
+    step: Literal["vhs_still"] = "vhs_still"
+    still: str
+
+
+class StoryTextInsertStep(_Story):
+    step: Literal["text_insert"] = "text_insert"
+    text: str
+
+
+class StoryNoteFromStep(_Story):
+    """쪽지 본문. 보낸 사람 대화명은 서버가 채운다."""
+
+    step: Literal["note_from"] = "note_from"
+    npc: str
+    handle: str
+    text: str
+
+
+class StoryListRevealStep(_Story):
+    step: Literal["list_reveal"] = "list_reveal"
+    title: str
+    names: list[str]
+
+
+class StoryInputPrefillStep(_Story):
+    """입력창에 글자가 스스로 쳐진다. text는 PII 필터를 통과한 플레이어 흔적."""
+
+    step: Literal["input_prefill"] = "input_prefill"
+    text: str
+    typing: Literal["slow", "normal"] = "slow"
+
+
+class StoryRoomVhsFocusStep(_Story):
+    step: Literal["room_vhs_focus"] = "room_vhs_focus"
+    target: str
+
+
 StoryEvent = Annotated[
     StorySystemMsgStep
     | StoryChatStep
@@ -325,7 +440,21 @@ StoryEvent = Annotated[
     | StoryMonologueStep
     | StoryClockStep
     | StoryLetterStep
-    | StoryClueStep,
+    | StoryClueStep
+    | StoryLightsOffStep
+    | StoryLaptopClockStep
+    | StoryLaptopScreenStep
+    | StoryNarrationStep
+    | StoryScreenInsertStep
+    | StorySlowTurnStep
+    | StoryChoiceStep
+    | StoryPlayAudioStep
+    | StoryVhsStillStep
+    | StoryTextInsertStep
+    | StoryNoteFromStep
+    | StoryListRevealStep
+    | StoryInputPrefillStep
+    | StoryRoomVhsFocusStep,
     Field(discriminator="step"),
 ]
 
@@ -533,4 +662,11 @@ class ChoiceRequest(ApiModel):
 
 class ChoiceResponse(ApiModel):
     ending: Literal["A", "B", "C", "D", "bad"] | None = Field(None, description="아직 엔딩이 아니면 null")
+    epilogue: list[StoryEvent] = Field(
+        [],
+        description=(
+            "엔딩 확정 시 2007년 에필로그 연출. 서비스 종료 공지(system_msg)와 마지막 접속(monologue). "
+            "엔딩이 아니면 빈 배열"
+        ),
+    )
     state: SessionState

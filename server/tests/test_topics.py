@@ -1,0 +1,90 @@
+"""주제 분류 v1 (키워드, 정밀도 우선)."""
+
+import pytest
+
+from app.content import load_content
+from app.content.loader import default_content_dir
+from app.game import EventRunner, SessionStore
+from app.game.topics import TopicTracker, classify
+
+
+@pytest.fixture(scope="module")
+def content():
+    return load_content(default_content_dir())
+
+
+@pytest.mark.parametrize(
+    ("text", "topic"),
+    [
+        ("새벽세시님 2시 22분에 무슨 일 있었어요?", "time_222"),
+        ("02:22에 들어온 거 봤어요?", "time_222"),
+        ("은하수 홈페이지 주소 알아용?", "homepage"),
+        ("0000한테 쪽지 보냈다며", "britpop_message"),
+        ("필히 인사하라는 말투 아저씨 같은데", "tell_oldword"),
+        ("※ 이거 누가 쓰는 표시야", "tell_kome"),
+        ("아니였다면 이거 맞춤법 틀렸잖아", "tell_spelling"),
+    ],
+)
+def test_clear_phrases_hit(text, topic):
+    assert topic in classify(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "안녕하세요",
+        "오늘 추워요",
+        "편지 받았어?",
+        "몇 시에 자요?",
+        "쪽지 왔다",
+        "222번 버스 타고 옴",
+        "홈런 쳤다",
+    ],
+)
+def test_ordinary_talk_hits_nothing(text):
+    assert classify(text) == set()
+
+
+@pytest.fixture
+def s(content):
+    s = SessionStore(content).create()
+    s.signup("김철수", "철수★")
+    s.connect()
+    return s
+
+
+def test_whisper_records_for_target_only(content, s):
+    t = TopicTracker(content)
+    s.live.room |= {"새벽세시", "별사탕"}
+    t.hear(s, "whisper", "새벽세시", "2시 22분 전에도 있었어요?")
+    assert ("dawn3am", "time_222") in s.topics_asked
+    assert ("byeolsatang", "time_222") not in s.topics_asked
+
+
+def test_room_records_for_everyone_present(content, s):
+    t = TopicTracker(content)
+    s.live.room |= {"별사탕", "0000"}
+    t.hear(s, "room", None, "은하수 홈페이지 가 본 사람?")
+    assert {("byeolsatang", "homepage"), ("sysop", "homepage")} <= s.topics_asked
+
+
+def test_trust_or_topic_opens_dawn_whisper(content, s):
+    t = TopicTracker(content)
+    runner = EventRunner(content)
+    s.events_done.add("ev_222")
+    s.live.room.add("새벽세시")
+    t.hear(s, "whisper", "새벽세시", "아까 2시 22분에 뭐였어요")
+    runner.poll(s)
+    assert "c_dawn_before" in s.clues
+
+
+def test_confession_counts_branches_and_sets_confessed_all(content, s):
+    t = TopicTracker(content)
+    while s.act < 4:
+        s.clock.set_time(s.clock.night.end)
+        s.clock.next_night()
+    t.hear(s, "offline", None, "사실 나 대학생 아니야. 삼수생이야.")
+    assert ("eunhasu", "confession") in s.topics_asked and "confessed_all" not in s.flags
+    t.hear(s, "offline", None, "오타 일부러 낸 거야. 로그 저장해 뒀어.")
+    t.hear(s, "offline", None, "98년에 너희 집 문 앞에 내가 있었어.")
+    assert "confessed_all" in s.flags
