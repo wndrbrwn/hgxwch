@@ -60,9 +60,9 @@ def split_sentences(text: str) -> list[str]:
 def _clean(text: str, handle: str) -> str:
     text = text.strip()
     # 모델이 자기 대화명에 어미만 붙여 첫 문장으로 쓰는 경우 ('출근중하오. 이런 때인가구려.')
-    m = re.match(rf"{re.escape(handle)}[가-힣]{{0,3}}[.?!]+\s+(?=\S)", text)
+    m = re.match(rf"{re.escape(handle)}[가-힣]{{0,3}}([.?!]+\s*|$)", text)
     if m:
-        text = text[m.end() :]
+        text = text[m.end() :]  # 그것뿐이면 빈 응답이 되어 다시 생성한다
     if text.startswith(f"{handle}:") or text.startswith(f"{handle} :"):
         text = text.split(":", 1)[1]
     return _CLEAN.sub("", text, count=1).strip() if text.lstrip().startswith("<") else text.strip()

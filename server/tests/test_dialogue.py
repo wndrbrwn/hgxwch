@@ -302,8 +302,9 @@ def test_llm_failure_falls_back_to_topic_line(content):
     [
         ("출근중하오. 이런 때인가구려.", "이런 때인가구려."),
         ("출근중: 허허.", "허허."),
-        ("출근중하오.", "출근중하오."),  # 그것뿐이면 건드리지 않는다
+        ("출근중하오?", ""),  # 그것뿐이면 빈 응답 → 다시 생성
         ("출근중 군은 어디 갔소?", "출근중 군은 어디 갔소?"),
+        ("출근중이 말하오", "출근중이 말하오"),
     ],
 )
 def test_clean_drops_own_handle_glued_to_an_ending(raw, want):
