@@ -96,7 +96,10 @@ events:
   - id: ev_night_end_3
     night: n3
     when: { any: [ { time_gte: "04:00" }, { all: [ { on: player_command_quit }, { event_done: ev_222_n3 } ] } ] }
-    sequence: [ { monologue: ["10번을 다시 읽었다. 내 문장이다."] } ]
+    sequence:
+      - system_msg: "접속을 종료합니다."
+      - screen: room_vhs
+      - monologue: ["10번을 다시 읽었다. 내 문장이다."]
     effects: [ { set_flag: n3_complete } ]
 
   # ===================== n4 =====================
@@ -184,7 +187,10 @@ events:
   - id: ev_night_end_4
     night: n4
     when: { any: [ { time_gte: "04:00" }, { all: [ { on: player_command_quit }, { event_done: ev_222_n4 } ] } ] }
-    sequence: [ { monologue: ["졸업하던 겨울에 누가 찾아왔던 것 같다. 얼굴이 기억 안 난다."] } ]
+    sequence:
+      - system_msg: "접속을 종료합니다."
+      - screen: room_vhs
+      - monologue: ["졸업하던 겨울에 누가 찾아왔던 것 같다. 얼굴이 기억 안 난다."]
     effects: [ { set_flag: act3_complete } ]
 
 dawn_archive:
