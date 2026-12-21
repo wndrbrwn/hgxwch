@@ -116,6 +116,21 @@
                 "type": "null"
               }
             ]
+          },
+          "log_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "list_logs 결과: 열 수 있는 자료실 파일 id, 날짜순",
+            "title": "Log Ids"
           }
         },
         "required": [
@@ -2277,7 +2292,8 @@
             "note_from": "#/components/schemas/StoryNoteFromStep",
             "list_reveal": "#/components/schemas/StoryListRevealStep",
             "input_prefill": "#/components/schemas/StoryInputPrefillStep",
-            "room_vhs_focus": "#/components/schemas/StoryRoomVhsFocusStep"
+            "room_vhs_focus": "#/components/schemas/StoryRoomVhsFocusStep",
+            "room_vhs_play": "#/components/schemas/StoryRoomVhsPlayStep"
           }
         },
         "oneOf": [
@@ -2367,6 +2383,9 @@
           },
           {
             "$ref": "#/components/schemas/StoryRoomVhsFocusStep"
+          },
+          {
+            "$ref": "#/components/schemas/StoryRoomVhsPlayStep"
           }
         ],
         "title": "StoryEvent"
@@ -3043,6 +3062,71 @@
         ],
         "title": "ServerLogView",
         "type": "object"
+      },
+      "StoryRoomVhsPlayStep": {
+        "additionalProperties": false,
+        "description": "동생 방 영상(vhs_room) 한 번 재생. 길이와 카메라 위치는 서버가 room_video_views와 막으로 정한다 (act2 ev_room_video_1 note: 40초 → 55초·70초, 카메라가 문 쪽으로; act3 ev_room_video_door: 문 바로 앞, 마지막 프레임 문틈 아래 빛). 문은 열리지 않는다.",
+        "properties": {
+          "type": {
+            "const": "event",
+            "default": "event",
+            "title": "Type",
+            "type": "string"
+          },
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "step": {
+            "const": "room_vhs_play",
+            "default": "room_vhs_play",
+            "title": "Step",
+            "type": "string"
+          },
+          "duration_sec": {
+            "title": "Duration Sec",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          },
+          "camera": {
+            "enum": [
+              "center",
+              "toward_door",
+              "at_door"
+            ],
+            "title": "Camera",
+            "type": "string"
+          },
+          "door_light": {
+            "default": false,
+            "title": "Door Light",
+            "type": "boolean",
+            "description": "마지막 프레임에 문틈 아래로 빛이 새어 나온다"
+          }
+        },
+        "required": [
+          "event_id",
+          "step",
+          "duration_sec",
+          "camera"
+        ],
+        "title": "StoryRoomVhsPlayStep",
+        "type": "object"
+      },
+      "ListLogsAction": {
+        "additionalProperties": false,
+        "description": "새벽세시 자료실 파일 목록 (비밀번호로 연 뒤). 날짜순 log_id. 닫혀 있으면 accepted=false.",
+        "properties": {
+          "type": {
+            "const": "list_logs",
+            "default": "list_logs",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "title": "ListLogsAction",
+        "type": "object"
       }
     }
   },
@@ -3162,6 +3246,7 @@
                     "change_handle": "#/components/schemas/ChangeHandleAction",
                     "command": "#/components/schemas/CommandAction",
                     "input_trace": "#/components/schemas/InputTraceAction",
+                    "list_logs": "#/components/schemas/ListLogsAction",
                     "media": "#/components/schemas/MediaAction",
                     "move": "#/components/schemas/MoveAction",
                     "open_log": "#/components/schemas/OpenLogAction",
@@ -3213,6 +3298,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/ViewServerLogsAction"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ListLogsAction"
                   }
                 ],
                 "title": "Body"
