@@ -38,6 +38,43 @@ _CONFESSION: dict[str, tuple[str, ...]] = {
 }
 CONFESSION_ALL = len(_CONFESSION)
 
+# 대체 대사(fallback) 고르기 전용 느슨한 표. 게임 상태(단서·조건)에는 절대 쓰지 않는다.
+# 틀려도 대사 한 줄이 덜 맞을 뿐이라 재현율을 우선한다. 주제 이름은 content/fallback 키와 같다.
+_LOOSE: dict[str, tuple[str, ...]] = {
+    "letter": (r"편지", r"쪽지"),
+    "letter_v2": (r"편지", r"쪽지", r"번호"),
+    "letter_v3": (r"편지", r"쪽지"),
+    "letter_v4": (r"편지", r"쪽지"),
+    "rules": (r"규칙",),
+    "rule_7": (r"7번", r"칠번", r"인사"),
+    "rule_10": (r"10번", r"십번"),
+    "rule_12": (r"12번", r"십이번"),
+    "london": (r"런던", r"영국"),
+    "london_message": (r"런던", r"사서함", r"음성메시지", r"메시지"),
+    "photo": (r"사진", r"스티커", r"부스", r"렌즈"),
+    "hgxwch_count": (r"hgxwch", r"에이치지"),
+    "hgxwch_name": (r"hgxwch",),
+    "eunhasu_missing": (r"은하수", r"하수"),
+    "eunhasu": (r"은하수", r"하수"),
+    "meetup_place": (r"번개", r"장소", r"어디서"),
+    "meetup_1997": (r"정모", r"97년", r"1997"),
+    "y2k": (r"y2k", r"밀레니엄", r"2000년"),
+    "birthday": (r"생일",),
+    "work": (r"회사", r"알바", r"출근"),
+    "disk": (r"디스켓", r"플로피"),
+    "cassette": (r"카세트", r"테이프"),
+    "mod222": (r"222\.?mod", r"모드파일"),
+    "notebook": (r"수첩",),
+}
+
+
+def loose_topics(text: str) -> set[str]:
+    """대체 대사용 주제 추정. classify의 결과(정밀)에 느슨한 키워드 결과를 더한다."""
+    t = _squash(text).lower()
+    found = classify(text)
+    found |= {topic for topic, pats in _LOOSE.items() if any(re.search(p, t) for p in pats)}
+    return found
+
 
 def _squash(text: str) -> str:
     return re.sub(r"\s+", "", text)

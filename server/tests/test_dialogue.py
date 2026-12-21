@@ -275,3 +275,23 @@ def test_budget_exceeded_gives_fallback_line(content):
     asyncio.run(d.generate(s, npc, "첫 질문"))
     body, _ = asyncio.run(d.generate(s, npc, "다른 질문"))
     assert body == d.fallback_line(npc, s) and len(provider.calls) == 1
+
+
+# --- fallback 대사: 주제 줄 고르기 ---
+
+
+def test_fallback_line_picks_topic_line_when_player_mentions_it(content):
+    _, s = _room(content)
+    d = NpcDialogue(content, FakeProvider([]), RuleValidator())
+    npc = content.characters["npc_a"]
+    assert d.fallback_line(npc, s, "그 편지 누가 보낸 거예요?") == "편지는 모르오."
+    assert d.fallback_line(npc, s, "오늘 날씨 춥네요") == "허허."
+    assert d.fallback_line(npc, s) == "허허."
+
+
+def test_llm_failure_falls_back_to_topic_line(content):
+    _, s = _room(content)
+    d = NpcDialogue(content, FakeProvider([HIDDEN] * 5), RuleValidator())
+    npc = d.present_npcs(s)[0]
+    body, _ = asyncio.run(d.generate(s, npc, "쪽지 받으셨어요?"))
+    assert body == "편지는 모르오."

@@ -28,6 +28,7 @@ from app.content import ContentBundle
 from app.content.schemas import Character
 from app.game.memory import classify
 from app.game.session import ChatLine, GameSession
+from app.game.topics import loose_topics
 from app.llm import ChatMessage, GenerationParams, LLMError, LLMGateway, LLMProvider, complete
 from app.llm.gateway import cache_key
 
@@ -140,7 +141,8 @@ class NpcDialogue:
             clues=frozenset(session.clues),
         )
 
-    def fallback_line(self, npc: Character, session: GameSession) -> str:
+    def fallback_line(self, npc: Character, session: GameSession, text: str = "") -> str:
+        """대체 대사. 플레이어 말에 맞는 주제 줄이 있으면 그것을, 없으면 default."""
         topics = (
             self._content.fallback[f"act{session.act}"].by_npc.get(npc.id)
             if f"act{session.act}" in self._content.fallback
@@ -151,7 +153,13 @@ class NpcDialogue:
                 if npc.id in fb.by_npc:
                     topics = fb.by_npc[npc.id]
                     break
-        lines = (topics or {}).get("default") or ["..."]
+        by_topic = topics or {}
+        lines: list[str] = []
+        if text:
+            asked = loose_topics(text)
+            # content에 적힌 순서대로 첫 주제를 고른다 (매번 같은 답이 나오게)
+            lines = next((v for k, v in by_topic.items() if k != "default" and k in asked and v), [])
+        lines = lines or by_topic.get("default") or ["..."]
         return lines[len(session.chat_log) % len(lines)]
 
     def _forbidden_terms(self, npc: Character) -> tuple[str, ...]:
@@ -269,7 +277,7 @@ class NpcDialogue:
             prompt = [*messages, ChatMessage(role="system", content=nudge)]
             if key is not None and isinstance(self._provider, LLMGateway):
                 self._provider.invalidate(key)  # 검증을 못 넘은 원문은 캐시에 남기지 않는다
-        return self.fallback_line(npc, session), attempts
+        return self.fallback_line(npc, session, text), attempts
 
     async def reply(
         self, session: GameSession, channel: Channel, to: str | None, text: str
