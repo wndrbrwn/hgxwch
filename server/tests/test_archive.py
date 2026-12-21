@@ -28,7 +28,7 @@ def test_closed_archive_refuses(content, s):
 def test_open_log_gives_clue_quote_and_seen(content, s):
     s.flags.add(ARCHIVE_OPEN)
     log, steps = open_log(content, s, "log_971221_0115")
-    assert log.lines == ["물고기자리: 다들 잘 들어갔어? 몇일 동안 못 들어올 듯."]
+    assert log.lines == ["[97/12/21 01:15] 물고기자리: 다들 잘 들어갔어? 몇일 동안 못 들어올 듯."]
     assert "c_log_typo" in s.clues and [x.clue_id for x in steps] == ["c_log_typo"]
     assert "log:log_971221_0115" in s.seen
     _, again = open_log(content, s, "log_971221_0115")
@@ -101,3 +101,8 @@ def test_log_must_not_hold_real_names(content_copy):
     path = content_copy / "logs" / "log_971219_notice.log"
     path.write_text(path.read_text(encoding="utf-8") + f"{name}\n", encoding="utf-8")
     assert ("log_real_name", "logs/log_971219_notice.log") in _errors(content_copy)
+
+
+def test_last_log_ends_on_typing_with_nothing_after(content):
+    lines = content.logs["log_971221_0222"]
+    assert lines[-1].endswith("새벽세시 님이 입력 중…")

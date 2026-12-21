@@ -468,9 +468,10 @@ def _check_logs(b: ContentBundle, report: Report) -> None:
             report.error("ref_missing", where, "dawn_archive.files에 없는 로그")
             continue
         body = "\n".join(lines)
-        for who, said in _LOG_QUOTE.findall(file.summary or ""):
-            if not any(who in line and said in line for line in lines):
-                report.error("log_summary_mismatch", where, f"summary 인용이 본문에 없음: {who}: {said}")
+        for _who, said in _LOG_QUOTE.findall(file.summary or ""):
+            # 앞말은 화자일 수도, '줄', '메모' 같은 설명일 수도 있어 대사만 맞춘다
+            if not any(said in line for line in lines):
+                report.error("log_summary_mismatch", where, f"summary 인용이 본문에 없음: {said}")
         for name in names:
             if name in body:
                 report.error("log_real_name", where, f"본명이 들어 있음: {name}")
