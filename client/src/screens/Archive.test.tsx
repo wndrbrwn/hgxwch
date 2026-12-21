@@ -39,5 +39,5 @@ it("파일을 고르면 명령 목록이 나온다", async () => {
     fireEvent.change(input, { target: { value: "1" } });
     fireEvent.submit(input.closest("form")!);
   });
-  expect(document.body.textContent).toContain("3. 거꾸로");
+  expect(document.body.textContent).toContain("3번 : 거꾸로");
 });

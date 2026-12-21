@@ -6,14 +6,17 @@ import { useGame } from "../game/GameProvider";
 import { Pick } from "./Pick";
 import { Prompt } from "./Prompt";
 import { ServerLog } from "./ServerLog";
+import { VoicemailTape } from "./VoicemailTape";
 
 type Verb = "play" | "reverse_play" | "zoom" | "preview" | "play_video";
 type Cmd = { action: Verb; region?: string; label: string };
 // 대상 id와 region은 content/acts의 player_action 조건(target, region)을 그대로 따른다.
-export const FILES: { id: string; name: string; fromAct?: number; verbs: Record<string, Cmd> }[] = [
+export const FILES: { id: string; name: string; fromAct?: number; voicemail?: boolean; verbs: Record<string, Cmd> }[] = [
   {
+    // 브릿팝이 삐삐 음성사서함에서 받아 올린 메시지 (act2 ev_london_wav). 사서함 안내처럼 보여 준다
     id: "wav_london",
     name: "런던.wav",
+    voicemail: true,
     verbs: { "1": { action: "preview", label: "미리듣기" }, "2": { action: "play", label: "재생" }, "3": { action: "reverse_play", label: "거꾸로" } },
   },
   {
@@ -39,8 +42,9 @@ export function toMedia(files: typeof FILES, fileNo: string, cmd: string): GameA
 }
 
 export function Archive() {
-  const { state, act, move } = useGame();
+  const { state, act, move, timing } = useGame();
   const [sel, setSel] = useState<string | null>(null);
+  const [tape, setTape] = useState<{ mode: "play" | "reverse_play"; run: number } | null>(null);
   const [logs, setLogs] = useState(false);
   // 서버 로그는 3막부터 (shared ViewServerLogsAction). 파일 번호 다음 번호로 둔다.
   const actNo = state.session?.act ?? 0;
@@ -49,13 +53,17 @@ export function Archive() {
   const f = sel ? files[Number(sel) - 1] : null;
   const submit = (t: string) => {
     if (t === "0" || t === "/나가기") {
+      setTape(null);
       if (sel) return setSel(null);
       return void move("club");
     }
     if (!sel && t === logNo) return setLogs(true);
     if (!sel) return void (files[Number(t) - 1] && setSel(t));
     const a = toMedia(files, sel, t);
-    if (a) void act(a);
+    if (!a) return;
+    const verb = files[Number(sel) - 1]?.verbs[t]?.action;
+    if (f?.voicemail && (verb === "play" || verb === "reverse_play")) setTape((p) => ({ mode: verb, run: (p?.run ?? 0) + 1 }));
+    void act(a);
   };
   const row = (input: string, text: string) => (
     <Pick key={input} block input={input} onPick={submit}>
@@ -73,8 +81,18 @@ export function Archive() {
           ]
         : [
             <div key="n">{f.name}</div>,
-            ...Object.entries(f.verbs).map(([k, v]) => row(k, `${k}. ${v.label}`)),
+            ...(f.voicemail
+              ? [
+                  <div key="vm" className="vm-head">
+                    [ 음성사서함 ] 저장된 메시지 1건
+                    <br />
+                    원하시는 번호를 누르세요.
+                  </div>,
+                ]
+              : []),
+            ...Object.entries(f.verbs).map(([k, v]) => row(k, f.voicemail ? `${k}번 : ${v.label}` : `${k}. ${v.label}`)),
           ]}
+      {f?.voicemail && tape && <VoicemailTape mode={tape.mode} run={tape.run} fx={timing.fx} />}
       {f && state.log.slice(-6).map((l, i) => <div key={i}>{"text" in l ? l.text : ""}</div>)}
       <div className="dim">
         <Pick input="0" onPick={submit}>
