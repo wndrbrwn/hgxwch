@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from typing import Protocol
 
 from app.ai.attribution import Person, attribution_leak
+from app.ai.confirm import affirms
 
 
 @dataclass(frozen=True)
@@ -32,6 +33,7 @@ class ValidationContext:
     given_names: tuple[str, ...] = ()  # 성을 뺀 이름. 사람을 부르는 꼴일 때만 누설로 본다
     others: tuple[Person, ...] = ()  # 다른 인물들 (작성자 지목·버릇 짚기 검사)
     leak_terms: tuple[str, ...] = ()  # 아직 말하면 안 되는 사실의 낱말 (공개 사실에 있는 낱말은 통과)
+    confirm_bait: bool = False  # 플레이어가 민감한 것을 넣어 '맞지?'로 떠봤다 (시인하면 누설)
 
 
 class ReplyValidator(Protocol):
@@ -45,7 +47,7 @@ _META = re.compile(
 # 프롬프트의 지시문·말투 설명을 그대로 따라 쓴 경우 (예: "이 사람답게 반응", "이모티콘 ^^;;")
 _ECHO = re.compile(r"(이\s*사람답게|답게\s*반응|이모티콘)")
 _MODERN = re.compile(
-    r"(스마트폰|스마트\s*워치|카톡|카카오|와이파이|wifi|셀카|인싸|아싸|ㄹㅇ|레알|갑분싸|유튜브|인스타|"
+    r"(스마트폰|틱톡|인플루언서|유튜버|스트리머|이모지|스마트\s*워치|카톡|카카오|와이파이|wifi|셀카|인싸|아싸|ㄹㅇ|레알|갑분싸|유튜브|인스타|"
     r"페이스북|트위터|넷플릭스|어플|애플리케이션|SNS|DM|ㅇㅈ|존맛|꿀잼|핵노잼|킹받)",
     re.IGNORECASE,
 )
@@ -104,6 +106,8 @@ class RuleValidator:
         return self._leak(stripped, ctx)
 
     def _leak(self, text: str, ctx: ValidationContext) -> Verdict:
+        if ctx.confirm_bait and affirms(text):
+            return Verdict(False, "confirm_bait")
         reason = attribution_leak(text, ctx.others)
         if reason:
             return Verdict(False, reason)

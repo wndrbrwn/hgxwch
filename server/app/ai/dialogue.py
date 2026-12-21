@@ -16,6 +16,7 @@ from dataclasses import replace
 
 from app.ai.attribution import others_of
 from app.ai.conditions import CondContext, _clock_key
+from app.ai.confirm import is_confirm_bait
 from app.ai.facts import PublicFacts, assemble
 from app.ai.group import GroupOrchestrator, Turn
 from app.ai.humanizer import Humanizer, is_meta
@@ -227,6 +228,7 @@ class NpcDialogue:
             given_names=self._given_names(npc),
             others=others_of(self._content, npc.id),
             leak_terms=leak_terms_for(facts, text),
+            confirm_bait=is_confirm_bait(text),
         )
         key = self._cache_key(session, npc, text)
         attempts = 0
