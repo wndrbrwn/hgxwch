@@ -43,8 +43,8 @@ hgxwch/
 │   ├── acts/             # 막별 이벤트, 단서, 진행 조건 + common.yaml(버릇 단서, 반응, 규칙 노트)
 │   ├── bbs/              # 동호회 게시판 글
 │   ├── homepage/         # 은하수 홈페이지 페이지·방명록
-│   ├── logs/             # 과거 대화방 로그
-│   └── fallback/         # LLM 실패 시 대체 대사
+│   ├── logs/             # 새벽세시 자료실 로그 본문 (<id>.log, filler/log_f_YYMMDD.log). 없으면 summary 인용만
+│   └── fallback/         # LLM 실패 시 대체 대사 (플레이어 말의 주제에 맞는 줄, 없으면 default)
 ├── client/               # 에이전트 A 담당
 ├── server/               # 에이전트 B 담당
 │   ├── app/

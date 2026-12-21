@@ -132,8 +132,8 @@ def test_filler_log_opens_without_clue(content, s, monkeypatch):
 
 
 def test_filler_log_id_shape_is_checked(content_copy):
-    (content_copy / "logs" / "log_f_bad.log").write_text("x\n", encoding="utf-8")
-    assert ("log_filler_id", "logs/log_f_bad.log") in _errors(content_copy)
+    (content_copy / "logs" / "filler" / "log_f_bad.log").write_text("x\n", encoding="utf-8")
+    assert ("log_filler_id", "logs/filler/log_f_bad.log") in _errors(content_copy)
 
 
 def test_filler_logs_keep_tells_with_their_owners(content):

@@ -474,6 +474,7 @@ def _check_logs(b: ContentBundle, report: Report) -> None:
     for log_id, lines in sorted(b.logs.items()):
         where = f"logs/{log_id}.log"
         if log_id.startswith(FILLER_PREFIX):
+            where = f"logs/filler/{log_id}.log"
             if not _FILLER_ID.match(log_id):
                 report.error("log_filler_id", where, "일상 로그 id는 log_f_YYMMDD(_HHMM)")
             _check_log_names(where, "\n".join(lines), names, report)
