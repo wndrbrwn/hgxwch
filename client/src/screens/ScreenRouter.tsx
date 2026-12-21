@@ -5,6 +5,7 @@ import type { Screen } from "../api/types";
 import { useGame } from "../game/GameProvider";
 import { ChatRoom } from "./ChatRoom";
 import { Archive } from "./Archive";
+import { Bbs } from "./Bbs";
 import { Club } from "./Club";
 import { Homepage } from "./Homepage";
 import { Letter } from "./Letter";
@@ -13,7 +14,6 @@ import { MemberCheck } from "./MemberCheck";
 import { Modem } from "./Modem";
 import { Ending } from "./Ending";
 import { Offline } from "./Offline";
-import { Placeholder } from "./Placeholder";
 import { RoomVhs } from "./RoomVhs";
 import { RuleNote } from "./RuleNote";
 
@@ -24,7 +24,7 @@ export const SCREEN_VIEWS: Record<Screen, () => ReactElement> = {
   main_menu: () => <MainMenu />,
   club: () => <Club />,
   chat_room: () => <ChatRoom />,
-  bbs: () => <Placeholder title="게시판" back="club" />,
+  bbs: () => <Bbs />,
   archive: () => <Archive />,
   homepage: () => <Homepage />,
   letter: () => <Letter />,
