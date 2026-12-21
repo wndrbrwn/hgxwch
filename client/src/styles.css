@@ -265,6 +265,11 @@ body,
   width: 100%;
   height: 100%;
 }
+.vhs-frame .room-scene {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
 .vhs-osd {
   position: absolute;
   left: 12px;

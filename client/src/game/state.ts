@@ -18,9 +18,11 @@ export interface Stage {
   turn: { target: string; sec: number } | null;
   /** 지금 보이는 선택지 (서버가 보낸 것만). 고르면 비운다. */
   choice: { id: string; label: string }[] | null;
+  /** 동생 방 영상 한 번 재생. 길이·카메라는 서버가 정한다. n은 재생마다 올라 같은 값이어도 다시 튼다. */
+  roomTape: { durationSec: number; camera: "center" | "toward_door" | "at_door"; doorLight: boolean; n: number } | null;
 }
 
-export const initialStage: Stage = { lights: null, laptop: { on: false, clock: null, shift: null }, turn: null, choice: null };
+export const initialStage: Stage = { lights: null, laptop: { on: false, clock: null, shift: null }, turn: null, choice: null, roomTape: null };
 
 export interface GameState {
   session: SessionState | null;
@@ -265,6 +267,14 @@ function reduceStory(state: GameState, e: StoryEvent): GameState {
       return { ...state, log: pushLog(state.log, { kind: "system", text: e.text }) };
     case "slow_turn":
       return { ...state, stage: { ...state.stage, turn: { target: e.target, sec: Math.max(3, e.duration_sec) } } };
+    case "room_vhs_play":
+      return {
+        ...state,
+        stage: {
+          ...state.stage,
+          roomTape: { durationSec: e.duration_sec, camera: e.camera, doorLight: !!e.door_light, n: (state.stage.roomTape?.n ?? 0) + 1 },
+        },
+      };
     case "clock":
       // 시계 값은 서버 state_patch(game_clock)가 기준이다
       return state;

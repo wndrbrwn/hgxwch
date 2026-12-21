@@ -45,6 +45,7 @@ export class MockApiClient implements ApiClient {
   private seq = 0;
   private readonly unlocked = new Set<string>();
   private readonly readPosts = new Set<string>();
+  private roomViews = 0;
   private readonly delayMs: number;
   private readonly random: () => number;
 
@@ -137,6 +138,16 @@ export class MockApiClient implements ApiClient {
         if (s.act < 3) return { accepted: false, events: [] };
         const months = MOCK_SERVER_LOG_MONTHS.map((m) => ({ ...m }));
         return { accepted: true, events: [], server_log: { months, opened: action.month ?? null } };
+      }
+      case "media": {
+        // 동생 방 영상: 볼 때마다 길어지고 카메라가 문 쪽으로 (act2 ev_room_video_1 note). 실제 값은 서버가 정한다.
+        if (action.action !== "play_video" || action.target !== "vhs_room") return { accepted: false, events: [] };
+        const n = ++this.roomViews;
+        const [duration_sec, camera] = n === 1 ? [40, "center" as const] : n === 2 ? [55, "toward_door" as const] : [70, "at_door" as const];
+        return {
+          accepted: true,
+          events: [{ type: "event", event_id: "ev_room_video_1", step: "room_vhs_play", duration_sec, camera, door_light: n >= 3 }],
+        };
       }
       default:
         // 다른 행동은 뼈대 단계에서 흉내 내지 않는다

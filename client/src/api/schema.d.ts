@@ -1245,7 +1245,7 @@ export interface components {
          * StoryEvent
          * @description content/acts/*.yaml의 sequence 단계 중 클라이언트로 보내는 것. step으로 구분. 서버 전용(보내지 않음): delay_sec, chance, if, wait_player, group_chat_hint, outcomes, effects, no_npc_reaction. YAML 키와 step 대응은 docs/architecture.md.
          */
-        StoryEvent: components["schemas"]["StorySystemMsgStep"] | components["schemas"]["StoryChatStep"] | components["schemas"]["StoryTypingStep"] | components["schemas"]["StoryMirrorTypingStep"] | components["schemas"]["StoryEchoPlayerStep"] | components["schemas"]["StoryAudioDuckStep"] | components["schemas"]["StoryAudioReleaseStep"] | components["schemas"]["StoryFxRampStep"] | components["schemas"]["StorySfxStep"] | components["schemas"]["StoryScreenStep"] | components["schemas"]["StoryOffscreenVoiceStep"] | components["schemas"]["StoryMonologueStep"] | components["schemas"]["StoryClockStep"] | components["schemas"]["StoryLetterStep"] | components["schemas"]["StoryClueStep"] | components["schemas"]["StoryLightsOffStep"] | components["schemas"]["StoryLaptopClockStep"] | components["schemas"]["StoryLaptopScreenStep"] | components["schemas"]["StoryNarrationStep"] | components["schemas"]["StoryScreenInsertStep"] | components["schemas"]["StorySlowTurnStep"] | components["schemas"]["StoryChoiceStep"] | components["schemas"]["StoryPlayAudioStep"] | components["schemas"]["StoryVhsStillStep"] | components["schemas"]["StoryTextInsertStep"] | components["schemas"]["StoryNoteFromStep"] | components["schemas"]["StoryListRevealStep"] | components["schemas"]["StoryInputPrefillStep"] | components["schemas"]["StoryRoomVhsFocusStep"];
+        StoryEvent: components["schemas"]["StorySystemMsgStep"] | components["schemas"]["StoryChatStep"] | components["schemas"]["StoryTypingStep"] | components["schemas"]["StoryMirrorTypingStep"] | components["schemas"]["StoryEchoPlayerStep"] | components["schemas"]["StoryAudioDuckStep"] | components["schemas"]["StoryAudioReleaseStep"] | components["schemas"]["StoryFxRampStep"] | components["schemas"]["StorySfxStep"] | components["schemas"]["StoryScreenStep"] | components["schemas"]["StoryOffscreenVoiceStep"] | components["schemas"]["StoryMonologueStep"] | components["schemas"]["StoryClockStep"] | components["schemas"]["StoryLetterStep"] | components["schemas"]["StoryClueStep"] | components["schemas"]["StoryLightsOffStep"] | components["schemas"]["StoryLaptopClockStep"] | components["schemas"]["StoryLaptopScreenStep"] | components["schemas"]["StoryNarrationStep"] | components["schemas"]["StoryScreenInsertStep"] | components["schemas"]["StorySlowTurnStep"] | components["schemas"]["StoryChoiceStep"] | components["schemas"]["StoryPlayAudioStep"] | components["schemas"]["StoryVhsStillStep"] | components["schemas"]["StoryTextInsertStep"] | components["schemas"]["StoryNoteFromStep"] | components["schemas"]["StoryListRevealStep"] | components["schemas"]["StoryInputPrefillStep"] | components["schemas"]["StoryRoomVhsFocusStep"] | components["schemas"]["StoryRoomVhsPlayStep"];
         /**
          * StoryLightsOffStep
          * @description YAML lights_off. 형광등이 하나씩 꺼진다. 소리 없이 조용히 (act4 ev_seat_23)
@@ -1619,6 +1619,38 @@ export interface components {
              * @description 이번에 연 달 (month를 보냈을 때)
              */
             opened?: string | null;
+        };
+        /**
+         * StoryRoomVhsPlayStep
+         * @description 동생 방 영상(vhs_room) 한 번 재생. 길이와 카메라 위치는 서버가 room_video_views와 막으로 정한다 (act2 ev_room_video_1 note: 40초 → 55초·70초, 카메라가 문 쪽으로; act3 ev_room_video_door: 문 바로 앞, 마지막 프레임 문틈 아래 빛). 문은 열리지 않는다.
+         */
+        StoryRoomVhsPlayStep: {
+            /**
+             * Type
+             * @default event
+             * @constant
+             */
+            type: "event";
+            /** Event Id */
+            event_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            step: "room_vhs_play";
+            /** Duration Sec */
+            duration_sec: number;
+            /**
+             * Camera
+             * @enum {string}
+             */
+            camera: "center" | "toward_door" | "at_door";
+            /**
+             * Door Light
+             * @description 마지막 프레임에 문틈 아래로 빛이 새어 나온다
+             * @default false
+             */
+            door_light: boolean;
         };
     };
     responses: never;

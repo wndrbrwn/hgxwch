@@ -1,6 +1,7 @@
 // 방 VHS 뷰어. vhs/ 이미지 틀 위에 데크 표시를 얹고, 서버가 돌려준 글줄은 틀 아래에 보여 준다.
 // 재생·거꾸로·확대는 서버에 MediaAction으로 보내고, 돌아온 이벤트의 글줄을 그대로 보여 준다.
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { RoomScene } from "../fx/RoomScene";
 import { VhsFrame } from "../fx/VhsFrame";
 import { useGame } from "../game/GameProvider";
 import type { GameAction } from "../api/types";
@@ -22,12 +23,29 @@ export function parseVhsInput(t: string): GameAction | null {
   return action ? ({ type: "media", action, target: VHS_TARGET } as GameAction) : null;
 }
 
+/** 데크 카운터 0:00:00 */
+export const tapeCounter = (sec: number) => `0:${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`;
+
+/** 문틈 빛은 마지막 2초와 멈춘 마지막 장면에만 보인다 (act3 ev_room_video_door: 마지막 프레임) */
+export const LIGHT_LAST_SEC = 2;
+
 /** 마지막으로 누른 버튼 → 데크 표시. 거꾸로 틀면 트래킹이 어긋난 화면을 쓴다. */
 export const DECK_OSD: Record<string, string> = { "1": "▶ PLAY", "2": "◀ REV", "3": "ZOOM" };
 
 export function RoomVhs() {
   const { state, act, move } = useGame();
   const [mode, setMode] = useState<string | null>(null);
+  const tape = state.stage.roomTape;
+  const [sec, setSec] = useState(0);
+  // 서버가 재생을 알려 오면 처음부터 1초씩 센다. 길이는 서버가 정한 duration_sec뿐이다
+  useEffect(() => {
+    setSec(0);
+    if (!tape) return;
+    const id = setInterval(() => setSec((s) => (s >= tape.durationSec ? s : s + 1)), 1000);
+    return () => clearInterval(id);
+  }, [tape]);
+  const showTape = mode === "1" && tape !== null;
+  const ended = showTape && sec >= tape.durationSec;
   const lines = state.log.slice(-8);
   const submit = (t: string) => {
     if (t === "0" || t === "/나가기") return void move("main_menu");
@@ -40,7 +58,16 @@ export function RoomVhs() {
   return (
     <div>
       <div className="hi">방 영상</div>
-      <VhsFrame tracking={mode === "2"}>{mode ? DECK_OSD[mode] : "■ STOP"}</VhsFrame>
+      <VhsFrame
+        tracking={mode === "2"}
+        scene={
+          showTape ? (
+            <RoomScene camera={tape.camera} progress={sec / tape.durationSec} doorLight={tape.doorLight && sec >= tape.durationSec - LIGHT_LAST_SEC} />
+          ) : undefined
+        }
+      >
+        {showTape ? `${ended ? "■ STOP" : "▶ PLAY"} ${tapeCounter(sec)}` : mode ? DECK_OSD[mode] : "■ STOP"}
+      </VhsFrame>
       {lines.map((l, i) => (
         <div key={i}>{"text" in l ? l.text : ""}</div>
       ))}

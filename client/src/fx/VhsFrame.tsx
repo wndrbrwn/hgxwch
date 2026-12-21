@@ -6,10 +6,11 @@ export const VHS_DIR = "/assets/vhs";
 export const VHS_BLANK = `${VHS_DIR}/crt_blank.png`;
 export const VHS_TRACKING = `${VHS_DIR}/tracking_error.png`;
 
-export function VhsFrame(props: { tracking?: boolean; children?: ReactNode }) {
+/** scene이 있으면 빈 화면 이미지 대신 그 장면을 그린다 (주사선·잡음은 그대로 위에 얹는다). */
+export function VhsFrame(props: { tracking?: boolean; scene?: ReactNode; children?: ReactNode }) {
   return (
     <div className="vhs-frame">
-      <img src={props.tracking ? VHS_TRACKING : VHS_BLANK} alt="" />
+      {props.scene ?? <img src={props.tracking ? VHS_TRACKING : VHS_BLANK} alt="" />}
       <div className="vhs" />
       {props.children != null && <div className="vhs-osd">{props.children}</div>}
     </div>
