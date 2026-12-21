@@ -229,3 +229,13 @@ def test_state_carries_anomalies_without_placeholder(client):
     places = [g["place"] for g in a["chulgeun_greetings"]]
     assert places == ["회사", "PC방", "집", "반지하"]
     assert "player_neighborhood" not in json.dumps(a, ensure_ascii=False)
+
+
+def test_state_shows_reaction_clue(client):
+    """규칙 반응 단서(common.yaml reaction_clues)가 풀려도 상태 조회가 500이 나지 않는다."""
+    base, h = _start(client)
+    s = _session(client, base, h)
+    s.clues.add("c_react_byeolsatang")
+    res = client.get(f"{base}/state", headers=h)
+    assert res.status_code == 200
+    assert any(c["name"] == "★ 걱정" for c in res.json()["clues"])

@@ -188,12 +188,14 @@ def _anomalies(request: Request, s: GameSession) -> AnomalyView:
 def _state(request: Request, s: GameSession) -> SessionState:
     state = s.to_state()
     state.anomalies = _anomalies(request, s)
-    clues = {c.id: c for a in request.app.state.content.acts.values() for c in a.clues}
-    tell_names = {t.id: t.name for t in request.app.state.content.common.tell_clues}
+    content = request.app.state.content
+    clues = {c.id: c for a in content.acts.values() for c in a.clues}
+    clues |= {c.id: c for c in content.common.reaction_clues}  # 규칙을 어겼을 때의 반응 단서
+    tell_names = {t.id: t.name for t in content.common.tell_clues}
     state.clues = [
         ClueView(id=i, name=clues[i].name, description=clues[i].description)
         if i in clues
-        else ClueView(id=i, name=tell_names[i], description="")
+        else ClueView(id=i, name=tell_names.get(i, i), description="")
         for i in sorted(s.clues)
     ]
     return state
