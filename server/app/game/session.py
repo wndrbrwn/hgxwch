@@ -111,6 +111,7 @@ class GameSession:
     seen: set[str] = field(default_factory=set)  # 본 것 토큰 (letter:r3, post:id, log:id, chat:id)
     rule_notes: dict[int, RuleNoteEntry] = field(default_factory=dict)  # 규칙 번호 → 플레이어가 적은 노트
     topics_asked: set[tuple[str, str]] = field(default_factory=set)  # (npc id, topic)
+    scheduled_222: list[str] = field(default_factory=list)  # 다음 02:22에 나올 반응 이벤트
     confession_items: set[str] = field(default_factory=set)  # 은하수에게 털어놓은 갈래 (4막)
     areas: set[str] = field(default_factory=set)  # 열린 영역 (홈페이지, 비밀 게시판 등)
     wrong_passwords: dict[str, int] = field(default_factory=dict)  # 대상별 틀린 횟수

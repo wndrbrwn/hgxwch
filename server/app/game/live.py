@@ -87,6 +87,7 @@ class LiveRules:
                     out += self._leave(s, m.group(1), announce=False)
         out += self._greeting_timeouts(s)
         out += self._star_timeout(s)
+        out += self._runner.due_222(s)
         return out
 
     # ------------------------------------------------------------------ 입장·퇴장

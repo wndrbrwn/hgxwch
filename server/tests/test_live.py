@@ -139,3 +139,17 @@ def test_repeated_violations_reach_bad_ending(game, content):
             break
     assert s.ending == "bad" and not s.connected
     assert any(isinstance(e, StatePatchEvent) and e.patch.ending == "bad" for e in out)
+
+
+def test_violation_while_entity_offline_is_remembered_at_next_222(game):
+    s, _, live = game
+    s.letters.append("v1")
+    _at(s, "23:30")
+    out = live.on_message(s, "room", "김철수", None)
+    assert 4 in _rules(out) and not [e for e in out if isinstance(e, StoryChatStep)]
+    assert s.scheduled_222 == ["ev_entity_remembers"]
+    _at(s, "02:22")
+    s.events_done.add("ev_222")
+    later = live.tick(s)
+    said = [e.line for e in later if isinstance(e, StoryChatStep)]
+    assert said == ["또."] and s.scheduled_222 == []

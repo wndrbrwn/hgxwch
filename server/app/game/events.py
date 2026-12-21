@@ -153,10 +153,23 @@ class EventRunner:
             (name, arg), *_ = step.items()
             if name == "npc_scripted":
                 out += self._scripted(s, event_id, arg, ev.channel)
+            elif name == "schedule":
+                if arg.get("at") == "next_222" and arg["event"] not in s.scheduled_222:
+                    s.scheduled_222.append(arg["event"])
             else:
                 out += self._step(s, event_id, step)
         for effect in ev.effects:
             out += self._effect(s, event_id, effect)
+        return out
+
+    def due_222(self, s: GameSession) -> list[SseEvent]:
+        """02:22 존재가 들어와 있으면 미뤄 둔 반응을 내보낸다."""
+        if not s.scheduled_222 or not self.entity_online(s):
+            return []
+        out: list[SseEvent] = []
+        for event_id in s.scheduled_222:
+            out += self.react(s, event_id)
+        s.scheduled_222.clear()
         return out
 
     def _expand(self, s: GameSession, steps: list[dict[str, Any]]) -> list[dict[str, Any]]:
