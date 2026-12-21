@@ -90,6 +90,11 @@ def test_partial_confession_falls_to_b_with_marker(judge, s):
     s.flags.add("player_confessed")
     assert judge.choose(s, "mc_tell") == "B"
     assert "eunhasu_said_only_ok" in s.flags
+    # 에필로그 앞에 은하수의 '응.'과 떠나는 장면이 붙는다. 다른 B 엔딩에는 없다
+    steps = judge.epilogue("B", s)
+    assert steps[0].step == "chat" and steps[0].line == "응."
+    assert steps[1].step == "narration"
+    assert all(x.step != "chat" for x in judge.epilogue("B"))
 
 
 def test_ending_d_needs_both_conditions(judge, s):
