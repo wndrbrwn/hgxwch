@@ -49,6 +49,7 @@ from app.api.models import (
     SseEvent,
     StatePatchEvent,
     StoryClueStep,
+    ViewServerLogsAction,
 )
 from app.game import GameError, GameSession, tells
 from app.game.anomalies import PLACEHOLDER as NEIGHBORHOOD
@@ -59,6 +60,7 @@ from app.game.endings import EndingJudge
 from app.game.events import EventRunner
 from app.game.letters import build_letter
 from app.game.live import LiveRules
+from app.game.server_logs import view_server_logs
 from app.game.tells import TellUnlocker
 from app.game.topics import TopicTracker
 
@@ -347,6 +349,11 @@ def do_action(
             if log is None:
                 return ActionResult(accepted=False)
             return ActionResult(accepted=True, log=log, events=[*clue_steps, *_tell_events(request, s)])
+        elif isinstance(body, ViewServerLogsAction):
+            server_log, clue_steps = view_server_logs(request.app.state.content, s, body.month)
+            if server_log is None:
+                return ActionResult(accepted=False)
+            return ActionResult(accepted=True, server_log=server_log, events=list(clue_steps))
         elif isinstance(body, InputTraceAction):
             stored = s.traces.record(
                 s.night, s.act, body.deleted_text, body.hesitation_ms, body.chars_per_sec

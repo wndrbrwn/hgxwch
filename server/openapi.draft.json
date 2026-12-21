@@ -64,6 +64,16 @@
                 "type": "null"
               }
             ]
+          },
+          "server_log": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ServerLogView"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -1303,6 +1313,58 @@
           "text"
         ],
         "title": "SendNoteAction",
+        "type": "object"
+      },
+      "ServerLogMonth": {
+        "additionalProperties": false,
+        "properties": {
+          "connections": {
+            "description": "그 달의 접속 기록 수",
+            "minimum": 0.0,
+            "title": "Connections",
+            "type": "integer"
+          },
+          "month": {
+            "description": "YYYY-MM",
+            "title": "Month",
+            "type": "string"
+          }
+        },
+        "required": [
+          "month",
+          "connections"
+        ],
+        "title": "ServerLogMonth",
+        "type": "object"
+      },
+      "ServerLogView": {
+        "additionalProperties": false,
+        "properties": {
+          "months": {
+            "description": "볼 수 있는 달, 오래된 순",
+            "items": {
+              "$ref": "#/components/schemas/ServerLogMonth"
+            },
+            "title": "Months",
+            "type": "array"
+          },
+          "opened": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "이번에 연 달 (month를 보냈을 때)",
+            "title": "Opened"
+          }
+        },
+        "required": [
+          "months"
+        ],
+        "title": "ServerLogView",
         "type": "object"
       },
       "SessionState": {
@@ -3149,6 +3211,35 @@
         ],
         "title": "ValidationError",
         "type": "object"
+      },
+      "ViewServerLogsAction": {
+        "additionalProperties": false,
+        "description": "누리넷 서버 로그 뷰어 (3막부터). month 없이 보내면 달 목록만, month를 주면 그 달을 연다.",
+        "properties": {
+          "month": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{4}-\\d{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "examples": [
+              "1997-12"
+            ],
+            "title": "Month"
+          },
+          "type": {
+            "const": "view_server_logs",
+            "default": "view_server_logs",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "title": "ViewServerLogsAction",
+        "type": "object"
       }
     }
   },
@@ -3275,7 +3366,8 @@
                     "read_post": "#/components/schemas/ReadPostAction",
                     "rule_note": "#/components/schemas/RuleNoteAction",
                     "send_note": "#/components/schemas/SendNoteAction",
-                    "signup": "#/components/schemas/SignupAction"
+                    "signup": "#/components/schemas/SignupAction",
+                    "view_server_logs": "#/components/schemas/ViewServerLogsAction"
                   },
                   "propertyName": "type"
                 },
@@ -3288,6 +3380,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/OpenLogAction"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ViewServerLogsAction"
                   },
                   {
                     "$ref": "#/components/schemas/SendNoteAction"
