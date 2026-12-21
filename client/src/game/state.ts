@@ -112,13 +112,19 @@ export function reduce(state: GameState, msg: GameMsg): GameState {
   }
 }
 
+/** 대화방 위에 잠깐 여는 화면. 돌아오면 대화 줄이 그대로 있다. */
+export const ROOM_OVERLAYS: ReadonlySet<Screen> = new Set<Screen>(["letter", "rule_note"]);
+
 function reduceEvent(state: GameState, e: SseEvent): GameState {
   switch (e.type) {
     case "state_patch": {
       if (!state.session) return state;
-      const session = applyPatch(state.session, e.patch);
-      // 대화방을 나가면 대화 줄과 입력 중 표시를 비운다
-      const leftRoom = state.session.screen === "chat_room" && session.screen !== "chat_room";
+      let session = applyPatch(state.session, e.patch);
+      // 대화방 밖에서는 인원 표시가 없다. 서버는 room:null을 따로 보내지 않는다.
+      if (session.screen !== "chat_room" && session.room) session = { ...session, room: null };
+      // 대화방을 나가면 대화 줄과 입력 중 표시를 비운다. 편지함·규칙 노트는 대화방 위에 잠깐 여는 화면이라 남긴다.
+      const leftRoom =
+        state.session.screen === "chat_room" && session.screen !== "chat_room" && !ROOM_OVERLAYS.has(session.screen);
       return { ...state, session, ...(leftRoom ? { log: [], typing: [] } : {}) };
     }
     case "system":

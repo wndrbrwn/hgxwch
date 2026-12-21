@@ -59,6 +59,18 @@ describe("reduce", () => {
     s = reduce(s, { type: "sse", event: { type: "state_patch", patch: { screen: "club" } } });
     expect(s.session?.screen).toBe("club");
     expect(s.log).toEqual([]);
+    expect(s.session?.room).toBeNull();
+  });
+
+  it("편지함·규칙 노트에 갔다 와도 대화 줄은 남고, 그동안 인원 표시는 비운다", () => {
+    let s = reduce(withSession, { type: "sse", event: { type: "system", text: "x" } });
+    for (const screen of ["letter", "rule_note"] as const) {
+      s = reduce(s, { type: "sse", event: { type: "state_patch", patch: { screen } } });
+      expect(s.session?.room).toBeNull();
+      s = reduce(s, { type: "sse", event: { type: "state_patch", patch: { screen: "chat_room", room: base.room } } });
+      expect(s.session?.room?.displayed_count).toBe(1);
+    }
+    expect(s.log).toEqual([{ kind: "system", text: "x" }]);
   });
 
   it("세션 전 state_patch는 무시한다", () => {
