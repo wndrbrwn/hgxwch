@@ -105,8 +105,10 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
         feed(res.events);
         // 서버가 상태 변화를 patch로 알리지 않은 행동(가입, 접속)은 상태를 다시 읽어 맞춘다.
         // 지목은 인정되지 않아도(accepted=false) 서버가 "한 번 썼다"고 기록하므로 항상 다시 읽는다.
+        // 화면 이동은 서버가 인원(room)만 patch로 보낼 수 있어서 늘 다시 읽는다 (screen이 빠진 patch).
         const changed = res.accepted || action.type === "accuse";
-        if (changed && !res.events.some((e) => e.type === "state_patch")) {
+        const patched = res.events.some((e) => e.type === "state_patch");
+        if (changed && (!patched || action.type === "move")) {
           dispatch({ type: "session", session: await api.getState() });
         }
         return res;
