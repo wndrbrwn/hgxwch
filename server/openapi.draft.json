@@ -218,16 +218,23 @@
                   "audio_duck": "#/components/schemas/StoryAudioDuckStep",
                   "audio_release": "#/components/schemas/StoryAudioReleaseStep",
                   "chat": "#/components/schemas/StoryChatStep",
+                  "choice": "#/components/schemas/StoryChoiceStep",
                   "clock": "#/components/schemas/StoryClockStep",
                   "clue": "#/components/schemas/StoryClueStep",
                   "echo_player": "#/components/schemas/StoryEchoPlayerStep",
                   "fx_ramp": "#/components/schemas/StoryFxRampStep",
+                  "laptop_clock": "#/components/schemas/StoryLaptopClockStep",
+                  "laptop_screen": "#/components/schemas/StoryLaptopScreenStep",
                   "letter": "#/components/schemas/StoryLetterStep",
+                  "lights_off": "#/components/schemas/StoryLightsOffStep",
                   "mirror_typing": "#/components/schemas/StoryMirrorTypingStep",
                   "monologue": "#/components/schemas/StoryMonologueStep",
+                  "narration": "#/components/schemas/StoryNarrationStep",
                   "offscreen_voice": "#/components/schemas/StoryOffscreenVoiceStep",
                   "screen": "#/components/schemas/StoryScreenStep",
+                  "screen_insert": "#/components/schemas/StoryScreenInsertStep",
                   "sfx": "#/components/schemas/StorySfxStep",
+                  "slow_turn": "#/components/schemas/StorySlowTurnStep",
                   "system_msg": "#/components/schemas/StorySystemMsgStep",
                   "typing": "#/components/schemas/StoryTypingStep"
                 },
@@ -278,6 +285,27 @@
                 },
                 {
                   "$ref": "#/components/schemas/StoryClueStep"
+                },
+                {
+                  "$ref": "#/components/schemas/StoryLightsOffStep"
+                },
+                {
+                  "$ref": "#/components/schemas/StoryLaptopClockStep"
+                },
+                {
+                  "$ref": "#/components/schemas/StoryLaptopScreenStep"
+                },
+                {
+                  "$ref": "#/components/schemas/StoryNarrationStep"
+                },
+                {
+                  "$ref": "#/components/schemas/StoryScreenInsertStep"
+                },
+                {
+                  "$ref": "#/components/schemas/StorySlowTurnStep"
+                },
+                {
+                  "$ref": "#/components/schemas/StoryChoiceStep"
                 }
               ]
             },
@@ -1746,6 +1774,18 @@
             "title": "Event Id",
             "type": "string"
           },
+          "handle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "화면에 찍을 대화명. 서버가 characters의 handle로 채운다. 없으면 클라이언트는 npc id를 쓰지 않고 줄을 건너뛴다",
+            "title": "Handle"
+          },
           "line": {
             "title": "Line",
             "type": "string"
@@ -1779,6 +1819,67 @@
           "step"
         ],
         "title": "StoryChatStep",
+        "type": "object"
+      },
+      "StoryChoiceOption": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "enum": [
+              "mc_send",
+              "mc_keep",
+              "mc_tell",
+              "mc_page"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label"
+        ],
+        "title": "StoryChoiceOption",
+        "type": "object"
+      },
+      "StoryChoiceStep": {
+        "additionalProperties": false,
+        "description": "지금 보이는 선택지만. 조건 미충족·숨김 선택지는 보내지 않는다.",
+        "properties": {
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/StoryChoiceOption"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "step": {
+            "const": "choice",
+            "default": "choice",
+            "title": "Step",
+            "type": "string"
+          },
+          "type": {
+            "const": "event",
+            "default": "event",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "options",
+          "step"
+        ],
+        "title": "StoryChoiceStep",
         "type": "object"
       },
       "StoryClockStep": {
@@ -1911,16 +2012,23 @@
             "audio_duck": "#/components/schemas/StoryAudioDuckStep",
             "audio_release": "#/components/schemas/StoryAudioReleaseStep",
             "chat": "#/components/schemas/StoryChatStep",
+            "choice": "#/components/schemas/StoryChoiceStep",
             "clock": "#/components/schemas/StoryClockStep",
             "clue": "#/components/schemas/StoryClueStep",
             "echo_player": "#/components/schemas/StoryEchoPlayerStep",
             "fx_ramp": "#/components/schemas/StoryFxRampStep",
+            "laptop_clock": "#/components/schemas/StoryLaptopClockStep",
+            "laptop_screen": "#/components/schemas/StoryLaptopScreenStep",
             "letter": "#/components/schemas/StoryLetterStep",
+            "lights_off": "#/components/schemas/StoryLightsOffStep",
             "mirror_typing": "#/components/schemas/StoryMirrorTypingStep",
             "monologue": "#/components/schemas/StoryMonologueStep",
+            "narration": "#/components/schemas/StoryNarrationStep",
             "offscreen_voice": "#/components/schemas/StoryOffscreenVoiceStep",
             "screen": "#/components/schemas/StoryScreenStep",
+            "screen_insert": "#/components/schemas/StoryScreenInsertStep",
             "sfx": "#/components/schemas/StorySfxStep",
+            "slow_turn": "#/components/schemas/StorySlowTurnStep",
             "system_msg": "#/components/schemas/StorySystemMsgStep",
             "typing": "#/components/schemas/StoryTypingStep"
           },
@@ -1971,6 +2079,27 @@
           },
           {
             "$ref": "#/components/schemas/StoryClueStep"
+          },
+          {
+            "$ref": "#/components/schemas/StoryLightsOffStep"
+          },
+          {
+            "$ref": "#/components/schemas/StoryLaptopClockStep"
+          },
+          {
+            "$ref": "#/components/schemas/StoryLaptopScreenStep"
+          },
+          {
+            "$ref": "#/components/schemas/StoryNarrationStep"
+          },
+          {
+            "$ref": "#/components/schemas/StoryScreenInsertStep"
+          },
+          {
+            "$ref": "#/components/schemas/StorySlowTurnStep"
+          },
+          {
+            "$ref": "#/components/schemas/StoryChoiceStep"
           }
         ],
         "title": "StoryEvent"
@@ -2013,6 +2142,82 @@
         "title": "StoryFxRampStep",
         "type": "object"
       },
+      "StoryLaptopClockStep": {
+        "additionalProperties": false,
+        "properties": {
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "step": {
+            "const": "laptop_clock",
+            "default": "laptop_clock",
+            "title": "Step",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "type": {
+            "const": "event",
+            "default": "event",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "text",
+          "step"
+        ],
+        "title": "StoryLaptopClockStep",
+        "type": "object"
+      },
+      "StoryLaptopScreenStep": {
+        "additionalProperties": false,
+        "properties": {
+          "color_shift": {
+            "title": "Color Shift",
+            "type": "string"
+          },
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "over_sec": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Over Sec"
+          },
+          "step": {
+            "const": "laptop_screen",
+            "default": "laptop_screen",
+            "title": "Step",
+            "type": "string"
+          },
+          "type": {
+            "const": "event",
+            "default": "event",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "color_shift",
+          "step"
+        ],
+        "title": "StoryLaptopScreenStep",
+        "type": "object"
+      },
       "StoryLetterStep": {
         "additionalProperties": false,
         "properties": {
@@ -2043,6 +2248,56 @@
           "step"
         ],
         "title": "StoryLetterStep",
+        "type": "object"
+      },
+      "StoryLightsOffStep": {
+        "additionalProperties": false,
+        "properties": {
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "one_by_one": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "One By One"
+          },
+          "over_sec": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Over Sec"
+          },
+          "step": {
+            "const": "lights_off",
+            "default": "lights_off",
+            "title": "Step",
+            "type": "string"
+          },
+          "type": {
+            "const": "event",
+            "default": "event",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "step"
+        ],
+        "title": "StoryLightsOffStep",
         "type": "object"
       },
       "StoryMirrorTypingStep": {
@@ -2131,6 +2386,38 @@
         "title": "StoryMonologueStep",
         "type": "object"
       },
+      "StoryNarrationStep": {
+        "additionalProperties": false,
+        "properties": {
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "step": {
+            "const": "narration",
+            "default": "narration",
+            "title": "Step",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "type": {
+            "const": "event",
+            "default": "event",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "text",
+          "step"
+        ],
+        "title": "StoryNarrationStep",
+        "type": "object"
+      },
       "StoryOffscreenVoiceStep": {
         "additionalProperties": false,
         "properties": {
@@ -2161,6 +2448,49 @@
           "step"
         ],
         "title": "StoryOffscreenVoiceStep",
+        "type": "object"
+      },
+      "StoryScreenInsertStep": {
+        "additionalProperties": false,
+        "properties": {
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "from_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Id"
+          },
+          "step": {
+            "const": "screen_insert",
+            "default": "screen_insert",
+            "title": "Step",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "type": {
+            "const": "event",
+            "default": "event",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "text",
+          "step"
+        ],
+        "title": "StoryScreenInsertStep",
         "type": "object"
       },
       "StoryScreenStep": {
@@ -2227,6 +2557,44 @@
         "title": "StorySfxStep",
         "type": "object"
       },
+      "StorySlowTurnStep": {
+        "additionalProperties": false,
+        "properties": {
+          "duration_sec": {
+            "minimum": 0.0,
+            "title": "Duration Sec",
+            "type": "number"
+          },
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "step": {
+            "const": "slow_turn",
+            "default": "slow_turn",
+            "title": "Step",
+            "type": "string"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          },
+          "type": {
+            "const": "event",
+            "default": "event",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "target",
+          "duration_sec",
+          "step"
+        ],
+        "title": "StorySlowTurnStep",
+        "type": "object"
+      },
       "StorySystemMsgStep": {
         "additionalProperties": false,
         "properties": {
@@ -2265,6 +2633,18 @@
           "event_id": {
             "title": "Event Id",
             "type": "string"
+          },
+          "handle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "화면에 찍을 대화명. 서버가 characters의 handle로 채운다. 없으면 클라이언트는 npc id를 쓰지 않고 줄을 건너뛴다",
+            "title": "Handle"
           },
           "npc": {
             "title": "Npc",

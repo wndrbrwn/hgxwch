@@ -228,9 +228,16 @@ class StorySystemMsgStep(_Story):
     text: str
 
 
+_HANDLE_DOC = (
+    "화면에 찍을 대화명. 서버가 characters의 handle로 채운다. "
+    "없으면 클라이언트는 npc id를 쓰지 않고 줄을 건너뛴다"
+)
+
+
 class StoryChatStep(_Story):
     step: Literal["chat"] = "chat"
     npc: str
+    handle: str | None = Field(None, description=_HANDLE_DOC)
     line: str
     scripted: bool
     channel: Literal["room", "whisper"] = "room"
@@ -239,6 +246,7 @@ class StoryChatStep(_Story):
 class StoryTypingStep(_Story):
     step: Literal["typing"] = "typing"
     npc: str
+    handle: str | None = Field(None, description=_HANDLE_DOC)
     sec: float | None = Field(None, ge=0)
 
 
@@ -310,6 +318,53 @@ class StoryClueStep(_Story):
     clue_id: str
 
 
+# 4막 연출 (content/acts/act4.yaml)
+class StoryNarrationStep(_Story):
+    step: Literal["narration"] = "narration"
+    text: str
+
+
+class StoryLightsOffStep(_Story):
+    step: Literal["lights_off"] = "lights_off"
+    one_by_one: bool | None = None
+    over_sec: float | None = Field(None, ge=0)
+
+
+class StoryLaptopClockStep(_Story):
+    step: Literal["laptop_clock"] = "laptop_clock"
+    text: str
+
+
+class StoryLaptopScreenStep(_Story):
+    step: Literal["laptop_screen"] = "laptop_screen"
+    color_shift: str
+    over_sec: float | None = Field(None, ge=0)
+
+
+class StoryScreenInsertStep(_Story):
+    step: Literal["screen_insert"] = "screen_insert"
+    text: str
+    from_id: str | None = None
+
+
+class StorySlowTurnStep(_Story):
+    step: Literal["slow_turn"] = "slow_turn"
+    target: str
+    duration_sec: float = Field(ge=0)
+
+
+class StoryChoiceOption(ApiModel):
+    id: Literal["mc_send", "mc_keep", "mc_tell", "mc_page"]
+    label: str
+
+
+class StoryChoiceStep(_Story):
+    """지금 보이는 선택지만. 조건 미충족·숨김 선택지는 보내지 않는다."""
+
+    step: Literal["choice"] = "choice"
+    options: list[StoryChoiceOption]
+
+
 StoryEvent = Annotated[
     StorySystemMsgStep
     | StoryChatStep
@@ -325,7 +380,14 @@ StoryEvent = Annotated[
     | StoryMonologueStep
     | StoryClockStep
     | StoryLetterStep
-    | StoryClueStep,
+    | StoryClueStep
+    | StoryLightsOffStep
+    | StoryLaptopClockStep
+    | StoryLaptopScreenStep
+    | StoryNarrationStep
+    | StoryScreenInsertStep
+    | StorySlowTurnStep
+    | StoryChoiceStep,
     Field(discriminator="step"),
 ]
 

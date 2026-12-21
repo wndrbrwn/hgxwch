@@ -19,16 +19,24 @@ from app.api.models import (
     StoryAudioDuckStep,
     StoryAudioReleaseStep,
     StoryChatStep,
+    StoryChoiceOption,
+    StoryChoiceStep,
     StoryClockStep,
     StoryClueStep,
     StoryEchoPlayerStep,
     StoryFxRampStep,
+    StoryLaptopClockStep,
+    StoryLaptopScreenStep,
     StoryLetterStep,
+    StoryLightsOffStep,
     StoryMirrorTypingStep,
     StoryMonologueStep,
+    StoryNarrationStep,
     StoryOffscreenVoiceStep,
+    StoryScreenInsertStep,
     StoryScreenStep,
     StorySfxStep,
+    StorySlowTurnStep,
     StorySystemMsgStep,
     StoryTypingStep,
 )
@@ -114,6 +122,7 @@ class EventRunner:
         self._content = content
         self._selector = TraceSelector(PiiFilter())
         self._reactions = {r.id: r for r in content.common.reaction_events}
+        self._endings: Any = None
 
     # ------------------------------------------------------------------ 규칙 위반 반응
 
@@ -168,8 +177,9 @@ class EventRunner:
         ch: Any = "whisper" if channel == "whisper" else "room"
         s.chat_log.append(ChatLine(npc.handle, line, ch, s.handle if ch == "whisper" else None))
         e = {"event_id": event_id}
-        typing = StoryTypingStep(**e, npc=npc.id, sec=min(3.0, 0.4 + len(line) / 8))
-        return [typing, StoryChatStep(**e, npc=npc.id, line=line, scripted=True, channel=ch)]
+        typing = StoryTypingStep(**e, npc=npc.id, handle=npc.handle, sec=min(3.0, 0.4 + len(line) / 8))
+        chat = StoryChatStep(**e, npc=npc.id, handle=npc.handle, line=line, scripted=True, channel=ch)
+        return [typing, chat]
 
     def poll(self, s: GameSession) -> list[SseEvent]:
         """지금 발동해야 할 이벤트를 한 번씩 실행하고 클라이언트로 보낼 이벤트를 돌려준다."""
@@ -329,6 +339,19 @@ class EventRunner:
         s.events_done.add(pb.event_id)
         return out
 
+    def _visible_options(self, s: GameSession, arg: dict[str, Any]) -> list[StoryChoiceOption]:
+        """자정 선택지 중 지금 보이는 것만 (판정은 EndingJudge, 코드 조건)."""
+        from app.game.endings import EndingJudge  # endings → rules → ai → session 순환을 피한다
+
+        if self._endings is None:
+            self._endings = EndingJudge(self._content)
+        visible = set(self._endings.visible_choices(s))
+        return [
+            StoryChoiceOption(id=o["id"], label=o["label"])
+            for o in arg.get("options", [])
+            if o["id"] in visible
+        ]
+
     @staticmethod
     def _steps_of(ev: Any) -> list[dict[str, Any]]:
         """sequence가 없는 이벤트의 lines·opening을 연출 단계로 바꾼다 (content 문장 그대로)."""
@@ -388,6 +411,23 @@ class EventRunner:
                 return [StoryMonologueStep(**e, lines=arg)]
             case "mirror_typing":
                 return [StoryMirrorTypingStep(**e, **{"while": arg.get("while")} if arg else {})]
+            case "narration":
+                return [StoryNarrationStep(**e, text=arg)]
+            case "lights_off":
+                return [StoryLightsOffStep(**e, **arg)]
+            case "laptop_clock":
+                return [StoryLaptopClockStep(**e, text=str(arg))]
+            case "laptop_screen":
+                return [StoryLaptopScreenStep(**e, **arg)]
+            case "screen_insert":
+                return [StoryScreenInsertStep(**e, text=arg["text"], from_id=arg.get("from"))]
+            case "slow_turn":
+                return [StorySlowTurnStep(**e, **arg)]
+            case "echo_deleted_sentences":
+                lines = self._selector.midnight_echo(s.traces, s.real_name)
+                return [StoryEchoPlayerStep(**e, text=t) for t in lines]
+            case "choice":
+                return [StoryChoiceStep(**e, options=self._visible_options(s, arg))]
             case "room_count_display":
                 # 인원 표시가 목록보다 한 명 많은 상태 (규칙 11 판정용). 화면 표시는 아직 명세에 없다
                 s.rule_state.phantom_active = isinstance(arg, dict) and arg.get("shown") == "+1"

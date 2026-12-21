@@ -358,3 +358,31 @@ def test_trust_condition_and_whisper_channel(play):
     whispers = [e for e in out if getattr(e, "step", None) == "chat" and e.channel == "whisper"]
     assert whispers and whispers[0].npc == "dawn3am"
     assert "c_dawn_before" in s.clues and s.npc_trust["dawn3am"] == 40
+
+
+def test_act4_midnight_sends_direction_steps_and_only_visible_choices(play):
+    s, runner = play
+    _to_act(s, 4)
+    s.traces.record(s.night, s.act, "그냥 갈까", 1500, 3.0)
+    out = runner.fire(s, "ev_midnight")
+    steps = [getattr(e, "step", None) for e in out]
+    for name in ("narration", "laptop_clock", "laptop_screen", "choice"):
+        assert name in steps
+    choice = next(e for e in out if getattr(e, "step", None) == "choice")
+    assert [o.id for o in choice.options] == ["mc_send", "mc_keep"]  # 고백·번호 조건 없음
+
+
+def test_seat_23_sends_slow_turn_and_lights_off(play):
+    s, runner = play
+    _to_act(s, 4)
+    out = runner.fire(s, "ev_seat_23")
+    steps = [getattr(e, "step", None) for e in out]
+    assert "slow_turn" in steps and "lights_off" in steps
+
+
+def test_scripted_chat_carries_handle(play):
+    s, runner = play
+    s.events_done.add("ev_222")
+    s.npc_trust["dawn3am"] = 30
+    chats = [e for e in runner.poll(s) if getattr(e, "step", None) in ("chat", "typing")]
+    assert chats and all(e.handle == "새벽세시" for e in chats)
