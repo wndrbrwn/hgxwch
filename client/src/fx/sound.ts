@@ -12,7 +12,12 @@ export const SFX: Readonly<Record<string, { file: string; layer: Layer; gain: nu
   keyboard_typing: { file: "sfx/keyboard_typing.wav", layer: "keyboard", gain: 0.5 },
   // 런던.wav: 삐삐 음성사서함 메시지 (자료실 wav_london). scripts/gen_london.mjs로 만든다
   london: { file: "sfx/london.wav", layer: "room", gain: 0.8 },
+  // 런던.wav를 거꾸로 틀 때 서버 play_audio(act2 ev_london_reversed)로 얹는 작은 목소리.
+  // 파일은 사람이 나중에 녹음한다 (AI_TELLS.md). 없으면 소리 없이 넘어가고 거꾸로 튼 잡음만 남는다
+  london_reversed: { file: "sfx/london_reversed.wav", layer: "voice", gain: 0.5 },
 };
+/** play_audio quiet일 때 곱하는 음량 */
+export const QUIET_GAIN = 0.4;
 export const MOD_FILE = "music/222.MOD";
 export const MOD_GAIN = 0.7;
 /** 키 한 번에 키보드 녹음에서 잘라 쓰는 길이(초) */
@@ -99,7 +104,7 @@ function reversed(c: AudioContext, file: string, buf: AudioBuffer): AudioBuffer 
 export const reverseSamples = (data: Float32Array): Float32Array => Float32Array.from(data).reverse();
 
 /** 효과음을 튼다. 소리가 아직 꺼져 있거나 모르는 이름이면 null. 돌려준 함수로 천천히 끈다. */
-export function playSfx(name: string, opts: { offset?: number; duration?: number; reverse?: boolean } = {}): Stop | null {
+export function playSfx(name: string, opts: { offset?: number; duration?: number; reverse?: boolean; gain?: number } = {}): Stop | null {
   const spec = SFX[name];
   const c = ctx;
   const e = engine;
@@ -110,7 +115,7 @@ export function playSfx(name: string, opts: { offset?: number; duration?: number
   void load(spec.file).then((buf) => {
     if (!buf || stopped) return;
     g = c.createGain();
-    g.gain.value = spec.gain;
+    g.gain.value = spec.gain * Math.min(1, Math.max(0, opts.gain ?? 1));
     src = c.createBufferSource();
     src.buffer = opts.reverse ? reversed(c, spec.file, buf) : buf;
     src.connect(g);

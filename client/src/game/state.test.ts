@@ -136,7 +136,11 @@ describe("story 이벤트", () => {
 
   it("sfx·clue는 상태에 쌓고, screen은 아는 이름만 화면을 바꾼다", () => {
     let s = reduce(start, ev({ step: "sfx", name: "door_knock_soft" }));
-    expect(s.sfx).toEqual(["door_knock_soft"]);
+    expect(s.sfx).toEqual([{ name: "door_knock_soft" }]);
+    s = reduce(s, ev({ step: "play_audio", asset: "london_reversed", quiet: true, sec: 4 }));
+    s = reduce(s, ev({ step: "play_audio", asset: "room_tone", quiet: null, sec: null }));
+    expect(s.sfx).toEqual([{ name: "door_knock_soft" }, { name: "london_reversed", sec: 4, quiet: true }, { name: "room_tone" }]);
+    expect(s.log).toHaveLength(0); // 소리는 글줄을 남기지 않는다
     s = reduce(s, ev({ step: "clue", clue_id: "c_letter_v1" }));
     s = reduce(s, ev({ step: "clue", clue_id: "c_letter_v1" }));
     expect(s.clues).toEqual(["c_letter_v1"]);
@@ -162,7 +166,7 @@ describe("story 이벤트", () => {
 
 describe("sfx_clear", () => {
   it("효과음 큐를 비운다", () => {
-    const s = { ...initialGameState, sfx: ["a"] };
+    const s = { ...initialGameState, sfx: [{ name: "a" }] };
     expect(reduce(s, { type: "sfx_clear" }).sfx).toEqual([]);
   });
 });

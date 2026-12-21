@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ApiClient } from "./api/client";
 import { GameProvider, useGame, type Timing } from "./game/GameProvider";
 import { Monitor } from "./fx/Monitor";
-import { armAudioUnlock, audioEngine, onAudioReady, playSfx } from "./fx/sound";
+import { QUIET_GAIN, armAudioUnlock, audioEngine, onAudioReady, playSfx } from "./fx/sound";
 import { fxBoost } from "./fx/crt";
 import { fxIntensity, loadSettings, soundGain } from "./game/settings";
 import { ScreenRouter } from "./screens/ScreenRouter";
@@ -58,7 +58,7 @@ function AudioLayer() {
   // 서버 sfx는 아는 이름만 튼다. 소리가 꺼져 있으면 큐만 비운다
   useEffect(() => {
     if (!state.sfx.length) return;
-    for (const name of state.sfx) playSfx(name);
+    for (const c of state.sfx) playSfx(c.name, { duration: c.sec, gain: c.quiet ? QUIET_GAIN : 1 });
     clearSfx();
   }, [state.sfx, clearSfx]);
   return null;

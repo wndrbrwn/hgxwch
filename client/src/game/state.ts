@@ -37,12 +37,19 @@ export interface GameState {
   fx: { to: string; sec: number } | null;
   /** 줄여 둔 소리 층. 연출 엔진이 읽는다. */
   duck: { layers: string[]; sec: number; hold: boolean; oneByOne: boolean } | null;
-  /** 소리 재생기가 읽을 효과음 이름. 재생기가 비운다. */
-  sfx: string[];
+  /** 소리 재생기가 읽을 효과음 (sfx·play_audio step). 재생기가 비운다. */
+  sfx: SfxCue[];
   /** 오프라인 장면 연출 상태 (4막). 화면이 읽고 CSS 단계로 그린다. */
   stage: Stage;
   /** 이벤트로 얻은 단서 id (화면에는 내지 않는다) */
   clues: string[];
+}
+
+/** 효과음 한 번. sec는 앞에서부터 그만큼만, quiet는 작게 */
+export interface SfxCue {
+  name: string;
+  sec?: number;
+  quiet?: boolean;
 }
 
 export type GameMsg =
@@ -235,7 +242,14 @@ function reduceStory(state: GameState, e: StoryEvent): GameState {
       return { ...state, log: pushLog(state.log, { kind: "me", handle, text: e.text }) };
     }
     case "sfx":
-      return { ...state, sfx: [...state.sfx, e.name] };
+      return { ...state, sfx: [...state.sfx, { name: e.name }] };
+    case "play_audio": {
+      // 자산 이름을 효과음 이름으로 그대로 쓴다. 재생기가 모르는 이름이면 소리 없이 넘어간다
+      const cue: SfxCue = { name: e.asset };
+      if (e.sec != null) cue.sec = e.sec;
+      if (e.quiet) cue.quiet = true;
+      return { ...state, sfx: [...state.sfx, cue] };
+    }
     case "clue":
       return state.clues.includes(e.clue_id) ? state : { ...state, clues: [...state.clues, e.clue_id] };
     case "screen": {

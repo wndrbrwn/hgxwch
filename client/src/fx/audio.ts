@@ -1,8 +1,11 @@
 // 소리 재생기. 층(layer)별 음량을 두고, 효과음·음악은 층을 거쳐서만 나간다 (fx/sound.ts).
 // 규칙: 소리는 커지지 않고 사라진다. 내리는 건 바로, 되돌리는 건 천천히. 음량은 상한을 넘지 않는다.
 // music은 222.MOD. all·all_but_X에 함께 묶여 무서운 순간엔 같이 사라진다.
-export const LAYERS = ["fluorescent", "modem_hiss", "keyboard", "room", "music"] as const;
+// voice는 연출 목소리(play_audio, 예: 거꾸로 튼 런던.wav 속 목소리). 다른 소리가 다 빠진 뒤에 들려야 하므로
+// all·all_but_X에 묶이지 않고, 이름으로 부를 때만 줄어든다.
+export const LAYERS = ["fluorescent", "modem_hiss", "keyboard", "room", "music", "voice"] as const;
 export type Layer = (typeof LAYERS)[number];
+const AMBIENT: readonly Layer[] = LAYERS.filter((l) => l !== "voice");
 
 export const MAX_GAIN = 0.5; // 층 하나의 음량 상한
 export const MIN_RESTORE_SEC = 3; // 줄인 소리를 되돌리는 최소 시간
@@ -14,9 +17,9 @@ export function resolveLayers(names: readonly string[]): Layer[] {
   for (const n of names) {
     if (n.startsWith("all_but_")) {
       const keep = n.slice(8);
-      for (const l of LAYERS) if (l !== keep) out.add(l);
+      for (const l of AMBIENT) if (l !== keep) out.add(l);
     } else if (n === "all") {
-      for (const l of LAYERS) out.add(l);
+      for (const l of AMBIENT) out.add(l);
     } else if ((LAYERS as readonly string[]).includes(n)) {
       out.add(n as Layer);
     }

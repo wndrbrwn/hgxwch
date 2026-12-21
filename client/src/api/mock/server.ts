@@ -141,6 +141,18 @@ export class MockApiClient implements ApiClient {
       }
       case "media": {
         // 동생 방 영상: 볼 때마다 길어지고 카메라가 문 쪽으로 (act2 ev_room_video_1 note). 실제 값은 서버가 정한다.
+        if (action.action === "reverse_play" && action.target === "wav_london") {
+          // act2 ev_london_reversed: 소리를 빼고 작은 목소리를 얹은 뒤 천천히 되돌린다
+          const id = "ev_london_reversed";
+          return {
+            accepted: true,
+            events: [
+              { type: "event", event_id: id, step: "audio_duck", layers: ["all"], sec: 2 },
+              { type: "event", event_id: id, step: "play_audio", asset: "london_reversed" },
+              { type: "event", event_id: id, step: "audio_release", sec: 5 },
+            ],
+          };
+        }
         if (action.action !== "play_video" || action.target !== "vhs_room") return { accepted: false, events: [] };
         const n = ++this.roomViews;
         const [duration_sec, camera] = n === 1 ? [40, "center" as const] : n === 2 ? [55, "toward_door" as const] : [70, "at_door" as const];
