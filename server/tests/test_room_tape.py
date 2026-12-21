@@ -83,3 +83,16 @@ def test_set_npc_mode_timestamp_effect(content):
     assert s.npc_stamps == {"dawn3am": "97/12/21"}
     Runner(content)._effect(s, "ev_y", {"set_npc_mode": {"npc": "eunhasu", "mode": "offline_full"}})
     assert "eunhasu" not in s.npc_stamps
+
+
+def test_reading_byeol_post_opens_homepage_hint(content):
+    """act2 ev_homepage_open: 별사탕의 '1004' 글을 읽으면 홈페이지 주소를 알려 준다 (read_post 조건)."""
+    s = _session(content, 2)
+    runner = EventRunner(content)
+    s.clock.advance(5)
+    runner.poll(s)
+    assert "homepage_galaxy" not in s.areas
+    s.read_posts.add("bbs_a1_byeol_worried")
+    ev = runner.poll(s)
+    assert "homepage_galaxy" in s.areas
+    assert any("GO HOME" in (getattr(e, "line", "") or "") for e in ev)

@@ -103,6 +103,8 @@ def _holds(cond: dict[str, Any], s: GameSession, done: set[str], act: dict[str, 
             ok = v in s.flags
         elif k == "clue":
             ok = v in s.clues
+        elif k == "read_post":
+            ok = v in s.read_posts
         elif k == "counter_gte":
             ok = all(s.counters.get(name, 0) >= int(n) for name, n in v.items())
         else:
