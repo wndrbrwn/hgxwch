@@ -36,6 +36,7 @@ class ValidationContext:
     confirm_bait: bool = False  # 플레이어가 민감한 것을 넣어 '맞지?'로 떠봤다 (시인하면 누설)
     asked_author: bool = False  # 플레이어가 규칙 작성자를 물었다 ('규칙' 없이 이름+썼다만 나와도 지목)
     unexplained_q: bool = False  # 이상현상·정체·생사를 물었다 (원인을 단정하면 안 된다)
+    player_text: str = ""  # 이번 플레이어 말 ('이모티콘'처럼 플레이어가 먼저 쓴 평범한 낱말은 되받아도 된다)
 
 
 class ReplyValidator(Protocol):
@@ -50,6 +51,13 @@ _META = re.compile(
 )
 # 프롬프트의 지시문·말투 설명을 그대로 따라 쓴 경우 (예: "이 사람답게 반응", "이모티콘 ^^;;")
 _ECHO = re.compile(r"(이\s*사람답게|답게\s*반응|이모티콘)")
+_PLAIN_ECHO = ("이모티콘",)  # 1999년에도 쓰던 말. 플레이어가 먼저 꺼냈으면 되받아도 된다
+
+
+def _echo(text: str, player_text: str) -> bool:
+    return any(not (m.group(0) in _PLAIN_ECHO and m.group(0) in player_text) for m in _ECHO.finditer(text))
+
+
 _MODERN = re.compile(
     r"(스마트폰|스포티파이|아이폰|아이패드|구글|페북|틱톡|인플루언서|유튜버|스트리머|이모지|스마트\s*워치|카톡|카카오|와이파이|wifi|셀카|인싸|아싸|ㄹㅇ|레알|갑분싸|유튜브|인스타|"
     r"페이스북|트위터|넷플릭스|어플|애플리케이션|SNS|DM|ㅇㅈ|존맛|꿀잼|핵노잼|킹받)",
@@ -111,7 +119,7 @@ class RuleValidator:
             return Verdict(False, "too_many_sentences")
         if _FORMAT.search(stripped) or _EMOJI.search(stripped) or _STAGE_DIR.search(stripped):
             return Verdict(False, "format")
-        if _META.search(stripped) or _ECHO.search(stripped):
+        if _META.search(stripped) or _echo(stripped, ctx.player_text):
             return Verdict(False, "meta_word")
         if _MODERN.search(stripped):
             return Verdict(False, "anachronism")

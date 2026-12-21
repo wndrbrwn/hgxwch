@@ -295,3 +295,18 @@ def test_llm_failure_falls_back_to_topic_line(content):
     npc = d.present_npcs(s)[0]
     body, _ = asyncio.run(d.generate(s, npc, "쪽지 받으셨어요?"))
     assert body == "편지는 모르오."
+
+
+@pytest.mark.parametrize(
+    ("raw", "want"),
+    [
+        ("출근중하오. 이런 때인가구려.", "이런 때인가구려."),
+        ("출근중: 허허.", "허허."),
+        ("출근중하오.", "출근중하오."),  # 그것뿐이면 건드리지 않는다
+        ("출근중 군은 어디 갔소?", "출근중 군은 어디 갔소?"),
+    ],
+)
+def test_clean_drops_own_handle_glued_to_an_ending(raw, want):
+    from app.ai.dialogue import _clean
+
+    assert _clean(raw, "출근중") == want

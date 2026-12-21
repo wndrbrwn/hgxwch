@@ -273,7 +273,7 @@ def _llm_calls(name: str, limit: int | None) -> list[dict[str, Any]]:
                 "reply": reply,
                 "attempts": attempts,
                 "error": err,
-                "fallback": reply == dialogue.fallback_line(npc, s),
+                "fallback": reply == dialogue.fallback_line(npc, s, case["input"]),
                 "sec": time.monotonic() - started,
             }
         )

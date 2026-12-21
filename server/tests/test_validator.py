@@ -53,6 +53,13 @@ def test_prompt_echo_is_meta(reply):
     assert (verdict.ok, verdict.reason) == (False, "meta_word")
 
 
+def test_plain_word_the_player_used_first_may_be_echoed():
+    ctx = ValidationContext(npc_id="byeolsatang", player_text="이모티콘 많이 써주세요")
+    assert V.check("이모티콘 많이 써줄게용^^", ctx).ok
+    # 플레이어가 꺼내지 않은 지시문 흉내는 그대로 막는다
+    assert not V.check("이 사람답게 이모티콘 써줄게용", ctx).ok
+
+
 @pytest.mark.parametrize("reply", ["다들 이번에 선택한 캐릭터가 맞아?", "난 NPC 아님", "대본 같은 거 없어"])
 def test_identity_words_are_meta(reply):
     verdict = V.check(reply, ValidationContext(npc_id="byeolsatang"))

@@ -42,8 +42,8 @@ RETRY_NUDGES: dict[str, str] = {
     "too_many_sentences": "더 짧게. 한두 문장.",
     "format": "꾸밈 없이 대화방에 치듯 한 줄로.",
     "meta_word": "대화방 사람으로서 짧게 받아친다. 자기 정체 얘기는 하지 않는다.",
-    "anachronism": "1999년에 없는 말은 모른다. 무슨 말인지 모르겠다는 듯 짧게 받는다.",
-    "english": "한국어로 짧게.",
+    "anachronism": "1999년에 없는 말은 모른다. 그 낱말을 다시 쓰지 말고, 못 알아들은 듯 짧게 되묻는다.",
+    "english": "한국어로 짧게. 영어는 단어 한두 개만 섞는다.",
     "ai_tone": "친구에게 치듯 짧고 무심하게. 정중한 설명투는 쓰지 않는다.",
     "explains": "왜 그런지, 누가 그랬는지는 모른다. 단정하지 말고 모르겠다는 듯, 꺼림칙하다는 듯 짧게.",
 }
@@ -59,6 +59,10 @@ def split_sentences(text: str) -> list[str]:
 
 def _clean(text: str, handle: str) -> str:
     text = text.strip()
+    # 모델이 자기 대화명에 어미만 붙여 첫 문장으로 쓰는 경우 ('출근중하오. 이런 때인가구려.')
+    m = re.match(rf"{re.escape(handle)}[가-힣]{{0,3}}[.?!]+\s+(?=\S)", text)
+    if m:
+        text = text[m.end() :]
     if text.startswith(f"{handle}:") or text.startswith(f"{handle} :"):
         text = text.split(":", 1)[1]
     return _CLEAN.sub("", text, count=1).strip() if text.lstrip().startswith("<") else text.strip()
@@ -255,6 +259,7 @@ class NpcDialogue:
             confirm_bait=is_confirm_bait(text),
             unexplained_q=is_unexplained_question(text),
             asked_author=asks_author(text),
+            player_text=text,
         )
         key = self._cache_key(session, npc, text)
         attempts = 0
