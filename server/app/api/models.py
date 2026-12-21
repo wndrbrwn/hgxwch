@@ -509,6 +509,12 @@ class OpenLogAction(ApiModel):
     log_id: str
 
 
+class ListLogsAction(ApiModel):
+    """새벽세시 자료실 파일 목록 (비밀번호로 연 뒤). 날짜순 log_id. 닫혀 있으면 accepted=false."""
+
+    type: Literal["list_logs"] = "list_logs"
+
+
 class ViewServerLogsAction(ApiModel):
     """누리넷 서버 로그 뷰어 (3막부터). month 없이 보내면 달 목록만, month를 주면 그 달을 연다."""
 
@@ -592,6 +598,7 @@ Action = Annotated[
     | ReadPostAction
     | OpenLogAction
     | ViewServerLogsAction
+    | ListLogsAction
     | SendNoteAction
     | ChangeHandleAction
     | MoveAction
@@ -637,6 +644,7 @@ class ActionResult(ApiModel):
     post: PostView | None = None
     log: LogView | None = None
     server_log: ServerLogView | None = None
+    log_ids: list[str] | None = Field(None, description="list_logs 결과: 열 수 있는 자료실 파일 id, 날짜순")
 
 
 # ----------------------------------------------------------------------------- 게시판·홈페이지·편지

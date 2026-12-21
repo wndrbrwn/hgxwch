@@ -455,14 +455,29 @@ def _fallback_npcs(b: ContentBundle) -> set[str]:
 
 
 _LOG_QUOTE = re.compile(r"([^\s:'.,+]+): '([^']+)'")
+FILLER_PREFIX = "log_f_"
+_FILLER_ID = re.compile(r"^log_f_\d{6}(_\d{4})?$")
+
+
+def _check_log_names(where: str, body: str, names: list[str], report: Report) -> None:
+    for name in names:
+        if name in body:
+            report.error("log_real_name", where, f"본명이 들어 있음: {name}")
 
 
 def _check_logs(b: ContentBundle, report: Report) -> None:
     """자료실 로그 본문: 선언된 파일인지, summary에 인용된 대사가 본문에 그대로 있는지, 본명이 없는지."""
     files = {f.id: f for act in b.acts.values() if act.dawn_archive for f in act.dawn_archive.files}
     names = [v for k, v in b.truth.real_names.items() if k != "player" and not v.startswith("{")]
+    filler_slots = sum(f.count or 0 for f in files.values())
+    fillers = [i for i in b.logs if i.startswith(FILLER_PREFIX)]
     for log_id, lines in sorted(b.logs.items()):
         where = f"logs/{log_id}.log"
+        if log_id.startswith(FILLER_PREFIX):
+            if not _FILLER_ID.match(log_id):
+                report.error("log_filler_id", where, "일상 로그 id는 log_f_YYMMDD(_HHMM)")
+            _check_log_names(where, "\n".join(lines), names, report)
+            continue
         file = files.get(log_id)
         if file is None or file.count is not None:
             report.error("ref_missing", where, "dawn_archive.files에 없는 로그")
@@ -472,9 +487,10 @@ def _check_logs(b: ContentBundle, report: Report) -> None:
             # 앞말은 화자일 수도, '줄', '메모' 같은 설명일 수도 있어 대사만 맞춘다
             if not any(said in line for line in lines):
                 report.error("log_summary_mismatch", where, f"summary 인용이 본문에 없음: {said}")
-        for name in names:
-            if name in body:
-                report.error("log_real_name", where, f"본명이 들어 있음: {name}")
+        _check_log_names(where, body, names, report)
+    if len(fillers) != filler_slots:
+        msg = f"일상 로그 {len(fillers)}개 ≠ 자리 {filler_slots}개"
+        report.warning("log_filler_count", "acts:dawn_archive", msg)
     for log_id, file in sorted(files.items()):
         if file.count is None and log_id not in b.logs:
             report.warning("log_not_written", "acts:dawn_archive", f"본문 파일이 없음: {log_id}")

@@ -107,6 +107,7 @@ def test_password_action_rejected_before_area_open(client):
         "post": None,
         "log": None,
         "server_log": None,
+        "log_ids": None,
     }
 
 

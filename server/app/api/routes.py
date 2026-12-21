@@ -34,6 +34,7 @@ from app.api.models import (
     HomepagePage,
     InputTraceAction,
     LetterView,
+    ListLogsAction,
     MediaAction,
     MoveAction,
     OpenLogAction,
@@ -54,7 +55,7 @@ from app.api.models import (
 from app.game import GameError, GameSession, tells
 from app.game.anomalies import PLACEHOLDER as NEIGHBORHOOD
 from app.game.anomalies import AnomalyScheduler
-from app.game.archive import open_log
+from app.game.archive import list_logs, open_log
 from app.game.director import StoryDirector
 from app.game.endings import EndingJudge
 from app.game.events import EventRunner
@@ -349,6 +350,9 @@ def do_action(
             if log is None:
                 return ActionResult(accepted=False)
             return ActionResult(accepted=True, log=log, events=[*clue_steps, *_tell_events(request, s)])
+        elif isinstance(body, ListLogsAction):
+            ids = list_logs(request.app.state.content, s)
+            return ActionResult(accepted=ids is not None, log_ids=ids)
         elif isinstance(body, ViewServerLogsAction):
             server_log, clue_steps = view_server_logs(request.app.state.content, s, body.month)
             if server_log is None:

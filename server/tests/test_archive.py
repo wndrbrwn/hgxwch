@@ -106,3 +106,30 @@ def test_log_must_not_hold_real_names(content_copy):
 def test_last_log_ends_on_typing_with_nothing_after(content):
     lines = content.logs["log_971221_0222"]
     assert lines[-1].endswith("새벽세시 님이 입력 중…")
+
+
+# --- 파일 목록 (list_logs), 일상 로그 ---
+
+
+def test_list_logs_closed_then_sorted_by_date(content, s):
+    from app.game.archive import list_logs
+
+    assert list_logs(content, s) is None
+    s.flags.add(ARCHIVE_OPEN)
+    ids = list_logs(content, s)
+    assert "log_filler" not in ids and ids[0] == "log_971118" and ids[-1] == "log_991223_0412"
+    keys = [i.removeprefix("log_f_").removeprefix("log_") for i in ids]
+    assert keys == sorted(keys)
+
+
+def test_filler_log_opens_without_clue(content, s, monkeypatch):
+    s.flags.add(ARCHIVE_OPEN)
+    monkeypatch.setitem(content.logs, "log_f_980305", ["[98/03/05 23:10] 0000: 접속 3명 ※"])
+    log, steps = open_log(content, s, "log_f_980305")
+    assert log.lines == ["[98/03/05 23:10] 0000: 접속 3명 ※"] and steps == []
+    assert "log:log_f_980305" in s.seen
+
+
+def test_filler_log_id_shape_is_checked(content_copy):
+    (content_copy / "logs" / "log_f_bad.log").write_text("x\n", encoding="utf-8")
+    assert ("log_filler_id", "logs/log_f_bad.log") in _errors(content_copy)

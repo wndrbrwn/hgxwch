@@ -254,7 +254,7 @@ def validate_content(root: Path | None = None) -> tuple[ContentBundle | None, Re
         bbs[post.meta.id] = post
 
     logs: dict[str, list[str]] = {}
-    for path in sorted((root / "logs").glob("*.log")):
+    for path in sorted((root / "logs").rglob("*.log")):
         try:
             text = path.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError) as e:
@@ -264,6 +264,8 @@ def validate_content(root: Path | None = None) -> tuple[ContentBundle | None, Re
         if not lines:
             report.error("log_empty", _rel(root, path), "빈 로그 파일")
             continue
+        if path.stem in logs:
+            report.error("duplicate_id", _rel(root, path), f"로그 id 중복: {path.stem}")
         logs[path.stem] = lines
 
     if truth is None or rules is None or difficulty is None or common is None or not report.ok:
