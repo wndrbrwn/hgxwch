@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ApiClient } from "./api/client";
 import { GameProvider, useGame, type Timing } from "./game/GameProvider";
 import { Monitor } from "./fx/Monitor";
-import { MOD_ASSETS, QUIET_GAIN, armAudioUnlock, audioEngine, onAudioReady, playMod, playSfx } from "./fx/sound";
+import { AMBIENCE, MOD_ASSETS, QUIET_GAIN, armAudioUnlock, audioEngine, onAudioReady, playLoop, playMod, playSfx } from "./fx/sound";
 import { fxBoost } from "./fx/crt";
 import { fxIntensity, loadSettings, soundGain } from "./game/settings";
 import { ScreenRouter } from "./screens/ScreenRouter";
@@ -55,6 +55,20 @@ function AudioLayer() {
     const e = audioEngine();
     if (e && !state.duck) e.release(0, base);
   }, [base, state.duck, ready]);
+  // 방 소리: 게임 중(세션이 있고 엔딩 전)에는 형광등·방 울림을, 접속 중에는 전화선 잡음까지 깐다
+  const s = state.session;
+  const inGame = ready && !!s && s.screen !== "ending";
+  const online = inGame && !!s?.connected;
+  useEffect(() => {
+    if (!inGame) return;
+    const stops = AMBIENCE.filter((a) => !a.connectedOnly).map((a) => playLoop(a.file, a.layer, a.gain));
+    return () => stops.forEach((st) => st?.(2));
+  }, [inGame]);
+  useEffect(() => {
+    if (!online) return;
+    const stops = AMBIENCE.filter((a) => a.connectedOnly).map((a) => playLoop(a.file, a.layer, a.gain));
+    return () => stops.forEach((st) => st?.(1));
+  }, [online]);
   // 서버 sfx는 아는 이름만 튼다. 소리가 꺼져 있으면 큐만 비운다
   useEffect(() => {
     if (!state.sfx.length) return;

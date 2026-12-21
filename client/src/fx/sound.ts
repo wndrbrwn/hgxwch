@@ -18,6 +18,48 @@ export const SFX: Readonly<Record<string, { file: string; layer: Layer; gain: nu
   // 1막 엄마 노크 (act1 ev_mom_voice). scripts/gen_knock.mjs로 만든다
   door_knock_soft: { file: "sfx/door_knock_soft.wav", layer: "room", gain: 0.6 },
 };
+/**
+ * 늘 깔려 있는 방 소리. 무서운 순간엔 audio_duck이 층째로 하나씩 끈다 (형광등 → 모뎀 잡음 → ...).
+ * connectedOnly는 접속 중일 때만 (전화선 잡음).
+ */
+export const AMBIENCE: readonly { file: string; layer: Layer; gain: number; connectedOnly?: boolean }[] = [
+  { file: "sfx/fluorescent_hum.wav", layer: "fluorescent", gain: 0.35 },
+  { file: "sfx/room_tone.wav", layer: "room", gain: 0.4 },
+  // scripts/gen_modem_hiss.mjs로 만든다
+  { file: "sfx/modem_hiss.wav", layer: "modem_hiss", gain: 0.3, connectedOnly: true },
+];
+
+/** 파일 하나를 계속 반복한다. 돌려준 함수로 천천히 끈다. 소리가 꺼져 있으면 null */
+export function playLoop(file: string, layer: Layer, gain: number): Stop | null {
+  const c = ctx;
+  const e = engine;
+  if (!c || !e) return null;
+  let stopped = false;
+  let src: AudioBufferSourceNode | null = null;
+  const g = c.createGain();
+  g.gain.value = 0;
+  g.connect(e.node(layer) as AudioNode);
+  void load(file).then((buf) => {
+    if (!buf || stopped) return;
+    src = c.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    src.connect(g);
+    src.start();
+    // 들어올 때도 천천히 (튀지 않게)
+    g.gain.setValueAtTime(0, c.currentTime);
+    g.gain.linearRampToValueAtTime(gain, c.currentTime + 2);
+  });
+  return (fadeSec = 1) => {
+    stopped = true;
+    const t = c.currentTime;
+    g.gain.cancelScheduledValues(t);
+    g.gain.setValueAtTime(g.gain.value, t);
+    g.gain.linearRampToValueAtTime(0, t + fadeSec);
+    src?.stop(t + fadeSec);
+  };
+}
+
 /** play_audio 자산 중 222.MOD 재생기로 트는 것 */
 export const MOD_ASSETS: ReadonlySet<string> = new Set(["mod222_preview", "mod222_full"]);
 /** play_audio quiet일 때 곱하는 음량 */

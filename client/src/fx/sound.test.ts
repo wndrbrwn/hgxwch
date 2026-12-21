@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { audioEngine, clickOffset, KEY_CLICK_SEC, MOD_FILE, playMod, playSfx, SFX } from "./sound";
+import { AMBIENCE, audioEngine, clickOffset, KEY_CLICK_SEC, MOD_FILE, playMod, playSfx, SFX } from "./sound";
 import { LAYERS } from "./audio";
 import { isTypingKey } from "../screens/Prompt";
 
@@ -10,6 +10,7 @@ describe("소리 에셋 연결", () => {
   it("연결한 효과음·음악·그림 파일이 public/assets에 있다", () => {
     for (const s of Object.values(SFX)) expect([s.file, existsSync(join(PUBLIC, s.file))]).toEqual([s.file, true]);
     expect(existsSync(join(PUBLIC, MOD_FILE))).toBe(true);
+    for (const a of AMBIENCE) expect([a.file, existsSync(join(PUBLIC, a.file))]).toEqual([a.file, true]);
     for (const f of ["vhs/crt_blank.png", "vhs/tracking_error.png", "vhs/vhs_overlay.css", "logo/title_logo.png"])
       expect([f, existsSync(join(PUBLIC, f))]).toEqual([f, true]);
   });
@@ -23,6 +24,9 @@ describe("소리 에셋 연결", () => {
       expect(s.gain).toBeLessThanOrEqual(1);
     }
     expect(LAYERS).toContain("music");
+    // 무서운 순간에 하나씩 끌 수 있도록 형광등·방·전화선 잡음 층에 늘 소리가 깔린다
+    expect(AMBIENCE.map((a) => a.layer).sort()).toEqual(["fluorescent", "modem_hiss", "room"]);
+    for (const a of AMBIENCE) expect(a.gain).toBeLessThanOrEqual(0.5);
   });
 
   it("index.html이 vhs_overlay.css를 불러온다", () => {
