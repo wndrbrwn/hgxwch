@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { MockApiClient } from "../api/mock/server";
 import { SCREENS } from "../api/types";
 import { App } from "../App";
+import { ROOM_HINT } from "./ChatRoom";
 import { SCREEN_VIEWS } from "./ScreenRouter";
 
 afterEach(cleanup);
@@ -48,6 +49,31 @@ describe("화면 전환 (mock)", () => {
     await waitFor(() => expect(screen.getByText("[0000] 공지 정리 중임. 나중에.")).toBeTruthy());
   });
 
+  it("메뉴 줄과 대화방 명령을 눌러서도 오간다 (입력창 포커스는 그대로)", async () => {
+    const s = setup();
+    await waitFor(() => expect(s.current()).toBe("member_check"));
+    await s.type("홍길동");
+    await s.type("나그네");
+    await waitFor(() => expect(s.current()).toBe("main_menu"));
+    const click = async (input: string) => {
+      const el = document.querySelector(`[data-input="${input}"]`)!;
+      expect(fireEvent.mouseDown(el)).toBe(false); // 기본 동작(포커스 이동)을 막는다
+      await act(async () => {
+        fireEvent.click(el);
+      });
+    };
+    await click("1");
+    await waitFor(() => expect(s.current()).toBe("club"));
+    await click("3");
+    await waitFor(() => expect(s.current()).toBe("chat_room"));
+    await click("/편지");
+    await waitFor(() => expect(s.current()).toBe("letter"));
+    await click("0");
+    await waitFor(() => expect(s.current()).toBe("chat_room"));
+    await click("/q");
+    await waitFor(() => expect(s.current()).toBe("club"));
+  });
+
   it("명령어와 번호로 오가며, 없는 번호는 무시한다", async () => {
     const s = setup();
     await toChatRoom(s);
@@ -65,6 +91,17 @@ describe("화면 전환 (mock)", () => {
     await waitFor(() => expect(s.current()).toBe("club"));
     await s.type("0");
     await waitFor(() => expect(s.current()).toBe("main_menu"));
+  });
+
+  it("대화방에서 /?는 명령어 목록을 보이고 서버로 보내지 않으며, /q로 나간다", async () => {
+    const s = setup();
+    await toChatRoom(s);
+    expect(document.body.textContent).toContain(ROOM_HINT);
+    await s.type("/?");
+    expect(screen.getByRole("note").textContent).toContain("/나가기, /q");
+    expect(screen.queryByText("[나그네] /?")).toBeNull();
+    await s.type("/Q");
+    await waitFor(() => expect(s.current()).toBe("club"));
   });
 
   it("세션 시작에 실패하면 시스템 줄을 띄운다", async () => {

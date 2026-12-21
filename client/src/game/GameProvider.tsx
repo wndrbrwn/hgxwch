@@ -18,7 +18,8 @@ interface GameApi {
   timing: Timing;
   settings: Settings;
   setSettings(s: Settings): void;
-  move(screen: Screen): Promise<void>;
+  /** 이동이 받아들여졌으면 true */
+  move(screen: Screen): Promise<boolean>;
   /** 자정 선택. 성공하면 엔딩 화면으로 넘어가고 2007 에필로그가 이어진다. 실패하면 false. */
   choose(req: ChoiceRequest): Promise<boolean>;
   act(action: GameAction): Promise<ActionResult | null>;
@@ -118,7 +119,7 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
     [api, feed],
   );
 
-  const move = useCallback(async (screen: Screen) => void (await act({ type: "move", screen })), [act]);
+  const move = useCallback(async (screen: Screen) => (await act({ type: "move", screen }))?.accepted ?? false, [act]);
 
   const say = useCallback(
     async (text: string) => {

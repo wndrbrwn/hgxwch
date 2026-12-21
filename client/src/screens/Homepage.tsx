@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ApiError } from "../api/client";
 import { useGame } from "../game/GameProvider";
 import { renderHomepage } from "../homepage/render";
+import { Pick } from "./Pick";
 import { Prompt } from "./Prompt";
 
 type View = { kind: "loading" } | { kind: "locked"; page: string; note?: string } | { kind: "page"; html: string } | { kind: "error"; text: string };
@@ -53,7 +54,12 @@ export function Homepage() {
         {view.kind === "error" && <div className="sys">{view.text}</div>}
         {rendered?.nodes}
       </div>
-      <div className="dim">번호 : 링크 이동 / 0 또는 /나가기 : 나가기</div>
+      <div className="dim">
+        {"번호 : 링크 이동 / "}
+        <Pick input="0" onPick={() => void move("main_menu")}>
+          0 또는 /나가기 : 나가기
+        </Pick>
+      </div>
       <Prompt
         onSubmit={(t) => {
           if (t === "0" || t === "/나가기") return void move("main_menu");

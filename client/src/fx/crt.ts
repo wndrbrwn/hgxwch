@@ -26,9 +26,11 @@ export const VERT = `attribute vec2 p;varying vec2 v;void main(){v=p*.5+.5;gl_Po
 
 // 화면 위에 덮는 투명 레이어. 아래 화면을 읽지 않고 어두움(알파)만 그린다.
 export const FRAG = `precision mediump float;
-varying vec2 v;uniform float time,scan,vig,noise,flick;uniform vec2 res;
+varying vec2 v;uniform float time,scan,vig,noise,flick,barrel;uniform vec2 res;
 float h(vec2 s){return fract(sin(dot(s,vec2(12.9898,78.233)))*43758.5453);}
 void main(){
+  vec2 c=v*2.-1.;c*=1.+dot(c,c)*barrel;
+  if(abs(c.x)>1.||abs(c.y)>1.){gl_FragColor=vec4(0.,0.,0.,1.);return;}
   float line=.5+.5*cos(v.y*res.y*3.14159);
   float a=scan*line;
   vec2 d=v-.5;a+=vig*dot(d,d)*2.;
@@ -47,4 +49,71 @@ export function fxBoost(to: string, sec: number, elapsed: number): number {
   const dur = Math.max(FX_MIN_SEC, Number.isFinite(sec) ? sec : FX_MIN_SEC);
   const t = Number.isFinite(elapsed) ? Math.min(1, Math.max(0, elapsed / dur)) : 0;
   return goal * t;
+}
+
+// ---------------------------------------------------------------- 모니터 (화면 틀, 곡면, 색 번짐)
+
+/** 통신 화면의 논리 크기 (style-guide 2.1). */
+export const SCREEN_W = 640;
+export const SCREEN_H = 480;
+/** 화면 둘레의 각진 모니터 테두리 두께. 확대 계산에 포함한다. */
+export const BEZEL = 16;
+
+/** 창 크기에 맞는 확대 배율. 0.5 단위로 내림하고 1배 밑으로는 줄이지 않는다 (줄이면 글자가 뭉개진다). */
+export function fitScale(viewW: number, viewH: number): number {
+  const w = SCREEN_W + BEZEL * 2;
+  const h = SCREEN_H + BEZEL * 2;
+  if (!(viewW > 0 && viewH > 0)) return 1;
+  const raw = Math.min(viewW / w, viewH / h);
+  return Math.max(1, Math.floor(raw * 2) / 2);
+}
+
+/**
+ * 효과 강도(0~1)별 모니터 값. 강도 0이면 평평한 화면.
+ * 상한: 곡면은 시험판(prototypes/vhs-demo) 통신 화면 값 0.035, 색 번짐 1px, 번짐 0.5px. 글자가 읽혀야 한다.
+ */
+export const MONITOR_LIMITS = { barrel: 0.035, fringePx: 1, blurPx: 0.5 } as const;
+
+export function monitorParams(intensity: number): { barrel: number; fringePx: number; blurPx: number } {
+  const k = Number.isFinite(intensity) ? Math.min(1, Math.max(0, intensity)) : 0;
+  // 곡면은 강도와 무관하게 켜고 끄기만 한다 (화면 모양이 연출 중에 출렁이면 안 된다)
+  return {
+    barrel: k > 0 ? MONITOR_LIMITS.barrel : 0,
+    fringePx: MONITOR_LIMITS.fringePx * Math.min(1, k * 1.5),
+    blurPx: MONITOR_LIMITS.blurPx * k,
+  };
+}
+
+/**
+ * 볼록 곡면: 화면 위치(px)에서 원본을 읽어 올 위치까지의 거리(px).
+ * 시험판 셰이더 `c*=1.+dot(c,c)*k`와 같은 식이다. 가운데는 0, 모서리로 갈수록 바깥을 읽는다.
+ */
+export function barrelOffset(x: number, y: number, k: number, w = SCREEN_W, h = SCREEN_H): [number, number] {
+  const cx = (x / w) * 2 - 1;
+  const cy = (y / h) * 2 - 1;
+  const r2 = cx * cx + cy * cy;
+  return [cx * k * r2 * (w / 2), cy * k * r2 * (h / 2)];
+}
+
+/** feDisplacementMap의 scale. 최대 이동 거리의 두 배보다 커야 8비트 값 안에 들어간다. */
+export function displacementScale(k: number, w = SCREEN_W, h = SCREEN_H): number {
+  const [dx, dy] = barrelOffset(w, h, k, w, h);
+  return Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) * 2) + 2;
+}
+
+/** 곡면용 변위 지도(RGBA). R=가로, G=세로, 0.5가 이동 없음. */
+export function barrelMap(k: number, w = SCREEN_W, h = SCREEN_H): Uint8ClampedArray {
+  const s = displacementScale(k, w, h);
+  const out = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const [dx, dy] = barrelOffset(x + 0.5, y + 0.5, k, w, h);
+      const i = (y * w + x) * 4;
+      out[i] = Math.round((0.5 + dx / s) * 255);
+      out[i + 1] = Math.round((0.5 + dy / s) * 255);
+      out[i + 2] = 128;
+      out[i + 3] = 255;
+    }
+  }
+  return out;
 }

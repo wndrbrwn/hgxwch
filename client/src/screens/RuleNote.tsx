@@ -1,9 +1,12 @@
 // 규칙 노트. 받은 편지의 규칙마다 진짜/가짜/모름, 작성자 추측, 메모를 적는다.
 // 저장은 서버가 한다. 판정이나 단서 해금은 여기서 하지 않는다.
+import { HR } from "./hr";
 import { useEffect, useMemo, useState } from "react";
 import type { LetterView } from "../api/types";
 import { useGame } from "../game/GameProvider";
+import { Pick } from "./Pick";
 import { Prompt } from "./Prompt";
+import { EXIT_FAILED, EXIT_HINT, EXIT_INPUTS } from "./Letter";
 import { applyNoteCommand, diffLetters, parseAccuse, STATUS_LABEL } from "./ruleNote";
 
 export function RuleNote() {
@@ -27,7 +30,7 @@ export function RuleNote() {
   const rules = useMemo(() => (latest ? latest.lines.filter((l) => l.text != null) : []), [latest]);
 
   const submit = (t: string) => {
-    if (t === "0" || t === "/나가기") return void move("chat_room");
+    if (EXIT_INPUTS.has(t)) return void move("chat_room").then((ok) => !ok && setMsg([EXIT_FAILED]));
     if (t === "/비교") {
       if (letters.length < 2) return setMsg(["비교할 편지가 하나뿐입니다."]);
       const lines: string[] = [];
@@ -54,7 +57,12 @@ export function RuleNote() {
   return (
     <div>
       <div className="hi">[규칙 노트]</div>
-      <div>{"─".repeat(60)}</div>
+      <div className="dim">
+        <Pick input="0" onPick={submit}>
+          {EXIT_HINT}
+        </Pick>
+      </div>
+      <div>{HR}</div>
       {rules.length === 0 && <div className="dim">받은 편지가 없습니다.</div>}
       {rules.map((r) => {
         const n = notes.find((x) => x.rule_no === r.no);
@@ -65,13 +73,13 @@ export function RuleNote() {
           </div>
         );
       })}
-      <div>{"─".repeat(60)}</div>
+      <div>{HR}</div>
       {msg.map((m, i) => (
         <div key={i} className="sys">
           {m}
         </div>
       ))}
-      <div className="dim">번호 진짜|가짜|모름 · 번호 작성자 대화명|없음 · 번호 메모 글 · /비교 · 0 또는 /나가기</div>
+      <div className="dim">번호 진짜|가짜|모름 · 번호 작성자 대화명|없음 · 번호 메모 글 · /비교 · 0 또는 /q : 대화방</div>
       {state.session?.act === 4 && <div className="dim">번호 지목 대화명|없음 (규칙마다 한 번)</div>}
       <Prompt onSubmit={submit} />
     </div>

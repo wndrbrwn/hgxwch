@@ -20,7 +20,7 @@ import type {
   SseEvent,
 } from "../types";
 import { SCREENS } from "../types";
-import { MOCK_POSTS, MOCK_HOMEPAGE, MOCK_LETTERS, MOCK_LINES, MOCK_PRESENT, MOCK_ROOM_ID, MOCK_START_CLOCK } from "./data";
+import { MOCK_POSTS, MOCK_HOMEPAGE, MOCK_SERVER_LOG_MONTHS, MOCK_LETTERS, MOCK_LINES, MOCK_PRESENT, MOCK_ROOM_ID, MOCK_START_CLOCK } from "./data";
 
 export interface MockOptions {
   /** 연출 지연(ms). 테스트에서는 0 */
@@ -131,6 +131,12 @@ export class MockApiClient implements ApiClient {
         if (!post) return { accepted: false, events: [] };
         this.readPosts.add(post.id);
         return { accepted: true, events: [], post: { ...post } };
+      }
+      case "view_server_logs": {
+        // 3막부터 열린다. 단서 판정은 서버 몫이라 mock은 목록만 돌려준다.
+        if (s.act < 3) return { accepted: false, events: [] };
+        const months = MOCK_SERVER_LOG_MONTHS.map((m) => ({ ...m }));
+        return { accepted: true, events: [], server_log: { months, opened: action.month ?? null } };
       }
       default:
         // 다른 행동은 뼈대 단계에서 흉내 내지 않는다

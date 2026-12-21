@@ -63,7 +63,9 @@ events:
 
   # --- 편지 ---
   - id: ev_hgxwch_first_join
-    when: { any: [ { time_gte: "00:00" }, { all: [ { messages_sent_gte: 20 }, { time_gte: "23:50" } ] } ] }
+    # 플레이테스트 피드백(2026-12-21): 편지가 너무 늦다. 23:20(말을 8번 했으면 23:10)에 오고, 시계는 00:00으로 넘어간다.
+    # force_clock은 그대로 둔다. 96시간 카운트다운이 1/1 00:00에 끝나야 한다.
+    when: { any: [ { time_gte: "23:20" }, { all: [ { messages_sent_gte: 8 }, { time_gte: "23:10" } ] } ] }
     force_clock: "00:00"
     sequence:
       - audio_duck: { layers: [keyboard_others], sec: 3 }

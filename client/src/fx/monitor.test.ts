@@ -1,0 +1,63 @@
+import { describe, expect, it } from "vitest";
+import { barrelMap, barrelOffset, displacementScale, fitScale, monitorParams, MONITOR_LIMITS, SCREEN_H, SCREEN_W } from "./crt";
+import { barClock } from "./Monitor";
+
+describe("fitScale", () => {
+  it("창에 들어가는 가장 큰 0.5 단위 배율이고 1배 밑으로 줄이지 않는다", () => {
+    expect(fitScale(1280, 800)).toBe(1.5);
+    expect(fitScale(1920, 1080)).toBe(2);
+    expect(fitScale(2560, 1440)).toBe(2.5);
+    expect(fitScale(3840, 2160)).toBe(4);
+    expect(fitScale(500, 400)).toBe(1);
+    expect(fitScale(0, 0)).toBe(1);
+    expect(fitScale(Number.NaN, 800)).toBe(1);
+  });
+});
+
+describe("monitorParams", () => {
+  it("강도 0이면 평평하고 효과가 없다", () => {
+    expect(monitorParams(0)).toEqual({ barrel: 0, fringePx: 0, blurPx: 0 });
+    expect(monitorParams(Number.NaN)).toEqual({ barrel: 0, fringePx: 0, blurPx: 0 });
+  });
+  it("어떤 강도에서도 상한을 넘지 않는다 (글자가 읽혀야 한다)", () => {
+    for (const k of [0.1, 0.5, 1, 2, 100]) {
+      const p = monitorParams(k);
+      expect(p.barrel).toBeLessThanOrEqual(MONITOR_LIMITS.barrel);
+      expect(p.fringePx).toBeLessThanOrEqual(MONITOR_LIMITS.fringePx);
+      expect(p.blurPx).toBeLessThanOrEqual(MONITOR_LIMITS.blurPx);
+    }
+  });
+  it("곡면은 연출 중 강도가 바뀌어도 출렁이지 않는다", () => {
+    expect(monitorParams(0.3).barrel).toBe(monitorParams(1).barrel);
+  });
+});
+
+describe("곡면", () => {
+  const k = MONITOR_LIMITS.barrel;
+  it("가운데는 움직이지 않고 모서리는 바깥을 읽는다", () => {
+    expect(barrelOffset(SCREEN_W / 2, SCREEN_H / 2, k)).toEqual([0, 0]);
+    const [dx, dy] = barrelOffset(SCREEN_W, SCREEN_H, k);
+    expect(dx).toBeGreaterThan(0);
+    expect(dy).toBeGreaterThan(0);
+    const [lx] = barrelOffset(0, SCREEN_H / 2, k);
+    expect(lx).toBeLessThan(0);
+  });
+  it("변위 지도는 8비트 안에 들어가고 가운데가 0.5다", () => {
+    const s = displacementScale(k);
+    const [dx] = barrelOffset(SCREEN_W, SCREEN_H, k);
+    expect(s).toBeGreaterThan(Math.abs(dx) * 2);
+    const w = 8,
+      h = 6;
+    const m = barrelMap(k, w, h);
+    expect(m.length).toBe(w * h * 4);
+    for (const v of m) expect(v).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe("barClock", () => {
+  it("게임 시계에서 시:분만 보인다", () => {
+    expect(barClock("1999-12-27T23:05:00")).toBe("23:05");
+    expect(barClock(null)).toBe("--:--");
+    expect(barClock(undefined)).toBe("--:--");
+  });
+});

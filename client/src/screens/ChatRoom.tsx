@@ -1,18 +1,41 @@
 // 대화방. 일반 입력은 대화로 보내고, 일부 명령어는 화면 이동으로 바꾼다.
+import { HR } from "./hr";
 import { useEffect, useRef, useState } from "react";
 import type { Screen } from "../api/types";
 import { InputTracer } from "../game/inputTrace";
 import { useGame } from "../game/GameProvider";
 import type { LogLine } from "../game/state";
 import { useTypewriter } from "../fx/useTypewriter";
+import { Pick } from "./Pick";
 import { Prompt } from "./Prompt";
 
 /** 화면 이동 명령어. 나머지 명령어(/정보 등)는 1단계에서 CommandAction으로 보낸다. */
 export const ROOM_COMMANDS: Record<string, Screen> = {
   "/나가기": "club",
+  "/q": "club",
   "/편지": "letter",
   "/규칙": "rule_note",
 };
+
+/** 도움말 명령. 서버로 보내지 않고 화면에만 목록을 보인다. */
+export const HELP_COMMANDS = new Set(["/?", "/도움", "/도움말"]);
+
+/** 대화방 위쪽 안내. 각 명령은 눌러도 된다. */
+export const ROOM_HINT_ITEMS: { input: string; label: string }[] = [
+  { input: "/?", label: "도움말 /?" },
+  { input: "/편지", label: "편지 /편지" },
+  { input: "/규칙", label: "규칙 /규칙" },
+  { input: "/q", label: "나가기 /q" },
+];
+export const ROOM_HINT = "※ " + ROOM_HINT_ITEMS.map((h) => h.label).join("   ");
+
+/** 지금 동작하는 명령어만 적는다. 귓속말(/w)·/저장로그·/정보는 아직 서버로 보내지 않는다. */
+export const ROOM_HELP = [
+  "──── 대화방 명령어 ────",
+  "/편지        받은 편지 보기",
+  "/규칙        규칙 노트",
+  "/나가기, /q  대화방 나가기",
+];
 
 function NpcLine({ line }: { line: Extract<LogLine, { kind: "npc" }> }) {
   const { timing } = useGame();
@@ -44,7 +67,19 @@ export function ChatRoom() {
   }, [trace]);
   const room = state.session?.room;
   const [typingNow, setTypingNow] = useState(false);
+  const [help, setHelp] = useState(false);
   // 플레이어가 치는 동안 같이 켜지고 꺼진다. 소리 없음.
+  /** 명령어면 처리하고 true. 누른 명령과 친 명령이 같은 길을 탄다. */
+  const command = (t: string): boolean => {
+    if (HELP_COMMANDS.has(t)) {
+      setHelp(true);
+      return true;
+    }
+    const to = ROOM_COMMANDS[t.toLowerCase()];
+    if (!to) return false;
+    void move(to);
+    return true;
+  };
   const typers = state.mirror && typingNow && !state.typing.includes(state.mirror) ? [...state.typing, state.mirror] : state.typing;
   return (
     <div>
@@ -52,12 +87,28 @@ export function ChatRoom() {
         {`[대화방 3] 새벽 수다방 (${room?.displayed_count ?? 0}명)`}
       </div>
       <div className="dim">{room?.members.join("  ") ?? ""}</div>
-      <div>{"─".repeat(60)}</div>
+      <div className="dim">
+        {"※ "}
+        {ROOM_HINT_ITEMS.map((h, i) => (
+          <span key={h.input}>
+            {i > 0 && "   "}
+            <Pick input={h.input} onPick={command}>
+              {h.label}
+            </Pick>
+          </span>
+        ))}
+      </div>
+      <div>{HR}</div>
       <div role="log">
         {state.log.map((l, i) => (
           <Line key={l.kind === "npc" ? l.id : `${l.kind}-${i}`} line={l} />
         ))}
       </div>
+      {help && (
+        <div className="sys" role="note">
+          {ROOM_HELP.join("\n")}
+        </div>
+      )}
       {typers.length > 0 && <div className="dim">{`${typers.join(", ")}님이 입력 중…`}</div>}
       <Prompt
         onChange={(t) => {
@@ -66,9 +117,7 @@ export function ChatRoom() {
         }}
         onSubmit={(t) => {
           tracer.current?.send(Date.now());
-          const to = ROOM_COMMANDS[t];
-          if (to) void move(to);
-          else void say(t);
+          if (!command(t)) void say(t);
         }}
       />
     </div>

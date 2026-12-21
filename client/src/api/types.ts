@@ -20,6 +20,7 @@ export type HomepagePage = S["HomepagePage"];
 export type BbsSearchResponse = S["BbsSearchResponse"];
 export type PostSummary = S["PostSummary"];
 export type PostView = S["PostView"];
+export type ServerLogView = S["ServerLogView"];
 
 export type SignupAction = S["SignupAction"];
 export type MoveAction = S["MoveAction"];
@@ -38,7 +39,8 @@ export type GameAction =
   | S["PasswordAction"]
   | S["RuleNoteAction"]
   | S["AccuseAction"]
-  | S["InputTraceAction"];
+  | S["InputTraceAction"]
+  | S["ViewServerLogsAction"];
 
 /** 명세의 screen enum 전체. 화면 라우터가 빠짐없이 다루는지 테스트에서 쓴다. */
 export const SCREENS = [

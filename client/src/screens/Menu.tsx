@@ -1,6 +1,7 @@
 // 박스 문자 메뉴와 번호 입력.
 import type { Screen } from "../api/types";
 import { useGame } from "../game/GameProvider";
+import { Pick } from "./Pick";
 import { Prompt } from "./Prompt";
 
 export interface MenuItem {
@@ -32,9 +33,36 @@ export function boxLines(title: string, rows: string[]): string[] {
   ];
 }
 
+/** 박스 메뉴를 줄마다 그린다. 항목 줄은 눌러서 고를 수 있다 (input은 그 줄을 고를 때 칠 글자). */
+export function BoxMenu(props: { title: string; rows: { input: string; text: string }[]; onPick(input: string): void }) {
+  const lines = boxLines(
+    props.title,
+    props.rows.map((r) => r.text),
+  );
+  // 위 3줄은 틀과 제목, 마지막 줄은 틀
+  return (
+    <>
+      {lines.map((l, i) => {
+        const row = i >= 3 && i < lines.length - 1 ? props.rows[i - 3] : undefined;
+        return row ? (
+          <Pick key={i} block input={row.input} onPick={props.onPick}>
+            {l}
+          </Pick>
+        ) : (
+          <div key={i}>{l}</div>
+        );
+      })}
+    </>
+  );
+}
+
 export function Menu(props: { title: string; items: MenuItem[]; header?: string[] }) {
   const { move } = useGame();
-  const rows = props.items.map((i) => `${i.key}. ${i.label}`);
+  const choose = (t: string) => {
+    const hit = props.items.find((i) => i.key === t);
+    if (hit?.run) hit.run();
+    else if (hit?.to) void move(hit.to);
+  };
   return (
     <div>
       {props.header?.map((h, i) => (
@@ -42,16 +70,12 @@ export function Menu(props: { title: string; items: MenuItem[]; header?: string[
           {h}
         </div>
       ))}
-      <div>{boxLines(props.title, rows).join("\n")}</div>
+      <BoxMenu title={props.title} rows={props.items.map((i) => ({ input: i.key, text: `${i.key}. ${i.label}` }))} onPick={choose} />
       <div> </div>
       <Prompt
         label="선택 > "
         maxLength={10}
-        onSubmit={(t) => {
-          const hit = props.items.find((i) => i.key === t);
-          if (hit?.run) hit.run();
-          else if (hit?.to) void move(hit.to);
-        }}
+        onSubmit={choose}
       />
     </div>
   );

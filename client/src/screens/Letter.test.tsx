@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { MockApiClient } from "../api/mock/server";
 import type { LetterView } from "../api/types";
 import { App } from "../App";
-import { corrupt, LetterBody, toSegments, visibleParts } from "./Letter";
+import { corrupt, EXIT_FAILED, EXIT_HINT, LetterBody, toSegments, visibleParts } from "./Letter";
 
 afterEach(cleanup);
 
@@ -75,7 +75,15 @@ describe("편지 뷰어", () => {
     await waitFor(() => expect(current()).toBe("letter"));
     await waitFor(() => expect(screen.getByText(/2\. 이 편지를 버리거나/)).toBeTruthy());
     expect(screen.getByText(/보낸이 HGXWCH/)).toBeTruthy();
-    await type("0");
+    // 편지가 길어도 나가는 법은 제목 바로 아래에 보인다
+    expect(screen.getByText(EXIT_HINT)).toBeTruthy();
+    // 서버가 이동을 거절하면 화면에 알린다 (조용히 멈추지 않는다)
+    const move = vi.spyOn(api, "action").mockRejectedValueOnce(new Error("409"));
+    await type("/q");
+    await waitFor(() => expect(screen.getByText(EXIT_FAILED)).toBeTruthy());
+    expect(current()).toBe("letter");
+    move.mockRestore();
+    await type("/q");
     await waitFor(() => expect(current()).toBe("chat_room"));
   });
 });
