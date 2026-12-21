@@ -225,6 +225,7 @@ state_patch     {partial_state}
 > shared/ 변경 기록: 2026-12-20 `ChoiceResponse.epilogue` 추가 (`StoryEvent[]`, 기본 빈 배열). 엔딩 확정 시 서비스 종료 공지(`system_msg`)와 `epilogue_2007`(`monologue`)을 담는다.
 > shared/ 변경 기록: 2026-12-20 `StoryEvent`에 4막 연출 step 추가 (`lights_off`, `laptop_clock`, `laptop_screen`, `narration`, `screen_insert`(YAML `from` → `from_id`), `slow_turn`). 근거: `content/acts/act4.yaml`.
 > shared/ 변경 기록: 2026-12-20 `StoryEvent`에 `choice` step 추가 (`options[{id,label}]`, 지금 보이는 선택지만. 조건 미충족·hidden은 보내지 않는다). 근거: `act4.yaml` ev_midnight.
+> shared/ 변경 기록: 2026-12-21 `SessionState.anomalies`(`AnomalyView`: `hgxwch_count`, `photo_stage`, `chulgeun_greetings[{at, place}]`) 추가. 근거: `act2·act3.yaml` ev_count_*, ev_photo_*, ev_chulgeun_location. 이유·정체는 담지 않는다.
 
 ## 7. 관측
 
