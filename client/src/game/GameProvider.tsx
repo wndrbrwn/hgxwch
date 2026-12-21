@@ -1,6 +1,6 @@
 import { createContext, useState, useCallback, useContext, useEffect, useMemo, useReducer, useRef, type ReactNode } from "react";
 import type { ApiClient } from "../api/client";
-import type { ActionResult, ChoiceRequest, GameAction, HomepagePage, LetterView, Screen, SseEvent } from "../api/types";
+import type { ActionResult, ChoiceRequest, GameAction, BbsSearchResponse, HomepagePage, LetterView, Screen, SseEvent } from "../api/types";
 import { loadSettings, saveSettings, fxIntensity, type Settings } from "./settings";
 import { initialGameState, reduce, type GameState } from "./state";
 
@@ -29,6 +29,8 @@ interface GameApi {
   getLetter(version: string): Promise<LetterView>;
   /** 홈페이지 페이지 읽기 (화면 전용 조회) */
   getHomepage(page: string): Promise<HomepagePage>;
+  /** 게시판 목록·검색 (화면 전용 조회) */
+  searchBbs(q: string, page: number): Promise<BbsSearchResponse>;
   /** 소리 재생기가 효과음 큐를 비운다 */
   clearSfx(): void;
 }
@@ -157,12 +159,13 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
   );
 
   const getHomepage = useCallback((page: string) => api.getHomepage(page), [api]);
+  const searchBbs = useCallback((q: string, page: number) => api.searchBbs(q, page), [api]);
 
   const clearSfx = useCallback(() => dispatch({ type: "sfx_clear" }), []);
 
   const value = useMemo(
-    () => ({ state, timing, settings, setSettings, move, choose, act, say, trace, getLetter, getHomepage, clearSfx }),
-    [state, timing, settings, setSettings, move, choose, act, say, trace, getLetter, getHomepage, clearSfx],
+    () => ({ state, timing, settings, setSettings, move, choose, act, say, trace, getLetter, getHomepage, searchBbs, clearSfx }),
+    [state, timing, settings, setSettings, move, choose, act, say, trace, getLetter, getHomepage, searchBbs, clearSfx],
   );
   return <Ctx.Provider value={value}>{props.children}</Ctx.Provider>;
 }

@@ -4,6 +4,7 @@ import type { ApiClient } from "../client";
 import { ApiError } from "../client";
 import type {
   ActionResult,
+  BbsSearchResponse,
   AdvanceResponse,
   ChoiceRequest,
   ChoiceResponse,
@@ -19,7 +20,7 @@ import type {
   SseEvent,
 } from "../types";
 import { SCREENS } from "../types";
-import { MOCK_HOMEPAGE, MOCK_LETTERS, MOCK_LINES, MOCK_PRESENT, MOCK_ROOM_ID, MOCK_START_CLOCK } from "./data";
+import { MOCK_POSTS, MOCK_HOMEPAGE, MOCK_LETTERS, MOCK_LINES, MOCK_PRESENT, MOCK_ROOM_ID, MOCK_START_CLOCK } from "./data";
 
 export interface MockOptions {
   /** 연출 지연(ms). 테스트에서는 0 */
@@ -43,6 +44,7 @@ export class MockApiClient implements ApiClient {
   private state: SessionState | null = null;
   private seq = 0;
   private readonly unlocked = new Set<string>();
+  private readonly readPosts = new Set<string>();
   private readonly delayMs: number;
   private readonly random: () => number;
 
@@ -114,6 +116,12 @@ export class MockApiClient implements ApiClient {
         const e = action.entry;
         s.rule_notes = [...s.rule_notes.filter((n) => n.rule_no !== e.rule_no), e];
         return { accepted: true, events: [] };
+      }
+      case "read_post": {
+        const post = MOCK_POSTS.find((p) => p.id === action.post_id);
+        if (!post) return { accepted: false, events: [] };
+        this.readPosts.add(post.id);
+        return { accepted: true, events: [], post: { ...post } };
       }
       default:
         // 다른 행동은 뼈대 단계에서 흉내 내지 않는다
@@ -190,6 +198,13 @@ export class MockApiClient implements ApiClient {
       ending: ending[req.choice],
       epilogue: [{ type: "event", event_id: "mock_epilogue", step: "system_msg", text: "*** 그동안 누리넷을 이용해 주셔서 감사합니다. ***" }],
     };
+  }
+
+  async searchBbs(q: string, page: number): Promise<BbsSearchResponse> {
+    this.need();
+    const hits = MOCK_POSTS.filter((p) => !q || p.title.includes(q) || p.body.includes(q)).reverse();
+    const posts = hits.slice((page - 1) * 10, page * 10).map((p) => ({ id: p.id, board: p.board, handle: p.handle, date: p.date, title: p.title, read: this.readPosts.has(p.id) }));
+    return { query: q, total: hits.length, posts };
   }
 
   async getHomepage(page: string): Promise<HomepagePage> {

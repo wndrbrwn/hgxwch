@@ -17,6 +17,9 @@ export type SseEvent = S["SseEvent"];
 export type ErrorBody = S["ErrorBody"];
 export type LetterView = S["LetterView"];
 export type HomepagePage = S["HomepagePage"];
+export type BbsSearchResponse = S["BbsSearchResponse"];
+export type PostSummary = S["PostSummary"];
+export type PostView = S["PostView"];
 
 export type SignupAction = S["SignupAction"];
 export type MoveAction = S["MoveAction"];

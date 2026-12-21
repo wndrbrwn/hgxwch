@@ -1,5 +1,6 @@
 // 서버와 mock이 같은 모양을 갖도록 하는 인터페이스.
 import type {
+  BbsSearchResponse,
   ActionResult,
   AdvanceResponse,
   ChoiceRequest,
@@ -31,6 +32,8 @@ export interface ApiClient {
   getHomepage(page: string): Promise<HomepagePage>;
   /** 막 결정·엔딩 선택. 보이지 않는 선택지는 ApiError(409). */
   choose(req: ChoiceRequest): Promise<ChoiceResponse>;
+  /** 게시판 검색. q를 비우면 최신 글 목록. 본문은 action read_post로 연다. */
+  searchBbs(q: string, page: number): Promise<BbsSearchResponse>;
 }
 
 /** 서버 오류. message는 개발용이라 게임 화면에 그대로 띄우지 않는다. */

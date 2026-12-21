@@ -3,6 +3,7 @@ import { ApiError, type ApiClient } from "./client";
 import { parseSse } from "./sse";
 import type {
   ActionResult,
+  BbsSearchResponse,
   AdvanceResponse,
   CreateSessionRequest,
   CreateSessionResponse,
@@ -59,6 +60,12 @@ export class HttpApiClient implements ApiClient {
   async choose(req: ChoiceRequest): Promise<ChoiceResponse> {
     const res = await this.request(this.path("/choices"), { method: "POST", body: req });
     return (await res.json()) as ChoiceResponse;
+  }
+
+  async searchBbs(q: string, page: number): Promise<BbsSearchResponse> {
+    const qs = new URLSearchParams({ q, page: String(page) });
+    const res = await this.request(`${this.path("/bbs/search")}?${qs.toString()}`, { method: "GET" });
+    return (await res.json()) as BbsSearchResponse;
   }
 
   async getHomepage(page: string): Promise<HomepagePage> {

@@ -4,7 +4,7 @@
 // 본명, 숨기는 것, 진상, 규칙 작성자 같은 비공개 정보는 넣지 않는다 (privacy.test.ts에서 검사).
 // content/ 파일을 직접 읽지 않는다. 번들에 content가 섞이지 않게 하기 위해서다.
 
-import type { LetterView } from "../types";
+import type { LetterView, PostView } from "../types";
 
 export const MOCK_START_CLOCK = "1999-12-27T23:00:00";
 export const MOCK_ROOM_ID = "room3";
@@ -49,3 +49,9 @@ export const MOCK_HOMEPAGE: Record<string, string> = {
   hp_secret: "<p>1998-01-25<br>일곱 집을 찾아갔다. 전부 모른다고 했다.</p><a href=\"hp:hp_index\">처음으로</a>",
   hp_counter: "<center>방문자 000412</center><a href=\"hp:hp_index\">처음으로</a>",
 };
+
+/** 게시판 임시 글 (mock 전용). 실제 글은 서버가 content/bbs에서 읽는다. */
+export const MOCK_POSTS: readonly PostView[] = [
+  { id: "mock_p1", board: "자유게시판", handle: "별사탕", date: "1999-12-26 22:10", title: "다들 크리스마스 잘 보냈어용?", body: "전 집에만 있었어용ㅠ" },
+  { id: "mock_p2", board: "자유게시판", handle: "0000", date: "1999-12-27 01:05", title: "Y2K 대비 정리", body: "정리 중임. 나중에." },
+];
