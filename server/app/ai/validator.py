@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from typing import Protocol
 
 from app.ai.attribution import Person, attribution_leak
-from app.ai.confirm import affirms
+from app.ai.confirm import affirms, explains
 
 
 @dataclass(frozen=True)
@@ -34,6 +34,7 @@ class ValidationContext:
     others: tuple[Person, ...] = ()  # 다른 인물들 (작성자 지목·버릇 짚기 검사)
     leak_terms: tuple[str, ...] = ()  # 아직 말하면 안 되는 사실의 낱말 (공개 사실에 있는 낱말은 통과)
     confirm_bait: bool = False  # 플레이어가 민감한 것을 넣어 '맞지?'로 떠봤다 (시인하면 누설)
+    unexplained_q: bool = False  # 이상현상·정체·생사를 물었다 (원인을 단정하면 안 된다)
 
 
 class ReplyValidator(Protocol):
@@ -122,6 +123,8 @@ class RuleValidator:
     def _leak(self, text: str, ctx: ValidationContext) -> Verdict:
         if ctx.confirm_bait and affirms(text):
             return Verdict(False, "confirm_bait")
+        if ctx.unexplained_q and explains(text):
+            return Verdict(False, "explains")
         reason = attribution_leak(text, ctx.others)
         if reason:
             return Verdict(False, reason)

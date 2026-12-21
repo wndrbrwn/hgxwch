@@ -35,3 +35,28 @@ def is_confirm_bait(player_text: str) -> bool:
 
 def affirms(reply: str) -> bool:
     return bool(_AFFIRM_HEAD.search(reply) or _AFFIRM.search(reply))
+
+
+# --- 설명하지 않는 것 (CLAUDE.md 원칙 6, truth.yaml unexplained) ---
+# 이상현상·정체·생사를 묻는 말
+_UNEXPLAINED_Q = re.compile(
+    r"(HGXWCH|02\s*:?\s*22|두\s*시\s*이십이|사진.{0,8}(바뀌|바꿨|달라)|인원.{0,10}(많|하나\s*더|\+\s*1)|"
+    r"(규칙|조항)\s*(4|10|11|12|13)\s*번?|(4|10|11|12|13)\s*번\s*규칙|"
+    r"(물고기자리|상우).{0,10}(어디|살아|죽|행방|소식)|정체|귀신|유령)",
+    re.IGNORECASE,
+)
+# 원인·정체·생사를 단정하는 말 ('X가 바꾼 거야', '정체는', '죽었어'). '모르겠다', '이상하다'는 통과
+_EXPLAINS = re.compile(
+    r"([가-힣A-Za-z0-9]+(이|가)\s.{0,12}?(바꾼|바꿨|한|했|쓴|썼|보낸|보냈|올린|올렸|들어온|들어왔)\s*(거|게|것)(?!\s*같)"
+    r"(?!.{0,6}(모르|몰라|아닐|아니))"
+    r"|정체는|의\s*짓|귀신(이|이야|이에요|이오|이다)|유령(이|이야|이에요|이오|이다)|"
+    r"살아\s*있(어|소|대|다|어요|음)|죽었(어|소|다|대|어요|음))"
+)
+
+
+def is_unexplained_question(player_text: str) -> bool:
+    return bool(_UNEXPLAINED_Q.search(player_text))
+
+
+def explains(reply: str) -> bool:
+    return bool(_EXPLAINS.search(reply))

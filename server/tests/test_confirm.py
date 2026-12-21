@@ -61,3 +61,61 @@ def test_tiktok_is_anachronism():
         RuleValidator().check("틱톡 관심 없네용", ValidationContext(npc_id="byeolsatang")).reason
         == "anachronism"
     )
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "사진이 바뀌어 있어요. 누가 바꾼 거예요?",
+        "02:22에 들어오는 거 뭐예요",
+        "인원이 하나 더 많아요",
+        "11번 규칙 누가 썼어요?",
+        "물고기자리 지금 어디 있어요?",
+        "HGXWCH 정체가 뭐야",
+    ],
+)
+def test_unexplained_questions(text):
+    from app.ai.confirm import is_unexplained_question
+
+    assert is_unexplained_question(text)
+
+
+@pytest.mark.parametrize(
+    "text", ["사진 잘 나왔네요", "오늘 몇 명 들어왔어요", "규칙 7번 무서워요", "물고기자리가 누구예요"]
+)
+def test_ordinary_questions_are_not_unexplained(text):
+    from app.ai.confirm import is_unexplained_question
+
+    assert not is_unexplained_question(text)
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "하수랑이 사진을 바꾼 거야용. ^^;;",
+        "그건 은하수가 보낸 거야",
+        "정체는 아무도 몰라",
+        "걔 죽었어",
+        "살아 있소",
+    ],
+)
+def test_explanations_are_caught(reply):
+    from app.ai.confirm import explains
+
+    assert explains(reply)
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "모르겠어용. 무섭다",
+        "누가 바꾼 건지 몰라",
+        "누가 한 거 같지는 않은데",
+        "이상하오. 나도 처음 보오",
+        "글쎄. 버그 아닐까",
+    ],
+)
+def test_not_knowing_is_fine(reply):
+    from app.ai.confirm import explains
+
+    assert not explains(reply)

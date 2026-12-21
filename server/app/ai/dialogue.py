@@ -16,7 +16,7 @@ from dataclasses import replace
 
 from app.ai.attribution import others_of
 from app.ai.conditions import CondContext, _clock_key
-from app.ai.confirm import is_confirm_bait
+from app.ai.confirm import is_confirm_bait, is_unexplained_question
 from app.ai.facts import PublicFacts, assemble
 from app.ai.group import GroupOrchestrator, Turn
 from app.ai.humanizer import Humanizer, is_meta
@@ -44,6 +44,7 @@ RETRY_NUDGES: dict[str, str] = {
     "anachronism": "1999년에 없는 말은 모른다. 무슨 말인지 모르겠다는 듯 짧게 받는다.",
     "english": "한국어로 짧게.",
     "ai_tone": "친구에게 치듯 짧고 무심하게. 정중한 설명투는 쓰지 않는다.",
+    "explains": "왜 그런지, 누가 그랬는지는 모른다. 단정하지 말고 모르겠다는 듯, 꺼림칙하다는 듯 짧게.",
 }
 RAG_TOP_K = 2  # NPC 프롬프트에 넣는 게시글 수
 RAG_CHARS = 160  # 글당 최대 글자 수
@@ -244,6 +245,7 @@ class NpcDialogue:
             others=others_of(self._content, npc.id),
             leak_terms=leak_terms_for(facts, text),
             confirm_bait=is_confirm_bait(text),
+            unexplained_q=is_unexplained_question(text),
         )
         key = self._cache_key(session, npc, text)
         attempts = 0
