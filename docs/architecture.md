@@ -191,6 +191,10 @@ NPC 대사가 "AI 게임" 티를 내지 않도록 생성 앞뒤에 붙는 층. �
 | POST | `/api/sessions/{id}/advance` | 접속 종료, 다음 밤으로 |
 | POST | `/api/sessions/{id}/choices` | 막 결정·엔딩 선택 |
 
+- `messages`의 `channel: offline`은 4막 PC방(화면 `offline`, 장면 `sc_pcbang`)에서만 받는다. 그 자리 사람들(`offline_cast`, 은하수는 `ev_eunhasu` 뒤)이 대답한다.
+- `actions`의 `command`: `/정보` + `target: <편지 버전>_sender`는 보낸 사람 조회(4막 v4), `/말걸기` + `target`은 그 자리 사람에게 말 걸기(`player_talks_to`, 4막 카운터).
+- `media` `zoom`: `target`은 정지 화면 id, `region`은 부위 (4막 `notebook_page` `corner`).
+
 ### SSE 이벤트 타입
 ```
 npc_typing      {npc_id}
