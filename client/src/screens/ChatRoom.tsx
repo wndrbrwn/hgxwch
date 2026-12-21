@@ -111,6 +111,7 @@ export function ChatRoom() {
       )}
       {typers.length > 0 && <div className="dim">{`${typers.join(", ")}님이 입력 중…`}</div>}
       <Prompt
+        onBack={() => command("/q")}
         onChange={(t) => {
           setTypingNow(t.length > 0);
           tracer.current?.change(t, Date.now());

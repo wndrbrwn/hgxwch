@@ -61,6 +61,7 @@ export function Homepage() {
         </Pick>
       </div>
       <Prompt
+        onBack={() => void move("main_menu")}
         onSubmit={(t) => {
           if (t === "0" || t === "/나가기") return void move("main_menu");
           if (view.kind === "locked") {

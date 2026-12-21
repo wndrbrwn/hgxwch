@@ -132,7 +132,7 @@ export function Bbs() {
         </div>
       )}
       {note && <div className="sys">{note}</div>}
-      <Prompt onSubmit={pick} />
+      <Prompt onSubmit={pick} onBack={() => pick("0")} />
     </div>
   );
 }

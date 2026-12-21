@@ -81,7 +81,7 @@ export function ServerLog({ onExit }: { onExit: () => void }) {
           0 또는 /나가기 : 이전 화면
         </Pick>
       </div>
-      <Prompt onSubmit={submit} />
+      <Prompt onSubmit={submit} onBack={() => submit("0")} />
     </div>
   );
 }

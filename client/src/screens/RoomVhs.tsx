@@ -86,7 +86,7 @@ export function RoomVhs() {
           </span>
         ))}
       </div>
-      <Prompt onSubmit={submit} />
+      <Prompt onSubmit={submit} onBack={() => submit("0")} />
     </div>
   );
 }

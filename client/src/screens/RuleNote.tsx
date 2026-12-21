@@ -81,7 +81,7 @@ export function RuleNote() {
       ))}
       <div className="dim">번호 진짜|가짜|모름 · 번호 작성자 대화명|없음 · 번호 메모 글 · /비교 · 0 또는 /q : 대화방</div>
       {state.session?.act === 4 && <div className="dim">번호 지목 대화명|없음 (규칙마다 한 번)</div>}
-      <Prompt onSubmit={submit} />
+      <Prompt onSubmit={submit} onBack={() => submit("0")} />
     </div>
   );
 }

@@ -125,7 +125,7 @@ export function Letter() {
       <div>{HR}</div>
       <div className="dim">{`${versions.length > 1 ? `1~${versions.length} : 편지 고르기   ` : ""}0 또는 /q : 대화방`}</div>
       {exitErr && <div className="sys">{EXIT_FAILED}</div>}
-      <Prompt onSubmit={submit} />
+      <Prompt onSubmit={submit} onBack={() => submit("0")} />
     </div>
   );
 }

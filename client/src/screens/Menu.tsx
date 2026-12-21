@@ -76,6 +76,7 @@ export function Menu(props: { title: string; items: MenuItem[]; header?: string[
         label="선택 > "
         maxLength={10}
         onSubmit={choose}
+        onBack={props.items.some((i) => i.key === "0") ? () => choose("0") : undefined}
       />
     </div>
   );

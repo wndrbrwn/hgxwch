@@ -65,6 +65,24 @@ body,
   font: 16px/20px "NeoDunggeunmo", "GulimChe", monospace;
   white-space: pre;
 }
+.bar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+/* 윈도우98식 회색 버튼. 둥근 모서리·그림자 없이 테두리만 */
+.bar-back {
+  height: 18px;
+  padding: 0 4px;
+  background: #c0c0c0;
+  color: #000;
+  border: 2px outset #e0e0e0;
+  font: 14px/14px "NeoDunggeunmo", "GulimChe", monospace;
+  cursor: pointer;
+}
+.bar-back:active {
+  border-style: inset;
+}
 .term {
   box-sizing: border-box;
   height: 480px;
