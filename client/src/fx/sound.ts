@@ -15,7 +15,11 @@ export const SFX: Readonly<Record<string, { file: string; layer: Layer; gain: nu
   // 런던.wav를 거꾸로 틀 때 서버 play_audio(act2 ev_london_reversed)로 얹는 작은 목소리.
   // 파일은 사람이 나중에 녹음한다 (AI_TELLS.md). 없으면 소리 없이 넘어가고 거꾸로 튼 잡음만 남는다
   london_reversed: { file: "sfx/london_reversed.wav", layer: "voice", gain: 0.5 },
+  // 1막 엄마 노크 (act1 ev_mom_voice). scripts/gen_knock.mjs로 만든다
+  door_knock_soft: { file: "sfx/door_knock_soft.wav", layer: "room", gain: 0.6 },
 };
+/** play_audio 자산 중 222.MOD 재생기로 트는 것 */
+export const MOD_ASSETS: ReadonlySet<string> = new Set(["mod222_preview", "mod222_full"]);
 /** play_audio quiet일 때 곱하는 음량 */
 export const QUIET_GAIN = 0.4;
 export const MOD_FILE = "music/222.MOD";
@@ -196,7 +200,7 @@ export function playBgm(): Stop | null {
 }
 
 /** 222.MOD를 반복 재생한다. 재생기(libopenmpt)는 처음 부를 때만 불러온다. 돌려준 함수로 천천히 끈다. */
-export function playMod(): Stop | null {
+export function playMod(opts: { gain?: number } = {}): Stop | null {
   const c = ctx;
   const e = engine;
   if (!c || !e) return null;
@@ -208,7 +212,7 @@ export function playMod(): Stop | null {
       const p = new ChiptuneJsPlayer({ context: c, repeatCount: -1 });
       p.onInitialized(() => {
         if (stopped) return;
-        p.gain.gain.value = MOD_GAIN;
+        p.gain.gain.value = MOD_GAIN * Math.min(1, Math.max(0, opts.gain ?? 1));
         p.gain.connect(e.node("music") as AudioNode);
         p.load(`${ASSET_BASE}/${MOD_FILE}`);
         player = p;

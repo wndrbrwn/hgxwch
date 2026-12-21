@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ApiClient } from "./api/client";
 import { GameProvider, useGame, type Timing } from "./game/GameProvider";
 import { Monitor } from "./fx/Monitor";
-import { QUIET_GAIN, armAudioUnlock, audioEngine, onAudioReady, playSfx } from "./fx/sound";
+import { MOD_ASSETS, QUIET_GAIN, armAudioUnlock, audioEngine, onAudioReady, playMod, playSfx } from "./fx/sound";
 import { fxBoost } from "./fx/crt";
 import { fxIntensity, loadSettings, soundGain } from "./game/settings";
 import { ScreenRouter } from "./screens/ScreenRouter";
@@ -58,7 +58,16 @@ function AudioLayer() {
   // 서버 sfx는 아는 이름만 튼다. 소리가 꺼져 있으면 큐만 비운다
   useEffect(() => {
     if (!state.sfx.length) return;
-    for (const c of state.sfx) playSfx(c.name, { duration: c.sec, gain: c.quiet ? QUIET_GAIN : 1 });
+    for (const c of state.sfx) {
+      const gain = c.quiet ? QUIET_GAIN : 1;
+      if (!MOD_ASSETS.has(c.name)) {
+        playSfx(c.name, { duration: c.sec, gain });
+        continue;
+      }
+      // 222.MOD 미리듣기·전체 (act3 ev_mod_preview 30초, act4 ev_mod_names). sec가 있으면 그만큼 뒤 천천히 끈다
+      const stop = playMod({ gain });
+      if (stop && c.sec) setTimeout(() => stop(2), c.sec * 1000);
+    }
     clearSfx();
   }, [state.sfx, clearSfx]);
   return null;

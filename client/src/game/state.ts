@@ -105,6 +105,8 @@ const STORY_SCREENS: Record<string, Screen> = {
   laptop: "offline",
   y2k_member_check: "member_check",
   reconnect: "modem",
+  // 4막 PC방: 0000의 노트북 트래커 화면 (샘플 이름 칸은 list_reveal로 드러난다)
+  tracker_view: "offline",
   room_vhs: "room_vhs",
 };
 
@@ -284,7 +286,7 @@ function reduceStory(state: GameState, e: StoryEvent): GameState {
     case "screen": {
       const screen = STORY_SCREENS[e.name];
       if (!screen || !state.session) return state;
-      const stage = e.name === "laptop" ? { ...state.stage, laptop: { ...state.stage.laptop, on: true } } : state.stage;
+      const stage = e.name === "laptop" || e.name === "tracker_view" ? { ...state.stage, laptop: { ...state.stage.laptop, on: true } } : state.stage;
       return { ...state, stage, session: { ...state.session, screen } };
     }
     case "letter": {

@@ -149,6 +149,9 @@ describe("story 이벤트", () => {
     expect(s.session?.screen).toBe(before);
     s = reduce(s, ev({ step: "screen", name: "room_vhs" }));
     expect(s.session?.screen).toBe("room_vhs");
+    s = reduce(s, ev({ step: "screen", name: "tracker_view" }));
+    expect(s.session?.screen).toBe("offline");
+    expect(s.stage.laptop.on).toBe(true); // 0000의 노트북 트래커
     s = reduce(s, ev({ step: "letter", version: "v1" }));
     s = reduce(s, ev({ step: "letter", version: "v1" }));
     expect(s.session?.letters.filter((v) => v === "v1")).toHaveLength(1);
