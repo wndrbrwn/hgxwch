@@ -217,6 +217,15 @@ class Penalty(Strict):
     note: str | None = None
 
 
+class LeakTerms(Strict):
+    """사실별 누설 낱말 (config/leak_terms.yaml). 검증기 전용, 프롬프트에 넣지 않는다.
+
+    NPC가 아직 말하면 안 되는 사실의 낱말이 응답에 나오면 누설로 본다.
+    """
+
+    terms: dict[FactId, list[str]] = Field(default_factory=dict)
+
+
 class Difficulty(Strict):
     modes: dict[str, DifficultyMode]
     penalties: list[Penalty]

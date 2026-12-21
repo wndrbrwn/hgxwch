@@ -16,12 +16,12 @@ from dataclasses import replace
 
 from app.ai.attribution import others_of
 from app.ai.conditions import CondContext, _clock_key
-from app.ai.facts import assemble
+from app.ai.facts import PublicFacts, assemble
 from app.ai.group import GroupOrchestrator, Turn
 from app.ai.humanizer import Humanizer, is_meta
 from app.ai.prompt import build_messages
 from app.ai.rag import BbsIndex
-from app.ai.validator import NAME_TAIL, ReplyValidator, ValidationContext
+from app.ai.validator import NAME_TAIL, ReplyValidator, ValidationContext, squash
 from app.api.models import Channel, NpcMessageEvent, NpcTypingEvent, SseEvent
 from app.content import ContentBundle
 from app.content.schemas import Character
@@ -46,6 +46,13 @@ def _clean(text: str, handle: str) -> str:
     if text.startswith(f"{handle}:") or text.startswith(f"{handle} :"):
         text = text.split(":", 1)[1]
     return _CLEAN.sub("", text, count=1).strip() if text.lstrip().startswith("<") else text.strip()
+
+
+def leak_terms_for(facts: PublicFacts, player_text: str) -> tuple[str, ...]:
+    """숨긴 사실의 낱말은 언제나 막는다 (되받아 시인하는 것도 누설).
+    모르는 사실의 낱말은 플레이어가 먼저 꺼낸 것이면 되받아도 된다 ('카세트? 모르오')."""
+    said = squash(player_text)
+    return (*facts.withheld_terms, *(t for t in facts.unknown_terms if squash(t) not in said))
 
 
 class NpcDialogue:
@@ -219,6 +226,7 @@ class NpcDialogue:
             forbidden_terms=self._forbidden_terms(npc),
             given_names=self._given_names(npc),
             others=others_of(self._content, npc.id),
+            leak_terms=leak_terms_for(facts, text),
         )
         key = self._cache_key(session, npc, text)
         attempts = 0

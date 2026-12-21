@@ -103,6 +103,7 @@ def run_checks(b: ContentBundle, report: Report) -> None:
     _check_characters(b, report)
     _check_bbs(b, report)
     _check_fallback(b, report)
+    _check_leak_terms(b, report)
 
 
 # ----------------------------------------------------------------------------- 정의 모으기
@@ -493,3 +494,14 @@ def iter_issues_by_code(report: Report) -> Iterator[tuple[str, int]]:
     for i in report.issues:
         counts[f"{i.severity}:{i.code}"] += 1
     yield from sorted(counts.items())
+
+
+def _check_leak_terms(b: ContentBundle, report: Report) -> None:
+    fact_ids = {f.id for f in b.truth.facts}
+    for fid, terms in b.leak_terms.terms.items():
+        where = f"config/leak_terms.yaml:{fid}"
+        if fid not in fact_ids:
+            report.error("ref_missing", where, f"없는 사실: {fid}")
+        for t in terms:
+            if len(t.replace(" ", "")) < 2:
+                report.error("leak_term_short", where, f"너무 짧은 낱말: {t!r}")

@@ -21,6 +21,9 @@ class PublicFacts:
     revealed_secret_ids: list[str]
     withheld_fact_ids: frozenset[str]  # 검증기용: 이 사실의 내용은 새어 나오면 안 됨
     withheld_texts: tuple[str, ...] = ()
+    # 검증기용 누설 낱말 (config/leak_terms.yaml). 숨긴 사실 것은 언제나, 모르는 사실 것은 되받기만 허용
+    withheld_terms: tuple[str, ...] = ()
+    unknown_terms: tuple[str, ...] = ()
 
 
 def secret_open(npc: Character, secret_id: str, ctx: CondContext) -> bool:
@@ -43,19 +46,29 @@ def assemble(content: ContentBundle, npc: Character, ctx: CondContext) -> Public
     open_facts = {s.fact for s in npc.secrets if s.id in open_ids and s.fact}
 
     facts: list[str] = []
+    public_ids: set[str] = set()
     for fid in npc.knows:
         if fid in never or (fid in secret_facts and fid not in open_facts):
             continue
         facts.append(text_of[fid])
+        public_ids.add(fid)
     for s in npc.secrets:
         if s.id not in open_ids:
             continue
         if s.fact and s.fact not in never and s.fact not in npc.knows:
             facts.append(text_of[s.fact])
+            public_ids.add(s.fact)
         elif s.text and not s.fact:
             facts.append(s.text)
 
     lies = [lie.claim for lie in npc.lies if lie.about not in open_facts]
     withheld = (secret_facts - open_facts) | never
     withheld_texts = tuple(text_of[f] for f in sorted(withheld) if f in text_of)
-    return PublicFacts(facts, lies, open_ids, frozenset(withheld), withheld_texts)
+    terms = content.leak_terms.terms
+    withheld_terms = tuple(t for f in sorted(withheld) for t in terms.get(f, []))
+    unknown_terms = tuple(
+        t for f in sorted(terms) if f not in withheld and f not in public_ids for t in terms[f]
+    )
+    return PublicFacts(
+        facts, lies, open_ids, frozenset(withheld), withheld_texts, withheld_terms, unknown_terms
+    )

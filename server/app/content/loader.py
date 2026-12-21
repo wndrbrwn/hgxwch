@@ -24,6 +24,7 @@ from app.content.schemas import (
     Common,
     Difficulty,
     FallbackLines,
+    LeakTerms,
     RulesFile,
     Truth,
 )
@@ -110,6 +111,7 @@ class ContentBundle:
     acts: dict[str, Act]
     fallback: dict[str, FallbackLines]
     bbs: dict[str, BbsPost]
+    leak_terms: LeakTerms = field(default_factory=LeakTerms)
 
 
 def default_content_dir() -> Path:
@@ -205,6 +207,9 @@ def validate_content(root: Path | None = None) -> tuple[ContentBundle | None, Re
     rules = load(RulesFile, "rules/rules.yaml")
     difficulty = load(Difficulty, "config/difficulty.yaml")
     common = load(Common, "acts/common.yaml")
+    # 없어도 되는 파일 (검증기 보강용)
+    leak_rel = "config/leak_terms.yaml"
+    leak_terms = load(LeakTerms, leak_rel) if (root / leak_rel).exists() else None
 
     characters: dict[str, Character] = {}
     for path in sorted((root / "characters").glob("*.yaml")):
@@ -260,6 +265,7 @@ def validate_content(root: Path | None = None) -> tuple[ContentBundle | None, Re
         acts=acts,
         fallback=fallback,
         bbs=bbs,
+        leak_terms=leak_terms or LeakTerms(),
     )
     run_checks(bundle, report)
     return (bundle if report.ok else None), report

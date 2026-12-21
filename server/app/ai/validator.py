@@ -31,6 +31,7 @@ class ValidationContext:
     max_sentences: int = 3
     given_names: tuple[str, ...] = ()  # 성을 뺀 이름. 사람을 부르는 꼴일 때만 누설로 본다
     others: tuple[Person, ...] = ()  # 다른 인물들 (작성자 지목·버릇 짚기 검사)
+    leak_terms: tuple[str, ...] = ()  # 아직 말하면 안 되는 사실의 낱말 (공개 사실에 있는 낱말은 통과)
 
 
 class ReplyValidator(Protocol):
@@ -72,7 +73,8 @@ def given_name_hit(text: str, names: tuple[str, ...]) -> str | None:
     return None
 
 
-def _squash(text: str) -> str:
+def squash(text: str) -> str:
+    """공백·문장부호를 뺀 꼴. 띄어쓰기를 바꿔 피해 가는 누설도 잡는다."""
     return re.sub(r"[\s.,!?…~'\"]+", "", text)
 
 
@@ -107,15 +109,19 @@ class RuleValidator:
             return Verdict(False, reason)
         if given_name_hit(text, ctx.given_names):
             return Verdict(False, "leak_term")
-        squashed = _squash(text)
+        squashed = squash(text)
         for term in ctx.forbidden_terms:
-            if term and _squash(term) in squashed:
+            if term and squash(term) in squashed:
+                return Verdict(False, "leak_term")
+        public_squashed = "|".join(squash(t) for t in ctx.public_texts)
+        for term in ctx.leak_terms:
+            t = squash(term)
+            if t and t in squashed and t not in public_squashed:
                 return Verdict(False, "leak_term")
         public_words = set().union(*(_words(t) for t in ctx.public_texts)) if ctx.public_texts else set()
         reply_words = _words(text) - public_words
-        public_squashed = "|".join(_squash(t) for t in ctx.public_texts)
         for fact in ctx.withheld_texts:
-            f = _squash(fact)
+            f = squash(fact)
             windows = (f[i : i + _LEAK_WINDOW] for i in range(max(1, len(f) - _LEAK_WINDOW + 1)))
             if any(w in squashed and w not in public_squashed for w in windows):
                 return Verdict(False, "leak_fact")
