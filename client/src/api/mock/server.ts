@@ -109,6 +109,11 @@ export class MockApiClient implements ApiClient {
       }
       case "password": {
         // 판정은 서버 몫이다. mock은 임시 값으로만 흉내 낸다.
+        if (action.target === "dawn_archive") {
+          if (!s.unlocked_areas.includes("dawn_archive") || action.value !== "0412") return { accepted: false, events: [] };
+          this.unlocked.add("dawn_archive_open");
+          return { accepted: true, events: [] };
+        }
         if (action.target !== "homepage_secret" || action.value !== "1004") return { accepted: false, events: [] };
         this.unlocked.add("hp_secret");
         return { accepted: true, events: [] };
@@ -126,6 +131,11 @@ export class MockApiClient implements ApiClient {
         const base = n ?? { rule_no: action.rule_no, status: "unknown" as const, author_guess: null, memo: "", accused: false };
         s.rule_notes = [...s.rule_notes.filter((x) => x.rule_no !== action.rule_no), { ...base, accused: true }];
         return { accepted: false, events: [] };
+      }
+      case "open_log": {
+        // 서버는 content 요약 속 인용 대사만 준다. mock은 줄 하나로 흉내 낸다
+        if (!this.unlocked.has("dawn_archive_open")) return { accepted: false, events: [] };
+        return { accepted: true, events: [], log: { id: action.log_id, lines: ["0000: 정모 공지 ※"] } };
       }
       case "read_post": {
         const post = MOCK_POSTS.find((p) => p.id === action.post_id);

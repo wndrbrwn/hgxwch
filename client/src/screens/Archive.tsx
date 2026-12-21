@@ -8,6 +8,7 @@ import { Pick } from "./Pick";
 import { Prompt } from "./Prompt";
 import { ServerLog } from "./ServerLog";
 import { VoicemailTape } from "./VoicemailTape";
+import { DAWN_AREA, DawnArchive } from "./DawnArchive";
 
 type Verb = "play" | "reverse_play" | "zoom" | "preview" | "play_video";
 type Cmd = { action: Verb; region?: string; label: string };
@@ -58,6 +59,9 @@ export function Archive() {
   const actNo = state.session?.act ?? 0;
   const files = visibleFiles(actNo);
   const logNo = actNo >= 3 ? String(files.length + 1) : null;
+  // 새벽세시 자료실: 주소를 알게 된 뒤에만 (서버 unlocked_areas). 서버 로그 다음 번호
+  const [dawn, setDawn] = useState(false);
+  const dawnNo = state.session?.unlocked_areas.includes(DAWN_AREA) ? String(files.length + (logNo ? 2 : 1)) : null;
   const f = sel ? files[Number(sel) - 1] : null;
   const submit = (t: string) => {
     if (t === "0" || t === "/나가기") {
@@ -68,6 +72,7 @@ export function Archive() {
       return void move("club");
     }
     if (!sel && t === logNo) return setLogs(true);
+    if (!sel && t === dawnNo) return setDawn(true);
     if (!sel) return void (files[Number(t) - 1] && setSel(t));
     const a = toMedia(files, sel, t);
     if (!a) return;
@@ -84,6 +89,7 @@ export function Archive() {
     </Pick>
   );
   if (logs) return <ServerLog onExit={() => setLogs(false)} />;
+  if (dawn) return <DawnArchive onExit={() => setDawn(false)} />;
   return (
     <div>
       <div className="hi">자료실</div>
@@ -91,6 +97,7 @@ export function Archive() {
         ? [
             ...files.map((x, i) => row(String(i + 1), `${i + 1}. ${x.name}`)),
             logNo && row(logNo, `${logNo}. 누리넷 서버 로그`),
+            dawnNo && row(dawnNo, `${dawnNo}. 새벽세시 자료실`),
           ]
         : [
             <div key="n">{f.name}</div>,

@@ -40,7 +40,8 @@ export const ROOM_HELP = [
 function NpcLine({ line }: { line: Extract<LogLine, { kind: "npc" }> }) {
   const { timing } = useGame();
   const body = useTypewriter(line.text, timing.typeCps);
-  return <div>{`${line.stamp ? `${line.stamp} ` : ""}[${line.handle}] ${body}`}</div>;
+  // 날짜가 찍힌 사람(예: 새벽세시 [97/12/21 01:15])은 서버가 준 날짜·시각을 그대로 앞에 붙인다
+  return <div>{`${line.stamp ? `[${line.stamp}] ` : ""}[${line.handle}] ${body}`}</div>;
 }
 
 export function Line({ line }: { line: LogLine }) {

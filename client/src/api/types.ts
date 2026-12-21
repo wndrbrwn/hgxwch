@@ -21,6 +21,7 @@ export type BbsSearchResponse = S["BbsSearchResponse"];
 export type PostSummary = S["PostSummary"];
 export type PostView = S["PostView"];
 export type ServerLogView = S["ServerLogView"];
+export type LogView = S["LogView"];
 
 export type SignupAction = S["SignupAction"];
 export type MoveAction = S["MoveAction"];
