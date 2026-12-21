@@ -32,8 +32,10 @@ _ONLINE: frozenset[Screen] = frozenset(
 )
 # 서버 이벤트만 들어갈 수 있는 화면
 _SERVER_ONLY: frozenset[Screen] = frozenset({"offline", "ending"})
-# 대화방은 동호회에서만 들어간다
-_ENTRY: dict[Screen, frozenset[Screen]] = {"chat_room": frozenset({"club", "chat_room"})}
+# 대화방은 동호회에서만 들어간다. 편지함·규칙 노트는 대화방 위에 잠깐 여는 화면이라 바로 돌아온다
+_ENTRY: dict[Screen, frozenset[Screen]] = {
+    "chat_room": frozenset({"club", "chat_room", "letter", "rule_note"}),
+}
 
 
 def build_clock(content: ContentBundle) -> GameClock:
