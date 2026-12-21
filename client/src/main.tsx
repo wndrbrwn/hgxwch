@@ -10,7 +10,7 @@ if (!root) throw new Error("#root 없음");
 void createApiClient().then((api) => {
   createRoot(root).render(
     <StrictMode>
-      <App api={api} />
+      <App api={api} title />
     </StrictMode>,
   );
 });

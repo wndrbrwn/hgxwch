@@ -1,5 +1,7 @@
-// 방 VHS 뷰어. 화면 밖 에셋 없이 글과 잡음 줄로만 그린다.
+// 방 VHS 뷰어. vhs/ 이미지 틀 위에 데크 표시를 얹고, 서버가 돌려준 글줄은 틀 아래에 보여 준다.
 // 재생·거꾸로·확대는 서버에 MediaAction으로 보내고, 돌아온 이벤트의 글줄을 그대로 보여 준다.
+import { useState } from "react";
+import { VhsFrame } from "../fx/VhsFrame";
 import { useGame } from "../game/GameProvider";
 import type { GameAction } from "../api/types";
 import { Prompt } from "./Prompt";
@@ -19,23 +21,29 @@ export function parseVhsInput(t: string): GameAction | null {
   return action ? ({ type: "media", action, target: VHS_TARGET } as GameAction) : null;
 }
 
+/** 마지막으로 누른 버튼 → 데크 표시. 거꾸로 틀면 트래킹이 어긋난 화면을 쓴다. */
+export const DECK_OSD: Record<string, string> = { "1": "▶ PLAY", "2": "◀ REV", "3": "ZOOM" };
+
 export function RoomVhs() {
   const { state, act, move } = useGame();
+  const [mode, setMode] = useState<string | null>(null);
   const lines = state.log.slice(-8);
   return (
     <div>
       <div className="hi">방 영상</div>
-      <div className="dim">▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒</div>
+      <VhsFrame tracking={mode === "2"}>{mode ? DECK_OSD[mode] : "■ STOP"}</VhsFrame>
       {lines.map((l, i) => (
         <div key={i}>{"text" in l ? l.text : ""}</div>
       ))}
-      <div className="dim">▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒</div>
       <div>1 재생   2 거꾸로   3 확대   0 나가기</div>
       <Prompt
         onSubmit={(t) => {
           if (t === "0" || t === "/나가기") return void move("main_menu");
           const a = parseVhsInput(t);
-          if (a) void act(a);
+          if (a) {
+            setMode(t.trim());
+            void act(a);
+          }
         }}
       />
     </div>

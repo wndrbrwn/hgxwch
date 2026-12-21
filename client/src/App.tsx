@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import type { ApiClient } from "./api/client";
 import { GameProvider, useGame, type Timing } from "./game/GameProvider";
 import { CrtOverlay } from "./fx/CrtOverlay";
-import { AudioEngine } from "./fx/audio";
+import { armAudioUnlock, audioEngine, onAudioReady, playSfx } from "./fx/sound";
 import { fxBoost } from "./fx/crt";
 import { soundGain } from "./game/settings";
 import { ScreenRouter } from "./screens/ScreenRouter";
+import { Title } from "./screens/Title";
 
 function FxLayer() {
   const { state, timing } = useGame();
@@ -33,22 +34,12 @@ function AudioLayer() {
   const base = soundGain(settings.sound);
   const baseRef = useRef(base);
   baseRef.current = base;
-  const engine = useRef<AudioEngine | null>(null);
+  const [ready, setReady] = useState(() => audioEngine() !== null);
   const prevDuck = useRef(state.duck);
+  useEffect(() => armAudioUnlock(() => baseRef.current), []);
+  useEffect(() => onAudioReady(() => setReady(true)), []);
   useEffect(() => {
-    const start = () => {
-      if (engine.current || typeof AudioContext === "undefined") return;
-      engine.current = new AudioEngine(new AudioContext(), baseRef.current);
-    };
-    window.addEventListener("keydown", start, { once: true });
-    window.addEventListener("pointerdown", start, { once: true });
-    return () => {
-      window.removeEventListener("keydown", start);
-      window.removeEventListener("pointerdown", start);
-    };
-  }, []);
-  useEffect(() => {
-    const e = engine.current;
+    const e = audioEngine();
     const d = state.duck;
     if (e && d) e.duck(d.layers, d.sec, d.oneByOne);
     else if (e && prevDuck.current && !d) e.release(0, baseRef.current);
@@ -56,16 +47,27 @@ function AudioLayer() {
   }, [state.duck]);
   // 설정에서 소리를 바꾸면 줄여 둔 상태가 아닐 때만 층 음량을 맞춘다 (연출 중에는 건드리지 않는다)
   useEffect(() => {
-    if (engine.current && !state.duck) engine.current.release(0, base);
-  }, [base, state.duck]);
-  // 효과음 에셋이 들어오기 전까지는 큐만 비운다
+    const e = audioEngine();
+    if (e && !state.duck) e.release(0, base);
+  }, [base, state.duck, ready]);
+  // 서버 sfx는 아는 이름만 튼다. 소리가 꺼져 있으면 큐만 비운다
   useEffect(() => {
-    if (state.sfx.length) clearSfx();
+    if (!state.sfx.length) return;
+    for (const name of state.sfx) playSfx(name);
+    clearSfx();
   }, [state.sfx, clearSfx]);
   return null;
 }
 
-export function App(props: { api: ApiClient; timing?: Partial<Timing> }) {
+export function App(props: { api: ApiClient; timing?: Partial<Timing>; title?: boolean }) {
+  // 타이틀은 실제 실행(main.tsx)에서만 켠다. 세션은 타이틀을 지나야 만든다
+  const [started, setStarted] = useState(!props.title);
+  if (!started)
+    return (
+      <main className="term">
+        <Title onStart={() => setStarted(true)} />
+      </main>
+    );
   return (
     <GameProvider api={props.api} timing={props.timing}>
       <main className="term">

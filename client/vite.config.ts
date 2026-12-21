@@ -1,10 +1,27 @@
 /// <reference types="vitest/config" />
-import { defineConfig } from "vite";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
+
+// chiptune3.worklet.js는 빌드 때 그림처럼 그대로 복사되어, 안에서 부르는 ./libopenmpt.worklet.js가 빠진다.
+// 같은 폴더(assets/)에 원래 이름으로 넣어 준다.
+function chiptuneWorklet(): Plugin {
+  return {
+    name: "chiptune3-libopenmpt",
+    apply: "build",
+    generateBundle() {
+      const file = createRequire(import.meta.url).resolve("chiptune3/libopenmpt.worklet.js");
+      this.emitFile({ type: "asset", fileName: "assets/libopenmpt.worklet.js", source: readFileSync(file) });
+    },
+  };
+}
 
 // 개발 중 실제 서버(docker compose up, :8000)로 /api 요청을 넘긴다.
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), chiptuneWorklet()],
+  // chiptune3는 import.meta.url 기준으로 AudioWorklet 파일을 찾는다. 미리 묶으면 경로가 깨져서 뺀다.
+  optimizeDeps: { exclude: ["chiptune3"] },
   server: {
     proxy: {
       "/api": process.env.API_TARGET ?? "http://localhost:8000",
