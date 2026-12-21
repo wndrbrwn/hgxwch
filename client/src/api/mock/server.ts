@@ -117,6 +117,15 @@ export class MockApiClient implements ApiClient {
         s.rule_notes = [...s.rule_notes.filter((n) => n.rule_no !== e.rule_no), e];
         return { accepted: true, events: [] };
       }
+      case "accuse": {
+        // 판정은 서버 몫이다. mock은 한 번 썼다는 표시만 남기고 인정하지 않는다.
+        const n = s.rule_notes.find((x) => x.rule_no === action.rule_no);
+        if (s.act !== 4) throw new ApiError(409, { code: "not_act4", message: "4막 아님" });
+        if (n?.accused) throw new ApiError(409, { code: "already_accused", message: "이미 지목" });
+        const base = n ?? { rule_no: action.rule_no, status: "unknown" as const, author_guess: null, memo: "", accused: false };
+        s.rule_notes = [...s.rule_notes.filter((x) => x.rule_no !== action.rule_no), { ...base, accused: true }];
+        return { accepted: false, events: [] };
+      }
       case "read_post": {
         const post = MOCK_POSTS.find((p) => p.id === action.post_id);
         if (!post) return { accepted: false, events: [] };

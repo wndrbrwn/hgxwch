@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { LetterView } from "../api/types";
 import { useGame } from "../game/GameProvider";
 import { Prompt } from "./Prompt";
-import { applyNoteCommand, diffLetters, STATUS_LABEL } from "./ruleNote";
+import { applyNoteCommand, diffLetters, parseAccuse, STATUS_LABEL } from "./ruleNote";
 
 export function RuleNote() {
   const { state, move, act, getLetter } = useGame();
@@ -37,6 +37,14 @@ export function RuleNote() {
       }
       return setMsg(lines);
     }
+    const act4 = state.session?.act === 4;
+    const acc = act4 ? parseAccuse(t, rules.map((r) => r.no), notes) : null;
+    if (acc && "error" in acc) return setMsg([acc.error]);
+    if (acc) {
+      setMsg([]);
+      void act({ type: "accuse", ...acc }).then((r) => r && setMsg([`${acc.rule_no}번 규칙을 지목했습니다.`]));
+      return;
+    }
     const entry = applyNoteCommand(t, rules.map((r) => r.no), notes);
     if (!entry) return setMsg(["형식: 번호 진짜|가짜|모름 / 번호 작성자 대화명|없음 / 번호 메모 글"]);
     setMsg([]);
@@ -53,7 +61,7 @@ export function RuleNote() {
         const guess = n?.author_guess ? (n.author_guess === "none" ? "없음" : n.author_guess) : "-";
         return (
           <div key={r.no} className={r.struck ? "struck" : undefined}>
-            {`${r.no}. ${r.text} [${STATUS_LABEL[n?.status ?? "unknown"]}] 작성자:${guess}${n?.memo ? ` / ${n.memo}` : ""}`}
+            {`${r.no}. ${r.text} [${STATUS_LABEL[n?.status ?? "unknown"]}] 작성자:${guess}${n?.accused ? " (지목함)" : ""}${n?.memo ? ` / ${n.memo}` : ""}`}
           </div>
         );
       })}
@@ -64,6 +72,7 @@ export function RuleNote() {
         </div>
       ))}
       <div className="dim">번호 진짜|가짜|모름 · 번호 작성자 대화명|없음 · 번호 메모 글 · /비교 · 0 또는 /나가기</div>
+      {state.session?.act === 4 && <div className="dim">번호 지목 대화명|없음 (규칙마다 한 번)</div>}
       <Prompt onSubmit={submit} />
     </div>
   );

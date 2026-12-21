@@ -102,8 +102,10 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
       try {
         const res = await api.action(action);
         feed(res.events);
-        // 서버가 상태 변화를 patch로 알리지 않은 행동(가입, 접속)은 상태를 다시 읽어 맞춘다
-        if (res.accepted && !res.events.some((e) => e.type === "state_patch")) {
+        // 서버가 상태 변화를 patch로 알리지 않은 행동(가입, 접속)은 상태를 다시 읽어 맞춘다.
+        // 지목은 인정되지 않아도(accepted=false) 서버가 "한 번 썼다"고 기록하므로 항상 다시 읽는다.
+        const changed = res.accepted || action.type === "accuse";
+        if (changed && !res.events.some((e) => e.type === "state_patch")) {
           dispatch({ type: "session", session: await api.getState() });
         }
         return res;

@@ -24,6 +24,20 @@ export function applyNoteCommand(text: string, known: readonly number[], notes: 
   return null;
 }
 
+/** 4막 지목 명령 "번호 지목 대화명|없음". 이미 지목한 규칙이나 모르는 번호는 이유를 돌려준다. 판정은 서버 몫이다. */
+export function parseAccuse(
+  text: string,
+  known: readonly number[],
+  notes: readonly NoteEntry[],
+): { rule_no: number; accused_handle: string } | { error: string } | null {
+  const m = /^(\d{1,2})\s+지목\s+(\S{1,20})$/.exec(text.trim());
+  if (!m) return null;
+  const no = Number(m[1]);
+  if (!known.includes(no)) return { error: "없는 규칙 번호입니다." };
+  if (notes.find((n) => n.rule_no === no)?.accused) return { error: "이미 지목한 규칙입니다." };
+  return { rule_no: no, accused_handle: m[2] === "없음" ? "none" : m[2]! };
+}
+
 /** 이전 편지와 비교해 바뀐 줄을 설명한다. 번호가 빈 줄(text 없음)이었다가 채워진 것도 잡는다. */
 export function diffLetters(prev: LetterView, next: LetterView): string[] {
   const out: string[] = [];

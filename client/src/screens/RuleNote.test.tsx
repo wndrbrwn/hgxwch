@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { MockApiClient } from "../api/mock/server";
 import { GameProvider } from "../game/GameProvider";
 import { RuleNote } from "./RuleNote";
-import { applyNoteCommand, diffLetters } from "./ruleNote";
+import { applyNoteCommand, diffLetters, parseAccuse } from "./ruleNote";
 import type { LetterView } from "../api/types";
 
 afterEach(cleanup);
@@ -28,6 +28,13 @@ describe("ruleNote 로직", () => {
     expect(applyNoteCommand("9 진짜", [1], [])).toBeNull();
     expect(applyNoteCommand("1 몰라", [1], [])).toBeNull();
     expect(applyNoteCommand("그냥 글", [1], [])).toBeNull();
+  });
+  it("지목 명령은 규칙마다 한 번, 없음은 none", () => {
+    expect(parseAccuse("3 지목 별사탕", [3], [])).toEqual({ rule_no: 3, accused_handle: "별사탕" });
+    expect(parseAccuse("4 지목 없음", [4], [])).toEqual({ rule_no: 4, accused_handle: "none" });
+    expect(parseAccuse("3 지목 별사탕", [3], [{ rule_no: 3, status: "unknown", memo: "", accused: true }])).toEqual({ error: "이미 지목한 규칙입니다." });
+    expect(parseAccuse("9 지목 별사탕", [3], [])).toEqual({ error: "없는 규칙 번호입니다." });
+    expect(parseAccuse("3 가짜", [3], [])).toBeNull();
   });
   it("버전 비교는 생김, 바뀜, 지워짐, 채워짐을 잡는다", () => {
     const a = L("v1", [[1, "가"], [2, "나"], [8, null]]);
@@ -57,4 +64,34 @@ it("화면: 규칙에 가짜 표시를 하면 서버에 저장되고 목록에 �
   await waitFor(() => expect(screen.getByText(/^3\..*\[가짜\]/)).toBeTruthy());
   await type("3 작성자 별사탕");
   await waitFor(() => expect(screen.getByText(/작성자:별사탕/)).toBeTruthy());
+});
+
+it("화면: 4막에서만 지목할 수 있고, 지목한 규칙에 표시가 붙으며 결과는 말하지 않는다", async () => {
+  const api = new MockApiClient({ delayMs: 0, random: () => 0 });
+  // Provider가 세션을 직접 만든다. 만든 직후 mock 세션을 4막으로 둔다
+  const create = api.createSession.bind(api);
+  vi.spyOn(api, "createSession").mockImplementation(async (req) => {
+    const res = await create(req);
+    (api as unknown as { state: { act: number } }).state.act = 4;
+    return { ...res, state: { ...res.state, act: 4 } };
+  });
+  render(
+    <GameProvider api={api} timing={{ modemMs: 0, typeCps: 0, fx: 0 }}>
+      <RuleNote />
+    </GameProvider>,
+  );
+  await waitFor(() => expect(screen.getByText(/^3\./)).toBeTruthy());
+  expect(document.body.textContent).toContain("번호 지목");
+  const input = screen.getByLabelText("입력");
+  const type = async (v: string) => {
+    await act(async () => {
+      fireEvent.change(input, { target: { value: v } });
+      fireEvent.submit(input.closest("form")!);
+    });
+  };
+  await type("3 지목 별사탕");
+  await waitFor(() => expect(screen.getByText(/^3\..*\(지목함\)/)).toBeTruthy());
+  expect(document.body.textContent).toContain("3번 규칙을 지목했습니다.");
+  await type("3 지목 0000");
+  expect(document.body.textContent).toContain("이미 지목한 규칙입니다.");
 });
