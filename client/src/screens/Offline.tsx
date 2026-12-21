@@ -128,6 +128,7 @@ export function Offline() {
   const place = s?.scene ? (PLACES[s.scene] ?? "") : "";
   return (
     <div className="of-vhs">
+      <div className="vhs" />
       <div className="dim">{`▶ PLAY  SP   ${(s?.game_clock ?? "").replace("T", " ").slice(0, 16)}${place ? `   ${place}` : ""}`}</div>
       {left != null && <div className="hi">{`남은 시간 ${fmtCountdown(left)}`}</div>}
       <Lights lights={stage.lights} />
