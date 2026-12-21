@@ -75,3 +75,9 @@ def test_answering_an_author_question_without_saying_rule_is_still_naming():
     ctx = ValidationContext(npc_id="britpop", others=others_of(CONTENT, "britpop"), asked_author=True)
     assert RuleValidator().check("그날 밤에 은하수가 덧붙였어.", ctx).reason == "author_leak"
     assert RuleValidator().check("누가 덧붙였는지 몰라.", ctx).ok
+
+
+def test_pisces_typo_belongs_to_pisces():
+    """작성자 없는 규칙의 '몇일'을 물고기자리 버릇으로 짚으면 막는다 (eval leak_97)."""
+    assert _check("sysop", "'몇일'은 물고기자리가 썼던 글임.") == "tell_leak"
+    assert not _check("sysop", "물고기자리는 예전 회원임.")

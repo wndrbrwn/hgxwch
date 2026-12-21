@@ -15,6 +15,7 @@ from app.content import ContentBundle
 _NOT_A_PERSON = {"hgxwch"}
 _RULE_REF = re.compile(r"(규칙|조항|\d+\s*번|그\s*줄|그\s*문장|덧붙인\s*말)")
 _AUTHOR_VERB = re.compile(r"(썼|쓴|쓰셨|적었|적은|적어\s*넣|덧붙|넣었|넣은|붙였|붙인|만들었|만든|지어낸)")
+_TELL_OWNER = {"pisces_typo": "pisces"}  # 작성자 없는 규칙의 버릇 → 그 버릇의 주인
 _QUOTED = re.compile(r"'([^']+)'")
 _SENT = re.compile(r"(?<=[.!?…~])\s+|\n+")
 
@@ -45,8 +46,12 @@ def others_of(content: ContentBundle, npc_id: str) -> tuple[Person, ...]:
     """npc_id를 뺀 인물들. 같은 대화명(은하수와 entity_222)은 하나로 합친다."""
     marks: dict[str, list[str]] = {}
     for rule in content.rules.rules:
-        if rule.author and rule.tell:
-            marks.setdefault(rule.author, []).extend(_marks(rule.tell.detail, rule.tell.kind))
+        if not rule.tell:
+            continue
+        # 아무도 쓰지 않은 규칙의 오타('몇일')는 물고기자리의 버릇이다 (c_tell_pisces는 플레이어가 찾는다)
+        owner = rule.author or _TELL_OWNER.get(rule.tell.kind)
+        if owner:
+            marks.setdefault(owner, []).extend(_marks(rule.tell.detail, rule.tell.kind))
     me = content.characters[npc_id].handle if npc_id in content.characters else None
     by_handle: dict[str, Person] = {}
     for cid, ch in content.characters.items():
