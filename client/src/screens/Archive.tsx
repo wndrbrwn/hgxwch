@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { GameAction } from "../api/types";
 import { useGame } from "../game/GameProvider";
 import { Prompt } from "./Prompt";
+import { ServerLog } from "./ServerLog";
 
 type Verb = "play" | "reverse_play" | "zoom" | "preview" | "play_video";
 // 대상 id는 content/acts/act3.yaml(런던.wav, 사진)과 truth.yaml(동생 방 영상)을 따른 임시 이름이다.
@@ -23,12 +24,19 @@ export function toMedia(fileNo: string, cmd: string): GameAction | null {
 export function Archive() {
   const { state, act, move } = useGame();
   const [sel, setSel] = useState<string | null>(null);
+  const [logs, setLogs] = useState(false);
+  // 서버 로그는 3막부터 (shared ViewServerLogsAction). 파일 번호 다음 번호로 둔다.
+  const logNo = (state.session?.act ?? 0) >= 3 ? String(FILES.length + 1) : null;
   const f = sel ? FILES[Number(sel) - 1] : null;
+  if (logs) return <ServerLog onExit={() => setLogs(false)} />;
   return (
     <div>
       <div className="hi">자료실</div>
       {!f
-        ? FILES.map((x, i) => <div key={x.id}>{`${i + 1}. ${x.name}`}</div>)
+        ? [
+            ...FILES.map((x, i) => <div key={x.id}>{`${i + 1}. ${x.name}`}</div>),
+            logNo && <div key="logs">{`${logNo}. 누리넷 서버 로그`}</div>,
+          ]
         : [
             <div key="n">{f.name}</div>,
             ...Object.entries(f.verbs).map(([k, v]) => <div key={k}>{`${k}. ${VERB_LABEL[v as Verb]}`}</div>),
@@ -41,6 +49,7 @@ export function Archive() {
             if (sel) return setSel(null);
             return void move("club");
           }
+          if (!sel && t === logNo) return setLogs(true);
           if (!sel) return void (FILES[Number(t) - 1] && setSel(t));
           const a = toMedia(sel, t);
           if (a) void act(a);
