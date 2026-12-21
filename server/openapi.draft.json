@@ -94,6 +94,47 @@
         "title": "AdvanceResponse",
         "type": "object"
       },
+      "AnomalyView": {
+        "additionalProperties": false,
+        "description": "지금 세상이 어떻게 이상해져 있는가 (코드 스케줄). 이유나 정체는 담지 않는다.",
+        "properties": {
+          "chulgeun_greetings": {
+            "default": [],
+            "description": "오늘 올라온 출근중의 인사",
+            "items": {
+              "$ref": "#/components/schemas/ChulgeunGreetingView"
+            },
+            "title": "Chulgeun Greetings",
+            "type": "array"
+          },
+          "hgxwch_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "HGXWCH 회원 검색 수. 아직 아무도 안 찾았으면 null",
+            "title": "Hgxwch Count"
+          },
+          "photo_stage": {
+            "default": "none",
+            "enum": [
+              "none",
+              "back_small",
+              "album_past",
+              "lens_front",
+              "all_faces"
+            ],
+            "title": "Photo Stage",
+            "type": "string"
+          }
+        },
+        "title": "AnomalyView",
+        "type": "object"
+      },
       "BbsSearchResponse": {
         "additionalProperties": false,
         "properties": {
@@ -320,6 +361,27 @@
           "state"
         ],
         "title": "ChoiceResponse",
+        "type": "object"
+      },
+      "ChulgeunGreetingView": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "description": "게시 시각 YYYY-MM-DDTHH:MM",
+            "title": "At",
+            "type": "string"
+          },
+          "place": {
+            "description": "접속 위치 표시 (회사, PC방, 집, 반지하)",
+            "title": "Place",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "place"
+        ],
+        "title": "ChulgeunGreetingView",
         "type": "object"
       },
       "ClueUnlockedEvent": {
@@ -1224,6 +1286,16 @@
             "minimum": 1.0,
             "title": "Act",
             "type": "integer"
+          },
+          "anomalies": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnomalyView"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "clues": {
             "default": [],

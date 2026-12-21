@@ -20,10 +20,12 @@ from app.api.models import (
     Action,
     ActionResult,
     AdvanceResponse,
+    AnomalyView,
     BbsSearchResponse,
     ChangeHandleAction,
     ChoiceRequest,
     ChoiceResponse,
+    ChulgeunGreetingView,
     ClueView,
     CommandAction,
     CreateSessionRequest,
@@ -48,6 +50,8 @@ from app.api.models import (
     StoryClueStep,
 )
 from app.game import GameError, GameSession, tells
+from app.game.anomalies import PLACEHOLDER as NEIGHBORHOOD
+from app.game.anomalies import AnomalyScheduler
 from app.game.director import StoryDirector
 from app.game.endings import EndingJudge
 from app.game.events import EventRunner
@@ -149,8 +153,25 @@ def _sync_clock(request: Request, s: GameSession) -> None:
         s.clock.advance((now - last) * request.app.state.clock_scale)
 
 
+def _anomalies(request: Request, s: GameSession) -> AnomalyView:
+    sched: AnomalyScheduler | None = getattr(request.app.state, "anomalies", None)
+    if sched is None:
+        sched = request.app.state.anomalies = AnomalyScheduler(request.app.state.content)
+    a = sched.state(s)
+    return AnomalyView(
+        hgxwch_count=a.hgxwch_count,
+        photo_stage=a.photo_stage,  # type: ignore[arg-type]
+        # 동네는 받지 않으므로 자리표시자를 지운다 (지어내지 않는다)
+        chulgeun_greetings=[
+            ChulgeunGreetingView(at=g.at, place=g.place.replace(NEIGHBORHOOD, "").strip())
+            for g in a.chulgeun_greetings
+        ],
+    )
+
+
 def _state(request: Request, s: GameSession) -> SessionState:
     state = s.to_state()
+    state.anomalies = _anomalies(request, s)
     clues = {c.id: c for a in request.app.state.content.acts.values() for c in a.clues}
     tell_names = {t.id: t.name for t in request.app.state.content.common.tell_clues}
     state.clues = [

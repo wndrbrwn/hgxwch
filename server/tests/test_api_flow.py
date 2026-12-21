@@ -213,3 +213,18 @@ def test_stuck_player_gets_npc_hint_once(client):
     facts = PublicFacts(facts=[], lies=[], revealed_secret_ids=[], withheld_fact_ids=frozenset())
     prompt = system_prompt(npc, facts, clock_hhmm="00:30", hint=line)
     assert line in prompt and "슬쩍" in prompt
+
+
+def test_state_carries_anomalies_without_placeholder(client):
+    base, h = _start(client)
+    _play_in(client, base, h)
+    s = _session(client, base, h)
+    while s.night != "n4":
+        s.clock.set_time(s.clock.night.end)
+        s.clock.next_night()
+    s.clock.set_time(s.clock.night.start.replace(hour=23, minute=50))
+    a = client.get(f"{base}/state", headers=h).json()["anomalies"]
+    assert a["hgxwch_count"] == 343 and a["photo_stage"] == "album_past"
+    places = [g["place"] for g in a["chulgeun_greetings"]]
+    assert places == ["회사", "PC방", "집", "반지하"]
+    assert "player_neighborhood" not in json.dumps(a, ensure_ascii=False)

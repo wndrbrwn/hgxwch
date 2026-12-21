@@ -93,6 +93,19 @@ class RoomView(ApiModel):
     displayed_count: int = Field(description="화면 인원 표시. 목록 수와 다를 수 있다")
 
 
+class ChulgeunGreetingView(ApiModel):
+    at: str = Field(description="게시 시각 YYYY-MM-DDTHH:MM")
+    place: str = Field(description="접속 위치 표시 (회사, PC방, 집, 반지하)")
+
+
+class AnomalyView(ApiModel):
+    """지금 세상이 어떻게 이상해져 있는가 (코드 스케줄). 이유나 정체는 담지 않는다."""
+
+    hgxwch_count: int | None = Field(None, description="HGXWCH 회원 검색 수. 아직 아무도 안 찾았으면 null")
+    photo_stage: Literal["none", "back_small", "album_past", "lens_front", "all_faces"] = "none"
+    chulgeun_greetings: list[ChulgeunGreetingView] = Field([], description="오늘 올라온 출근중의 인사")
+
+
 class SessionState(ApiModel):
     """클라이언트에 보여도 되는 게임 상태 전부."""
 
@@ -112,6 +125,7 @@ class SessionState(ApiModel):
     rule_notes: list[RuleNoteEntry] = []
     unlocked_areas: list[str] = []
     ending: str | None = None
+    anomalies: AnomalyView | None = None
 
 
 class SessionStatePatch(ApiModel):
