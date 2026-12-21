@@ -14,6 +14,7 @@ import uuid
 from collections.abc import AsyncIterator, Callable
 from dataclasses import replace
 
+from app.ai.attribution import others_of
 from app.ai.conditions import CondContext, _clock_key
 from app.ai.facts import assemble
 from app.ai.group import GroupOrchestrator, Turn
@@ -200,6 +201,7 @@ class NpcDialogue:
             withheld_texts=facts.withheld_texts,
             public_texts=tuple(facts.facts),
             forbidden_terms=self._forbidden_terms(npc),
+            others=others_of(self._content, npc.id),
         )
         key = self._cache_key(session, npc, text)
         attempts = 0

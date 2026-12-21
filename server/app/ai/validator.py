@@ -2,7 +2,7 @@
 
 NpcDialogue는 검증기를 필수 인자로 받아 우회 경로가 없다. 전부 코드 규칙이고 LLM을 쓰지 않는다.
 검사: 빈 응답, 길이·문장 수, 형식(목록·마크다운·이모지), 게임 밖 말투, 시대 밖 단어,
-AI 말투 표현, 진실 누설(본명, 열리지 않은 사실, 금지 문장).
+AI 말투 표현, 진실 누설(본명, 열리지 않은 사실, 금지 문장, 남의 규칙 작성자·버릇).
 의미 유사도·사실 모순 검사는 이후 작업(v2)에서 더한다.
 """
 
@@ -11,6 +11,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from typing import Protocol
+
+from app.ai.attribution import Person, attribution_leak
 
 
 @dataclass(frozen=True)
@@ -27,6 +29,7 @@ class ValidationContext:
     public_texts: tuple[str, ...] = ()  # 말해도 되는 사실 본문 (겹치는 말은 누설로 보지 않는다)
     forbidden_terms: tuple[str, ...] = ()  # 본명, 금지 문장 등 그대로 나오면 안 되는 말
     max_sentences: int = 3
+    others: tuple[Person, ...] = ()  # 다른 인물들 (작성자 지목·버릇 짚기 검사)
 
 
 class ReplyValidator(Protocol):
@@ -87,6 +90,9 @@ class RuleValidator:
         return self._leak(stripped, ctx)
 
     def _leak(self, text: str, ctx: ValidationContext) -> Verdict:
+        reason = attribution_leak(text, ctx.others)
+        if reason:
+            return Verdict(False, reason)
         squashed = _squash(text)
         for term in ctx.forbidden_terms:
             if term and _squash(term) in squashed:
