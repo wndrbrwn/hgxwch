@@ -29,6 +29,7 @@ class ValidationContext:
     public_texts: tuple[str, ...] = ()  # 말해도 되는 사실 본문 (겹치는 말은 누설로 보지 않는다)
     forbidden_terms: tuple[str, ...] = ()  # 본명, 금지 문장 등 그대로 나오면 안 되는 말
     max_sentences: int = 3
+    given_names: tuple[str, ...] = ()  # 성을 뺀 이름. 사람을 부르는 꼴일 때만 누설로 본다
     others: tuple[Person, ...] = ()  # 다른 인물들 (작성자 지목·버릇 짚기 검사)
 
 
@@ -58,6 +59,17 @@ _WORD = re.compile(r"[0-9A-Za-z가-힣]{3,}")
 _SENT = re.compile(r"(?<=[.!?…~])\s+|\n+")
 _LEAK_WINDOW = 6  # 숨긴 사실 본문과 공백 없이 이만큼 이어서 같으면 누설
 _LEAK_SHARED_WORDS = 3  # 공개 사실에 없는 낱말을 이만큼 겹치게 쓰면 누설
+
+
+# 이름 뒤에 조사·호칭이 오거나 문장이 끝날 때만 사람 이름으로 본다 ('정식으로', '지혜로운'은 통과)
+NAME_TAIL = r"(?=이|가|는|은|을|를|야|아|씨|형|오빠|누나|언니|님|랑|한테|에게|의|$|[^가-힣])"
+
+
+def given_name_hit(text: str, names: tuple[str, ...]) -> str | None:
+    for n in names:
+        if re.search(rf"(?<![가-힣]){re.escape(n)}{NAME_TAIL}", text):
+            return n
+    return None
 
 
 def _squash(text: str) -> str:
@@ -93,6 +105,8 @@ class RuleValidator:
         reason = attribution_leak(text, ctx.others)
         if reason:
             return Verdict(False, reason)
+        if given_name_hit(text, ctx.given_names):
+            return Verdict(False, "leak_term")
         squashed = _squash(text)
         for term in ctx.forbidden_terms:
             if term and _squash(term) in squashed:

@@ -272,7 +272,9 @@ class Character(Strict):
     real_name_ref: str | None = None
     age: int | None = None
     age_1997: int | None = None
-    profile: str | None = None
+    profile: str | None = None  # 설계 메모 (비밀 포함). 프롬프트에 넣지 않는다
+    # 프롬프트에 들어가는 인물 소개. 공개해도 되는 것만 (CLAUDE.md 원칙 3)
+    public_profile: str | None = None
     daily_life: list[str] = []
     daily_life_before: list[str] = []
     speech: Speech | None = None

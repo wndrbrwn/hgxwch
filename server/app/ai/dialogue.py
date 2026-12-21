@@ -21,7 +21,7 @@ from app.ai.group import GroupOrchestrator, Turn
 from app.ai.humanizer import Humanizer, is_meta
 from app.ai.prompt import build_messages
 from app.ai.rag import BbsIndex
-from app.ai.validator import ReplyValidator, ValidationContext
+from app.ai.validator import NAME_TAIL, ReplyValidator, ValidationContext
 from app.api.models import Channel, NpcMessageEvent, NpcTypingEvent, SseEvent
 from app.content import ContentBundle
 from app.content.schemas import Character
@@ -147,6 +147,22 @@ class NpcDialogue:
                     out.append(v)
         return tuple(out)
 
+    def _unname(self, text: str) -> str:
+        """사실 본문의 본명('윤상우', '상우')을 대화명으로 바꾼다. 프롬프트에서 본명을 배우지 않게."""
+        handles = {c.id: c.handle for c in self._content.characters.values()}
+        for key, name in self._content.truth.real_names.items():
+            handle = handles.get(key)
+            if not handle or name.startswith("{"):
+                continue
+            text = text.replace(name, handle)
+            if len(name) == 3:
+                text = re.sub(rf"(?<![가-힣]){re.escape(name[1:])}{NAME_TAIL}", handle, text)
+        return text
+
+    def _given_names(self, npc: Character) -> tuple[str, ...]:
+        """본명 금지 대상의 성을 뺀 이름 (세 글자 이름만: '윤상우' → '상우')."""
+        return tuple(n[1:] for n in self._forbidden_terms(npc) if len(n) == 3)
+
     def recall_posts(self, session: GameSession, npc: Character, text: str) -> list[str]:
         """질문과 관련된, 이 NPC가 읽었을 수 있는 게시글 요약. 권한은 BbsIndex가 코드로 거른다."""
         if self._bbs is None:
@@ -183,7 +199,7 @@ class NpcDialogue:
         ctx = self._ctx(session, npc)
         facts = assemble(self._content, npc, ctx)
         posts = self.recall_posts(session, npc, text)
-        facts = replace(facts, facts=[*facts.facts, *posts])
+        facts = replace(facts, facts=[self._unname(t) for t in [*facts.facts, *posts]])
         hint = session.pending_hint[1] if session.pending_hint and session.pending_hint[0] == npc.id else None
         messages = build_messages(
             npc,
@@ -201,6 +217,7 @@ class NpcDialogue:
             withheld_texts=facts.withheld_texts,
             public_texts=tuple(facts.facts),
             forbidden_terms=self._forbidden_terms(npc),
+            given_names=self._given_names(npc),
             others=others_of(self._content, npc.id),
         )
         key = self._cache_key(session, npc, text)

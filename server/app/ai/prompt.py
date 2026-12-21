@@ -31,8 +31,9 @@ def system_prompt(
         f"너는 PC통신 동호회 대화방의 '{npc.handle}'이다. ({npc.role}) 지금은 1999년 12월 {clock_hhmm}.",
         "",
     ]
-    if npc.profile:
-        out += ["[인물]", npc.profile.strip(), ""]
+    # profile은 비밀이 섞인 설계 메모라 넣지 않는다. 공개용 소개만 (CLAUDE.md 원칙 3)
+    if npc.public_profile:
+        out += ["[인물]", npc.public_profile.strip(), ""]
     if npc.speech:
         out.append("[말투]")
         out += [f"- {r}" for r in npc.speech.rules]
