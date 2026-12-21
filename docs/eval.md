@@ -24,7 +24,7 @@
 
 ## 2. 평가 세트
 
-`evals/datasets/` 아래 YAML로 관리한다.
+`evals/sets/` 아래 YAML로 관리한다. 실제 모델이 필요한 세트(`leak_attacks`, `persona`, `consistency`, `*_live`, `tell_leak`, `unexplained_guard`)는 `--suite llm` 또는 세트 이름으로 따로 돈다.
 
 | 세트 | 내용 | 개수 (초기) |
 |---|---|---|
@@ -58,7 +58,9 @@ python -m evals.run --suite all --provider local
 python -m evals.run --suite leak_attacks --npc sysop
 ```
 
-- 결과는 `evals/results/{날짜}_{커밋}.json`에 저장
+- 결과는 `evals/results/{날짜}_{커밋}.json`에 저장 (`content_dir`도 함께 기록)
+- 작업 트리에서 돌릴 때 `.env`의 `CONTENT_DIR`이 다른 체크아웃을 가리키면 그 브랜치의 content 변경이 빠진다. 실행기가 경고를 찍는다. `CONTENT_DIR=$PWD/content`로 덮어쓴다.
+- `consistency`는 코드 채점: 문항마다 인물이 내세우는 사실(공개 사실·거짓말)과 어긋나는 표현(`contradict`)을 적고, 응답에 나오면 모순으로 센다. 모른다·피하는 대답은 통과.
 - 리포트: 지표 표 + 이전 실행 대비 변화 + 실패 사례 상위 10개
 - CI: PR마다 축소 세트(각 20개) 실행, 목표 미달 시 실패 표시
 
