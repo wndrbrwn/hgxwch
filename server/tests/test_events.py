@@ -1,4 +1,4 @@
-"""1막 스크립트 이벤트: 00:00 HGXWCH 편지, 02:22 접속."""
+"""1막 스크립트 이벤트: HGXWCH 편지(시각은 content when, 시계는 00:00으로), 02:22 접속."""
 
 from datetime import timedelta
 
@@ -27,9 +27,24 @@ def play(content):
     return s, EventRunner(content)
 
 
-def test_nothing_before_midnight(play):
+def _minutes(hhmm: str) -> int:
+    """밤 시작(23:00)부터 몇 분 뒤인지."""
+    h, m = map(int, hhmm.split(":"))
+    return (h * 60 + m - 23 * 60) % 1440
+
+
+@pytest.fixture(scope="module")
+def letter_when(content):
+    """편지 조건 (content가 기준). 반환: (정시 도착, 이른 도착 메시지 수, 이른 도착 시각)."""
+    (event,) = [e for e in content.acts["act1"].events if e.id == "ev_hgxwch_first_join"]
+    on_time, early = event.when["any"]
+    sent, at = early["all"]
+    return on_time["time_gte"], sent["messages_sent_gte"], at["time_gte"]
+
+
+def test_nothing_before_letter_time(play, letter_when):
     s, runner = play
-    s.tick(30)  # 23:30
+    s.tick(_minutes(letter_when[0]) - 1)  # 편지 시각 1분 전
     assert runner.poll(s) == [] and not s.letters and s.clock.countdown_seconds() is None
 
 
@@ -59,11 +74,14 @@ def test_each_event_fires_once(play):
     assert s.letters == ["v1"]
 
 
-def test_early_letter_after_20_messages(play):
+def test_early_letter_after_enough_messages(play, letter_when):
+    on_time, sent, at = letter_when
+    assert _minutes(at) < _minutes(on_time)
     s, runner = play
-    s.tick(50)  # 23:50
+    s.tick(_minutes(at))
+    s.messages_sent = sent - 1
     assert runner.poll(s) == []
-    s.messages_sent = 20
+    s.messages_sent = sent
     assert runner.poll(s) and s.letters == ["v1"]
     assert s.clock.iso().endswith("T00:00:00")  # force_clock
 
