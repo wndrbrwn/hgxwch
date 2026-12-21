@@ -264,20 +264,27 @@
                   "clue": "#/components/schemas/StoryClueStep",
                   "echo_player": "#/components/schemas/StoryEchoPlayerStep",
                   "fx_ramp": "#/components/schemas/StoryFxRampStep",
+                  "input_prefill": "#/components/schemas/StoryInputPrefillStep",
                   "laptop_clock": "#/components/schemas/StoryLaptopClockStep",
                   "laptop_screen": "#/components/schemas/StoryLaptopScreenStep",
                   "letter": "#/components/schemas/StoryLetterStep",
                   "lights_off": "#/components/schemas/StoryLightsOffStep",
+                  "list_reveal": "#/components/schemas/StoryListRevealStep",
                   "mirror_typing": "#/components/schemas/StoryMirrorTypingStep",
                   "monologue": "#/components/schemas/StoryMonologueStep",
                   "narration": "#/components/schemas/StoryNarrationStep",
+                  "note_from": "#/components/schemas/StoryNoteFromStep",
                   "offscreen_voice": "#/components/schemas/StoryOffscreenVoiceStep",
+                  "play_audio": "#/components/schemas/StoryPlayAudioStep",
+                  "room_vhs_focus": "#/components/schemas/StoryRoomVhsFocusStep",
                   "screen": "#/components/schemas/StoryScreenStep",
                   "screen_insert": "#/components/schemas/StoryScreenInsertStep",
                   "sfx": "#/components/schemas/StorySfxStep",
                   "slow_turn": "#/components/schemas/StorySlowTurnStep",
                   "system_msg": "#/components/schemas/StorySystemMsgStep",
-                  "typing": "#/components/schemas/StoryTypingStep"
+                  "text_insert": "#/components/schemas/StoryTextInsertStep",
+                  "typing": "#/components/schemas/StoryTypingStep",
+                  "vhs_still": "#/components/schemas/StoryVhsStillStep"
                 },
                 "propertyName": "step"
               },
@@ -347,6 +354,27 @@
                 },
                 {
                   "$ref": "#/components/schemas/StoryChoiceStep"
+                },
+                {
+                  "$ref": "#/components/schemas/StoryPlayAudioStep"
+                },
+                {
+                  "$ref": "#/components/schemas/StoryVhsStillStep"
+                },
+                {
+                  "$ref": "#/components/schemas/StoryTextInsertStep"
+                },
+                {
+                  "$ref": "#/components/schemas/StoryNoteFromStep"
+                },
+                {
+                  "$ref": "#/components/schemas/StoryListRevealStep"
+                },
+                {
+                  "$ref": "#/components/schemas/StoryInputPrefillStep"
+                },
+                {
+                  "$ref": "#/components/schemas/StoryRoomVhsFocusStep"
                 }
               ]
             },
@@ -2089,20 +2117,27 @@
             "clue": "#/components/schemas/StoryClueStep",
             "echo_player": "#/components/schemas/StoryEchoPlayerStep",
             "fx_ramp": "#/components/schemas/StoryFxRampStep",
+            "input_prefill": "#/components/schemas/StoryInputPrefillStep",
             "laptop_clock": "#/components/schemas/StoryLaptopClockStep",
             "laptop_screen": "#/components/schemas/StoryLaptopScreenStep",
             "letter": "#/components/schemas/StoryLetterStep",
             "lights_off": "#/components/schemas/StoryLightsOffStep",
+            "list_reveal": "#/components/schemas/StoryListRevealStep",
             "mirror_typing": "#/components/schemas/StoryMirrorTypingStep",
             "monologue": "#/components/schemas/StoryMonologueStep",
             "narration": "#/components/schemas/StoryNarrationStep",
+            "note_from": "#/components/schemas/StoryNoteFromStep",
             "offscreen_voice": "#/components/schemas/StoryOffscreenVoiceStep",
+            "play_audio": "#/components/schemas/StoryPlayAudioStep",
+            "room_vhs_focus": "#/components/schemas/StoryRoomVhsFocusStep",
             "screen": "#/components/schemas/StoryScreenStep",
             "screen_insert": "#/components/schemas/StoryScreenInsertStep",
             "sfx": "#/components/schemas/StorySfxStep",
             "slow_turn": "#/components/schemas/StorySlowTurnStep",
             "system_msg": "#/components/schemas/StorySystemMsgStep",
-            "typing": "#/components/schemas/StoryTypingStep"
+            "text_insert": "#/components/schemas/StoryTextInsertStep",
+            "typing": "#/components/schemas/StoryTypingStep",
+            "vhs_still": "#/components/schemas/StoryVhsStillStep"
           },
           "propertyName": "step"
         },
@@ -2172,6 +2207,27 @@
           },
           {
             "$ref": "#/components/schemas/StoryChoiceStep"
+          },
+          {
+            "$ref": "#/components/schemas/StoryPlayAudioStep"
+          },
+          {
+            "$ref": "#/components/schemas/StoryVhsStillStep"
+          },
+          {
+            "$ref": "#/components/schemas/StoryTextInsertStep"
+          },
+          {
+            "$ref": "#/components/schemas/StoryNoteFromStep"
+          },
+          {
+            "$ref": "#/components/schemas/StoryListRevealStep"
+          },
+          {
+            "$ref": "#/components/schemas/StoryInputPrefillStep"
+          },
+          {
+            "$ref": "#/components/schemas/StoryRoomVhsFocusStep"
           }
         ],
         "title": "StoryEvent"
@@ -2212,6 +2268,48 @@
           "step"
         ],
         "title": "StoryFxRampStep",
+        "type": "object"
+      },
+      "StoryInputPrefillStep": {
+        "additionalProperties": false,
+        "description": "입력창에 글자가 스스로 쳐진다. text는 PII 필터를 통과한 플레이어 흔적.",
+        "properties": {
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "step": {
+            "const": "input_prefill",
+            "default": "input_prefill",
+            "title": "Step",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "type": {
+            "const": "event",
+            "default": "event",
+            "title": "Type",
+            "type": "string"
+          },
+          "typing": {
+            "default": "slow",
+            "enum": [
+              "slow",
+              "normal"
+            ],
+            "title": "Typing",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "text",
+          "step"
+        ],
+        "title": "StoryInputPrefillStep",
         "type": "object"
       },
       "StoryLaptopClockStep": {
@@ -2372,6 +2470,46 @@
         "title": "StoryLightsOffStep",
         "type": "object"
       },
+      "StoryListRevealStep": {
+        "additionalProperties": false,
+        "properties": {
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "names": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Names",
+            "type": "array"
+          },
+          "step": {
+            "const": "list_reveal",
+            "default": "list_reveal",
+            "title": "Step",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "const": "event",
+            "default": "event",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "title",
+          "names",
+          "step"
+        ],
+        "title": "StoryListRevealStep",
+        "type": "object"
+      },
       "StoryMirrorTypingStep": {
         "additionalProperties": false,
         "properties": {
@@ -2490,6 +2628,49 @@
         "title": "StoryNarrationStep",
         "type": "object"
       },
+      "StoryNoteFromStep": {
+        "additionalProperties": false,
+        "description": "쪽지 본문. 보낸 사람 대화명은 서버가 채운다.",
+        "properties": {
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "handle": {
+            "title": "Handle",
+            "type": "string"
+          },
+          "npc": {
+            "title": "Npc",
+            "type": "string"
+          },
+          "step": {
+            "const": "note_from",
+            "default": "note_from",
+            "title": "Step",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "type": {
+            "const": "event",
+            "default": "event",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "npc",
+          "handle",
+          "text",
+          "step"
+        ],
+        "title": "StoryNoteFromStep",
+        "type": "object"
+      },
       "StoryOffscreenVoiceStep": {
         "additionalProperties": false,
         "properties": {
@@ -2520,6 +2701,93 @@
           "step"
         ],
         "title": "StoryOffscreenVoiceStep",
+        "type": "object"
+      },
+      "StoryPlayAudioStep": {
+        "additionalProperties": false,
+        "properties": {
+          "asset": {
+            "title": "Asset",
+            "type": "string"
+          },
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "quiet": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quiet"
+          },
+          "sec": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sec"
+          },
+          "step": {
+            "const": "play_audio",
+            "default": "play_audio",
+            "title": "Step",
+            "type": "string"
+          },
+          "type": {
+            "const": "event",
+            "default": "event",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "asset",
+          "step"
+        ],
+        "title": "StoryPlayAudioStep",
+        "type": "object"
+      },
+      "StoryRoomVhsFocusStep": {
+        "additionalProperties": false,
+        "properties": {
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "step": {
+            "const": "room_vhs_focus",
+            "default": "room_vhs_focus",
+            "title": "Step",
+            "type": "string"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          },
+          "type": {
+            "const": "event",
+            "default": "event",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "target",
+          "step"
+        ],
+        "title": "StoryRoomVhsFocusStep",
         "type": "object"
       },
       "StoryScreenInsertStep": {
@@ -2699,6 +2967,38 @@
         "title": "StorySystemMsgStep",
         "type": "object"
       },
+      "StoryTextInsertStep": {
+        "additionalProperties": false,
+        "properties": {
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "step": {
+            "const": "text_insert",
+            "default": "text_insert",
+            "title": "Step",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "type": {
+            "const": "event",
+            "default": "event",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "text",
+          "step"
+        ],
+        "title": "StoryTextInsertStep",
+        "type": "object"
+      },
       "StoryTypingStep": {
         "additionalProperties": false,
         "properties": {
@@ -2753,6 +3053,38 @@
           "step"
         ],
         "title": "StoryTypingStep",
+        "type": "object"
+      },
+      "StoryVhsStillStep": {
+        "additionalProperties": false,
+        "properties": {
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "step": {
+            "const": "vhs_still",
+            "default": "vhs_still",
+            "title": "Step",
+            "type": "string"
+          },
+          "still": {
+            "title": "Still",
+            "type": "string"
+          },
+          "type": {
+            "const": "event",
+            "default": "event",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "still",
+          "step"
+        ],
+        "title": "StoryVhsStillStep",
         "type": "object"
       },
       "SystemEvent": {

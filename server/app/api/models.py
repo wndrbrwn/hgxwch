@@ -379,6 +379,52 @@ class StoryChoiceStep(_Story):
     options: list[StoryChoiceOption]
 
 
+# 2~4막 연출 (content/acts/act2~4.yaml). 개발 메모(note)는 보내지 않는다
+class StoryPlayAudioStep(_Story):
+    step: Literal["play_audio"] = "play_audio"
+    asset: str
+    sec: float | None = Field(None, ge=0)
+    quiet: bool | None = None
+
+
+class StoryVhsStillStep(_Story):
+    step: Literal["vhs_still"] = "vhs_still"
+    still: str
+
+
+class StoryTextInsertStep(_Story):
+    step: Literal["text_insert"] = "text_insert"
+    text: str
+
+
+class StoryNoteFromStep(_Story):
+    """쪽지 본문. 보낸 사람 대화명은 서버가 채운다."""
+
+    step: Literal["note_from"] = "note_from"
+    npc: str
+    handle: str
+    text: str
+
+
+class StoryListRevealStep(_Story):
+    step: Literal["list_reveal"] = "list_reveal"
+    title: str
+    names: list[str]
+
+
+class StoryInputPrefillStep(_Story):
+    """입력창에 글자가 스스로 쳐진다. text는 PII 필터를 통과한 플레이어 흔적."""
+
+    step: Literal["input_prefill"] = "input_prefill"
+    text: str
+    typing: Literal["slow", "normal"] = "slow"
+
+
+class StoryRoomVhsFocusStep(_Story):
+    step: Literal["room_vhs_focus"] = "room_vhs_focus"
+    target: str
+
+
 StoryEvent = Annotated[
     StorySystemMsgStep
     | StoryChatStep
@@ -401,7 +447,14 @@ StoryEvent = Annotated[
     | StoryNarrationStep
     | StoryScreenInsertStep
     | StorySlowTurnStep
-    | StoryChoiceStep,
+    | StoryChoiceStep
+    | StoryPlayAudioStep
+    | StoryVhsStillStep
+    | StoryTextInsertStep
+    | StoryNoteFromStep
+    | StoryListRevealStep
+    | StoryInputPrefillStep
+    | StoryRoomVhsFocusStep,
     Field(discriminator="step"),
 ]
 

@@ -26,20 +26,27 @@ from app.api.models import (
     StoryClueStep,
     StoryEchoPlayerStep,
     StoryFxRampStep,
+    StoryInputPrefillStep,
     StoryLaptopClockStep,
     StoryLaptopScreenStep,
     StoryLetterStep,
     StoryLightsOffStep,
+    StoryListRevealStep,
     StoryMirrorTypingStep,
     StoryMonologueStep,
     StoryNarrationStep,
+    StoryNoteFromStep,
     StoryOffscreenVoiceStep,
+    StoryPlayAudioStep,
+    StoryRoomVhsFocusStep,
     StoryScreenInsertStep,
     StoryScreenStep,
     StorySfxStep,
     StorySlowTurnStep,
     StorySystemMsgStep,
+    StoryTextInsertStep,
     StoryTypingStep,
+    StoryVhsStillStep,
 )
 from app.content import ContentBundle
 from app.game.session import ChatLine, GameSession
@@ -385,6 +392,11 @@ class EventRunner:
         ]
 
     @staticmethod
+    def _fill_name(name: str, s: GameSession) -> str:
+        """{player_real_name} 자리에 플레이어가 입력한 본명. 이 세션 플레이어 본인에게만 보인다."""
+        return (s.real_name or "") if name == "{player_real_name}" else name
+
+    @staticmethod
     def _steps_of(ev: Any) -> list[dict[str, Any]]:
         """sequence가 없는 이벤트의 lines·opening을 연출 단계로 바꾼다 (content 문장 그대로)."""
         if ev.sequence:
@@ -497,6 +509,27 @@ class EventRunner:
                 return [StoryEchoPlayerStep(**e, text=t) for t in lines]
             case "choice":
                 return [StoryChoiceStep(**e, options=self._visible_options(s, arg))]
+            case "play_audio":
+                return [
+                    StoryPlayAudioStep(**e, asset=arg["asset"], sec=arg.get("sec"), quiet=arg.get("quiet"))
+                ]
+            case "vhs_still":
+                return [StoryVhsStillStep(**e, still=str(arg))]
+            case "text_insert":
+                return [StoryTextInsertStep(**e, text=str(arg))]
+            case "note_from":
+                handle = self._content.characters[arg["npc"]].handle
+                return [StoryNoteFromStep(**e, npc=arg["npc"], handle=handle, text=arg["text"])]
+            case "list_reveal":
+                names = [self._fill_name(n, s) for n in arg.get("names", [])]
+                return [StoryListRevealStep(**e, title=arg.get("title", ""), names=names)]
+            case "input_prefill":
+                mine = [c.text for c in s.chat_log if c.speaker == s.handle]
+                text = echo_text(self._selector, s.traces, "latest", s.real_name, mine)
+                speed = arg.get("typing") if arg.get("typing") in ("slow", "normal") else "slow"
+                return [StoryInputPrefillStep(**e, text=text, typing=speed)] if text else []
+            case "room_vhs_focus":
+                return [StoryRoomVhsFocusStep(**e, target=str(arg))]
             case "room_count_display":
                 # 인원 표시가 목록보다 한 명 많은 상태 (규칙 11 판정용). 화면 표시는 아직 명세에 없다
                 s.rule_state.phantom_active = isinstance(arg, dict) and arg.get("shown") == "+1"

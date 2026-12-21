@@ -441,3 +441,45 @@ def test_act2_outcome_not_left_when_in_room(play):
     s.screen = "chat_room"
     runner.fire(s, "ev_222_dilemma")
     assert "a2_left" not in s.flags and "c_old_log_1" in s.clues
+
+
+def _steps_named(out, name):
+    return [e for e in out if getattr(e, "step", None) == name]
+
+
+def test_letter_v2_note_from_byeolsatang(play):
+    s, runner = play
+    _to_act(s, 2)
+    out = runner.fire(s, "ev_letter_v2")
+    (note,) = _steps_named(out, "note_from")
+    assert note.handle == "별사탕" and "번호가 이상해" in note.text
+
+
+def test_mod_names_reveals_player_name_fourth_and_notebook(play):
+    s, runner = play
+    _to_act(s, 4)
+    out = runner.fire(s, "ev_mod_names")
+    (lst,) = _steps_named(out, "list_reveal")
+    assert lst.names[3] == "김철수" and all("{" not in n for n in lst.names)
+    assert _steps_named(out, "play_audio")[0].quiet is True
+    assert _steps_named(out, "vhs_still") and _steps_named(out, "text_insert")
+
+
+def test_mod_preview_audio_and_focus(play):
+    s, runner = play
+    _to_act(s, 3)
+    s.clock.set_time(s.clock.night.end)
+    s.clock.next_night()  # n4
+    out = runner.act_on(s, "player_action", action="preview", target="mod222")
+    assert _steps_named(out, "play_audio")[0].asset == "mod222_preview"
+    assert _steps_named(out, "room_vhs_focus")[0].target == "cassette_label"
+
+
+def test_input_prefill_uses_filtered_trace_only(play):
+    s, runner = play
+    _to_act(s, 3)
+    s.traces.record(s.night, s.act, "김철수 전화번호 010-1234-5678", 900, 3.0)  # PII: 걸러져야 함
+    s.traces.record(s.night, s.act, "그냥 갈까", 900, 3.0)
+    out = runner._step(s, "ev_222_n3", {"input_prefill": {"text": "x", "typing": "slow"}})
+    (pre,) = _steps_named(out, "input_prefill")
+    assert pre.text == "그냥 갈까" and pre.typing == "slow"
