@@ -117,7 +117,8 @@ def test_list_logs_closed_then_sorted_by_date(content, s):
     assert list_logs(content, s) is None
     s.flags.add(ARCHIVE_OPEN)
     ids = list_logs(content, s)
-    assert "log_filler" not in ids and ids[0] == "log_971118" and ids[-1] == "log_991223_0412"
+    assert "log_filler" not in ids and ids[-1] == "log_991223_0412"
+    assert ids.index("log_971118") < ids.index("log_971219_notice") < ids.index("log_f_980114")
     keys = [i.removeprefix("log_f_").removeprefix("log_") for i in ids]
     assert keys == sorted(keys)
 
@@ -133,3 +134,17 @@ def test_filler_log_opens_without_clue(content, s, monkeypatch):
 def test_filler_log_id_shape_is_checked(content_copy):
     (content_copy / "logs" / "log_f_bad.log").write_text("x\n", encoding="utf-8")
     assert ("log_filler_id", "logs/log_f_bad.log") in _errors(content_copy)
+
+
+def test_filler_logs_keep_tells_with_their_owners(content):
+    """일상 로그가 버릇 단서를 흐리지 않게: '몇일'은 아무도, ※는 0000만, '필히'는 출근중만."""
+    fillers = {k: v for k, v in content.logs.items() if k.startswith("log_f_")}
+    assert len(fillers) == 14
+    for log_id, lines in fillers.items():
+        for line in lines:
+            assert "몇일" not in line, log_id
+            if "※" in line:
+                assert "] 0000:" in line, (log_id, line)
+            if "필히" in line:
+                assert "] 출근중:" in line, (log_id, line)
+            assert "02:22" not in line and "02시 22분" not in line, (log_id, line)
