@@ -83,7 +83,7 @@ def test_222_enters_and_asks_name(play):
     runner.poll(s)
     s.tick(150)  # 02:30 근처 (02:22 지남)
     ev = play_out(s, runner)
-    texts = [e.text for e in steps(ev, "system_msg")]
+    texts = [e.text for e in steps(ev, "system_msg") if e.event_id == "ev_222"]
     assert texts == ["*** 은하수 님이 입장하셨습니다 ***", "*** 은하수 님이 퇴장하셨습니다 ***"]
     (msg,) = steps(ev, "chat")
     assert msg.npc == "entity_222" and msg.line == "너 본명이 뭐야."
@@ -182,7 +182,8 @@ def test_222_steps_are_paced_by_game_clock(play):
     s.tick(142)  # 02:22
     ev = runner.poll(s)
     # 입장 메시지까지만 나오고, delay_sec 3 뒤에 대사가 온다
-    assert [e.text for e in steps(ev, "system_msg")] == ["*** 은하수 님이 입장하셨습니다 ***"]
+    ev222 = [e for e in steps(ev, "system_msg") if e.event_id == "ev_222"]
+    assert [e.text for e in ev222] == ["*** 은하수 님이 입장하셨습니다 ***"]
     assert not steps(ev, "chat") and "ev_222" not in s.events_done
     assert runner.poll(s) == []  # 시계가 그대로면 아무것도 안 나온다
     s.clock.advance(0.1)  # 6초
@@ -386,3 +387,33 @@ def test_scripted_chat_carries_handle(play):
     s.npc_trust["dawn3am"] = 30
     chats = [e for e in runner.poll(s) if getattr(e, "step", None) in ("chat", "typing")]
     assert chats and all(e.handle == "새벽세시" for e in chats)
+
+
+def test_if_branch_and_inline_unlock_in_after_steps(play):
+    s, runner = play
+    _to_act(s, 2)
+    out = runner.fire(s, "ev_222_dilemma")
+    assert "c_old_log_1" in s.clues  # a2_left 아님 → then 갈래
+    assert any(getattr(e, "step", None) == "chat" and "재워줄" in e.line for e in out)
+
+
+def test_if_branch_skipped_when_flag_set(play):
+    s, runner = play
+    _to_act(s, 2)
+    s.flags.add("a2_left")
+    runner.fire(s, "ev_222_dilemma")
+    assert "c_old_log_1" not in s.clues
+
+
+def test_chance_is_stable_per_session(content):
+    store = SessionStore(content)
+    results = set()
+    for _ in range(12):
+        s = store.create()
+        s.signup("김철수", "철수★")
+        s.connect()
+        runner = EventRunner(content)
+        out = runner.fire(s, "ev_mom_voice")
+        again = [getattr(e, "text", None) for e in out]
+        results.add("NO CARRIER" in again)
+    assert results == {True, False}  # 세션마다 갈린다

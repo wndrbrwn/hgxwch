@@ -8,6 +8,7 @@ content/acts의 이벤트 중 `sequence`가 있고 `when`이 조건으로 풀리
 
 from __future__ import annotations
 
+import random
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
@@ -322,6 +323,18 @@ class EventRunner:
             pb.hold_until = pb.wait_sent_from = None
             step = pb.steps.pop(0)
             (name, arg), *_ = step.items()
+            branch = self._branch(s, pb.event_id, step)
+            if branch is not None:  # chance / if: 고른 갈래를 앞에 끼워 넣는다
+                pb.steps[:0] = branch
+                continue
+            if name == "unlock_clue":
+                out += self._unlock(s, arg, pb.event_id)
+                continue
+            if name == "advance_clock":
+                minutes = float(arg)
+                s.clock.set_time(self._clamp(s, s.clock.now + timedelta(minutes=minutes)))
+                out.append(StoryClockStep(event_id=pb.event_id, mode="advance", minutes=minutes))
+                continue
             if name == "delay_sec":
                 pb.hold_until = s.clock.now + timedelta(seconds=float(arg))
             elif name == "wait_player":
@@ -363,6 +376,20 @@ class EventRunner:
         if ev.npc and (ev.lines or ev.opening):
             return [{"npc_scripted": {"npc": ev.npc, "line": ln, **ch}} for ln in [*ev.lines, *ev.opening]]
         return []
+
+    def _branch(self, s: GameSession, event_id: str, step: dict[str, Any]) -> list[dict[str, Any]] | None:
+        """서버 전용 분기. chance는 세션마다 정해진 난수, if는 코드 조건. 분기가 아니면 None."""
+        if "chance" in step:
+            arg = step["chance"]
+            roll = random.Random(f"{s.session_id}:{event_id}:chance").random()
+            return list(arg.get("then", [])) if roll < float(arg.get("p", 0)) else list(arg.get("else", []))
+        if "if" in step:
+            try:
+                ok = _holds(step["if"] or {}, s, s.events_done)
+            except _Unsupported:
+                ok = False
+            return list(step.get("then" if ok else "else", []))
+        return None
 
     def _wait_seconds(self, s: GameSession, arg: Any) -> float:
         if isinstance(arg, dict) and "seconds" in arg:
