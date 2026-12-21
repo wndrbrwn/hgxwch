@@ -120,7 +120,7 @@ git worktree add ../hgxwch-server -b agent/server
 | 상태 | 작업 | 담당 | 완료 기준 |
 |---|---|---|---|
 | ✅ | 모델 라우팅, 캐싱, 비용 상한, fallback 모드 | B | 세션당 비용 측정 |
-| 🔶 구현됨, 실제 모델로 목표 달성 미확인 | 사람다움 레이어 (응답 게이트, 타자 시뮬레이션, 오타, 자리 비움, 메타 질문) | B | ai_tone·meta_questions 목표 달성 |
+| ✅ (qwen2.5:3b: ai_tone_live 40/40, meta_live 30/30. ai_tone_live fallback 22%는 전체 평가 줄에서) | 사람다움 레이어 (응답 게이트, 타자 시뮬레이션, 오타, 자리 비움, 메타 질문) | B | ai_tone·meta_questions 목표 달성 |
 | ✅ | 게임 UI 고증 점검 (style-guide 2.2) | A | 체크리스트 통과 |
 | ⬜ | 블라인드 플레이 테스트 | 사람 | AI 같다는 응답 20% 미만 |
 | ⬜ | 트레일러(VHS 예고편 형식), itch.io 페이지(1999 홈페이지 형식) | 사람 | |
