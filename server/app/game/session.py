@@ -8,7 +8,15 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
-from app.api.models import Difficulty, RuleNoteEntry, Screen, SessionState
+from app.api.models import (
+    Difficulty,
+    RoomView,
+    RuleNoteEntry,
+    Screen,
+    SessionState,
+    SessionStatePatch,
+    StatePatchEvent,
+)
 from app.content import ContentBundle
 from app.game.clock import GameClock, NightSpan, parse_minute
 from app.game.memory import NpcMemory
@@ -30,6 +38,7 @@ class GameError(Exception):
 _ONLINE: frozenset[Screen] = frozenset(
     {"main_menu", "club", "chat_room", "bbs", "archive", "homepage", "letter", "rule_note", "room_vhs"}
 )
+ROOM_ID = "room3"  # 대화방 3번 '새벽 수다방' (content/facts/truth.yaml)
 # 서버 이벤트만 들어갈 수 있는 화면
 _SERVER_ONLY: frozenset[Screen] = frozenset({"offline", "ending"})
 # 대화방은 동호회에서만 들어간다. 편지함·규칙 노트는 대화방 위에 잠깐 여는 화면이라 바로 돌아온다
@@ -69,6 +78,7 @@ class LiveState:
     scheduled: set[str] = field(default_factory=set)  # presence 일정으로 들어온 대화명
     room: set[str] = field(default_factory=set)  # 지금 대화방에 있는 대화명 (스크립트 입장 포함)
     greet_due: dict[str, float] = field(default_factory=dict)  # 대화명 → 인사 마감 (실제 시각, monotonic)
+    room_sent: RoomView | None = None  # 마지막으로 state_patch로 보낸 대화방 인원 (바뀔 때만 다시 보낸다)
 
 
 @dataclass(frozen=True)
@@ -152,7 +162,26 @@ class GameSession:
             letters=list(self.letters),
             unlocked_areas=sorted(self.areas),
             ending=self.ending,
+            room=self.room_view(),
         )
+
+    def room_view(self) -> RoomView | None:
+        """대화방 3번 인원. 대화방 화면에 있을 때만. 규칙 11 상태에선 표시가 목록보다 한 명 많다."""
+        if not self.connected or self.screen != "chat_room":
+            return None
+        members = (
+            [self.handle, *sorted(self.live.room - {self.handle})] if self.handle else sorted(self.live.room)
+        )
+        extra = 1 if self.rule_state.phantom_active else 0
+        return RoomView(room_id=ROOM_ID, members=members, displayed_count=len(members) + extra)
+
+    def room_patch(self) -> list[StatePatchEvent]:
+        """인원이 바뀌었으면 state_patch {room}. 대화방 밖이면 보내지 않는다 (화면 전환으로 비운다)."""
+        view = self.room_view()
+        if view == self.live.room_sent:
+            return []
+        self.live.room_sent = view
+        return [StatePatchEvent(patch=SessionStatePatch(room=view))] if view is not None else []
 
     # ------------------------------------------------------------------ 전이
 
@@ -184,6 +213,8 @@ class GameSession:
         if allowed_from is not None and self.screen not in allowed_from:
             raise GameError("invalid_screen", f"{self.screen}에서 {target}로 갈 수 없음")
         self.screen = target
+        if target != "chat_room":
+            self.live.room_sent = None  # 돌아오면 인원을 다시 보낸다
         if target == "chat_room":
             self.night_started = True
 

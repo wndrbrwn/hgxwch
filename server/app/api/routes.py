@@ -248,7 +248,7 @@ def send_message(
     judged = _live(request).on_message(session, body.channel, body.text, body.to)
     # 주제 분류(코드)는 NPC 대답 전에. 이 말로 풀리는 이벤트·단서는 다음 events 폴링과 디렉터가 처리한다
     _topics(request).hear(session, body.channel, body.to, body.text)
-    judged += [*_tell_events(request, session), *_story_tick(request, session)]
+    judged += [*_tell_events(request, session), *_story_tick(request, session), *session.room_patch()]
 
     async def stream() -> AsyncIterator[str]:
         for event in judged:
@@ -363,7 +363,7 @@ def do_action(
             return ActionResult(accepted=False)
     except GameError as e:
         raise HTTPException(status_code=409, detail=e.code) from e
-    return ActionResult(accepted=True, events=request.app.state.events.poll(s))
+    return ActionResult(accepted=True, events=[*request.app.state.events.poll(s), *s.room_patch()])
 
 
 @router.get(
