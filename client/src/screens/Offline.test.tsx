@@ -118,6 +118,7 @@ describe("자정 선택", () => {
     const { choose, type } = await setup([{ id: "mc_page", label: "카운터 전화로 그 번호를 누른다" }]);
     await screen.findByText(/카운터 전화/);
     await type("1");
+    await screen.findByText("…여보세요?"); // 수화기 너머 한 마디 (효과 끔이면 바로)
     await type("여보세요");
     expect(choose).toHaveBeenCalledWith({ choice: "mc_page", recipients: [], reply_text: "여보세요" });
   });

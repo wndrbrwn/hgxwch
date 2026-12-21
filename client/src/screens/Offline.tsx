@@ -122,8 +122,28 @@ export function parseRecipients(text: string): string[] {
 type Step = { kind: "pick" } | { kind: "send" } | { kind: "page" };
 
 /** 자정 선택. 서버가 보낸(지금 보이는) 선택지만 번호로 보여 준다. */
+/** 엔딩 D 통화: 신호가 가고, 수화기 너머 한 마디 (act4 endings.D, pisces 스크립트) 뒤에 입력할 수 있다 */
+export const RING_MS = 4000;
+export const PHONE_HELLO = "…여보세요?";
+
+function Phone({ fx }: { fx: number }) {
+  const [phase, setPhase] = useState(fx > 0 ? 0 : 2);
+  useEffect(() => {
+    if (phase >= 2) return;
+    const t = setTimeout(() => setPhase((p) => p + 1), RING_MS);
+    return () => clearTimeout(t);
+  }, [phase]);
+  return (
+    <>
+      <div className="dim">신호가 간다.</div>
+      {phase >= 1 && <div className="dim">신호가 간다.</div>}
+      {phase >= 2 && <div>{PHONE_HELLO}</div>}
+    </>
+  );
+}
+
 function Choices({ options }: { options: { id: string; label: string }[] }) {
-  const { choose } = useGame();
+  const { choose, timing } = useGame();
   const [step, setStep] = useState<Step>({ kind: "pick" });
   const [msg, setMsg] = useState<string | null>(null);
   const send = async (req: Omit<Parameters<typeof choose>[0], "recipients"> & { recipients?: string[] }) => {
@@ -151,7 +171,7 @@ function Choices({ options }: { options: { id: string; label: string }[] }) {
           </div>
         ))}
       {step.kind === "send" && <div className="dim">받는 사람의 대화명을 적어 주십시오. (최대 7명, 쉼표로 구분)</div>}
-      {step.kind === "page" && <div className="dim">전화가 연결됩니다. 하고 싶은 말을 적어 주십시오.</div>}
+      {step.kind === "page" && <Phone fx={timing.fx} />}
       {msg && <div className="sys">{msg}</div>}
       <Prompt
         label={step.kind === "pick" ? "선택 > " : "> "}
