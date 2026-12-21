@@ -1,6 +1,7 @@
-// 소리 재생기. 에셋이 없어도 층(layer)별 음량 제어는 동작한다.
+// 소리 재생기. 층(layer)별 음량을 두고, 효과음·음악은 층을 거쳐서만 나간다 (fx/sound.ts).
 // 규칙: 소리는 커지지 않고 사라진다. 내리는 건 바로, 되돌리는 건 천천히. 음량은 상한을 넘지 않는다.
-export const LAYERS = ["fluorescent", "modem_hiss", "keyboard", "room"] as const;
+// music은 222.MOD. all·all_but_X에 함께 묶여 무서운 순간엔 같이 사라진다.
+export const LAYERS = ["fluorescent", "modem_hiss", "keyboard", "room", "music"] as const;
 export type Layer = (typeof LAYERS)[number];
 
 export const MAX_GAIN = 0.5; // 층 하나의 음량 상한
@@ -33,9 +34,10 @@ interface CtxLike {
   destination: unknown;
   createGain(): GainLike & { connect(n: unknown): void };
 }
+type LayerNode = GainLike & { connect(n: unknown): void };
 
 export class AudioEngine {
-  private gains = new Map<Layer, GainLike>();
+  private gains = new Map<Layer, LayerNode>();
   constructor(private readonly ctx: CtxLike, base = 0.3) {
     for (const l of LAYERS) {
       const g = ctx.createGain();
@@ -43,6 +45,11 @@ export class AudioEngine {
       g.connect(ctx.destination);
       this.gains.set(l, g);
     }
+  }
+
+  /** 소리를 이 층에 연결할 때 쓰는 노드. 층 음량(상한 MAX_GAIN)을 반드시 거친다. */
+  node(layer: Layer): unknown {
+    return this.gains.get(layer)!;
   }
 
   /** 층을 줄인다. sec 동안 0으로. sec 0이면 바로. oneByOne이면 하나씩 간격을 두고 끈다. */

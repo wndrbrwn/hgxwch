@@ -1,0 +1,157 @@
+// 소리 연결부. 브라우저 자동재생 제한 때문에 첫 클릭·키 입력 전에는 AudioContext를 만들지 않는다.
+// 효과음과 222.MOD는 모두 AudioEngine의 층을 거쳐 나간다 (층 음량 상한, audio_duck이 그대로 걸린다).
+import { AudioEngine, type Layer } from "./audio";
+
+export const ASSET_BASE = "/assets";
+
+/** 소리 이름 → 파일과 층. 서버 sfx step 이름도 여기서 찾는다. 모르는 이름은 소리 없이 넘어간다. */
+export const SFX: Readonly<Record<string, { file: string; layer: Layer; gain: number }>> = {
+  modem_connect: { file: "sfx/modem_connect.wav", layer: "modem_hiss", gain: 0.8 },
+  phone_ring: { file: "sfx/phone_ring.wav", layer: "room", gain: 0.6 },
+  keyboard_typing: { file: "sfx/keyboard_typing.wav", layer: "keyboard", gain: 0.5 },
+};
+export const MOD_FILE = "music/222.MOD";
+export const MOD_GAIN = 0.7;
+/** 키 한 번에 키보드 녹음에서 잘라 쓰는 길이(초) */
+export const KEY_CLICK_SEC = 0.07;
+
+type Stop = (fadeSec?: number) => void;
+
+let ctx: AudioContext | null = null;
+let engine: AudioEngine | null = null;
+const buffers = new Map<string, Promise<AudioBuffer | null>>();
+const decoded = new Map<string, AudioBuffer>();
+const waiting = new Set<(e: AudioEngine) => void>();
+
+export const audioEngine = () => engine;
+
+/** 소리가 켜지면 fn을 부른다. 이미 켜져 있으면 바로 부른다. 돌려준 함수로 기다림을 취소한다. */
+export function onAudioReady(fn: (e: AudioEngine) => void): () => void {
+  if (engine) {
+    fn(engine);
+    return () => {};
+  }
+  waiting.add(fn);
+  return () => void waiting.delete(fn);
+}
+
+/** 사용자 입력 처리 안에서만 부른다. 두 번째부터는 있는 엔진을 돌려준다. */
+export function unlockAudio(base: number): AudioEngine | null {
+  if (engine) return engine;
+  if (typeof AudioContext === "undefined") return null;
+  ctx = new AudioContext();
+  engine = new AudioEngine(ctx, base);
+  void ctx.resume();
+  for (const fn of waiting) fn(engine);
+  waiting.clear();
+  return engine;
+}
+
+/** 첫 클릭·키 입력에 소리를 켠다. 돌려준 함수로 감시를 뗀다. */
+export function armAudioUnlock(getBase: () => number): () => void {
+  const start = () => {
+    unlockAudio(getBase());
+    off();
+  };
+  const off = () => {
+    window.removeEventListener("keydown", start);
+    window.removeEventListener("pointerdown", start);
+  };
+  window.addEventListener("keydown", start);
+  window.addEventListener("pointerdown", start);
+  return off;
+}
+
+function load(file: string): Promise<AudioBuffer | null> {
+  const c = ctx;
+  if (!c) return Promise.resolve(null);
+  let p = buffers.get(file);
+  if (!p) {
+    p = fetch(`${ASSET_BASE}/${file}`)
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(file))))
+      .then((ab) => c.decodeAudioData(ab))
+      .then((b) => {
+        decoded.set(file, b);
+        return b;
+      })
+      .catch(() => null); // 파일이 없거나 깨져도 게임은 소리 없이 계속한다
+    buffers.set(file, p);
+  }
+  return p;
+}
+
+/** 효과음을 튼다. 소리가 아직 꺼져 있거나 모르는 이름이면 null. 돌려준 함수로 천천히 끈다. */
+export function playSfx(name: string, opts: { offset?: number; duration?: number } = {}): Stop | null {
+  const spec = SFX[name];
+  const c = ctx;
+  const e = engine;
+  if (!spec || !c || !e) return null;
+  let stopped = false;
+  let src: AudioBufferSourceNode | null = null;
+  let g: GainNode | null = null;
+  void load(spec.file).then((buf) => {
+    if (!buf || stopped) return;
+    g = c.createGain();
+    g.gain.value = spec.gain;
+    src = c.createBufferSource();
+    src.buffer = buf;
+    src.connect(g);
+    g.connect(e.node(spec.layer) as AudioNode);
+    src.start(0, opts.offset ?? 0, opts.duration);
+  });
+  return (fadeSec = 0.5) => {
+    stopped = true;
+    if (!src || !g) return;
+    const t = c.currentTime;
+    g.gain.cancelScheduledValues(t);
+    g.gain.setValueAtTime(g.gain.value, t);
+    g.gain.linearRampToValueAtTime(0, t + fadeSec);
+    src.stop(t + fadeSec);
+  };
+}
+
+/** 녹음 길이 안에서 키 소리 한 토막의 시작 위치를 고른다. */
+export const clickOffset = (bufferSec: number, r: number) => Math.max(0, (bufferSec - KEY_CLICK_SEC) * Math.min(1, Math.max(0, r)));
+
+/** 키 한 번 = 키보드 녹음에서 짧게 한 토막. 녹음이 아직 안 불러졌으면 이번 키는 조용히 넘긴다. */
+export function keyClick(): void {
+  const file = SFX.keyboard_typing!.file;
+  const buf = decoded.get(file);
+  if (!buf) {
+    if (ctx) void load(file);
+    return;
+  }
+  playSfx("keyboard_typing", { offset: clickOffset(buf.duration, Math.random()), duration: KEY_CLICK_SEC });
+}
+
+/** 222.MOD를 반복 재생한다. 재생기(libopenmpt)는 처음 부를 때만 불러온다. 돌려준 함수로 천천히 끈다. */
+export function playMod(): Stop | null {
+  const c = ctx;
+  const e = engine;
+  if (!c || !e) return null;
+  let stopped = false;
+  let player: { gain: GainNode; stop(): void } | null = null;
+  void import("chiptune3/chiptune3.js")
+    .then(({ ChiptuneJsPlayer }) => {
+      if (stopped) return;
+      const p = new ChiptuneJsPlayer({ context: c, repeatCount: -1 });
+      p.onInitialized(() => {
+        if (stopped) return;
+        p.gain.gain.value = MOD_GAIN;
+        p.gain.connect(e.node("music") as AudioNode);
+        p.load(`${ASSET_BASE}/${MOD_FILE}`);
+        player = p;
+      });
+    })
+    .catch(() => {}); // 재생기를 못 불러와도 타이틀은 조용히 계속한다
+  return (fadeSec = 2) => {
+    stopped = true;
+    const p = player;
+    if (!p) return;
+    const t = c.currentTime;
+    p.gain.gain.cancelScheduledValues(t);
+    p.gain.gain.setValueAtTime(p.gain.gain.value, t);
+    p.gain.gain.linearRampToValueAtTime(0, t + fadeSec);
+    setTimeout(() => p.stop(), fadeSec * 1000);
+  };
+}

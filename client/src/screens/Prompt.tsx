@@ -1,5 +1,9 @@
 // 한 줄 입력. 엔터로 보낸다. 브라우저 기본 커서 대신 블록 커서를 그린다.
 import { useEffect, useRef, useState } from "react";
+import { keyClick } from "../fx/sound";
+
+/** 키 소리를 낼 키. 한글 입력 중인 키(Process)도 친 것으로 본다. 누르고 있는 반복은 뺀다. */
+export const isTypingKey = (key: string, repeat: boolean) => !repeat && (key.length === 1 || key === "Backspace" || key === "Enter" || key === "Process");
 
 export function Prompt(props: { label?: string; maxLength?: number; onSubmit(text: string): void; onChange?(text: string): void }) {
   const [text, setText] = useState("");
@@ -34,6 +38,9 @@ export function Prompt(props: { label?: string; maxLength?: number; onSubmit(tex
           onChange={(e) => {
             setText(e.target.value);
             props.onChange?.(e.target.value);
+          }}
+          onKeyDown={(e) => {
+            if (isTypingKey(e.key, e.repeat)) keyClick();
           }}
           onBlur={(e) => e.currentTarget.focus()}
         />
