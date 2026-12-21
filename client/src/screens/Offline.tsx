@@ -73,6 +73,10 @@ function Laptop({ laptop }: { laptop: Stage["laptop"] }) {
  * 파일이 없으면 테이프 잡음 화면으로 대신한다. id는 화면에 쓰지 않는다.
  */
 export const STILL_DIR = "/assets/vhs/stills";
+/** 확대해 볼 수 있는 정지 화면 → 서버에 보낼 확대 부위. 확대 결과(단서)는 서버가 정한다 */
+export const STILL_ZOOM: Readonly<Record<string, string>> = { notebook_page: "corner" };
+export const ZOOM_INPUTS = new Set(["확대", "/확대"]);
+
 function Still({ id }: { id: string }) {
   const [missing, setMissing] = useState(false);
   return (
@@ -155,9 +159,18 @@ function Choices({ options }: { options: { id: string; label: string }[] }) {
 }
 
 export function Offline() {
-  const { state, say, timing } = useGame();
+  const { state, say, timing, act } = useGame();
   const s = state.session;
   const stage = state.stage;
+  const zoomRegion = stage.still ? STILL_ZOOM[stage.still.id] : undefined;
+  const [zoomed, setZoomed] = useState<string | null>(null);
+  const zoom = async () => {
+    if (!stage.still || !zoomRegion) return;
+    const res = await act({ type: "media", action: "zoom", target: stage.still.id, region: zoomRegion });
+    const found = (res?.events ?? []).some((e) => "step" in e && e.step === "clue");
+    setZoomed(found ? "모서리에 작은 숫자가 적혀 있다." : "더 보이는 것이 없다.");
+  };
+  const submit = (t: string) => (zoomRegion && ZOOM_INPUTS.has(t.trim()) ? void zoom() : void say(t));
   const [left, setLeft] = useState<number | null>(s?.countdown_seconds ?? null);
   useEffect(() => {
     setLeft(s?.countdown_seconds ?? null);
@@ -175,6 +188,14 @@ export function Offline() {
       <Lights lights={stage.lights} />
       {stage.turn && <Turn turn={stage.turn} />}
       {stage.still && <Still key={stage.still.n} id={stage.still.id} />}
+      {zoomRegion && !stage.choice && (
+        <div className="dim">
+          <Pick input="확대" onPick={submit}>
+            [ 확대 : 모서리를 자세히 본다 ]
+          </Pick>
+        </div>
+      )}
+      {zoomed && <div className="dim">{zoomed}</div>}
       {stage.laptop.on && <Laptop laptop={stage.laptop} />}
       {stage.list && <Reveal key={stage.list.n} list={stage.list} fx={timing.fx} />}
       <div>{"─".repeat(60)}</div>
@@ -183,7 +204,7 @@ export function Offline() {
           <Line key={l.kind === "npc" ? l.id : `${l.kind}-${i}`} line={l} />
         ))}
       </div>
-      {stage.choice ? <Choices options={stage.choice} /> : <Prompt onSubmit={(t) => void say(t)} prefill={stage.prefill} fx={timing.fx} />}
+      {stage.choice ? <Choices options={stage.choice} /> : <Prompt onSubmit={submit} prefill={stage.prefill} fx={timing.fx} />}
     </div>
   );
 }

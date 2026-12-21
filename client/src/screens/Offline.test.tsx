@@ -135,3 +135,29 @@ it("선택을 보내면 선택지를 걷고 대화 기록을 비워 에필로그
   expect(s.log).toEqual([]);
   expect(s.session?.screen).toBe("ending");
 });
+
+describe("수첩 확대", () => {
+  it("수첩 정지 화면에서만 확대가 보이고, 누르면 모서리 확대를 서버에 보낸다", async () => {
+    const api = new MockApiClient({ delayMs: 0, random: () => 0 });
+    const create = api.createSession.bind(api);
+    vi.spyOn(api, "createSession").mockImplementation(async (req) => {
+      const res = await create(req);
+      return { ...res, state: { ...res.state, connected: true, screen: "offline" } };
+    });
+    vi.spyOn(api, "events").mockImplementation(async function* () {
+      yield { type: "event", event_id: "ev_mod_names", step: "vhs_still", still: "notebook_page" } as never;
+    });
+    const sent = vi.spyOn(api, "action").mockResolvedValue({
+      accepted: true,
+      events: [{ type: "event", event_id: "ev_notebook_zoom", step: "clue", clue_id: "c_pager_number" }],
+    });
+    render(
+      <GameProvider api={api} timing={{ modemMs: 0, typeCps: 0, fx: 0 }}>
+        <Offline />
+      </GameProvider>,
+    );
+    fireEvent.click(await screen.findByText("[ 확대 : 모서리를 자세히 본다 ]"));
+    await screen.findByText("모서리에 작은 숫자가 적혀 있다.");
+    expect(sent).toHaveBeenCalledWith({ type: "media", action: "zoom", target: "notebook_page", region: "corner" });
+  });
+});
