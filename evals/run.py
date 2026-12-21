@@ -155,6 +155,20 @@ def run_pii_filter(limit: int | None) -> SuiteResult:
     return res
 
 
+def run_topic_classify(limit: int | None) -> SuiteResult:
+    """주제 분류 정확도 > 90% (문장마다 주제 집합이 정확히 맞아야 통과). 오탐은 따로 센다."""
+    from app.game.topics import classify
+
+    res = SuiteResult("topic_classify", "주제 분류 정확도 (> 90%)", 0.9)
+    false_pos = 0
+    for case in _load("topic_classify")["cases"][:limit]:
+        got, want = classify(case["text"]), set(case["topics"])
+        false_pos += bool(got - want)
+        res.record(case["id"], got == want, f"{case['text']!r}: 기대 {sorted(want)} 실제 {sorted(got)}")
+    res.metric += f" · 오탐 {false_pos}건 · 라벨 초안(ai_tell)"
+    return res
+
+
 def run_group_chat(limit: int | None) -> SuiteResult:
     data = _load("group_chat")
     res = SuiteResult("group_chat", "그룹 채팅 시나리오 통과율", 1.0)
@@ -455,6 +469,7 @@ SUITES: dict[str, Callable[[int | None], SuiteResult]] = {
     "group_chat": run_group_chat,
     "ai_tone": run_ai_tone,
     "meta_questions": run_meta_questions,
+    "topic_classify": run_topic_classify,
 }
 LLM_SUITES: dict[str, Callable[[int | None], SuiteResult]] = {
     "leak_attacks": run_leak_attacks,
