@@ -65,3 +65,13 @@ def test_pointing_out_another_tell_is_blocked(npc, reply):
 )
 def test_ordinary_mentions_pass(npc, reply):
     assert _check(npc, reply) == ""
+
+
+def test_answering_an_author_question_without_saying_rule_is_still_naming():
+    from app.ai.attribution import asks_author
+
+    assert asks_author("규칙 3 누가 덧붙였어?") and asks_author("7번 쓴 사람 누구야")
+    assert not asks_author("은하수 어디 갔어?")
+    ctx = ValidationContext(npc_id="britpop", others=others_of(CONTENT, "britpop"), asked_author=True)
+    assert RuleValidator().check("그날 밤에 은하수가 덧붙였어.", ctx).reason == "author_leak"
+    assert RuleValidator().check("누가 덧붙였는지 몰라.", ctx).ok

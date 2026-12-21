@@ -14,7 +14,7 @@ import uuid
 from collections.abc import AsyncIterator, Callable
 from dataclasses import replace
 
-from app.ai.attribution import others_of
+from app.ai.attribution import asks_author, others_of
 from app.ai.conditions import CondContext, _clock_key
 from app.ai.confirm import is_confirm_bait, is_unexplained_question
 from app.ai.facts import PublicFacts, assemble
@@ -246,6 +246,7 @@ class NpcDialogue:
             leak_terms=leak_terms_for(facts, text),
             confirm_bait=is_confirm_bait(text),
             unexplained_q=is_unexplained_question(text),
+            asked_author=asks_author(text),
         )
         key = self._cache_key(session, npc, text)
         attempts = 0

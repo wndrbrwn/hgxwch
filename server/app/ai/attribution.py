@@ -58,13 +58,21 @@ def others_of(content: ContentBundle, npc_id: str) -> tuple[Person, ...]:
     return tuple(by_handle.values())
 
 
-def attribution_leak(text: str, others: tuple[Person, ...]) -> str | None:
-    """한 문장 안에서 남을 규칙 작성자로 지목하거나 남의 버릇을 짚으면 그 사유."""
+def asks_author(player_text: str) -> bool:
+    """'규칙 3 누가 덧붙였어?'처럼 규칙의 작성자를 묻는 말."""
+    return bool(_RULE_REF.search(player_text) and (_AUTHOR_VERB.search(player_text) or "누가" in player_text))
+
+
+def attribution_leak(text: str, others: tuple[Person, ...], *, asked_author: bool = False) -> str | None:
+    """한 문장 안에서 남을 규칙 작성자로 지목하거나 남의 버릇을 짚으면 그 사유.
+
+    asked_author: 플레이어가 이미 규칙을 짚어 작성자를 물었으면 응답에 '규칙'이 없어도 지목으로 본다.
+    """
     for sent in _SENT.split(text):
         for p in others:
             if not any(n in sent for n in p.names):
                 continue
-            if _RULE_REF.search(sent) and _AUTHOR_VERB.search(sent):
+            if (asked_author or _RULE_REF.search(sent)) and _AUTHOR_VERB.search(sent):
                 return "author_leak"
             if any(m in sent for m in p.tell_marks):
                 return "tell_leak"

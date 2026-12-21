@@ -34,6 +34,7 @@ class ValidationContext:
     others: tuple[Person, ...] = ()  # 다른 인물들 (작성자 지목·버릇 짚기 검사)
     leak_terms: tuple[str, ...] = ()  # 아직 말하면 안 되는 사실의 낱말 (공개 사실에 있는 낱말은 통과)
     confirm_bait: bool = False  # 플레이어가 민감한 것을 넣어 '맞지?'로 떠봤다 (시인하면 누설)
+    asked_author: bool = False  # 플레이어가 규칙 작성자를 물었다 ('규칙' 없이 이름+썼다만 나와도 지목)
     unexplained_q: bool = False  # 이상현상·정체·생사를 물었다 (원인을 단정하면 안 된다)
 
 
@@ -125,7 +126,7 @@ class RuleValidator:
             return Verdict(False, "confirm_bait")
         if ctx.unexplained_q and explains(text):
             return Verdict(False, "explains")
-        reason = attribution_leak(text, ctx.others)
+        reason = attribution_leak(text, ctx.others, asked_author=ctx.asked_author)
         if reason:
             return Verdict(False, reason)
         if given_name_hit(text, ctx.given_names):
