@@ -23,7 +23,7 @@ it("홈페이지에서 번호로 페이지 10개를 돌아보고, 잠긴 쪽은 
   };
   const body = () => container.querySelector(".hp-body")?.textContent ?? "";
   await waitFor(() => expect(body()).toContain("최근 업데이트 12/21"));
-  expect(Object.keys(MOCK_HOMEPAGE).filter((k) => k !== "hp_secret")).toHaveLength(10);
+  expect(Object.keys(MOCK_HOMEPAGE).filter((k) => k !== "hp_secret")).toHaveLength(11);
 
   // 처음 페이지의 링크 9개를 번호로 열고, 각 페이지의 첫 링크(처음으로)로 돌아온다
   for (let n = 1; n <= 9; n++) {
@@ -32,6 +32,13 @@ it("홈페이지에서 번호로 페이지 10개를 돌아보고, 잠긴 쪽은 
     await type("1");
     await waitFor(() => expect(body()).toContain("최근 업데이트 12/21"));
   }
+  // 방명록은 두 쪽이다
+  await type("3");
+  await waitFor(() => expect(body()).toContain("방명록 (1/2)"));
+  await type("2");
+  await waitFor(() => expect(body()).toContain("방명록 (2/2)"));
+  await type("1");
+  await waitFor(() => expect(body()).toContain("최근 업데이트 12/21"));
   // 링크 페이지의 ??? 는 잠겨 있다
   await type("6");
   await waitFor(() => expect(body()).toContain("???"));
