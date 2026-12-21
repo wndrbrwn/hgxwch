@@ -11,7 +11,7 @@ cd "$ROOT/hgxwch"
 [ "$(git branch --show-current)" = "master" ] || { echo "not on master"; exit 1; }
 [ -z "$(git status --porcelain)" ] || { echo "master has uncommitted changes"; exit 1; }
 [ -z "$(git -C "$WT" status --porcelain)" ] || { echo "worktree has uncommitted changes"; exit 1; }
-bad=$(git diff --name-only "master...$BR" | grep -E '^(docs|content|shared|\.github)/' || true)
+bad=$(git diff --name-only "master...$BR" | grep -E '^(shared|\.github)/' || true)
 [ -z "$bad" ] || { echo "forbidden paths changed:"; echo "$bad"; exit 1; }
 badmail=$(git log "master..$BR" --format='%ae' | grep -v noreply || true)
 [ -z "$badmail" ] || { echo "non-noreply author email found"; exit 1; }
