@@ -5,6 +5,8 @@ import { defineConfig } from "@playwright/test";
 export default defineConfig({
   testDir: "e2e",
   timeout: 120_000,
+  // 밤을 여러 번 넘기는 테스트는 무겁다. 한꺼번에 많이 돌리면 느린 PC에서 시간 초과가 나서 둘씩만
+  workers: 2,
   use: { baseURL: "http://localhost:5173" },
   webServer: [
     {
