@@ -119,6 +119,7 @@ class GameSession:
     # 스토리 디렉터: 막힘 타이머(마지막 진전 시각), 단서별 힌트 단계, 선택 근거 로그
     hint_anchor: datetime | None = None
     hint_levels: dict[str, int] = field(default_factory=dict)
+    pending_hint: tuple[str, str] | None = None  # (NPC id, 먼저 꺼낼 화제). 그 NPC가 한 번 말하면 지운다
     director_log: list[Any] = field(default_factory=list)
     last_wall: float | None = None  # 마지막으로 시계를 흘린 실제 시각 (monotonic 초)
 

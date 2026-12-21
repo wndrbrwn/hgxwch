@@ -43,10 +43,12 @@ from app.api.models import (
     SessionState,
     SessionStatePatch,
     SignupAction,
+    SseEvent,
     StatePatchEvent,
     StoryClueStep,
 )
 from app.game import GameError, GameSession, tells
+from app.game.director import StoryDirector
 from app.game.endings import EndingJudge
 from app.game.events import EventRunner
 from app.game.letters import build_letter
@@ -107,6 +109,36 @@ def _live(request: Request) -> LiveRules:
         runner = getattr(st, "events", None) or EventRunner(st.content)
         live = st.live = LiveRules(st.content, runner, _endings(request))
     return live
+
+
+def _director(request: Request) -> StoryDirector:
+    d: StoryDirector | None = getattr(request.app.state, "director", None)
+    if d is None:
+        d = request.app.state.director = StoryDirector(request.app.state.content)
+    return d
+
+
+def _story_tick(request: Request, s: GameSession) -> list[SseEvent]:
+    """디렉터: unlock_when 단서, 막힘 힌트(다음에 그 NPC가 화제를 꺼냄), 막 끝 안전장치."""
+    d = _director(request)
+    out: list[SseEvent] = [StoryClueStep(event_id="clue_sync", clue_id=c) for c in d.sync_clues(s)]
+    decision = d.poll(s)
+    if decision is not None:
+        content = request.app.state.content
+        # 화제를 꺼낼 사람은 지금 방에 있는 LLM NPC. 연결된 NPC가 없으면 방에 있는 다른 사람이 꺼낸다
+        present = [
+            c.id for c in content.characters.values() if c.handle in s.live.room and c.controlled_by is None
+        ]
+        npc = decision.npc if decision.npc in present else (present[0] if present else None)
+        if npc is not None:
+            post = content.bbs.get(decision.post_id) if decision.post_id else None
+            topic = f"게시판의 '{post.title}' 글" if post is not None else f"'{decision.topic}'"
+            s.pending_hint = (npc, f"{topic} 얘기를 꺼낸다")
+    if s.clock.night_over:
+        runner = request.app.state.events
+        for event_id in d.safety_events(s):
+            out += runner.fire(s, event_id)
+    return out
 
 
 def _sync_clock(request: Request, s: GameSession) -> None:
@@ -208,7 +240,8 @@ def stream_events(request: Request, session_id: SessionId, token: Token) -> SseR
         while s.connected:
             _sync_clock(request, s)
             polled = runner.poll(s)
-            for event in [*polled, *live.tick(s, polled), *_end_night_if_over(s)]:
+            ticked = [*polled, *live.tick(s, polled), *_story_tick(request, s)]
+            for event in [*ticked, *_end_night_if_over(s)]:
                 yield f"data: {event.model_dump_json(by_alias=True, exclude_none=True)}\n\n"
             if not s.connected or await request.is_disconnected():
                 return
@@ -242,7 +275,7 @@ def do_action(
                 return ActionResult(accepted=False)
             s.read_posts.add(post.meta.id)
             tells.see_post(s, post.meta.id)
-            tell_events = _tell_events(request, s)
+            tell_events = [*_tell_events(request, s), *_story_tick(request, s)]
             m = post.meta
             view = PostView(
                 id=m.id, board=m.board, handle=m.handle, date=m.date, title=post.title, body=post.body
@@ -346,6 +379,8 @@ def advance(request: Request, session_id: SessionId, token: Token) -> AdvanceRes
     interrupted, monologue = request.app.state.events.quit(s)
     if interrupted:  # 종료가 가로막혔다. 연출은 events 스트림으로 이어진다
         raise HTTPException(status_code=409, detail="quit_interrupted")
+    s.clock.set_time(s.clock.night.end)
+    _story_tick(request, s)  # 막의 마지막 밤이면 안전장치가 모자란 이벤트를 발동한다
     try:
         s.advance_night()
     except GameError as e:

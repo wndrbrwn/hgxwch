@@ -183,6 +183,7 @@ class NpcDialogue:
         facts = assemble(self._content, npc, ctx)
         posts = self.recall_posts(session, npc, text)
         facts = replace(facts, facts=[*facts.facts, *posts])
+        hint = session.pending_hint[1] if session.pending_hint and session.pending_hint[0] == npc.id else None
         messages = build_messages(
             npc,
             facts,
@@ -191,6 +192,7 @@ class NpcDialogue:
             text,
             clock_hhmm=ctx.clock_hhmm,
             memory=session.memory_of(npc.id).prompt_lines(),
+            hint=hint,
         )
         vctx = ValidationContext(
             npc_id=npc.id,
@@ -210,6 +212,8 @@ class NpcDialogue:
             except LLMError:
                 break  # 상한 초과, Provider 장애 등. 같은 방법으로 다시 불러도 소용없다. 바로 fallback
             if self._validator.check(reply, vctx).ok:
+                if hint is not None:
+                    session.pending_hint = None
                 return reply, attempts
             if key is not None and isinstance(self._provider, LLMGateway):
                 self._provider.invalidate(key)  # 검증을 못 넘은 원문은 캐시에 남기지 않는다

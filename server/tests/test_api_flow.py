@@ -1,13 +1,16 @@
 """1막 흐름을 HTTP로: 가입 → 접속 → 이벤트 스트림(00:00 편지, 02:22) → 밤 끝."""
 
 import json
+from datetime import timedelta
 
 import pytest
 from fastapi.testclient import TestClient
 
+from app.ai import BbsIndex
 from app.content import load_content
 from app.content.loader import default_content_dir
 from app.game import EventRunner, PuzzleJudge, SessionStore
+from app.game.tells import TellUnlocker
 from app.main import create_app
 
 
@@ -19,6 +22,8 @@ def client():
     app.state.sessions = SessionStore(content)
     app.state.events = EventRunner(content)
     app.state.puzzle = PuzzleJudge(content, app.state.events)
+    app.state.bbs = BbsIndex(content.bbs)
+    app.state.tells = TellUnlocker(content)
     app.state.clock_scale = 20000.0  # 실제 1ms가 게임 20분 가까이 흐른다
     app.state.events_interval = 0
     return TestClient(app)
@@ -170,3 +175,41 @@ def test_advance_walks_every_night_then_409_on_last(client):
         back = client.post(f"{base}/actions", headers=h, json={"type": "move", "screen": "main_menu"})
         assert back.status_code == 200 and back.json()["accepted"]
     raise AssertionError("마지막 밤에서 409가 나오지 않았다")
+
+
+def test_reading_post_unlocks_clue_via_director(client):
+    base, h = _start(client)
+    _play_in(client, base, h)
+    res = client.post(
+        f"{base}/actions", headers=h, json={"type": "read_post", "post_id": "bbs_a1_eunhasu_96h"}
+    )
+    assert res.json()["accepted"]
+    clue_steps = [e for e in res.json()["events"] if e.get("step") == "clue"]
+    assert any(e["clue_id"] == "c_last_login" for e in clue_steps)
+    state = client.get(f"{base}/state", headers=h).json()
+    assert "c_last_login" in {c["id"] for c in state["clues"]}
+
+
+def test_stuck_player_gets_npc_hint_once(client):
+    from app.ai.facts import PublicFacts
+    from app.ai.prompt import system_prompt
+
+    base, h = _start(client)
+    _play_in(client, base, h)
+    s = _session(client, base, h)
+    s.letters.append("v1")
+    s.live.room.add("0000")
+    s.hint_anchor = s.clock.night.start
+    s.clock.set_time(s.clock.night.start.replace(hour=23, minute=0) + timedelta(minutes=90))
+    from app.api.routes import _story_tick
+
+    class _Req:
+        app = client.app
+
+    _story_tick(_Req(), s)
+    assert s.pending_hint is not None and s.pending_hint[0] == "sysop"
+    npc_id, line = s.pending_hint
+    npc = client.app.state.content.characters[npc_id]
+    facts = PublicFacts(facts=[], lies=[], revealed_secret_ids=[], withheld_fact_ids=frozenset())
+    prompt = system_prompt(npc, facts, clock_hhmm="00:30", hint=line)
+    assert line in prompt and "슬쩍" in prompt
