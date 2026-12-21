@@ -7,6 +7,11 @@ import { useGame } from "../game/GameProvider";
 import { useTypewriter } from "../fx/useTypewriter";
 import { Prompt } from "./Prompt";
 
+/** 편지함·규칙 노트에서 대화방으로 돌아가는 입력 */
+export const EXIT_INPUTS = new Set(["0", "/나가기", "/q"]);
+export const EXIT_HINT = "※ 대화방으로 돌아가기 0 또는 /q";
+export const EXIT_FAILED = "대화방으로 돌아가지 못했습니다. 잠시 후 다시 입력하세요.";
+
 const GLYPHS = ["▒", "░", "▓", "□"];
 
 /** 글자 깨짐. 단계가 높을수록 많이 깨진다. 같은 입력은 항상 같은 결과다 (다시 그려도 흔들리지 않는다). */
@@ -77,6 +82,7 @@ export function Letter() {
   const [sel, setSel] = useState(Math.max(0, versions.length - 1));
   const [letter, setLetter] = useState<LetterView | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [exitErr, setExitErr] = useState(false);
   const version = versions[sel];
 
   useEffect(() => {
@@ -101,15 +107,17 @@ export function Letter() {
       <div className="hi">
         {letter ? `[편지함] ${letter.version} · 보낸이 ${from} · ${letter.received_at.replace("T", " ")}` : "[편지함]"}
       </div>
+      <div className="dim">{EXIT_HINT}</div>
       <div>{HR}</div>
       {versions.length === 0 && <div className="dim">받은 편지가 없습니다.</div>}
       {err && <div className="sys">{err}</div>}
       {letter && <LetterBody key={letter.version} letter={letter} cps={timing.typeCps * 4} />}
       <div>{HR}</div>
-      <div className="dim">{`${versions.length > 1 ? `1~${versions.length} : 편지 고르기   ` : ""}0 또는 /나가기 : 대화방`}</div>
+      <div className="dim">{`${versions.length > 1 ? `1~${versions.length} : 편지 고르기   ` : ""}0 또는 /q : 대화방`}</div>
+      {exitErr && <div className="sys">{EXIT_FAILED}</div>}
       <Prompt
         onSubmit={(t) => {
-          if (t === "0" || t === "/나가기") return void move("chat_room");
+          if (EXIT_INPUTS.has(t)) return void move("chat_room").then((ok) => setExitErr(!ok));
           const n = Number(t);
           if (Number.isInteger(n) && n >= 1 && n <= versions.length) setSel(n - 1);
         }}

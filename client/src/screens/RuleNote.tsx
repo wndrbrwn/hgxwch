@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { LetterView } from "../api/types";
 import { useGame } from "../game/GameProvider";
 import { Prompt } from "./Prompt";
+import { EXIT_FAILED, EXIT_HINT, EXIT_INPUTS } from "./Letter";
 import { applyNoteCommand, diffLetters, parseAccuse, STATUS_LABEL } from "./ruleNote";
 
 export function RuleNote() {
@@ -28,7 +29,7 @@ export function RuleNote() {
   const rules = useMemo(() => (latest ? latest.lines.filter((l) => l.text != null) : []), [latest]);
 
   const submit = (t: string) => {
-    if (t === "0" || t === "/나가기") return void move("chat_room");
+    if (EXIT_INPUTS.has(t)) return void move("chat_room").then((ok) => !ok && setMsg([EXIT_FAILED]));
     if (t === "/비교") {
       if (letters.length < 2) return setMsg(["비교할 편지가 하나뿐입니다."]);
       const lines: string[] = [];
@@ -55,6 +56,7 @@ export function RuleNote() {
   return (
     <div>
       <div className="hi">[규칙 노트]</div>
+      <div className="dim">{EXIT_HINT}</div>
       <div>{HR}</div>
       {rules.length === 0 && <div className="dim">받은 편지가 없습니다.</div>}
       {rules.map((r) => {
@@ -72,7 +74,7 @@ export function RuleNote() {
           {m}
         </div>
       ))}
-      <div className="dim">번호 진짜|가짜|모름 · 번호 작성자 대화명|없음 · 번호 메모 글 · /비교 · 0 또는 /나가기</div>
+      <div className="dim">번호 진짜|가짜|모름 · 번호 작성자 대화명|없음 · 번호 메모 글 · /비교 · 0 또는 /q : 대화방</div>
       {state.session?.act === 4 && <div className="dim">번호 지목 대화명|없음 (규칙마다 한 번)</div>}
       <Prompt onSubmit={submit} />
     </div>
