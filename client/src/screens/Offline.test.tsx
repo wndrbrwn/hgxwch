@@ -95,6 +95,15 @@ describe("자정 선택", () => {
     expect(choose).toHaveBeenCalledWith({ choice: "mc_keep", recipients: [] });
   });
 
+  it("선택지는 눌러서도 고르고, 받는 사람 입력에서 뒤로 가면 다시 선택지로", async () => {
+    const { choose } = await setup([{ id: "mc_send", label: "편지를 보낸다" }, { id: "mc_keep", label: "보내지 않는다" }]);
+    fireEvent.click(await screen.findByText("1. 편지를 보낸다"));
+    await screen.findByText(/받는 사람의 대화명/);
+    fireEvent.click(screen.getByRole("button", { name: "◀ 뒤로" }));
+    fireEvent.click(await screen.findByText("2. 보내지 않는다"));
+    expect(choose).toHaveBeenCalledWith({ choice: "mc_keep", recipients: [] });
+  });
+
   it("편지를 보낸다: 받는 사람을 적어야 넘어가고, 중복은 한 번만", async () => {
     const { choose, type } = await setup([{ id: "mc_send", label: "편지를 보낸다" }]);
     await screen.findByText("1. 편지를 보낸다");

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useGame } from "../game/GameProvider";
 import type { Stage } from "../game/state";
 import { Line } from "./ChatRoom";
+import { Pick } from "./Pick";
 import { Prompt } from "./Prompt";
 
 const PLACES: Record<string, string> = { sc_pcbang: "신촌 사거리 PC방", sc_home: "집" };
@@ -120,12 +121,25 @@ function Choices({ options }: { options: { id: string; label: string }[] }) {
   const send = async (req: Omit<Parameters<typeof choose>[0], "recipients"> & { recipients?: string[] }) => {
     if (!(await choose({ recipients: [], ...req }))) setMsg("*** 통신 상태가 고르지 않습니다 ***");
   };
+  const submit = (t: string) => {
+    setMsg(null);
+    if (step.kind === "send") {
+      const recipients = parseRecipients(t);
+      return void (recipients.length ? send({ choice: "mc_send", recipients }) : setMsg("대화명을 적어 주십시오."));
+    }
+    if (step.kind === "page") return void send({ choice: "mc_page", reply_text: t.slice(0, 200) });
+    const o = options[Number(t) - 1];
+    if (!o) return;
+    if (o.id === "mc_send") setStep({ kind: "send" });
+    else if (o.id === "mc_page") setStep({ kind: "page" });
+    else if (o.id === "mc_keep" || o.id === "mc_tell") void send({ choice: o.id });
+  };
   return (
     <div>
       {step.kind === "pick" &&
         options.map((o, i) => (
           <div key={o.id} className="hi">
-            {`${i + 1}. ${o.label}`}
+            <Pick input={String(i + 1)} onPick={submit}>{`${i + 1}. ${o.label}`}</Pick>
           </div>
         ))}
       {step.kind === "send" && <div className="dim">받는 사람의 대화명을 적어 주십시오. (최대 7명, 쉼표로 구분)</div>}
@@ -133,19 +147,8 @@ function Choices({ options }: { options: { id: string; label: string }[] }) {
       {msg && <div className="sys">{msg}</div>}
       <Prompt
         label={step.kind === "pick" ? "선택 > " : "> "}
-        onSubmit={(t) => {
-          setMsg(null);
-          if (step.kind === "send") {
-            const recipients = parseRecipients(t);
-            return void (recipients.length ? send({ choice: "mc_send", recipients }) : setMsg("대화명을 적어 주십시오."));
-          }
-          if (step.kind === "page") return void send({ choice: "mc_page", reply_text: t.slice(0, 200) });
-          const o = options[Number(t) - 1];
-          if (!o) return;
-          if (o.id === "mc_send") setStep({ kind: "send" });
-          else if (o.id === "mc_page") setStep({ kind: "page" });
-          else if (o.id === "mc_keep" || o.id === "mc_tell") void send({ choice: o.id });
-        }}
+        onSubmit={submit}
+        onBack={step.kind === "pick" ? undefined : () => setStep({ kind: "pick" })}
       />
     </div>
   );
