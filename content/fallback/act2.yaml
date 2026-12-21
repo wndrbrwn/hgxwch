@@ -1,0 +1,17 @@
+# 2막 대체 대사 (LLM 실패·검증 실패·비용 상한). 비밀·본명·02:22 설명 없음. 주제별로 고르고, 없으면 default.
+sysop:
+  default: ["확인 중임. 나중에 공지함 ※", "그건 운영진 일임 ※"]
+  letter_v2: ["번호 빠진 거 확인함. 스팸임 ※"]
+  hgxwch_count: ["HGXWCH 7명. 전부 오늘 가입. 조사 중 ※"]
+chulgeun:
+  default: ["허허. 그렇구려.", "회사에서 잠깐 들어온 거라 길게는 못 있소."]
+  rule_7: ["들어오면 필히 인사들 하시오. 그게 예의요."]
+byeolsatang:
+  default: ["ㅋㅋ 그쳐그쳐^^", "앗 손님 와서 잠깐만용ㅠ"]
+  photo: ["기계 고장이래용^^;; 렌즈 청소 안되서 그런가봐"]
+  homepage: ["GO HOME 치고 ~galaxy 쳐봐용"]
+britpop:
+  default: ["whatever. 몰라ㅋ", "Hi. 나 알바 중"]
+  london_message: ["런던에서 사서함에 남긴 거임. 목소리 좋지?ㅋ"]
+dawn3am:
+  default: ["...", "...네"]

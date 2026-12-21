@@ -1,0 +1,11 @@
+# 4막 대체 대사 (PC방 오프라인 장면). 짧게. 비밀·본명·02:22·결말 설명 없음.
+sysop:
+  default: ["지금은 그 얘기 안 함 ※", "노트북 배터리 얼마 안 남음 ※"]
+byeolsatang:
+  default: ["다들 왔당^^;;", "자리 이쪽이에용~"]
+britpop:
+  default: ["whatever.", "나 잠깐 담배 좀ㅋ"]
+dawn3am:
+  default: ["...", "...네"]
+eunhasu:
+  default: ["그건 나중에.", "틀린 말은 아니야.", "지금은 말 안 할게."]
