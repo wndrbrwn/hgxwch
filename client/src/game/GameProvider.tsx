@@ -1,5 +1,5 @@
 import { createContext, useState, useCallback, useContext, useEffect, useMemo, useReducer, useRef, type ReactNode } from "react";
-import type { ApiClient } from "../api/client";
+import { ApiError, type ApiClient } from "../api/client";
 import type { ActionResult, ChoiceRequest, GameAction, BbsSearchResponse, HomepagePage, LetterView, Screen, SseEvent } from "../api/types";
 import { loadSettings, saveSettings, fxIntensity, type Settings } from "./settings";
 import { initialGameState, reduce, type GameState } from "./state";
@@ -34,6 +34,11 @@ interface GameApi {
   searchBbs(q: string, page: number): Promise<BbsSearchResponse>;
   /** 소리 재생기가 효과음 큐를 비운다 */
   clearSfx(): void;
+  /**
+   * 접속 종료, 다음 밤으로. 서버가 종료를 가로막으면(quit_interrupted) 그대로 머물고 연출은 이벤트 스트림으로 온다.
+   * 넘어갔으면 "next", 가로막혔으면 "held", 더 넘어갈 밤이 없거나 실패하면 "no".
+   */
+  advance(): Promise<"next" | "held" | "no">;
 }
 
 const Ctx = createContext<GameApi | null>(null);
@@ -168,9 +173,25 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
 
   const clearSfx = useCallback(() => dispatch({ type: "sfx_clear" }), []);
 
+  const advance = useCallback(async (): Promise<"next" | "held" | "no"> => {
+    try {
+      const res = await api.advance();
+      dispatch({ type: "night", session: res.state, monologue: res.monologue });
+      return "next";
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409) {
+        if (err.body?.code === "quit_interrupted") return "held";
+        return "no"; // last_night, game_over: 끊을 수 없다. 아무 말도 하지 않는다
+      }
+      console.error(err);
+      dispatch({ type: "system", text: CONN_ERROR });
+      return "no";
+    }
+  }, [api]);
+
   const value = useMemo(
-    () => ({ state, timing, settings, setSettings, move, choose, act, say, trace, getLetter, getHomepage, searchBbs, clearSfx }),
-    [state, timing, settings, setSettings, move, choose, act, say, trace, getLetter, getHomepage, searchBbs, clearSfx],
+    () => ({ state, timing, settings, setSettings, move, choose, act, say, trace, getLetter, getHomepage, searchBbs, clearSfx, advance }),
+    [state, timing, settings, setSettings, move, choose, act, say, trace, getLetter, getHomepage, searchBbs, clearSfx, advance],
   );
   return <Ctx.Provider value={value}>{props.children}</Ctx.Provider>;
 }

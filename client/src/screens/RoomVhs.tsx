@@ -33,7 +33,7 @@ export const LIGHT_LAST_SEC = 2;
 export const DECK_OSD: Record<string, string> = { "1": "▶ PLAY", "2": "◀ REV", "3": "ZOOM" };
 
 export function RoomVhs() {
-  const { state, act, move } = useGame();
+  const { state, act, move, advance } = useGame();
   const [mode, setMode] = useState<string | null>(null);
   const tape = state.stage.roomTape;
   const [sec, setSec] = useState(0);
@@ -48,7 +48,8 @@ export function RoomVhs() {
   const ended = showTape && sec >= tape.durationSec;
   const lines = state.log.slice(-8);
   const submit = (t: string) => {
-    if (t === "0" || t === "/나가기") return void move("main_menu");
+    // 밤이 끝나 접속이 끊긴 뒤의 방이면 테이프를 끄고 다음 밤으로 간다
+    if (t === "0" || t === "/나가기") return void (state.session?.connected ? move("main_menu") : advance());
     const a = parseVhsInput(t);
     if (a) {
       setMode(t.trim());

@@ -117,9 +117,12 @@ export class HttpApiClient implements ApiClient {
     if (!res.ok) {
       let body: ErrorBody | null = null;
       try {
-        const j = (await res.json()) as Partial<ErrorBody>;
+        const j = (await res.json()) as Partial<ErrorBody> & { detail?: unknown };
         if (typeof j.code === "string" && typeof j.message === "string") {
           body = { code: j.code, message: j.message };
+        } else if (typeof j.detail === "string") {
+          // FastAPI HTTPException 모양 {"detail": "quit_interrupted"}
+          body = { code: j.detail, message: j.detail };
         }
       } catch {
         // 본문이 JSON이 아니면 상태 코드만 남긴다

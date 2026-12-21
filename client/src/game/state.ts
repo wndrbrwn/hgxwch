@@ -59,6 +59,8 @@ export type GameMsg =
   | { type: "system"; text: string }
   /** 재생기가 효과음 큐를 가져간 뒤 비운다 */
   | { type: "sfx_clear" }
+  /** 다음 밤으로 넘어갔다. 지난 밤의 대화·연출을 걷고 밤 끝 독백만 남긴다. */
+  | { type: "night"; session: SessionState; monologue: string[] }
   /** 선택을 보냈다. 선택지를 걷고 서버가 준 세션 상태로 맞춘다. */
   | { type: "chose"; session: SessionState };
 
@@ -106,6 +108,11 @@ export function reduce(state: GameState, msg: GameMsg): GameState {
   switch (msg.type) {
     case "session":
       return { ...state, session: msg.session };
+    case "night": {
+      let log: LogLine[] = [];
+      for (const text of msg.monologue) log = pushLog(log, { kind: "aside", text });
+      return { ...initialGameState, session: msg.session, log, clues: state.clues };
+    }
     case "me": {
       const handle = state.session?.handle ?? "";
       return { ...state, log: pushLog(state.log, { kind: "me", handle, text: msg.text }) };

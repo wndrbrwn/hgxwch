@@ -170,3 +170,15 @@ describe("sfx_clear", () => {
     expect(reduce(s, { type: "sfx_clear" }).sfx).toEqual([]);
   });
 });
+
+describe("night (다음 밤)", () => {
+  it("지난 밤 대화·연출을 걷고 독백만 남기며, 얻은 단서는 지킨다", () => {
+    const prev = { ...initialGameState, log: [{ kind: "system" as const, text: "x" }], clues: ["c1"], typing: ["별사탕"] };
+    const session = { screen: "modem" } as unknown as Parameters<typeof reduce>[0]["session"] & object;
+    const s = reduce(prev, { type: "night", session, monologue: ["하나", "둘"] });
+    expect(s.log.map((l) => ("text" in l ? l.text : ""))).toEqual(["하나", "둘"]);
+    expect(s.typing).toEqual([]);
+    expect(s.clues).toEqual(["c1"]);
+    expect(s.session).toBe(session);
+  });
+});
