@@ -143,6 +143,19 @@ def test_move_rules(store):
         s.move("member_check")
 
 
+@pytest.mark.parametrize("overlay", ["letter", "rule_note"])
+def test_return_to_chat_room_from_overlay(store, overlay):
+    s = online(store)
+    s.move("club")
+    s.move("chat_room")
+    s.move(overlay)
+    s.move("chat_room")  # 편지함·규칙 노트에서 대화방으로 바로 돌아온다
+    assert s.screen == "chat_room"
+    s.move("bbs")
+    with pytest.raises(GameError):  # 다른 화면에서는 여전히 동호회를 거친다
+        s.move("chat_room")
+
+
 def test_tick_disconnects_at_night_end(store):
     s = online(store)
     assert s.tick(60) is False and s.connected

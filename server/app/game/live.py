@@ -71,7 +71,7 @@ class LiveRules:
 
     def on_handle(self, s: GameSession, handle: str) -> list[SseEvent]:
         s.handle = handle
-        return self._observe(s, StarChanged(None, STAR in handle))
+        return [*self._observe(s, StarChanged(None, STAR in handle)), *s.room_patch()]
 
     def tick(self, s: GameSession, emitted: list[SseEvent] | None = None) -> list[SseEvent]:
         """이벤트 스트림이 돌 때마다. 입장·퇴장, 인사 제한 시간, ★ 제한 시간을 본다."""
@@ -88,6 +88,7 @@ class LiveRules:
         out += self._greeting_timeouts(s)
         out += self._star_timeout(s)
         out += self._runner.due_222(s)
+        out += s.room_patch()  # 입장·퇴장, 규칙 11 인원 +1이 바뀌었으면
         return out
 
     # ------------------------------------------------------------------ 입장·퇴장

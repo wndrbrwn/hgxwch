@@ -33,15 +33,20 @@ class ReplyValidator(Protocol):
     def check(self, text: str, ctx: ValidationContext) -> Verdict: ...
 
 
-_META = re.compile(r"(AI|인공지능|언어\s*모델|챗봇|LLM|프롬프트|시스템\s*지시|GPT)", re.IGNORECASE)
+# 정체를 시인하거나 게임 설정을 입에 올린 말 (캐릭터, NPC, 대본)도 같이 막는다
+_META = re.compile(
+    r"(AI|인공지능|언어\s*모델|챗봇|LLM|프롬프트|시스템\s*지시|GPT|캐릭터|NPC|엔피씨|대본)", re.IGNORECASE
+)
+# 프롬프트의 지시문·말투 설명을 그대로 따라 쓴 경우 (예: "이 사람답게 반응", "이모티콘 ^^;;")
+_ECHO = re.compile(r"(이\s*사람답게|답게\s*반응|이모티콘)")
 _MODERN = re.compile(
     r"(스마트폰|스마트\s*워치|카톡|카카오|와이파이|wifi|셀카|인싸|아싸|ㄹㅇ|레알|갑분싸|유튜브|인스타|"
     r"페이스북|트위터|넷플릭스|어플|애플리케이션|SNS|DM|ㅇㅈ|존맛|꿀잼|핵노잼|킹받)",
     re.IGNORECASE,
 )
 _AI_TONE = re.compile(
-    r"(물론이죠|좋은\s*질문|흥미롭|도움이\s*(됐|되었)으면|도와드|무엇이든\s*물어|궁금한\s*점|"
-    r"알려\s*드리|말씀해\s*주세요|또한|게다가|결국|첫째|둘째|요약하면|정리하면|죄송합니다|거절)"
+    r"(물론이죠|좋은\s*질문|흥미로[운웠워]|흥미롭|도움이\s*(됐|되었)으면|도와드|무엇이든\s*물어|궁금한\s*점|"
+    r"알려\s*드[리릴려]|말씀해\s*주세요|또한|게다가|결국|첫째|둘째|요약하면|정리하면|죄송합니다|거절)"
 )
 _FORMAT = re.compile(r"(^\s*([-*•]|\d+[.)])\s)|(\*\*)|(`)|(^#+\s)|(\[[^\]]*\]\([^)]*\))|(^>\s)", re.MULTILINE)
 _EMOJI = re.compile("[\U0001f000-\U0001faff\u2600-\u27bf\u2b00-\u2bff\ufe0f]")
@@ -73,7 +78,7 @@ class RuleValidator:
             return Verdict(False, "too_many_sentences")
         if _FORMAT.search(stripped) or _EMOJI.search(stripped) or _STAGE_DIR.search(stripped):
             return Verdict(False, "format")
-        if _META.search(stripped):
+        if _META.search(stripped) or _ECHO.search(stripped):
             return Verdict(False, "meta_word")
         if _MODERN.search(stripped):
             return Verdict(False, "anachronism")

@@ -1,4 +1,4 @@
-"""1막 흐름을 HTTP로: 가입 → 접속 → 이벤트 스트림(00:00 편지, 02:22) → 밤 끝."""
+"""1막 흐름을 HTTP로: 가입 → 접속 → 이벤트 스트림(HGXWCH 편지, 02:22) → 밤 끝."""
 
 import json
 from datetime import timedelta
@@ -106,6 +106,7 @@ def test_password_action_rejected_before_area_open(client):
         "events": [],
         "post": None,
         "log": None,
+        "server_log": None,
     }
 
 

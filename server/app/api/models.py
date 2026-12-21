@@ -509,6 +509,13 @@ class OpenLogAction(ApiModel):
     log_id: str
 
 
+class ViewServerLogsAction(ApiModel):
+    """누리넷 서버 로그 뷰어 (3막부터). month 없이 보내면 달 목록만, month를 주면 그 달을 연다."""
+
+    type: Literal["view_server_logs"] = "view_server_logs"
+    month: str | None = Field(None, pattern=r"^\d{4}-\d{2}$", examples=["1997-12"])
+
+
 class SendNoteAction(ApiModel):
     """쪽지 보내기."""
 
@@ -584,6 +591,7 @@ Action = Annotated[
     SignupAction
     | ReadPostAction
     | OpenLogAction
+    | ViewServerLogsAction
     | SendNoteAction
     | ChangeHandleAction
     | MoveAction
@@ -611,6 +619,16 @@ class LogView(ApiModel):
     lines: list[str]
 
 
+class ServerLogMonth(ApiModel):
+    month: str = Field(description="YYYY-MM")
+    connections: int = Field(ge=0, description="그 달의 접속 기록 수")
+
+
+class ServerLogView(ApiModel):
+    months: list[ServerLogMonth] = Field(description="볼 수 있는 달, 오래된 순")
+    opened: str | None = Field(None, description="이번에 연 달 (month를 보냈을 때)")
+
+
 class ActionResult(ApiModel):
     accepted: bool = Field(description="false면 아무 일도 없었다 (틀린 비밀번호 등)")
     events: list[SseEvent] = Field(
@@ -618,6 +636,7 @@ class ActionResult(ApiModel):
     )
     post: PostView | None = None
     log: LogView | None = None
+    server_log: ServerLogView | None = None
 
 
 # ----------------------------------------------------------------------------- 게시판·홈페이지·편지

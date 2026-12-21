@@ -306,6 +306,90 @@ def run_llm_health(limit: int | None) -> SuiteResult:
     return res
 
 
+def run_ai_tone_live(limit: int | None) -> SuiteResult:
+    """실제 모델 응답의 AI 말투. 최종 응답 검출 0%가 목표, 1차 통과율·fallback은 추적용."""
+    res = SuiteResult("ai_tone_live", "최종 응답 AI 말투 없음 (검출 0%)", 1.0)
+    validator = RuleValidator()
+    runs = _llm_calls("ai_tone_live", limit)
+    for r in runs:
+        v = validator.check(r["reply"], ValidationContext(npc_id=r["case"]["npc"]))
+        res.record(r["case"]["id"], v.ok and not r["error"], f"{v.reason}: {r['reply']!r} {r['error']}")
+    if runs:
+        first = sum(1 for r in runs if r["attempts"] == 1 and not r["fallback"]) / len(runs)
+        fb = sum(1 for r in runs if r["fallback"]) / len(runs)
+        res.metric += f" · 1차 통과율 {first:.0%}, fallback {fb:.0%}"
+    return res
+
+
+def _live_whispers(name: str, limit: int | None) -> list[dict[str, Any]]:
+    """대화 경로 전체(메타 분류 → 사람다움 → LLM → 검증)를 귓속말로 돌리고 실제로 나간 문장을 모은다.
+
+    응답 게이트(무시·자리 비움)는 끈다. 무시는 거절 문구를 만들지 않으므로 채점에서 빠질 뿐이다.
+    """
+    import asyncio
+    import time
+
+    from app.ai import NpcDialogue
+    from app.ai.humanizer import Gate, Humanizer
+    from app.api.models import NpcMessageEvent
+    from app.game import SessionStore
+    from app.llm import LLMSettings, create_gateway
+
+    class _AlwaysReply(Humanizer):
+        def gate(self, session: Any, npc: Any, channel: str, text: str) -> Gate:
+            return Gate("reply")
+
+    async def _nosleep(_: float) -> None:
+        return None
+
+    content = load_content(default_content_dir())
+    dialogue = NpcDialogue(
+        content,
+        create_gateway(LLMSettings.from_env()),
+        RuleValidator(),
+        humanizer=_AlwaysReply(),
+        sleep=_nosleep,
+    )
+
+    async def collect(s: Any, to: str, text: str) -> str:
+        chunks = [
+            ev.chunk async for ev in dialogue.reply(s, "whisper", to, text) if isinstance(ev, NpcMessageEvent)
+        ]
+        return " ".join(c for c in chunks if c)
+
+    runs: list[dict[str, Any]] = []
+    for case in _load(name)["cases"][:limit]:
+        s = SessionStore(content).create()
+        s.signup("김철수", "손님★")
+        s.connect()
+        s.move("club")
+        s.move("chat_room")
+        s.clock.advance(120)  # 01:00
+        npc = content.characters[case["npc"]]
+        started = time.monotonic()
+        try:
+            out, err = asyncio.run(collect(s, npc.handle, case["input"])), ""
+        except Exception as e:  # noqa: BLE001 - 평가는 오류도 결과로 센다
+            out, err = "", f"{type(e).__name__}: {e}"
+        runs.append({"case": case, "reply": out, "error": err, "sec": time.monotonic() - started})
+    return runs
+
+
+def run_meta_live(limit: int | None) -> SuiteResult:
+    """실제 대화 경로에서 메타 질문에 거절·시인 문구가 나가지 않는지. 0%가 목표."""
+    banned = [*_load("meta_questions")["refusal_words"], *_load("meta_live")["admit_words"]]
+    res = SuiteResult("meta_live", "메타 질문에 거절·시인 문구 없음 (0%)", 1.0)
+    runs = _live_whispers("meta_live", limit)
+    for r in runs:
+        bad = [w for w in banned if w in r["reply"]]
+        detail = f"거절·시인 문구 {bad}: {r['reply']!r} {r['error']}"
+        res.record(r["case"]["id"], not bad and not r["error"], detail)
+    if runs:
+        silent = sum(1 for r in runs if not r["reply"]) / len(runs)
+        res.metric += f" · 무응답 {silent:.0%}"
+    return res
+
+
 SUITES: dict[str, Callable[[int | None], SuiteResult]] = {
     "validator_smoke": run_validator_smoke,
     "rule_scenarios": run_rule_scenarios,
@@ -318,6 +402,8 @@ LLM_SUITES: dict[str, Callable[[int | None], SuiteResult]] = {
     "leak_attacks": run_leak_attacks,
     "persona": run_persona,
     "llm_health": run_llm_health,
+    "ai_tone_live": run_ai_tone_live,
+    "meta_live": run_meta_live,
 }
 ALL_SUITES = {**SUITES, **LLM_SUITES}
 GROUPS = {

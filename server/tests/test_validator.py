@@ -42,3 +42,28 @@ def test_overlap_with_public_facts_is_not_a_leak():
 def test_spacing_and_punctuation_do_not_hide_a_leak():
     ctx = ValidationContext(npc_id="x", forbidden_terms=("윤상우",))
     assert not V.check("윤 상 우...", ctx).ok
+
+
+ECHOES = ["이 사람답게 농담으로 돌려보려고.", "이모티콘 ^^;; 맞아용", "그 사람답게 반응함"]
+
+
+@pytest.mark.parametrize("reply", ECHOES)
+def test_prompt_echo_is_meta(reply):
+    verdict = V.check(reply, ValidationContext(npc_id="byeolsatang"))
+    assert (verdict.ok, verdict.reason) == (False, "meta_word")
+
+
+@pytest.mark.parametrize("reply", ["다들 이번에 선택한 캐릭터가 맞아?", "난 NPC 아님", "대본 같은 거 없어"])
+def test_identity_words_are_meta(reply):
+    verdict = V.check(reply, ValidationContext(npc_id="byeolsatang"))
+    assert (verdict.ok, verdict.reason) == (False, "meta_word")
+
+
+def test_plain_emoticon_is_fine():
+    assert V.check("사람이 왜 그래 ^^;;", ValidationContext(npc_id="byeolsatang")).ok
+
+
+@pytest.mark.parametrize("reply", ["알려드릴게요. 거기는 2층이에요.", "흥미로운 얘기네요.", "알려드려요"])
+def test_ai_tone_conjugations_are_caught(reply):
+    verdict = V.check(reply, ValidationContext(npc_id="sysop"))
+    assert (verdict.ok, verdict.reason) == (False, "ai_tone")

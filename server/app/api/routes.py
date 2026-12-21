@@ -49,6 +49,7 @@ from app.api.models import (
     SseEvent,
     StatePatchEvent,
     StoryClueStep,
+    ViewServerLogsAction,
 )
 from app.game import GameError, GameSession, tells
 from app.game.anomalies import PLACEHOLDER as NEIGHBORHOOD
@@ -59,6 +60,7 @@ from app.game.endings import EndingJudge
 from app.game.events import EventRunner
 from app.game.letters import build_letter
 from app.game.live import LiveRules
+from app.game.server_logs import view_server_logs
 from app.game.tells import TellUnlocker
 from app.game.topics import TopicTracker
 
@@ -246,7 +248,7 @@ def send_message(
     judged = _live(request).on_message(session, body.channel, body.text, body.to)
     # 주제 분류(코드)는 NPC 대답 전에. 이 말로 풀리는 이벤트·단서는 다음 events 폴링과 디렉터가 처리한다
     _topics(request).hear(session, body.channel, body.to, body.text)
-    judged += [*_tell_events(request, session), *_story_tick(request, session)]
+    judged += [*_tell_events(request, session), *_story_tick(request, session), *session.room_patch()]
 
     async def stream() -> AsyncIterator[str]:
         for event in judged:
@@ -347,6 +349,11 @@ def do_action(
             if log is None:
                 return ActionResult(accepted=False)
             return ActionResult(accepted=True, log=log, events=[*clue_steps, *_tell_events(request, s)])
+        elif isinstance(body, ViewServerLogsAction):
+            server_log, clue_steps = view_server_logs(request.app.state.content, s, body.month)
+            if server_log is None:
+                return ActionResult(accepted=False)
+            return ActionResult(accepted=True, server_log=server_log, events=list(clue_steps))
         elif isinstance(body, InputTraceAction):
             stored = s.traces.record(
                 s.night, s.act, body.deleted_text, body.hesitation_ms, body.chars_per_sec
@@ -356,7 +363,7 @@ def do_action(
             return ActionResult(accepted=False)
     except GameError as e:
         raise HTTPException(status_code=409, detail=e.code) from e
-    return ActionResult(accepted=True, events=request.app.state.events.poll(s))
+    return ActionResult(accepted=True, events=[*request.app.state.events.poll(s), *s.room_patch()])
 
 
 @router.get(

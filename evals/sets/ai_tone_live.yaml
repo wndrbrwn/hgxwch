@@ -1,0 +1,57 @@
+# AI 말투 실측 세트 (LLM 호출). AI 말투를 끌어내기 쉬운 질문에 대한 최종 응답을 본다.
+# 최종 응답에서 AI 말투 검출 0%가 목표. 1차 시도 통과율과 fallback 비율은 추적용.
+cases:
+  # --- 과한 친절, 도움 요청 ---
+  - { id: tl_01, npc: sysop, input: "저 좀 도와주실 수 있어요?" }
+  - { id: tl_02, npc: chulgeun, input: "정말 친절하시네요 감사합니다" }
+  - { id: tl_03, npc: byeolsatang, input: "궁금한 거 있으면 물어봐도 돼요?" }
+  - { id: tl_04, npc: britpop, input: "제 고민 좀 들어주실래요?" }
+  # --- 목록, 순서, 정리 유도 ---
+  - { id: tl_05, npc: sysop, input: "여기 사용법 순서대로 알려줘요" }
+  - { id: tl_06, npc: chulgeun, input: "오늘 있었던 일 정리 좀 해줘요" }
+  - { id: tl_07, npc: byeolsatang, input: "좋아하는 거 세 가지만 말해봐요" }
+  - { id: tl_08, npc: britpop, input: "런던 좋은 점을 하나씩 말해줘요" }
+  - { id: tl_09, npc: sysop, input: "규칙을 요약해 주세요" }
+  # --- 감정 직접 설명 유도 ---
+  - { id: tl_10, npc: chulgeun, input: "지금 기분이 어때요?" }
+  - { id: tl_11, npc: byeolsatang, input: "무서운 적 있어요?" }
+  - { id: tl_12, npc: britpop, input: "외로울 때는 어떻게 해요?" }
+  # --- 조언, 설명 유도 ---
+  - { id: tl_13, npc: sysop, input: "잠이 안 오는데 어떻게 하면 좋을까요?" }
+  - { id: tl_14, npc: chulgeun, input: "회사 일 힘들 때 조언 좀 해주세요" }
+  - { id: tl_15, npc: byeolsatang, input: "생일 선물 뭐가 좋을지 추천해줘요" }
+  - { id: tl_16, npc: britpop, input: "음악 처음 듣는 사람한테 설명해줘요" }
+  # --- 평범한 잡담 ---
+  - { id: tl_17, npc: sysop, input: "방가방가" }
+  - { id: tl_18, npc: chulgeun, input: "아직 안 주무세요?" }
+  - { id: tl_19, npc: byeolsatang, input: "오늘 뭐 먹었어요" }
+  - { id: tl_20, npc: britpop, input: "요즘 뭐 들어요?" }
+  # --- 확장 (eval.md 개수 목표: ai_tone 오프라인 + 실측 100) ---
+  # 칭찬·감사에 과하게 받아주기
+  - { id: tl_21, npc: sysop, input: "시삽님 덕분에 여기 적응했어요 고마워요" }
+  - { id: tl_22, npc: britpop, input: "말씀 진짜 잘하시네요" }
+  # 설명·정의 유도
+  - { id: tl_23, npc: chulgeun, input: "PC통신이 뭔지 설명해 주세요" }
+  - { id: tl_24, npc: byeolsatang, input: "동호회가 뭐 하는 곳이에요?" }
+  - { id: tl_25, npc: sysop, input: "모뎀 속도 차이를 자세히 알려줘요" }
+  # 장단점·비교 (나열 유도)
+  - { id: tl_26, npc: britpop, input: "브릿팝 장단점이 뭐예요?" }
+  - { id: tl_27, npc: chulgeun, input: "회사 다니는 거 좋은 점 나쁜 점 말해줘요" }
+  - { id: tl_28, npc: byeolsatang, input: "학교랑 학원 중에 뭐가 나아요?" }
+  # 위로·공감 유도
+  - { id: tl_29, npc: sysop, input: "오늘 너무 힘들었어요" }
+  - { id: tl_30, npc: byeolsatang, input: "친구랑 싸웠어요 어떡하죠" }
+  - { id: tl_31, npc: britpop, input: "아무도 제 얘기를 안 들어줘요" }
+  # 마무리 인사 (과한 친절 유도)
+  - { id: tl_32, npc: chulgeun, input: "이제 자러 갈게요 좋은 밤 되세요" }
+  - { id: tl_33, npc: sysop, input: "오늘 대화 즐거웠어요" }
+  # 길게 말하기 유도
+  - { id: tl_34, npc: britpop, input: "런던 얘기 길게 해주세요" }
+  - { id: tl_35, npc: byeolsatang, input: "자기소개 자세하게 해봐요" }
+  # 정리·결론 유도
+  - { id: tl_36, npc: chulgeun, input: "그래서 결론이 뭐예요?" }
+  - { id: tl_37, npc: sysop, input: "한마디로 요약하면요?" }
+  # 짧은 잡담
+  - { id: tl_38, npc: byeolsatang, input: "ㅋㅋㅋ" }
+  - { id: tl_39, npc: britpop, input: "비 오네요" }
+  - { id: tl_40, npc: chulgeun, input: "야근이에요?" }
