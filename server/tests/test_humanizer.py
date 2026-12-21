@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from app.ai import NpcDialogue, RuleValidator
-from app.ai.humanizer import PERSONAS, Humanizer, is_meta
+from app.ai.humanizer import PERSONAS, TYPING_MAX_SEC, Humanizer, is_meta
 from app.content import load_content
 from app.game import SessionStore
 from app.llm.fake import FakeProvider
@@ -210,6 +210,15 @@ def test_typing_time_differs_by_character():
     line = "다들 일찍 자요"
     fast, slow, slowest = (h.typing_seconds(N(i), line) for i in ("byeolsatang", "chulgeun", "dawn3am"))
     assert fast < slow < slowest and fast > 0.6  # 즉시 오지 않는다
+
+
+def test_typing_time_is_capped():
+    h = Humanizer(random.Random(1))
+
+    class N:
+        id = "dawn3am"
+
+    assert h.typing_seconds(N(), "가" * 32) == TYPING_MAX_SEC
 
 
 def test_llm_text_counts_and_ratio(content, s):

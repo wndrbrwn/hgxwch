@@ -82,6 +82,8 @@ _META = re.compile(
 _CLAUSE = re.compile(r"(?<=[,，])\s+|(?<=는데)\s+|(?<=지만)\s+|(?<=고)\s+")
 _SENT = re.compile(r"(?<=[.!?…~])\s+|\n+")
 _MAX_LINE = 32  # 한 줄이 이보다 길면 쪼갠다
+TYPING_SPEEDUP = 2.0  # 인물별 cps에 곱한다
+TYPING_MAX_SEC = 6.0  # 한 줄 입력 중 표시의 최대 시간
 
 
 @dataclass(frozen=True)
@@ -185,5 +187,6 @@ class Humanizer:
     # ------------------------------------------------------------------ 타자
 
     def typing_seconds(self, npc: Character, line: str) -> float:
-        cps = self.persona(npc).cps
-        return round(0.6 + len(line) / cps, 2)
+        """입력 중 표시 시간. 인물별 속도 차이는 두되, 플레이 테스트에서 너무 느려 상한을 둔다."""
+        cps = self.persona(npc).cps * TYPING_SPEEDUP
+        return round(min(TYPING_MAX_SEC, 0.6 + len(line) / cps), 2)
