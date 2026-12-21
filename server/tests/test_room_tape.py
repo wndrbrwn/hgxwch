@@ -113,3 +113,22 @@ def test_middle_night_ends_on_room_screen(content):
         for e in ev
     ), ev
     assert runner.night_end(s) == []  # 한 번만
+
+
+def test_act4_reaches_midnight_choice_in_pcbang(content):
+    """4막: 20:30에 집을 나서 PC방 장면이 되고, 23번 자리 뒤 자정 선택지가 뜬다."""
+    s = _session(content, 4)
+    runner = EventRunner(content)
+    steps = []
+    for _ in range(40):
+        steps += runner.poll(s)
+        s.clock.advance(10)
+    assert s.scene == "sc_pcbang"
+    assert s.screen == "offline"
+    names = [getattr(e, "step", None) for e in steps]
+    assert "offscreen_voice" in names
+    assert "choice" in names
+    assert {"ev_leave_home", "ev_midnight", "ev_after_midnight"} <= s.events_done
+    # 선택지는 정전 뒤 장면보다 먼저
+    first_after = next(i for i, e in enumerate(steps) if getattr(e, "event_id", "") == "ev_after_midnight")
+    assert names.index("choice") < first_after

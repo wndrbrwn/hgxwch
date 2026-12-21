@@ -229,10 +229,12 @@ class EventRunner:
                     continue
                 if not self._steps_of(ev) and not ev.effects:
                     continue  # 그룹 채팅 지시처럼 연출·효과가 없는 것은 디렉터·오케스트레이터 몫
-                if _mentions_on(ev.when):
-                    continue  # 플레이어 행동 이벤트는 act_on에서
                 if ev.night and ev.night != s.night:
                     continue
+                if ev.scene and ev.scene != s.scene:
+                    continue  # 4막 장면 이벤트는 그 장면에서만 (예: PC방)
+                # 플레이어 행동 조건은 act_on에서. 단 '시간 또는 행동'(any)처럼
+                # 시계만으로 풀리는 갈래는 여기서 본다 (행동 조건은 행동이 없으니 거짓)
                 try:
                     if not _holds(ev.when, s, s.events_done):
                         continue
@@ -572,7 +574,22 @@ class EventRunner:
         return []  # delay_sec, wait_player 등 서버 전용
 
     def _effect(self, s: GameSession, event_id: str, effect: dict[str, Any]) -> list[SseEvent]:
-        (name, arg), *_ = effect.items()
+        # 한 줄에 효과가 여럿일 수 있다 (예: { set_scene: sc_pcbang, advance_clock_to: "21:00" })
+        out: list[SseEvent] = []
+        for name, arg in effect.items():
+            out += self._effect_one(s, event_id, name, arg)
+        return out
+
+    def _effect_one(self, s: GameSession, event_id: str, name: str, arg: Any) -> list[SseEvent]:
+        if name == "set_scene":
+            s.scene = str(arg)
+            if s.scene == "sc_pcbang":
+                s.screen = "offline"  # PC방은 오프라인 장면 (다시 불러와도 같은 화면)
+            return [StatePatchEvent(patch=Patch(scene=s.scene, screen=s.screen))]
+        if name == "advance_clock_to":
+            if self._force_clock(s, str(arg)):
+                return [StoryClockStep(event_id=event_id, mode="force", time=str(arg))]
+            return []
         if name == "give_letter":
             if arg not in s.letters:
                 s.letters.append(arg)
@@ -620,6 +637,7 @@ class EventRunner:
             patch=Patch(
                 game_clock=s.clock.iso(),
                 countdown_seconds=s.clock.countdown_seconds(),
+                scene=s.scene,
                 letters=list(s.letters),
                 unlocked_areas=sorted(s.areas),
             )
