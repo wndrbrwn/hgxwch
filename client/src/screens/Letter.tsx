@@ -1,4 +1,5 @@
 // 편지 뷰어. 받은 버전을 보여 주고, 지워진 줄은 쓰인 뒤 줄이 그어진다.
+import { HR } from "./hr";
 import { useEffect, useState } from "react";
 import { ApiError } from "../api/client";
 import type { LetterView } from "../api/types";
@@ -100,11 +101,11 @@ export function Letter() {
       <div className="hi">
         {letter ? `[편지함] ${letter.version} · 보낸이 ${from} · ${letter.received_at.replace("T", " ")}` : "[편지함]"}
       </div>
-      <div>{"─".repeat(60)}</div>
+      <div>{HR}</div>
       {versions.length === 0 && <div className="dim">받은 편지가 없습니다.</div>}
       {err && <div className="sys">{err}</div>}
       {letter && <LetterBody key={letter.version} letter={letter} cps={timing.typeCps * 4} />}
-      <div>{"─".repeat(60)}</div>
+      <div>{HR}</div>
       <div className="dim">{`${versions.length > 1 ? `1~${versions.length} : 편지 고르기   ` : ""}0 또는 /나가기 : 대화방`}</div>
       <Prompt
         onSubmit={(t) => {

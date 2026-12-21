@@ -1,5 +1,6 @@
 // 규칙 노트. 받은 편지의 규칙마다 진짜/가짜/모름, 작성자 추측, 메모를 적는다.
 // 저장은 서버가 한다. 판정이나 단서 해금은 여기서 하지 않는다.
+import { HR } from "./hr";
 import { useEffect, useMemo, useState } from "react";
 import type { LetterView } from "../api/types";
 import { useGame } from "../game/GameProvider";
@@ -54,7 +55,7 @@ export function RuleNote() {
   return (
     <div>
       <div className="hi">[규칙 노트]</div>
-      <div>{"─".repeat(60)}</div>
+      <div>{HR}</div>
       {rules.length === 0 && <div className="dim">받은 편지가 없습니다.</div>}
       {rules.map((r) => {
         const n = notes.find((x) => x.rule_no === r.no);
@@ -65,7 +66,7 @@ export function RuleNote() {
           </div>
         );
       })}
-      <div>{"─".repeat(60)}</div>
+      <div>{HR}</div>
       {msg.map((m, i) => (
         <div key={i} className="sys">
           {m}
