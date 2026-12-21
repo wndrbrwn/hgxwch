@@ -36,6 +36,8 @@ lies:
 secrets:
   - { id: s_sysop_r5, rule_author: r5, reveal_when: { all: [ { act_gte: 4 }, { any: [ { clue: c_tell_kome }, { clue: c_britpop_message } ] } ] } }
   - { id: s_sysop_r8, rule_author: r8, reveal_when: { all: [ { clue: c_log_meetup_notice }, { clue: c_tell_kome } ] } }
+  # 브릿팝의 쪽지는 브릿팝에게서 먼저 나와야 한다 (act2 c_britpop_message). 0000은 플레이어가 알고 따질 때만 인정한다
+  - { id: s_sysop_britpop_message, fact: f_britpop_message, reveal_when: { clue: c_britpop_message } }
   - { id: s_sysop_logs, fact: f_logs_deleted, reveal_when: { all: [ { act_gte: 3 }, { clue: c_log_gap } ] } }
   - { id: s_sysop_plea, fact: f_plea_reactions, reveal_when: { all: [ { act_gte: 4 }, { flag: confront_started } ] }, text: "그날 자기가 Y2K 얘기로 화제를 돌렸다는 것" }
 never_say: [f_sister, f_notebook, f_tutor, f_222mod, real_names.*]
