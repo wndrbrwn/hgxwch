@@ -21,6 +21,7 @@ from app.api.models import (
     StoryChatStep,
     StoryClockStep,
     StoryClueStep,
+    StoryEchoPlayerStep,
     StoryFxRampStep,
     StoryLetterStep,
     StoryMirrorTypingStep,
@@ -33,6 +34,7 @@ from app.api.models import (
 )
 from app.content import ContentBundle
 from app.game.session import ChatLine, GameSession
+from app.game.traces import PiiFilter, TraceSelector, echo_text
 
 
 class _Unsupported(Exception):
@@ -104,6 +106,64 @@ class Playback:
 class EventRunner:
     def __init__(self, content: ContentBundle) -> None:
         self._content = content
+        self._selector = TraceSelector(PiiFilter())
+        self._reactions = {r.id: r for r in content.common.reaction_events}
+
+    # ------------------------------------------------------------------ 규칙 위반 반응
+
+    def react(self, s: GameSession, event_id: str) -> list[SseEvent]:
+        """규칙 위반 반응 이벤트 (common.yaml reaction_events). 위반할 때마다 다시 나온다. 단서는 한 번만."""
+        ev = self._reactions.get(event_id)
+        if ev is None:
+            return []
+        out: list[SseEvent] = []
+        for step in self._expand(s, list(ev.sequence)):
+            (name, arg), *_ = step.items()
+            if name == "npc_scripted":
+                out += self._scripted(s, event_id, arg, ev.channel)
+            else:
+                out += self._step(s, event_id, step)
+        for effect in ev.effects:
+            out += self._effect(s, event_id, effect)
+        return out
+
+    def _expand(self, s: GameSession, steps: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """if/then/else를 펼친다. 아는 조건은 entity_online뿐이다."""
+        out: list[dict[str, Any]] = []
+        for step in steps:
+            if "if" in step:
+                cond = step["if"] or {}
+                ok = all(k == "entity_online" and self.entity_online(s) == bool(v) for k, v in cond.items())
+                out += self._expand(s, list(step.get("then" if ok else "else", [])))
+            else:
+                out.append(step)
+        return out
+
+    def entity_online(self, s: GameSession) -> bool:
+        """02:22 이후이고 이번 막의 02:22 이벤트가 이미 일어났다."""
+        act = self._content.acts.get(f"act{s.act}")
+        if act is None or _key(s.clock.now.strftime("%H:%M")) < _key("02:22"):
+            return False
+        return any(
+            e.id.startswith("ev_222") and e.id in s.events_done and (not e.night or e.night == s.night)
+            for e in act.events
+        )
+
+    def _scripted(
+        self, s: GameSession, event_id: str, arg: dict[str, Any], channel: str | None
+    ) -> list[SseEvent]:
+        npc = self._content.characters[arg["npc"]]
+        line = arg.get("line")
+        if line is None and arg.get("pick_from") == "reactions":
+            pool = list(npc.lines.get("reactions", [])) if isinstance(npc.lines, dict) else []
+            line = pool[sum(1 for v in s.rule_state.violations) % len(pool)] if pool else None
+        if not line:
+            return []
+        ch: Any = "whisper" if channel == "whisper" else "room"
+        s.chat_log.append(ChatLine(npc.handle, line, ch, s.handle if ch == "whisper" else None))
+        e = {"event_id": event_id}
+        typing = StoryTypingStep(**e, npc=npc.id, sec=min(3.0, 0.4 + len(line) / 8))
+        return [typing, StoryChatStep(**e, npc=npc.id, line=line, scripted=True, channel=ch)]
 
     def poll(self, s: GameSession) -> list[SseEvent]:
         """지금 발동해야 할 이벤트를 한 번씩 실행하고 클라이언트로 보낼 이벤트를 돌려준다."""
@@ -309,6 +369,13 @@ class EventRunner:
                 return [StoryMonologueStep(**e, lines=arg)]
             case "mirror_typing":
                 return [StoryMirrorTypingStep(**e, **{"while": arg.get("while")} if arg else {})]
+            case "room_count_display":
+                # 인원 표시가 목록보다 한 명 많은 상태 (규칙 11 판정용). 화면 표시는 아직 명세에 없다
+                s.rule_state.phantom_active = isinstance(arg, dict) and arg.get("shown") == "+1"
+            case "echo_player_message":
+                mine = [c.text for c in s.chat_log if c.speaker == s.handle]
+                text = echo_text(self._selector, s.traces, "latest", s.real_name, mine)
+                return [StoryEchoPlayerStep(**e, text=text)] if text else []
         return []  # delay_sec, wait_player 등 서버 전용
 
     def _effect(self, s: GameSession, event_id: str, effect: dict[str, Any]) -> list[SseEvent]:

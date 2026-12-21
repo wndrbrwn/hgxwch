@@ -60,6 +60,15 @@ class HumanState:
         return self.human_chars / total if total else 1.0
 
 
+@dataclass
+class LiveState:
+    """대화방에 누가 있는지 (규칙 3·7 판정용). 밤마다 새로."""
+
+    scheduled: set[str] = field(default_factory=set)  # presence 일정으로 들어온 대화명
+    room: set[str] = field(default_factory=set)  # 지금 대화방에 있는 대화명 (스크립트 입장 포함)
+    greet_due: dict[str, float] = field(default_factory=dict)  # 대화명 → 인사 마감 (실제 시각, monotonic)
+
+
 @dataclass(frozen=True)
 class ChatLine:
     """대화방·귓속말 한 줄. speaker는 대화명."""
@@ -85,6 +94,7 @@ class GameSession:
     ending: str | None = None
     letters: list[str] = field(default_factory=list)
     letters_sent: int = 0  # 지금까지 보낸 편지 수 (엔딩 A는 7통)
+    live: LiveState = field(default_factory=LiveState)
     rule_state: RuleState = field(default_factory=lambda: _new_rule_state())  # 위반 기록 (배드 엔딩 판정)
     ending_record: dict[str, str] = field(default_factory=dict)  # 엔딩 D 답장 등 서버 전용 기록
     # NPC 대화가 읽는 상태. 바꾸는 쪽은 코드 조건뿐이다 (LLM 출력은 여기를 바꾸지 못한다)
@@ -207,6 +217,8 @@ class GameSession:
         self.night_started = False
         self.playbacks.clear()
         self.events_running.clear()
+        self.live = LiveState()
+        self.rule_state.start_night()
         self.screen = "modem"
 
 

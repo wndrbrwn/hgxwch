@@ -21,6 +21,7 @@ from app.api.models import (
     ActionResult,
     AdvanceResponse,
     BbsSearchResponse,
+    ChangeHandleAction,
     ChoiceRequest,
     ChoiceResponse,
     ClueView,
@@ -47,7 +48,9 @@ from app.api.models import (
 )
 from app.game import GameError, GameSession, tells
 from app.game.endings import EndingJudge
+from app.game.events import EventRunner
 from app.game.letters import build_letter
+from app.game.live import LiveRules
 
 BBS_PAGE_SIZE = 10
 
@@ -95,6 +98,15 @@ def _endings(request: Request) -> EndingJudge:
     if judge is None:
         judge = request.app.state.endings = EndingJudge(request.app.state.content)
     return judge
+
+
+def _live(request: Request) -> LiveRules:
+    live: LiveRules | None = getattr(request.app.state, "live", None)
+    if live is None:
+        st = request.app.state
+        runner = getattr(st, "events", None) or EventRunner(st.content)
+        live = st.live = LiveRules(st.content, runner, _endings(request))
+    return live
 
 
 def _sync_clock(request: Request, s: GameSession) -> None:
@@ -163,8 +175,14 @@ def send_message(
     if body.channel == "whisper" and not body.to:
         raise HTTPException(status_code=422, detail="whisper_requires_to")
     session.messages_sent += 1
+    # 규칙 판정이 먼저다 (코드). 위반 반응이 NPC 대답보다 앞에 나간다
+    judged = _live(request).on_message(session, body.channel, body.text, body.to)
 
     async def stream() -> AsyncIterator[str]:
+        for event in judged:
+            yield f"data: {event.model_dump_json(by_alias=True, exclude_none=True)}\n\n"
+        if not session.connected:  # 강제 종료·배드 엔딩이면 아무도 대답하지 않는다
+            return
         async for event in app_state.dialogue.reply(session, body.channel, body.to, body.text):
             yield f"data: {event.model_dump_json()}\n\n"
 
@@ -183,12 +201,14 @@ def stream_events(request: Request, session_id: SessionId, token: Token) -> SseR
     """[제안] 서버가 먼저 보내는 이벤트 SSE. 접속 중 계속 열어 두고, 밤이 끝나면 닫는다."""
     s = _find(request, session_id, token)
     runner = request.app.state.events
+    live = _live(request)
     interval: float = request.app.state.events_interval
 
     async def stream() -> AsyncIterator[str]:
         while s.connected:
             _sync_clock(request, s)
-            for event in [*runner.poll(s), *_end_night_if_over(s)]:
+            polled = runner.poll(s)
+            for event in [*polled, *live.tick(s, polled), *_end_night_if_over(s)]:
                 yield f"data: {event.model_dump_json(by_alias=True, exclude_none=True)}\n\n"
             if not s.connected or await request.is_disconnected():
                 return
@@ -247,6 +267,10 @@ def do_action(
                 s, "player_command", command=body.command, target=body.target
             )
             return ActionResult(accepted=True, events=events)
+        elif isinstance(body, ChangeHandleAction):
+            if not s.connected:
+                raise GameError("not_connected")
+            return ActionResult(accepted=True, events=_live(request).on_handle(s, body.handle))
         elif isinstance(body, InputTraceAction):
             stored = s.traces.record(
                 s.night, s.act, body.deleted_text, body.hesitation_ms, body.chars_per_sec
