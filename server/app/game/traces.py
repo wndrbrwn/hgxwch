@@ -16,16 +16,20 @@ MAX_KEPT = 50  # 세션당 보관하는 지운 문장 수 상한
 # 구분자(공백, 점, 하이픈, 쉼표)를 사이에 끼운 숫자 나열도 잡기 위해 숫자만 따로 추출해 길이를 본다.
 _PHONE = re.compile(r"(?<!\d)0\d{1,2}[\s.\-)_]*\d{3,4}[\s.\-_]*\d{4}(?!\d)")
 _RRN = re.compile(r"(?<!\d)\d{6}[\s\-_.]*[1-8]\d{6}(?!\d)")
+_RRN_BACK = re.compile(r"(주민|뒷자리|뒷번호)\D{0,10}(?<!\d)[1-8]\d{6}(?!\d)")  # 주민번호 뒷자리만
 _EMAIL = re.compile(r"[\w.+\-]+\s*@\s*[\w\-]+(\s*\.\s*[\w\-]+)+")
-_EMAIL_AT = re.compile(r"[\w.\-]+\s*(골뱅이|앳)\s*[\w.\-]+")
+_EMAIL_AT = re.compile(
+    r"([\w.\-]+\s*(골뱅이|앳)\s*[\w.\-]+)|([\w.\-]+\s+at\s+[\w\-]+\s+(dot|점)\s+\w+)", re.I
+)
 _ADDRESS = re.compile(
     r"([가-힣]+(시|도)\s*[가-힣]+(구|군|시)\s*[가-힣0-9]*(동|읍|면|로|길))"
     r"|([가-힣0-9]+(로|길)\s*\d+(-\d+)?\s*(번지|호)?)"
-    r"|([가-힣]+동\s*\d+(-\d+)?\s*(번지|호))"
+    r"|([가-힣]+동\s*(산\s*)?\d+(-\d+)?\s*(번지|호))"
     r"|(\d+동\s*\d+호)"
 )
 _URL = re.compile(r"(https?://|www\.)\S+", re.I)
 _LONG_DIGITS = 9  # 구분자를 빼고 숫자가 이만큼 이어지면 번호로 본다
+_DIGIT_RUN = re.compile(r"\d[\d\s\-_.]*\d")  # 숫자와 구분자만으로 이어진 덩어리 ('1999년 12월'은 끊긴다)
 
 # 욕설·혐오 표현. 초성·변형까지 넓게 잡는다 (과차단은 괜찮고 미차단은 안 된다).
 _PROFANITY = (
@@ -106,11 +110,11 @@ class PiiFilter:
             return PiiVerdict(False, "url")
         if _EMAIL.search(t) or _EMAIL_AT.search(t):
             return PiiVerdict(False, "email")
-        if _RRN.search(t):
+        if _RRN.search(t) or _RRN_BACK.search(t):
             return PiiVerdict(False, "rrn")
         if _PHONE.search(t):
             return PiiVerdict(False, "phone")
-        if len(re.sub(r"\D", "", t)) >= _LONG_DIGITS:
+        if any(len(re.sub(r"\D", "", run)) >= _LONG_DIGITS for run in _DIGIT_RUN.findall(t)):
             return PiiVerdict(False, "long_digits")
         if _ADDRESS.search(t):
             return PiiVerdict(False, "address")
