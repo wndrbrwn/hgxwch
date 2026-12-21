@@ -38,6 +38,8 @@ events:
     when: { time_gte: "19:30" }
     type: system
     description: "누리넷 공지: 'Y2K 점검으로 23:50부터 00:10까지 모든 서비스가 중단됩니다.' 작성자 칸: HGXWCH"
+    sequence:
+      - system_msg: "[공지] Y2K 점검으로 23:50부터 00:10까지 모든 서비스가 중단됩니다. (작성자: HGXWCH)"
     effects: [ { unlock_clue: c_notice_author } ]
 
   - id: ev_leave_home
@@ -160,6 +162,7 @@ events:
 
   - id: ev_midnight
     scene: sc_pcbang
+    when: { event_done: ev_seat_23 }   # 23번 자리 장면(형광등이 다 꺼짐)이 끝나면 자정
     force_clock: "00:00"
     tests_rules: [r12]
     sequence:
@@ -178,7 +181,7 @@ events:
 
   - id: ev_after_midnight
     scene: sc_pcbang
-    when: { event_done: ev_midnight }
+    when: { all: [ { event_done: ev_midnight }, { time_gte: "00:10" } ] }
     sequence:
       - narration: "00:10. 전기가 들어온다. PC방 TV 뉴스가 Y2K는 아무 문제 없이 지나갔다고 말한다."
       - narration: "손님들이 박수를 친다."
