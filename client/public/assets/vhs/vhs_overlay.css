@@ -1,0 +1,9 @@
+/* VHS degradation overlay: put <div class="vhs"></div> over any screen */
+.vhs{position:absolute;inset:0;pointer-events:none;
+  background:url(overlay_scanlines_vignette.png) center/100% 100%;
+  mix-blend-mode:multiply;animation:vhs-jitter .18s steps(2) infinite}
+.vhs::after{content:"";position:absolute;inset:0;
+  background:url(noise_00.png) center/100% 100%;opacity:.07;
+  animation:vhs-noise .4s steps(1) infinite}
+@keyframes vhs-jitter{0%{transform:translateX(0)}50%{transform:translateX(.6px)}100%{transform:translateX(-.4px)}}
+@keyframes vhs-noise{0%{background-image:url(noise_00.png)}12%{background-image:url(noise_01.png)}25%{background-image:url(noise_02.png)}37%{background-image:url(noise_03.png)}50%{background-image:url(noise_04.png)}62%{background-image:url(noise_05.png)}75%{background-image:url(noise_06.png)}87%{background-image:url(noise_07.png)}}
