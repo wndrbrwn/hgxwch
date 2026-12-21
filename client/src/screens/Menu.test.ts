@@ -22,3 +22,13 @@ describe("GO 명령", () => {
     expect(parseGo("gohome")).toBeNull();
   });
 });
+
+describe("밀레니엄 카운트다운 줄", () => {
+  it("게임 시계에서 2000년까지 남은 시간을 센다", async () => {
+    const { millenniumLine } = await import("./MainMenu");
+    expect(millenniumLine("1999-12-28T00:00:00")).toBe("★ 2000년까지 4일 0시간 0분 ★");
+    expect(millenniumLine("1999-12-31T23:59:00")).toBe("★ 2000년까지 0일 0시간 1분 ★");
+    expect(millenniumLine("2000-01-01T00:00:00")).toBeNull();
+    expect(millenniumLine(null)).toBeNull();
+  });
+});
