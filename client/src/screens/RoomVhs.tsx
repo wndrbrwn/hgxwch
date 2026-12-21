@@ -6,8 +6,8 @@ import { useGame } from "../game/GameProvider";
 import type { GameAction } from "../api/types";
 import { Prompt } from "./Prompt";
 
-// 대상 id는 content/facts/truth.yaml의 f_room_video(동생 방 영상)를 따른다.
-export const VHS_TARGET = "room_video";
+// 대상 id는 content/acts의 play_video 조건(target: vhs_room, 동생 방 영상)을 따른다.
+export const VHS_TARGET = "vhs_room";
 
 
 /** 입력을 MediaAction으로 바꾼다. 모르는 입력은 null. */
