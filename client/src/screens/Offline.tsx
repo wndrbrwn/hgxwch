@@ -78,6 +78,8 @@ export const STILL_DIR = "/assets/vhs/stills";
 /** 확대해 볼 수 있는 정지 화면 → 서버에 보낼 확대 부위. 확대 결과(단서)는 서버가 정한다 */
 export const STILL_ZOOM: Readonly<Record<string, string>> = { notebook_page: "corner" };
 export const ZOOM_INPUTS = new Set(["확대", "/확대"]);
+/** 그 자리 사람에게 말을 거는 명령 (서버 TALK_COMMAND와 같다) */
+export const TALK_COMMAND = "/말걸기";
 
 function Still({ id }: { id: string }) {
   const [missing, setMissing] = useState(false);
@@ -174,8 +176,11 @@ export function Offline() {
   };
   // PC방에서도 규칙 노트(4막 작성자 지목)와 편지함은 화면 위에 겹쳐 연다. 서버 화면은 그대로 오프라인
   const [overlay, setOverlay] = useState<"rule_note" | "letter" | null>(null);
+  // PC방 카운터에 말을 건다 (서버가 대답과 효과를 정한다. 한 번만 대답한다)
+  const talkCounter = () => void act({ type: "command", command: TALK_COMMAND, target: "counter" });
   const submit = (t: string) => {
     const c = t.trim();
+    if (c === TALK_COMMAND || c === "/카운터") return talkCounter();
     if (c === "/규칙") return setOverlay("rule_note");
     if (c === "/편지") return setOverlay("letter");
     if (zoomRegion && ZOOM_INPUTS.has(c)) return void zoom();
@@ -220,6 +225,14 @@ export function Offline() {
         <Pick input="/편지" onPick={submit}>
           /편지 : 편지함
         </Pick>
+        {s?.scene === "sc_pcbang" && (
+          <>
+            {"   "}
+            <Pick input="/카운터" onPick={submit}>
+              /카운터 : 카운터에 말 걸기
+            </Pick>
+          </>
+        )}
       </div>
       <div>{"─".repeat(60)}</div>
       <div role="log">

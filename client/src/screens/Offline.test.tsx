@@ -208,3 +208,27 @@ describe("PC방에서 말하기", () => {
     expect(sent.mock.calls[0]![0]).toMatchObject({ channel: "offline", text: "다들 왔네요" });
   });
 });
+
+describe("PC방 카운터", () => {
+  it("/카운터를 누르면 카운터에 말을 거는 명령을 서버에 보낸다", async () => {
+    const api = new MockApiClient({ delayMs: 0, random: () => 0 });
+    const create = api.createSession.bind(api);
+    vi.spyOn(api, "createSession").mockImplementation(async (req) => {
+      const res = await create(req);
+      return { ...res, state: { ...res.state, connected: true, screen: "offline", scene: "sc_pcbang" } };
+    });
+    vi.spyOn(api, "events").mockImplementation(async function* () {});
+    const sent = vi.spyOn(api, "action").mockResolvedValue({
+      accepted: true,
+      events: [{ type: "event", event_id: "ev_counter_phone", step: "chat", npc: "counter", handle: "카운터", line: "전화? 저기 카운터 거 써. 시내만 돼.", scripted: true, channel: "room" }],
+    });
+    render(
+      <GameProvider api={api} timing={{ modemMs: 0, typeCps: 0, fx: 0 }}>
+        <Offline />
+      </GameProvider>,
+    );
+    fireEvent.click(await screen.findByText("/카운터 : 카운터에 말 걸기"));
+    expect(sent).toHaveBeenCalledWith({ type: "command", command: "/말걸기", target: "counter" });
+    await screen.findByText(/전화\? 저기 카운터 거 써/);
+  });
+});
