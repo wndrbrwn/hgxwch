@@ -23,7 +23,8 @@ interface GameApi {
   /** 자정 선택. 성공하면 엔딩 화면으로 넘어가고 2007 에필로그가 이어진다. 실패하면 false. */
   choose(req: ChoiceRequest): Promise<boolean>;
   act(action: GameAction): Promise<ActionResult | null>;
-  say(text: string): Promise<void>;
+  /** channel: 기본은 대화방. 4막 PC방(오프라인 장면)에서는 "offline" */
+  say(text: string, channel?: "room" | "offline"): Promise<void>;
   /** 입력창 흔적을 보낸다. 화면에 아무것도 남기지 않고, 실패해도 조용히 넘어간다. */
   trace(t: Extract<GameAction, { type: "input_trace" }>): void;
   /** 받은 편지 본문 읽기 (화면 전용 조회) */
@@ -129,10 +130,10 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
   const move = useCallback(async (screen: Screen) => (await act({ type: "move", screen }))?.accepted ?? false, [act]);
 
   const say = useCallback(
-    async (text: string) => {
+    async (text: string, channel: "room" | "offline" = "room") => {
       dispatch({ type: "me", text });
       try {
-        for await (const e of api.sendMessage({ channel: "room", text, client_msg_id: newMsgId() })) {
+        for await (const e of api.sendMessage({ channel, text, client_msg_id: newMsgId() })) {
           dispatch({ type: "sse", event: e });
         }
       } catch (err) {

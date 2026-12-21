@@ -179,7 +179,8 @@ export class MockApiClient implements ApiClient {
 
   async *sendMessage(req: SendMessageRequest, signal?: AbortSignal): AsyncGenerator<SseEvent> {
     const s = this.need();
-    if (s.screen !== "chat_room" || !s.room) throw new ApiError(409, { code: "not_in_room", message: "대화방 밖" });
+    const offline = req.channel === "offline" && s.screen === "offline" && s.scene === "sc_pcbang";
+    if (!offline && (s.screen !== "chat_room" || !s.room)) throw new ApiError(409, { code: "not_in_room", message: "대화방 밖" });
     if (req.text.length < 1 || req.text.length > 200) {
       throw new ApiError(422, { code: "invalid_text", message: "길이" });
     }

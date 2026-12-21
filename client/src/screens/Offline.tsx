@@ -179,7 +179,7 @@ export function Offline() {
     if (c === "/규칙") return setOverlay("rule_note");
     if (c === "/편지") return setOverlay("letter");
     if (zoomRegion && ZOOM_INPUTS.has(c)) return void zoom();
-    void say(t);
+    void say(t, "offline");
   };
   const [left, setLeft] = useState<number | null>(s?.countdown_seconds ?? null);
   useEffect(() => {

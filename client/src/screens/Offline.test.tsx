@@ -184,3 +184,27 @@ describe("PC방에서 규칙 노트", () => {
     expect(sent.mock.calls.some(([a]) => a.type === "move")).toBe(false);
   });
 });
+
+describe("PC방에서 말하기", () => {
+  it("오프라인 장면에서 친 말은 offline 채널로 보낸다", async () => {
+    const api = new MockApiClient({ delayMs: 0, random: () => 0 });
+    const create = api.createSession.bind(api);
+    vi.spyOn(api, "createSession").mockImplementation(async (req) => {
+      const res = await create(req);
+      return { ...res, state: { ...res.state, connected: true, screen: "offline", scene: "sc_pcbang" } };
+    });
+    vi.spyOn(api, "events").mockImplementation(async function* () {});
+    const sent = vi.spyOn(api, "sendMessage").mockImplementation(async function* () {});
+    render(
+      <GameProvider api={api} timing={{ modemMs: 0, typeCps: 0, fx: 0 }}>
+        <Offline />
+      </GameProvider>,
+    );
+    const input = await screen.findByLabelText("입력");
+    await act(async () => {
+      fireEvent.change(input, { target: { value: "다들 왔네요" } });
+      fireEvent.submit(input.closest("form")!);
+    });
+    expect(sent.mock.calls[0]![0]).toMatchObject({ channel: "offline", text: "다들 왔네요" });
+  });
+});
