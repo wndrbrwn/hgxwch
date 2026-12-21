@@ -43,5 +43,61 @@ def test_filler_and_unknown_are_refused(content, s):
 
 def test_descriptive_summary_is_not_shown(content, s):
     s.flags.add(ARCHIVE_OPEN)
-    log, _ = open_log(content, s, "log_991222_v0")
+    log, _ = open_log(content, s, "log_971220")  # 본문 파일이 없고 '화자: 대사' 인용도 없다
     assert log.lines == []
+
+
+def test_written_log_body_is_served_instead_of_summary(content, s):
+    s.flags.add(ARCHIVE_OPEN)
+    log, steps = open_log(content, s, "log_991222_v0")
+    assert log.lines[0].startswith("[99/12/22 02:22]") and "HGXWCH" in log.lines[0]
+    assert not any("캡처" in line or "뿐" in line for line in log.lines)  # summary 설명은 나가지 않는다
+    assert [x.clue_id for x in steps] == ["c_v0_capture"]
+
+
+def test_v0_capture_has_only_rules_one_to_three(content):
+    body = "\n".join(content.logs["log_991222_v0"])
+    for rule in content.rules.rules:
+        assert (rule.text in body) == (rule.no <= 3)
+
+
+def test_notice_log_ends_with_kome(content):
+    assert content.logs["log_971219_notice"][-1].endswith("※")
+
+
+# --- content 검사: logs/<id>.log ---
+
+
+@pytest.fixture
+def content_copy(tmp_path):
+    import shutil
+
+    dst = tmp_path / "content"
+    shutil.copytree(default_content_dir(), dst)
+    return dst
+
+
+def _errors(root):
+    from app.content.loader import validate_content
+
+    _, report = validate_content(root)
+    return {(i.code, i.where) for i in report.issues if i.severity == "error"}
+
+
+def test_undeclared_log_file_is_an_error(content_copy):
+    (content_copy / "logs" / "log_nope.log").write_text("x: y\n", encoding="utf-8")
+    assert ("ref_missing", "logs/log_nope.log") in _errors(content_copy)
+
+
+def test_log_must_keep_summary_quote(content_copy):
+    (content_copy / "logs" / "log_991223_0412.log").write_text("[99/12/23 04:12] 아무 말\n", encoding="utf-8")
+    assert ("log_summary_mismatch", "logs/log_991223_0412.log") in _errors(content_copy)
+
+
+def test_log_must_not_hold_real_names(content_copy):
+    from app.content import load_content as load
+
+    name = next(v for k, v in load(content_copy).truth.real_names.items() if k == "sysop")
+    path = content_copy / "logs" / "log_971219_notice.log"
+    path.write_text(path.read_text(encoding="utf-8") + f"{name}\n", encoding="utf-8")
+    assert ("log_real_name", "logs/log_971219_notice.log") in _errors(content_copy)

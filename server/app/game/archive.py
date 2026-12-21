@@ -1,8 +1,8 @@
 """새벽세시 자료실 로그 열기 (3막). 비밀번호로 자료실을 연 뒤에만.
 
 - 열면 본 것으로 기록하고(버릇 단서 requires_seen), 그 파일의 단서를 준다. 판정은 코드.
-- 로그 본문은 아직 content에 없다 (3막 콘텐츠 '과거 로그 20개'는 사람 작업).
-  그때까지는 summary 안에 인용된 대사(`화자: '…'`)만 그대로 보여준다. 설명 문구는 내보내지 않는다.
+- 본문은 content/logs/<id>.log. 없는 파일은 summary 안에 인용된 대사(`화자: '…'`)만 보여준다.
+  summary의 설명 문구는 내보내지 않는다 (설명하지 않는다).
 """
 
 from __future__ import annotations
@@ -34,5 +34,6 @@ def open_log(
     if file.clue and file.clue not in s.clues:
         s.clues.add(file.clue)
         steps.append(StoryClueStep(event_id="open_log", clue_id=file.clue))
-    lines = [f"{who}: {text}" for who, text in _QUOTE.findall(file.summary or "")]
+    body = content.logs.get(log_id)
+    lines = list(body) if body else [f"{who}: {text}" for who, text in _QUOTE.findall(file.summary or "")]
     return LogView(id=log_id, lines=lines), steps
