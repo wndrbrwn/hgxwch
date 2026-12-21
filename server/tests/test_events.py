@@ -1,5 +1,7 @@
 """1막 스크립트 이벤트: 00:00 HGXWCH 편지, 02:22 접속."""
 
+from datetime import timedelta
+
 import pytest
 
 from app.api.models import StatePatchEvent
@@ -314,3 +316,45 @@ def test_quit_after_night_runs_night_end_effects(play):
     interrupted, lines = runner.quit(s)
     assert not interrupted and lines
     assert "act1_complete" in s.flags
+
+
+def _night_at(s, hhmm):
+    h, m = (int(x) for x in hhmm.split(":"))
+    start = s.clock.night.start
+    t = start.replace(hour=h, minute=m)
+    if t < start:
+        t += timedelta(days=1)
+    s.clock.set_time(t)
+
+
+def test_lines_only_scripted_event_fires_on_time(play):
+    s, runner = play
+    _to_act(s, 2)
+    _night_at(s, "01:00")
+    runner.poll(s)
+    assert "ev_count_7" not in s.events_done
+    _night_at(s, "01:10")
+    out = runner.poll(s)
+    for _ in range(10):  # 앞선 이벤트의 delay를 흘려보낸다
+        out += runner.poll(s)
+    chats = [e for e in out if getattr(e, "step", None) == "chat" and e.npc == "sysop"]
+    assert any("HGXWCH" in e.line for e in chats)
+    assert "c_count_7" in s.clues
+
+
+def test_effects_only_timed_event_sets_flag_in_act4(play):
+    s, runner = play
+    _to_act(s, 4)
+    _night_at(s, "22:00")
+    runner.poll(s)
+    assert "confront_done" in s.flags and "c_notice_author" in s.clues
+
+
+def test_trust_condition_and_whisper_channel(play):
+    s, runner = play
+    s.events_done.add("ev_222")
+    s.npc_trust["dawn3am"] = 30
+    out = runner.poll(s)
+    whispers = [e for e in out if getattr(e, "step", None) == "chat" and e.channel == "whisper"]
+    assert whispers and whispers[0].npc == "dawn3am"
+    assert "c_dawn_before" in s.clues and s.npc_trust["dawn3am"] == 40

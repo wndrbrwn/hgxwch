@@ -73,6 +73,12 @@ def _holds(cond: dict[str, Any], s: GameSession, done: set[str], act: dict[str, 
             ok = s.messages_sent >= int(v)
         elif k == "event_done":
             ok = v in done
+        elif k == "after":
+            ok = v in done
+        elif k == "trust_gte":
+            ok = s.trust_of(v["npc"], None) >= int(v["value"])
+        elif k == "topic_asked":
+            ok = (v["npc"], v["topic"]) in s.topics_asked
         elif k == "flag":
             ok = v in s.flags
         elif k == "clue":
@@ -175,8 +181,12 @@ class EventRunner:
         while progressed:  # 이벤트 하나가 시계를 옮기면 같은 호출에서 뒤 이벤트도 본다
             progressed = False
             for ev in act.events:
-                if ev.id in s.events_done or ev.id in s.events_running or not ev.sequence or ev.when is None:
+                if ev.id in s.events_done or ev.id in s.events_running or ev.when is None:
                     continue
+                if not self._steps_of(ev) and not ev.effects:
+                    continue  # 그룹 채팅 지시처럼 연출·효과가 없는 것은 디렉터·오케스트레이터 몫
+                if _mentions_on(ev.when):
+                    continue  # 플레이어 행동 이벤트는 act_on에서
                 if ev.night and ev.night != s.night:
                     continue
                 try:
@@ -277,7 +287,7 @@ class EventRunner:
         out: list[SseEvent] = []
         if ev.force_clock and self._force_clock(s, ev.force_clock):
             out.append(StoryClockStep(event_id=ev.id, mode="force", time=ev.force_clock))
-        pb = Playback(ev.id, [*ev.sequence, *ev.after], list(ev.effects))
+        pb = Playback(ev.id, [*self._steps_of(ev), *ev.after], list(ev.effects))
         s.playbacks.append(pb)
         return out + self._drain(s, pb)
 
@@ -319,6 +329,18 @@ class EventRunner:
         s.events_done.add(pb.event_id)
         return out
 
+    @staticmethod
+    def _steps_of(ev: Any) -> list[dict[str, Any]]:
+        """sequence가 없는 이벤트의 lines·opening을 연출 단계로 바꾼다 (content 문장 그대로)."""
+        if ev.sequence:
+            return list(ev.sequence)
+        ch = {"channel": ev.channel} if ev.channel else {}
+        if ev.type == "monologue" and ev.lines:
+            return [{"monologue": list(ev.lines)}]
+        if ev.npc and (ev.lines or ev.opening):
+            return [{"npc_scripted": {"npc": ev.npc, "line": ln, **ch}} for ln in [*ev.lines, *ev.opening]]
+        return []
+
     def _wait_seconds(self, s: GameSession, arg: Any) -> float:
         if isinstance(arg, dict) and "seconds" in arg:
             return float(arg["seconds"])
@@ -348,11 +370,8 @@ class EventRunner:
             case "system_msg":
                 return [StorySystemMsgStep(**e, text=arg)]
             case "npc_scripted":
-                handle = self._content.characters[arg["npc"]].handle
-                s.chat_log.append(ChatLine(handle, arg["line"]))
-                s.human.human_chars += len(arg["line"])
-                typing = StoryTypingStep(**e, npc=arg["npc"], sec=min(3.0, 0.4 + len(arg["line"]) / 8))
-                return [typing, StoryChatStep(**e, npc=arg["npc"], line=arg["line"], scripted=True)]
+                s.human.human_chars += len(arg.get("line") or "")
+                return self._scripted(s, event_id, arg, arg.get("channel"))
             case "audio_duck":
                 return [StoryAudioDuckStep(**e, **arg)]
             case "audio_release":
@@ -390,8 +409,12 @@ class EventRunner:
             s.flags.add(arg)
         elif name == "unlock_clue":
             return self._unlock(s, arg, event_id)
-        elif name == "unlock_area":
+        elif name in ("unlock_area", "unlock_action"):
             s.areas.add(arg)
+        elif name == "trust":
+            ch = self._content.characters.get(arg["npc"])
+            before = s.trust_of(arg["npc"], ch.trust_initial if ch else 0)
+            s.npc_trust[arg["npc"]] = max(0, min(100, before + int(arg["delta"])))
         elif name == "trigger":
             # 연출·효과가 있는 이벤트만 바로 발동한다 (그룹 채팅 이벤트는 디렉터·오케스트레이터 몫)
             act = self._content.acts.get(f"act{s.act}")
