@@ -7,10 +7,13 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.ai import BbsIndex
+from app.ai.dialogue import NpcDialogue
+from app.ai.validator import RuleValidator
 from app.content import load_content
 from app.content.loader import default_content_dir
 from app.game import EventRunner, PuzzleJudge, SessionStore
 from app.game.tells import TellUnlocker
+from app.llm.fake import FakeProvider
 from app.main import create_app
 
 
@@ -239,3 +242,32 @@ def test_state_shows_reaction_clue(client):
     res = client.get(f"{base}/state", headers=h)
     assert res.status_code == 200
     assert any(c["name"] == "★ 걱정" for c in res.json()["clues"])
+
+
+def test_pcbang_accepts_offline_messages(client):
+    """4막 PC방(오프라인 장면)에서는 offline 채널로 말할 수 있고, 다른 화면에서는 여전히 막힌다."""
+    base, h = _start(client)
+    _play_in(client, base, h)
+    s = _session(client, base, h)
+    client.app.state.dialogue = NpcDialogue(client.app.state.content, FakeProvider(["네."]), RuleValidator())
+    msg = {"channel": "offline", "text": "안녕하세요", "client_msg_id": "m1"}
+    assert client.post(f"{base}/messages", headers=h, json=msg).status_code == 409
+    s.screen, s.scene = "offline", "sc_pcbang"
+    res = client.post(f"{base}/messages", headers=h, json={**msg, "client_msg_id": "m2"})
+    assert res.status_code == 200
+
+
+def test_pcbang_cast_is_present_and_eunhasu_after_arrival(client):
+    content = client.app.state.content
+    d = NpcDialogue(content, None, RuleValidator())  # type: ignore[arg-type]
+    base, h = _start(client)
+    s = _session(client, base, h)
+    while s.act < 4:
+        s.clock.advance(10_000)
+        s.clock.next_night()
+    s.scene = "sc_pcbang"
+    ids = {n.id for n in d.present_npcs(s)}
+    assert {"sysop", "britpop", "byeolsatang", "dawn3am"} <= ids
+    assert "eunhasu" not in ids
+    s.events_done.add("ev_eunhasu")
+    assert "eunhasu" in {n.id for n in d.present_npcs(s)}

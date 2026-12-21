@@ -244,7 +244,9 @@ def send_message(
     """대화방/귓속말/오프라인 메시지 전송. 응답은 이 메시지에 대한 반응 SSE 스트림."""
     app_state = request.app.state
     session = _find(request, session_id, token)
-    if not session.connected or session.screen not in ("chat_room", "club"):
+    # 4막 PC방(오프라인 장면)에서는 같은 자리 사람들에게 오프라인 채널로 말한다
+    offline_ok = body.channel == "offline" and session.screen == "offline" and session.scene == "sc_pcbang"
+    if not session.connected or (session.screen not in ("chat_room", "club") and not offline_ok):
         raise HTTPException(status_code=409, detail="not_in_chat")
     if body.channel == "whisper" and not body.to:
         raise HTTPException(status_code=422, detail="whisper_requires_to")

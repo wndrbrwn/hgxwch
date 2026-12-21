@@ -13,6 +13,7 @@ import re
 import uuid
 from collections.abc import AsyncIterator, Callable
 from dataclasses import replace
+from typing import Any
 
 from app.ai.conditions import CondContext, _clock_key
 from app.ai.facts import assemble
@@ -77,6 +78,8 @@ class NpcDialogue:
         act = self._content.acts.get(f"act{session.act}")
         if act is None:
             return []
+        if session.scene == "sc_pcbang":
+            return self._pcbang_cast(session, act)
         presence = act.presence
         if isinstance(presence, dict):
             presence = presence.get(session.night, [])
@@ -95,13 +98,27 @@ class NpcDialogue:
             out.append(npc)
         return out
 
+    def _pcbang_cast(self, session: GameSession, act: Any) -> list[Character]:
+        """4막 PC방: 한자리에 앉은 사람들 (offline_cast). 은하수는 도착 이벤트(ev_eunhasu) 뒤부터."""
+        out: list[Character] = []
+        for npc_id in act.offline_cast:
+            npc = self._content.characters.get(npc_id)
+            if npc is None or not npc.uses_llm:
+                continue
+            if npc_id == "eunhasu" and "ev_eunhasu" not in session.events_done:
+                continue
+            out.append(npc)
+        return out
+
     def choose_responder(
         self, session: GameSession, channel: Channel, to: str | None, text: str
     ) -> Character | None:
         present = self.present_npcs(session)
         if channel == "whisper":
             return next((n for n in present if n.handle == to), None)
-        if channel != "room" or not present:
+        if channel == "offline" and session.scene != "sc_pcbang":
+            return None  # 오프라인 채널은 4막 PC방에서만
+        if channel not in ("room", "offline") or not present:
             return None
         turn = self._group.pick_primary(present, text, session.chat_log, session.handle or "손님")
         return turn.npc if turn else None
