@@ -1,0 +1,75 @@
+"""동생 방 영상: 2막 40초 한가운데 → 3막 55초 문 쪽 → 3막 n4 문 앞 이벤트·4막 70초 문 앞 + 빛."""
+
+import pytest
+
+from app.content import load_content
+from app.content.loader import default_content_dir
+from app.game import EventRunner, SessionStore, room_tape
+
+
+@pytest.fixture(scope="module")
+def content():
+    return load_content(default_content_dir())
+
+
+def _session(content, act: int):
+    s = SessionStore(content).create()
+    s.signup("김철수", "철수")
+    s.connect()
+    while s.act < act:
+        s.clock.advance(10_000)
+        s.clock.next_night()
+    return s
+
+
+def _play(runner, s):
+    before = s.counters.get(room_tape.VIEWS, 0)
+    ev = runner.act_on(s, "player_action", action="play_video", target="vhs_room")
+    room_tape.count_view(s, before)
+    return room_tape.tape_step(s, ev)
+
+
+def test_act2_is_forty_seconds_center_and_counts_every_view(content):
+    s = _session(content, 2)
+    runner = EventRunner(content)
+    for n in (1, 2, 3):
+        step = _play(runner, s)
+        assert (step.duration_sec, step.camera, step.door_light) == (40, "center", False)
+        assert s.counters[room_tape.VIEWS] == n  # 콘텐츠 set_counter와 겹쳐 두 번 세지 않는다
+    assert "c_room_video" in s.clues
+
+
+def test_act3_moves_toward_door_then_door_event_on_n4(content):
+    s = _session(content, 3)
+    runner = EventRunner(content)
+    s.counters[room_tape.VIEWS] = 2
+    step = _play(runner, s)
+    if s.night == "n4":
+        assert (step.camera, step.door_light, step.duration_sec) == ("at_door", True, 70)
+    else:
+        assert (step.duration_sec, step.camera) == (55, "toward_door")
+    while s.night != "n4":
+        s.clock.advance(10_000)
+        s.clock.next_night()
+    step = _play(runner, s)
+    assert (step.duration_sec, step.camera, step.door_light, step.event_id) == (
+        70,
+        "at_door",
+        True,
+        "ev_room_video_door",
+    )
+
+
+def test_act4_is_at_door_with_light(content):
+    s = _session(content, 4)
+    step = _play(EventRunner(content), s)
+    assert (step.camera, step.door_light) == ("at_door", True)
+
+
+def test_counter_condition_and_effect(content):
+    s = _session(content, 2)
+    from app.game.events import _holds
+
+    assert not _holds({"counter_gte": {"x": 1}}, s, set())
+    s.counters["x"] = 1
+    assert _holds({"counter_gte": {"x": 1}}, s, set())

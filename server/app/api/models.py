@@ -425,6 +425,13 @@ class StoryRoomVhsFocusStep(_Story):
     target: str
 
 
+class StoryRoomVhsPlayStep(_Story):
+    step: Literal["room_vhs_play"] = "room_vhs_play"
+    duration_sec: int = Field(ge=1, le=600)
+    camera: Literal["center", "toward_door", "at_door"]
+    door_light: bool = Field(False, description="마지막 프레임에 문틈 아래로 빛이 새어 나온다")
+
+
 StoryEvent = Annotated[
     StorySystemMsgStep
     | StoryChatStep
@@ -454,7 +461,8 @@ StoryEvent = Annotated[
     | StoryNoteFromStep
     | StoryListRevealStep
     | StoryInputPrefillStep
-    | StoryRoomVhsFocusStep,
+    | StoryRoomVhsFocusStep
+    | StoryRoomVhsPlayStep,
     Field(discriminator="step"),
 ]
 

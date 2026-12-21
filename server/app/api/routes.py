@@ -51,7 +51,7 @@ from app.api.models import (
     StoryClueStep,
     ViewServerLogsAction,
 )
-from app.game import GameError, GameSession, tells
+from app.game import GameError, GameSession, room_tape, tells
 from app.game.anomalies import PLACEHOLDER as NEIGHBORHOOD
 from app.game.anomalies import AnomalyScheduler
 from app.game.archive import open_log
@@ -332,9 +332,13 @@ def do_action(
             result = _endings(request).accuse(s, body.rule_no, body.accused_handle)
             return ActionResult(accepted=result.verdict == "acknowledged")
         elif isinstance(body, MediaAction):
+            views = s.counters.get(room_tape.VIEWS, 0)
             events = request.app.state.events.act_on(
                 s, "player_action", action=body.action, target=body.target, region=body.region
             )
+            if body.action == "play_video" and body.target == "vhs_room":
+                room_tape.count_view(s, views)
+                events = [*events, room_tape.tape_step(s, events)]
             return ActionResult(accepted=True, events=events)
         elif isinstance(body, CommandAction):
             events = request.app.state.events.act_on(

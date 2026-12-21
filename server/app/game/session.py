@@ -131,6 +131,9 @@ class GameSession:
     areas: set[str] = field(default_factory=set)  # 열린 영역 (홈페이지, 비밀 게시판 등)
     wrong_passwords: dict[str, int] = field(default_factory=dict)  # 대상별 틀린 횟수
     messages_sent: int = 0
+    counters: dict[str, int] = field(
+        default_factory=dict
+    )  # 콘텐츠 set_counter·counter_gte (예: room_video_views)
     human: HumanState = field(default_factory=HumanState)
     traces: PlayerTraces = field(default_factory=PlayerTraces)  # 지운 문장·타자 습관. 세션과 함께 사라진다
     # 스토리 디렉터: 막힘 타이머(마지막 진전 시각), 단서별 힌트 단계, 선택 근거 로그

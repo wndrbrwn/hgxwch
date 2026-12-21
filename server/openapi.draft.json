@@ -287,6 +287,7 @@
                   "offscreen_voice": "#/components/schemas/StoryOffscreenVoiceStep",
                   "play_audio": "#/components/schemas/StoryPlayAudioStep",
                   "room_vhs_focus": "#/components/schemas/StoryRoomVhsFocusStep",
+                  "room_vhs_play": "#/components/schemas/StoryRoomVhsPlayStep",
                   "screen": "#/components/schemas/StoryScreenStep",
                   "screen_insert": "#/components/schemas/StoryScreenInsertStep",
                   "sfx": "#/components/schemas/StorySfxStep",
@@ -385,6 +386,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/StoryRoomVhsFocusStep"
+                },
+                {
+                  "$ref": "#/components/schemas/StoryRoomVhsPlayStep"
                 }
               ]
             },
@@ -2192,6 +2196,7 @@
             "offscreen_voice": "#/components/schemas/StoryOffscreenVoiceStep",
             "play_audio": "#/components/schemas/StoryPlayAudioStep",
             "room_vhs_focus": "#/components/schemas/StoryRoomVhsFocusStep",
+            "room_vhs_play": "#/components/schemas/StoryRoomVhsPlayStep",
             "screen": "#/components/schemas/StoryScreenStep",
             "screen_insert": "#/components/schemas/StoryScreenInsertStep",
             "sfx": "#/components/schemas/StorySfxStep",
@@ -2290,6 +2295,9 @@
           },
           {
             "$ref": "#/components/schemas/StoryRoomVhsFocusStep"
+          },
+          {
+            "$ref": "#/components/schemas/StoryRoomVhsPlayStep"
           }
         ],
         "title": "StoryEvent"
@@ -2850,6 +2858,56 @@
           "step"
         ],
         "title": "StoryRoomVhsFocusStep",
+        "type": "object"
+      },
+      "StoryRoomVhsPlayStep": {
+        "additionalProperties": false,
+        "properties": {
+          "camera": {
+            "enum": [
+              "center",
+              "toward_door",
+              "at_door"
+            ],
+            "title": "Camera",
+            "type": "string"
+          },
+          "door_light": {
+            "default": false,
+            "description": "마지막 프레임에 문틈 아래로 빛이 새어 나온다",
+            "title": "Door Light",
+            "type": "boolean"
+          },
+          "duration_sec": {
+            "maximum": 600.0,
+            "minimum": 1.0,
+            "title": "Duration Sec",
+            "type": "integer"
+          },
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "step": {
+            "const": "room_vhs_play",
+            "default": "room_vhs_play",
+            "title": "Step",
+            "type": "string"
+          },
+          "type": {
+            "const": "event",
+            "default": "event",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "duration_sec",
+          "camera",
+          "step"
+        ],
+        "title": "StoryRoomVhsPlayStep",
         "type": "object"
       },
       "StoryScreenInsertStep": {

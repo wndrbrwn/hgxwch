@@ -103,6 +103,8 @@ def _holds(cond: dict[str, Any], s: GameSession, done: set[str], act: dict[str, 
             ok = v in s.flags
         elif k == "clue":
             ok = v in s.clues
+        elif k == "counter_gte":
+            ok = all(s.counters.get(name, 0) >= int(n) for name, n in v.items())
         else:
             raise _Unsupported(k)  # 모르는 조건은 불충족으로 본다
         if not ok:
@@ -564,6 +566,13 @@ class EventRunner:
             s.clock.start_countdown(int(arg))
         elif name == "set_flag":
             s.flags.add(arg)
+        elif name == "set_counter":
+            # {name: "+1"}은 더하기, {name: 3}은 그 값으로
+            for key, val in arg.items():
+                text = str(val)
+                s.counters[key] = (
+                    s.counters.get(key, 0) + int(text) if text.startswith(("+", "-")) else int(text)
+                )
         elif name == "unlock_clue":
             return self._unlock(s, arg, event_id)
         elif name in ("unlock_area", "unlock_action"):
