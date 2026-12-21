@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { renderHomepage } from "./render";
 
 const show = (html: string, onLink: (p: string) => void = () => {}) => {
@@ -24,5 +24,22 @@ describe("홈페이지 렌더러", () => {
     expect(container.textContent).toContain("영상[2]");
     (container.querySelectorAll("a")[1] as HTMLElement).click();
     expect(seen).toEqual(["hp_video"]);
+  });
+
+  it("배경음은 울리지 않고 깨진 플레이어만 그린다", () => {
+    const { container } = show(`<bgsound src="http://evil/x.mp3" loop="-1"><bgsound src="love.mid">`);
+    expect(container.querySelector("audio, embed, object")).toBeNull();
+    expect(container.textContent).toContain("bgm.mid"); // 바깥 주소는 이름을 버린다
+    expect(container.textContent).toContain("love.mid");
+    fireEvent.click(screen.getAllByLabelText("재생")[1]!);
+    expect(container.textContent).toContain("love.mid 파일을 찾을 수 없습니다.");
+  });
+
+  it("반짝이 별 GIF는 허용된 자산 경로로만 그린다", () => {
+    const { container } = show(`<img src="/assets/homepage/star.gif" alt="*"><img src="/assets/../x.gif">`);
+    const imgs = container.querySelectorAll("img");
+    expect(imgs).toHaveLength(1);
+    expect(imgs[0]?.getAttribute("src")).toBe("/assets/homepage/star.gif");
+    expect(imgs[0]?.getAttribute("alt")).toBe("*");
   });
 });

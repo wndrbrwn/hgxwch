@@ -172,6 +172,34 @@ body,
     visibility: hidden;
   }
 }
+.hp-body img {
+  image-rendering: pixelated;
+  vertical-align: middle;
+}
+/* 깨진 배경음 플레이어: 윈도우98식 회색 막대 */
+.hp-bgm {
+  display: inline-block;
+  background: #c0c0c0;
+  color: #000;
+  border: 2px outset #e0e0e0;
+  padding: 1px 4px;
+  font-size: 0.85em;
+}
+.hp-bgm-btn {
+  background: #c0c0c0;
+  color: #000;
+  border: 2px outset #e0e0e0;
+  font: inherit;
+  padding: 0 4px;
+  margin-left: 2px;
+  cursor: pointer;
+}
+.hp-bgm-btn:active {
+  border-style: inset;
+}
+.hp-bgm-state {
+  margin-left: 6px;
+}
 .hp-size-5 {
   font-size: 1.5em;
 }
