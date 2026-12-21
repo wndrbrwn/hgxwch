@@ -11,11 +11,13 @@ import { applyNoteCommand, diffLetters, parseAccuse, STATUS_LABEL } from "./rule
 
 /** onExit이 있으면 나갈 때 대화방으로 옮기지 않고 그것을 부른다 (4막 PC방에서 겹쳐 열 때) */
 export function RuleNote({ onExit }: { onExit?: () => void } = {}) {
-  const { state, move, act, getLetter } = useGame();
+  const { state, move, act, getLetter, refresh } = useGame();
   const versions = state.session?.letters ?? [];
   const notes = state.session?.rule_notes ?? [];
   const [letters, setLetters] = useState<LetterView[]>([]);
   const [msg, setMsg] = useState<string[]>([]);
+  const [showClues, setShowClues] = useState(false);
+  const clues = state.session?.clues ?? [];
 
   useEffect(() => {
     let live = true;
@@ -32,6 +34,10 @@ export function RuleNote({ onExit }: { onExit?: () => void } = {}) {
 
   const submit = (t: string) => {
     if (EXIT_INPUTS.has(t)) return onExit ? onExit() : void move("chat_room").then((ok) => !ok && setMsg([EXIT_FAILED]));
+    if (t === "/단서" || t === "단서") {
+      if (!showClues) void refresh(); // 이번 밤에 새로 알게 된 것까지
+      return setShowClues((v) => !v);
+    }
     if (t === "/비교") {
       if (letters.length < 2) return setMsg(["비교할 편지가 하나뿐입니다."]);
       const lines: string[] = [];
@@ -75,12 +81,28 @@ export function RuleNote({ onExit }: { onExit?: () => void } = {}) {
         );
       })}
       <div>{HR}</div>
+      {showClues && (
+        <div role="list" aria-label="알게 된 것">
+          <div className="dim">──── 알게 된 것 ────</div>
+          {clues.length === 0 && <div className="dim">아직 없습니다.</div>}
+          {clues.map((c) => (
+            <div key={c.id} role="listitem">{`· ${c.name}${c.description ? ` : ${c.description}` : ""}`}</div>
+          ))}
+          <div>{HR}</div>
+        </div>
+      )}
       {msg.map((m, i) => (
         <div key={i} className="sys">
           {m}
         </div>
       ))}
-      <div className="dim">번호 진짜|가짜|모름 · 번호 작성자 대화명|없음 · 번호 메모 글 · /비교 · 0 또는 /q : 대화방</div>
+      <div className="dim">
+        {"번호 진짜|가짜|모름 · 번호 작성자 대화명|없음 · 번호 메모 글 · /비교 · "}
+        <Pick input="/단서" onPick={submit}>
+          {`/단서 : 알게 된 것 (${clues.length})`}
+        </Pick>
+        {" · 0 또는 /q : 대화방"}
+      </div>
       {state.session?.act === 4 && <div className="dim">번호 지목 대화명|없음 (규칙마다 한 번)</div>}
       <Prompt onSubmit={submit} onBack={() => submit("0")} />
     </div>

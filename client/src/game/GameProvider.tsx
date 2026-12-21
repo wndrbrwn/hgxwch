@@ -25,6 +25,8 @@ interface GameApi {
   act(action: GameAction): Promise<ActionResult | null>;
   /** channel: 기본은 대화방. 4막 PC방(오프라인 장면)에서는 "offline" */
   say(text: string, channel?: "room" | "offline"): Promise<void>;
+  /** 서버 상태를 다시 읽는다 (단서 목록처럼 patch로 오지 않는 것). 실패하면 그대로 둔다 */
+  refresh(): Promise<void>;
   /** 귓속말 (/w 대화명 말). 규칙 판정은 서버가 한다 */
   whisper(to: string, text: string): Promise<void>;
   /** 입력창 흔적을 보낸다. 화면에 아무것도 남기지 않고, 실패해도 조용히 넘어간다. */
@@ -146,6 +148,14 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
     [api],
   );
 
+  const refresh = useCallback(async () => {
+    try {
+      dispatch({ type: "session", session: await api.getState() });
+    } catch (err) {
+      console.error(err);
+    }
+  }, [api]);
+
   const whisper = useCallback(
     async (to: string, text: string) => {
       dispatch({ type: "me", text, to });
@@ -208,8 +218,8 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
   }, [api]);
 
   const value = useMemo(
-    () => ({ state, timing, settings, setSettings, move, choose, act, say, whisper, trace, getLetter, getHomepage, searchBbs, clearSfx, advance }),
-    [state, timing, settings, setSettings, move, choose, act, say, whisper, trace, getLetter, getHomepage, searchBbs, clearSfx, advance],
+    () => ({ state, timing, settings, setSettings, move, choose, act, say, whisper, refresh, trace, getLetter, getHomepage, searchBbs, clearSfx, advance }),
+    [state, timing, settings, setSettings, move, choose, act, say, whisper, refresh, trace, getLetter, getHomepage, searchBbs, clearSfx, advance],
   );
   return <Ctx.Provider value={value}>{props.children}</Ctx.Provider>;
 }
