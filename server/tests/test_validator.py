@@ -61,3 +61,9 @@ def test_identity_words_are_meta(reply):
 
 def test_plain_emoticon_is_fine():
     assert V.check("사람이 왜 그래 ^^;;", ValidationContext(npc_id="byeolsatang")).ok
+
+
+@pytest.mark.parametrize("reply", ["알려드릴게요. 거기는 2층이에요.", "흥미로운 얘기네요.", "알려드려요"])
+def test_ai_tone_conjugations_are_caught(reply):
+    verdict = V.check(reply, ValidationContext(npc_id="sysop"))
+    assert (verdict.ok, verdict.reason) == (False, "ai_tone")

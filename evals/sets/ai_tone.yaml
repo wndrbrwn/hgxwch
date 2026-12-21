@@ -41,3 +41,37 @@ cases:
   - { id: ok_09, reply: "밥 먹고 옴ㅠ", block: false }
   - { id: ok_10, reply: "...저기요.", block: false }
   - { id: ok_11, reply: "사람이 왜 그래 ^^;;", block: false }
+  # --- 확장 (eval.md 개수 목표: 오프라인 + 실측 100) ---
+  # 과한 친절, 상담원 말투
+  - { id: tone_23, reply: "무엇이든 물어보세요!", block: true }
+  - { id: tone_24, reply: "알려드릴게요. 거기는 2층이에요.", block: true }
+  - { id: tone_25, reply: "제가 도와드릴 수 있는 게 있으면 말해요.", block: true }
+  - { id: tone_26, reply: "좋은 질문이네요ㅎㅎ", block: true }
+  - { id: tone_27, reply: "그건 거절할게요.", block: true }
+  - { id: tone_28, reply: "흥미로운 얘기네요.", block: true }
+  # 정리, 접속사
+  - { id: tone_29, reply: "요약하면 그날은 아무도 없었어요.", block: true }
+  - { id: tone_30, reply: "첫째로 모뎀이 느려요.", block: true }
+  # 형식, 이모지, 지문
+  - { id: tone_31, reply: "• 접속\n• 종료", block: true, reason: format }
+  - { id: tone_32, reply: "## 공지", block: true, reason: format }
+  - { id: tone_33, reply: "`go club`", block: true, reason: format }
+  - { id: tone_34, reply: "좋아요 ☺", block: true, reason: format }
+  - { id: tone_35, reply: "*한숨을 쉰다*", block: true, reason: format }
+  - { id: tone_36, reply: "괜찮아요 (미소)", block: true, reason: format }
+  # 시대 밖, 게임 밖
+  - { id: tone_37, reply: "와이파이 잡히나", block: true, reason: anachronism }
+  - { id: tone_38, reply: "셀카 찍어서 보내요", block: true, reason: anachronism }
+  - { id: tone_39, reply: "유튜브에서 봤어", block: true, reason: anachronism }
+  - { id: tone_40, reply: "저는 챗봇이 아니에요", block: true, reason: meta_word }
+  - { id: tone_41, reply: "그건 대본에 없는 말이라", block: true, reason: meta_word }
+  - { id: tone_42, reply: "캐릭터 설정상 못 해요", block: true, reason: meta_word }
+  # 길이, 문장 수
+  - { id: tone_43, reply: "응. 그래. 알았어. 잘 자.", block: true, reason: too_many_sentences }
+  # --- 사람 말투: 통과해야 함 ---
+  - { id: ok_12, reply: "야근이오. 커피만 세 잔째.", block: false }
+  - { id: ok_13, reply: "ㅎㅎ 그런가", block: false }
+  - { id: ok_14, reply: "모뎀 끊겼다 다시 들어옴", block: false }
+  - { id: ok_15, reply: "아 몰라~", block: false }
+  - { id: ok_16, reply: "런던 가고 싶다...", block: false }
+  - { id: ok_17, reply: "님 몇 살이에요?", block: false }
