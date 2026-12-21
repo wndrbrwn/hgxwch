@@ -1,6 +1,8 @@
 // 서버가 준 1999년식 HTML 조각을 허용 목록으로 걸러 React 요소로 만든다.
 // dangerouslySetInnerHTML은 쓰지 않는다. 목록에 없는 태그·속성·주소는 버린다.
-import { createElement, useState, type ReactNode } from "react";
+import { createElement, useEffect, useRef, useState, type ReactNode } from "react";
+import { bgmClock } from "../fx/bgm";
+import { playBgm } from "../fx/sound";
 
 const TAGS = new Set(["font", "center", "b", "i", "u", "br", "hr", "p", "div", "span", "blink", "marquee", "table", "tr", "td", "th", "img", "a"]);
 // script, style, iframe 등은 안의 글자까지 통째로 버린다
@@ -30,7 +32,7 @@ export function renderHomepage(html: string, onLink: (page: string) => void): Re
     const tag = el.tagName.toLowerCase();
     if (DROP.has(tag)) return null;
     if (tag === "bgsound") {
-      // 배경음은 울리지 않는다. 파일 이름만 보여 주는 깨진 플레이어를 그린다
+      // 배경음은 저절로 울리지 않는다. ▶를 눌러야 작게 튼다. 파일 이름만 보여 준다
       const name = (el.getAttribute("src") ?? "").split("/").pop() ?? "";
       return <BgmPlayer key={key++} file={SAFE_SOUND.test(name) ? name : "bgm.mid"} />;
     }
@@ -76,7 +78,15 @@ export function renderHomepage(html: string, onLink: (page: string) => void): Re
         </span>
       );
     }
-    if (tag === "blink" || tag === "marquee" || tag === "center") {
+    if (tag === "marquee") {
+      // 흐르는 글씨는 부드럽게 미끄러지지 않고 한 칸씩 건너뛴다
+      return (
+        <div key={props.key as number} className="hp-marquee">
+          <span className="hp-marquee-text">{kids}</span>
+        </div>
+      );
+    }
+    if (tag === "blink" || tag === "center") {
       return (
         <div key={props.key as number} className={`hp-${tag}`}>
           {kids}
@@ -91,19 +101,47 @@ export function renderHomepage(html: string, onLink: (page: string) => void): Re
   return { nodes, links };
 }
 
-/** 1999년식 배경음 플레이어. 파일을 찾지 못해 아무 소리도 나지 않는다. */
+/**
+ * 1999년식 배경음 플레이어. bgsound 자동재생은 되지 않는다 (방명록 "bgm 안 나와요").
+ * ▶를 눌러야 작게 울린다. 페이지를 떠나면 천천히 꺼진다. 소리가 꺼진 환경이면 파일을 못 찾은 척한다.
+ */
 function BgmPlayer({ file }: { file: string }) {
-  const [tried, setTried] = useState(false);
+  const stop = useRef<((fadeSec?: number) => void) | null>(null);
+  const [state, setState] = useState<"idle" | "playing" | "missing">("idle");
+  const [sec, setSec] = useState(0);
+
+  useEffect(() => {
+    if (state !== "playing") return;
+    const started = Date.now();
+    const id = setInterval(() => setSec((Date.now() - started) / 1000), 1000);
+    return () => clearInterval(id);
+  }, [state]);
+  useEffect(() => () => stop.current?.(), []);
+
+  const play = () => {
+    if (stop.current) return;
+    const s = playBgm();
+    if (!s) return setState("missing");
+    stop.current = s;
+    setSec(0);
+    setState("playing");
+  };
+  const halt = () => {
+    stop.current?.();
+    stop.current = null;
+    setSec(0);
+    setState((v) => (v === "missing" ? v : "idle"));
+  };
   return (
     <div className="hp-bgm">
       <span className="hp-bgm-name">♪ {file}</span>
-      <button type="button" className="hp-bgm-btn" aria-label="재생" onClick={() => setTried(true)}>
+      <button type="button" className="hp-bgm-btn" aria-label="재생" onClick={play}>
         ▶
       </button>
-      <button type="button" className="hp-bgm-btn" aria-label="정지" onClick={() => setTried(true)}>
+      <button type="button" className="hp-bgm-btn" aria-label="정지" onClick={halt}>
         ■
       </button>
-      <span className="hp-bgm-state">{tried ? `${file} 파일을 찾을 수 없습니다.` : "00:00"}</span>
+      <span className="hp-bgm-state">{state === "missing" ? `${file} 파일을 찾을 수 없습니다.` : bgmClock(sec)}</span>
     </div>
   );
 }

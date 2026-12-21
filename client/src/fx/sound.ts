@@ -1,6 +1,7 @@
 // 소리 연결부. 브라우저 자동재생 제한 때문에 첫 클릭·키 입력 전에는 AudioContext를 만들지 않는다.
 // 효과음과 222.MOD는 모두 AudioEngine의 층을 거쳐 나간다 (층 음량 상한, audio_duck이 그대로 걸린다).
 import { AudioEngine, type Layer } from "./audio";
+import { BGM_BEAT_SEC, BGM_LOOP_SEC, BGM_VOICE_GAIN, bgmNotes, midiHz } from "./bgm";
 
 export const ASSET_BASE = "/assets";
 
@@ -139,6 +140,54 @@ export function keyClick(): void {
     return;
   }
   playSfx("keyboard_typing", { offset: clickOffset(buf.duration, Math.random()), duration: KEY_CLICK_SEC });
+}
+
+/** 홈페이지 배경음(bgm.ts)을 반복 재생한다. 사각파·삼각파 음색, music 층을 거친다. 돌려준 함수로 천천히 끈다. */
+export function playBgm(): Stop | null {
+  const c = ctx;
+  const e = engine;
+  if (!c || !e) return null;
+  const out = c.createGain();
+  out.gain.value = 1;
+  out.connect(e.node("music") as AudioNode);
+  const notes = bgmNotes();
+  const oscs = new Set<OscillatorNode>();
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let stopped = false;
+  const loop = (t0: number) => {
+    if (stopped) return;
+    for (const n of notes) {
+      const start = t0 + n.beat * BGM_BEAT_SEC;
+      const end = start + n.len * BGM_BEAT_SEC * 0.9;
+      const o = c.createOscillator();
+      o.type = n.voice === "lead" ? "square" : "triangle";
+      o.frequency.value = midiHz(n.midi);
+      const g = c.createGain();
+      // 딸깍 소리가 나지 않게 짧게 올리고 내린다
+      g.gain.setValueAtTime(0, start);
+      g.gain.linearRampToValueAtTime(BGM_VOICE_GAIN[n.voice], start + 0.01);
+      g.gain.setValueAtTime(BGM_VOICE_GAIN[n.voice], end - 0.03);
+      g.gain.linearRampToValueAtTime(0, end);
+      o.connect(g);
+      g.connect(out);
+      o.onended = () => oscs.delete(o);
+      oscs.add(o);
+      o.start(start);
+      o.stop(end);
+    }
+    // 다음 바퀴는 이번 바퀴가 끝나기 조금 전에 미리 깔아 둔다
+    timer = setTimeout(() => loop(t0 + BGM_LOOP_SEC), Math.max(0, (t0 + BGM_LOOP_SEC - c.currentTime - 1) * 1000));
+  };
+  loop(c.currentTime + 0.05);
+  return (fadeSec = 0.5) => {
+    stopped = true;
+    if (timer) clearTimeout(timer);
+    const t = c.currentTime;
+    out.gain.cancelScheduledValues(t);
+    out.gain.setValueAtTime(out.gain.value, t);
+    out.gain.linearRampToValueAtTime(0, t + fadeSec);
+    for (const o of oscs) o.stop(t + fadeSec);
+  };
 }
 
 /** 222.MOD를 반복 재생한다. 재생기(libopenmpt)는 처음 부를 때만 불러온다. 돌려준 함수로 천천히 끈다. */
