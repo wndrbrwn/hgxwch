@@ -5,25 +5,84 @@
   --hi: #ffff55;
   --dim: #55ffff;
 }
+/* 비트맵 한글 글꼴: Neo둥근모 v1.601 (SIL OFL 1.1, public/assets/fonts/OFL.txt). 16px의 정수배로만 쓴다 */
+@font-face {
+  font-family: "NeoDunggeunmo";
+  src: url("/assets/fonts/neodgm.woff2") format("woff2");
+  font-display: block;
+}
 html,
 body,
 #root {
   margin: 0;
   height: 100%;
   background: #000;
+  overflow: hidden;
+}
+
+/* 모니터 틀. 640x480 화면 + 각진 테두리를 통째로 키워 창 가운데에 둔다 (Monitor.tsx fitScale) */
+.monitor {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+}
+.bezel {
+  position: relative;
+  box-sizing: content-box;
+  width: 640px;
+  height: 480px;
+  padding: 16px;
+  background: #101010;
+  border: 1px solid #2a2a2a;
+  transform-origin: center;
+}
+.screen {
+  position: relative;
+  width: 640px;
+  height: 480px;
+  background: var(--blue);
+  overflow: hidden;
+}
+.crt-overlay {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  width: 640px;
+  height: 480px;
+  pointer-events: none;
+}
+/* 위 메뉴 막대 (시험판과 같은 회색 줄) */
+.bar {
+  display: flex;
+  justify-content: space-between;
+  box-sizing: border-box;
+  height: 20px;
+  padding: 0 8px;
+  background: #a8a8a8;
+  color: #000;
+  font: 16px/20px "NeoDunggeunmo", "GulimChe", monospace;
+  white-space: pre;
 }
 .term {
   box-sizing: border-box;
-  width: 640px;
-  min-height: 480px;
-  margin: 0 auto;
+  height: 480px;
+  overflow-y: auto;
+  scrollbar-width: none;
   padding: 8px;
   background: var(--blue);
   color: var(--ink);
-  font: 16px/1.25 "DungGeunMo", "GulimChe", "Nanum Gothic Coding", monospace;
+  font: 16px/1.25 "NeoDunggeunmo", "GulimChe", monospace;
   white-space: pre-wrap;
   -webkit-font-smoothing: none;
   font-smooth: never;
+}
+.term::-webkit-scrollbar {
+  display: none;
+}
+.term.with-bar {
+  height: 460px;
 }
 .term .hi {
   color: var(--hi);
@@ -39,9 +98,15 @@ body,
   text-decoration: line-through;
   color: #a8a8a8;
 }
+/* 아래 입력 줄: 내용이 길어져도 화면 맨 아래에 붙어 있다 */
 .prompt {
+  position: sticky;
+  bottom: -8px;
   display: flex;
-  margin: 0;
+  margin: 4px -8px -8px;
+  padding: 2px 8px 8px;
+  background: var(--blue);
+  border-top: 1px solid #5555ff;
 }
 .prompt .field {
   position: relative;
@@ -152,9 +217,13 @@ body,
 }
 
 /* 타이틀 */
+/* 1280x480 원본을 화면 폭 640에 정확히 1/2로 놓는다 (화면 2배 확대에서 1:1) */
 .title-logo {
   display: block;
-  width: min(100%, 640px);
+  width: 640px;
+  height: 240px;
+  margin: -8px -8px 0;
+  image-rendering: pixelated;
 }
 
 /* VHS 틀 (vhs/ 이미지 + public/assets/vhs/vhs_overlay.css의 .vhs) */

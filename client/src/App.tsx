@@ -1,18 +1,18 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ApiClient } from "./api/client";
 import { GameProvider, useGame, type Timing } from "./game/GameProvider";
-import { CrtOverlay } from "./fx/CrtOverlay";
+import { Monitor } from "./fx/Monitor";
 import { armAudioUnlock, audioEngine, onAudioReady, playSfx } from "./fx/sound";
 import { fxBoost } from "./fx/crt";
-import { soundGain } from "./game/settings";
+import { fxIntensity, loadSettings, soundGain } from "./game/settings";
 import { ScreenRouter } from "./screens/ScreenRouter";
 import { Title } from "./screens/Title";
 
-function FxLayer() {
+/** 게임 중 모니터. 서버가 fx_ramp를 올리면 정해진 시간 동안 천천히 효과 강도를 더한다. */
+function GameMonitor(props: { children: ReactNode }) {
   const { state, timing } = useGame();
   const fx = state.fx;
   const [boost, setBoost] = useState(0);
-  // 서버가 fx_ramp를 올리면 정해진 시간 동안 천천히 강도를 더한다
   useEffect(() => {
     if (!fx) return;
     const t0 = performance.now();
@@ -25,7 +25,12 @@ function FxLayer() {
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [fx]);
-  return <CrtOverlay intensity={timing.fx > 0 ? Math.min(1, timing.fx + boost) : 0} />;
+  const s = state.session;
+  return (
+    <Monitor screen={s ? s.screen : undefined} clock={s?.game_clock} intensity={timing.fx > 0 ? Math.min(1, timing.fx + boost) : 0}>
+      {props.children}
+    </Monitor>
+  );
 }
 
 /** 서버 연출(audio_duck, audio_release, sfx)을 소리로 옮긴다. 첫 입력 뒤에야 소리를 켠다(브라우저 규칙). */
@@ -64,16 +69,15 @@ export function App(props: { api: ApiClient; timing?: Partial<Timing>; title?: b
   const [started, setStarted] = useState(!props.title);
   if (!started)
     return (
-      <main className="term">
+      <Monitor intensity={fxIntensity(loadSettings().fx)}>
         <Title onStart={() => setStarted(true)} />
-      </main>
+      </Monitor>
     );
   return (
     <GameProvider api={props.api} timing={props.timing}>
-      <main className="term">
+      <GameMonitor>
         <ScreenRouter />
-      </main>
-      <FxLayer />
+      </GameMonitor>
       <AudioLayer />
     </GameProvider>
   );

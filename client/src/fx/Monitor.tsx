@@ -1,0 +1,132 @@
+// 모니터 틀. 640x480 통신 화면을 각진 테두리 안에 두고, 창에 맞춰 키워 가운데에 놓는다.
+// 곡면·번짐·색 번짐은 SVG 필터로 화면 자체에 건다. 줄무늬·잡음·가장자리는 CrtOverlay가 그 위에 덮는다.
+// 효과 강도 0이면 평평한 화면이 된다. 전환 애니메이션은 쓰지 않는다 (style-guide 2.2).
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import type { Screen } from "../api/types";
+import { CrtOverlay } from "./CrtOverlay";
+import { barrelMap, displacementScale, fitScale, monitorParams, SCREEN_H, SCREEN_W } from "./crt";
+
+/** 위 메뉴 막대의 화면 이름. 없으면 막대를 숨긴다 (VHS·오프라인·엔딩은 통신 화면이 아니다). */
+export const BAR_TITLES: Partial<Record<Screen, string>> = {
+  member_check: "회원정보",
+  modem: "접속",
+  main_menu: "메인 메뉴",
+  club: "별빛통신",
+  chat_room: "대화방",
+  bbs: "게시판",
+  archive: "자료실",
+  homepage: "홈페이지",
+  letter: "편지",
+  rule_note: "규칙 노트",
+};
+
+/** 막대 오른쪽 시각. 게임 시계(YYYY-MM-DDTHH:MM:SS)에서 HH:MM만. 없으면 빈칸 표시. */
+export function barClock(clock: string | null | undefined): string {
+  const m = clock ? /T(\d\d):(\d\d)/.exec(clock) : null;
+  return m ? `${m[1]}:${m[2]}` : "--:--";
+}
+
+function useViewportScale(): number {
+  const [scale, setScale] = useState(() => (typeof window === "undefined" ? 1 : fitScale(window.innerWidth, window.innerHeight)));
+  useEffect(() => {
+    const on = () => setScale(fitScale(window.innerWidth, window.innerHeight));
+    window.addEventListener("resize", on);
+    return () => window.removeEventListener("resize", on);
+  }, []);
+  return scale;
+}
+
+/** 곡면 변위 지도를 PNG data URL로. 캔버스가 없는 환경(테스트)에서는 null. */
+function useBarrelMapUrl(k: number): string | null {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (k <= 0) return setUrl(null);
+    const c = document.createElement("canvas");
+    c.width = SCREEN_W;
+    c.height = SCREEN_H;
+    const ctx = c.getContext?.("2d");
+    if (!ctx) return setUrl(null);
+    const img = ctx.createImageData(SCREEN_W, SCREEN_H);
+    img.data.set(barrelMap(k));
+    ctx.putImageData(img, 0, 0);
+    setUrl(c.toDataURL("image/png"));
+  }, [k]);
+  return url;
+}
+
+/** 내용이 늘어나면 맨 아래로 내린다. 사용자가 위로 올려 읽는 중이면 건드리지 않는다. */
+function useStickToBottom(ref: React.RefObject<HTMLElement | null>) {
+  const pinned = useRef(true);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || typeof MutationObserver === "undefined") return;
+    const onScroll = () => {
+      pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+    };
+    const mo = new MutationObserver(() => {
+      if (pinned.current) el.scrollTop = el.scrollHeight;
+    });
+    el.addEventListener("scroll", onScroll);
+    mo.observe(el, { childList: true, subtree: true, characterData: true });
+    return () => {
+      mo.disconnect();
+      el.removeEventListener("scroll", onScroll);
+    };
+  }, [ref]);
+}
+
+export function Monitor(props: { screen?: Screen | null; clock?: string | null; intensity: number; children: ReactNode }) {
+  const scale = useViewportScale();
+  const p = monitorParams(props.intensity);
+  const mapUrl = useBarrelMapUrl(p.barrel);
+  const fid = `crt-${useId().replace(/:/g, "")}`;
+  const term = useRef<HTMLElement>(null);
+  useStickToBottom(term);
+  const curved = p.barrel > 0 && mapUrl !== null;
+  const title = props.screen === undefined ? "접속 대기" : props.screen ? BAR_TITLES[props.screen] : undefined;
+
+  return (
+    <div className="monitor">
+      <div className="bezel" style={{ transform: `scale(${scale})` }}>
+        <div className="screen" style={curved ? { filter: `url(#${fid})` } : undefined}>
+          {title !== undefined && (
+            <div className="bar" aria-hidden="true">
+              <span>{`누리넷 │ ${title}`}</span>
+              <span>{barClock(props.clock)}</span>
+            </div>
+          )}
+          <main ref={term} className={`term${title !== undefined ? " with-bar" : ""}`}>
+            {props.children}
+          </main>
+        </div>
+        <CrtOverlay intensity={props.intensity} />
+      </div>
+      {curved && (
+        <svg width="0" height="0" aria-hidden="true" style={{ position: "absolute" }}>
+          <filter
+            id={fid}
+            x="0"
+            y="0"
+            width={SCREEN_W}
+            height={SCREEN_H}
+            filterUnits="userSpaceOnUse"
+            primitiveUnits="userSpaceOnUse"
+            colorInterpolationFilters="sRGB"
+          >
+            <feGaussianBlur in="SourceGraphic" stdDeviation={`${p.blurPx} 0`} result="soft" />
+            {/* 색 번짐: 빨강 채널은 왼쪽, 파랑 채널은 오른쪽으로 밀어 다시 더한다 */}
+            <feColorMatrix in="soft" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="r0" />
+            <feOffset in="r0" dx={-p.fringePx} dy="0" result="r" />
+            <feColorMatrix in="soft" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" result="g" />
+            <feColorMatrix in="soft" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" result="b0" />
+            <feOffset in="b0" dx={p.fringePx} dy="0" result="b" />
+            <feComposite in="r" in2="g" operator="arithmetic" k2="1" k3="1" result="rg" />
+            <feComposite in="rg" in2="b" operator="arithmetic" k2="1" k3="1" result="rgb" />
+            <feImage href={mapUrl} x="0" y="0" width={SCREEN_W} height={SCREEN_H} preserveAspectRatio="none" result="map" />
+            <feDisplacementMap in="rgb" in2="map" scale={displacementScale(p.barrel)} xChannelSelector="R" yChannelSelector="G" />
+          </filter>
+        </svg>
+      )}
+    </div>
+  );
+}
