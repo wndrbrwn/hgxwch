@@ -9,7 +9,7 @@ content/acts의 이벤트 중 `sequence`가 있고 `when`이 조건으로 풀리
 from __future__ import annotations
 
 import random
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -55,6 +55,8 @@ def _key(hhmm: str) -> int:
     minutes = int(h) * 60 + int(m)
     return minutes + 1440 if minutes < 720 else minutes
 
+
+_OUTCOMES = "__outcomes__"  # 연출 중 결과 판정 자리 (sequence 끝, after 앞)
 
 # 플레이어 행동 조건의 세부 키 (`when: {on: player_action, action: zoom, target: ..., region: ...}`)
 _ACTION_KEYS = ("action", "target", "region", "command")
@@ -116,6 +118,11 @@ class Playback:
     effects: list[dict[str, Any]]
     hold_until: datetime | None = None
     wait_sent_from: int | None = None  # wait_player를 시작할 때의 발화 수
+    outcomes: list[Any] = field(default_factory=list)
+    # 결과 판정용 시작 시점 기록: 발화 수, 위반 수, 대화방에 있었는가
+    sent_at_start: int = 0
+    violations_at_start: int = 0
+    in_room_at_start: bool = True
 
 
 class EventRunner:
@@ -298,7 +305,16 @@ class EventRunner:
         out: list[SseEvent] = []
         if ev.force_clock and self._force_clock(s, ev.force_clock):
             out.append(StoryClockStep(event_id=ev.id, mode="force", time=ev.force_clock))
-        pb = Playback(ev.id, [*self._steps_of(ev), *ev.after], list(ev.effects))
+        judge = [{_OUTCOMES: None}] if ev.outcomes else []
+        pb = Playback(
+            ev.id,
+            [*self._steps_of(ev), *judge, *ev.after],
+            list(ev.effects),
+            outcomes=list(ev.outcomes),
+            sent_at_start=s.messages_sent,
+            violations_at_start=len(s.rule_state.violations),
+            in_room_at_start=s.screen == "chat_room",
+        )
         s.playbacks.append(pb)
         return out + self._drain(s, pb)
 
@@ -323,6 +339,9 @@ class EventRunner:
             pb.hold_until = pb.wait_sent_from = None
             step = pb.steps.pop(0)
             (name, arg), *_ = step.items()
+            if name == _OUTCOMES:
+                out += self._judge_outcomes(s, pb)
+                continue
             branch = self._branch(s, pb.event_id, step)
             if branch is not None:  # chance / if: 고른 갈래를 앞에 끼워 넣는다
                 pb.steps[:0] = branch
@@ -376,6 +395,29 @@ class EventRunner:
         if ev.npc and (ev.lines or ev.opening):
             return [{"npc_scripted": {"npc": ev.npc, "line": ln, **ch}} for ln in [*ev.lines, *ev.opening]]
         return []
+
+    def _judge_outcomes(self, s: GameSession, pb: Playback) -> list[SseEvent]:
+        """이벤트 중 플레이어가 한 일(코드 기록)로 결과를 정한다. 맞는 것은 모두 적용한다."""
+        since = s.rule_state.violations[pb.violations_at_start :]
+        broke = {v.rule_id for v in since}
+        out: list[SseEvent] = []
+        for o in pb.outcomes:
+            if all(self._outcome_holds(k, v, s, pb, broke) for k, v in o.when.items()):
+                for effect in o.effects:
+                    out += self._effect(s, pb.event_id, effect)
+        return out
+
+    @staticmethod
+    def _outcome_holds(k: str, v: Any, s: GameSession, pb: Playback, broke: set[str]) -> bool:
+        if k == "player_sent":
+            return (s.messages_sent > pb.sent_at_start) == bool(v)
+        if k == "rule_violated":
+            return v in broke
+        if k == "not_violated":
+            return v not in broke
+        if k == "player_left_room_before":
+            return not pb.in_room_at_start  # 그 시각 전에 이미 대화방을 나가 있었다
+        return False
 
     def _branch(self, s: GameSession, event_id: str, step: dict[str, Any]) -> list[dict[str, Any]] | None:
         """서버 전용 분기. chance는 세션마다 정해진 난수, if는 코드 조건. 분기가 아니면 None."""

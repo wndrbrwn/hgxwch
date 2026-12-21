@@ -392,6 +392,7 @@ def test_scripted_chat_carries_handle(play):
 def test_if_branch_and_inline_unlock_in_after_steps(play):
     s, runner = play
     _to_act(s, 2)
+    s.screen = "chat_room"
     out = runner.fire(s, "ev_222_dilemma")
     assert "c_old_log_1" in s.clues  # a2_left 아님 → then 갈래
     assert any(getattr(e, "step", None) == "chat" and "재워줄" in e.line for e in out)
@@ -417,3 +418,26 @@ def test_chance_is_stable_per_session(content):
         again = [getattr(e, "text", None) for e in out]
         results.add("NO CARRIER" in again)
     assert results == {True, False}  # 세션마다 갈린다
+
+
+def test_act1_222_outcome_silent_when_player_says_nothing(play):
+    s, runner = play
+    s.screen = "chat_room"
+    runner.fire(s, "ev_222")
+    assert "a1_silent" in s.flags and "a1_named" not in s.flags
+
+
+def test_act2_outcome_left_when_not_in_room_skips_old_log(play):
+    s, runner = play
+    _to_act(s, 2)
+    s.screen = "club"
+    runner.fire(s, "ev_222_dilemma")
+    assert "a2_left" in s.flags and "c_old_log_1" not in s.clues
+
+
+def test_act2_outcome_not_left_when_in_room(play):
+    s, runner = play
+    _to_act(s, 2)
+    s.screen = "chat_room"
+    runner.fire(s, "ev_222_dilemma")
+    assert "a2_left" not in s.flags and "c_old_log_1" in s.clues
