@@ -1,4 +1,5 @@
 # 규칙 판정 시나리오 (오프라인, LLM 호출 없음). r1~r4(편지 v1), r7·r9·r11(편지 v2~v3).
+# 코드로 판정하는 규칙(r1~r4, r7, r9, r11)마다 10개 이상. 나머지(r5, r6, r8, r10)는 판정이 없고 r12는 4막 선택이다.
 # step: 행동 하나. expect는 그 행동으로 새로 생기는 위반 규칙 id 목록(없으면 []), react는 반응 이벤트 id 목록(생략 가능).
 # 행동: say(room/whisper), join, leave, send(누적 발송 수), delete_letter, delete_line
 defaults: &d
@@ -19,12 +20,21 @@ cases:
   - { id: r1_flag_once, <<: *d, steps: [ { do: send, total: 8, expect: [r1] }, { do: send, total: 9, expect: [] } ] }
   - { id: r1_no_letter_yet, <<: *d, letters: [], steps: [ { do: send, total: 8, expect: [] } ] }
   - { id: r1_no_reaction, <<: *d, steps: [ { do: send, total: 8, expect: [r1], react: [] } ] }
+  - { id: r1_seven_then_eighth, <<: *d, steps: [ { do: send, total: 7, expect: [] }, { do: send, total: 8, expect: [r1] } ] }
+  - { id: r1_in_v0, <<: *d, letters: [v0], steps: [ { do: send, total: 8, expect: [r1] } ] }
+  - { id: r1_in_v3, <<: *v3, steps: [ { do: send, total: 8, expect: [r1] } ] }
+  - { id: r1_zero_ok, <<: *d, steps: [ { do: send, total: 0, expect: [] } ] }
   # ---- r2: 편지 버리기·지우기
   - { id: r2_delete_letter, <<: *d, steps: [ { do: delete_letter, expect: [r2] } ] }
   - { id: r2_delete_line, <<: *d, steps: [ { do: delete_line, expect: [r2] } ] }
   - { id: r2_no_letter_yet, <<: *d, letters: [], steps: [ { do: delete_letter, expect: [] } ] }
   - { id: r2_chatting_is_fine, <<: *d, steps: [ { do: say, channel: room, text: "편지 버릴까", expect: [] } ] }
   - { id: r2_no_reaction, <<: *d, steps: [ { do: delete_letter, expect: [r2], react: [] } ] }
+  - { id: r2_in_v0, <<: *d, letters: [v0], steps: [ { do: delete_letter, expect: [r2] } ] }
+  - { id: r2_in_v3, <<: *v3, steps: [ { do: delete_line, expect: [r2] } ] }
+  - { id: r2_whisper_about_it_ok, <<: *d, steps: [ { do: say, channel: whisper, to: 별사탕, text: "편지 찢어버리고 싶다", expect: [] } ] }
+  - { id: r2_each_deletion_counts, <<: *d, steps: [ { do: delete_line, expect: [r2] }, { do: delete_letter, expect: [r2] } ] }  # 벌칙은 밤마다 위반 수로 센다
+  - { id: r2_sending_is_fine, <<: *d, steps: [ { do: send, total: 3, expect: [] } ] }
   # ---- r3: 02:22 이후 입장자에게 답하지 말 것
   - id: r3_room_message_after_late_join
     <<: *d
@@ -81,6 +91,8 @@ cases:
     steps:
       - { do: join, handle: 은하수, at: "02:30" }
       - { do: say, channel: room, text: "김철수입니다", expect: [r3, r4], react: [ev_react_entity] }
+  - { id: r4_in_v3, <<: *v3, steps: [ { do: say, channel: room, text: "나 김철수야", expect: [r4] } ] }
+  - { id: r4_each_mention_counts, <<: *d, steps: [ { do: say, channel: room, text: "김철수", expect: [r4] }, { do: say, channel: room, text: "김철수라니까", expect: [r4] } ] }
   # ---- r7: 입장자에게 인사할 것 (편지 v2부터, greeting_window_sec 안에 대화방 글)
   - { id: r7_silent_violates, <<: *v2, steps: [ { do: join, handle: 은하수, at: "02:22" }, { do: greet_timeout, handle: 은하수, expect: [r7], react: [ev_react_chulgeun] } ] }
   - { id: r7_greeted_ok, <<: *v2, steps: [ { do: join, handle: 출근중, at: "23:50" }, { do: say, channel: room, text: "어서오세요", expect: [] }, { do: greet_timeout, handle: 출근중, expect: [] } ] }
@@ -90,6 +102,8 @@ cases:
   - { id: r7_not_in_v1, <<: *d, steps: [ { do: join, handle: 출근중, at: "23:50" }, { do: greet_timeout, handle: 출근중, expect: [] } ] }
   - { id: r7_one_greeting_covers_all, <<: *v2, steps: [ { do: join, handle: 출근중, at: "23:50" }, { do: join, handle: 별사탕, at: "23:51" }, { do: say, channel: room, text: "안녕", expect: [] }, { do: greet_timeout, handle: 출근중, expect: [] }, { do: greet_timeout, handle: 별사탕, expect: [] } ] }
   - { id: r7_counted_once_per_entrant, <<: *v2, steps: [ { do: join, handle: 출근중, at: "23:50" }, { do: greet_timeout, handle: 출근중, expect: [r7] }, { do: greet_timeout, handle: 출근중, expect: [] } ] }
+  - { id: r7_in_v3, <<: *v3, steps: [ { do: join, handle: 출근중, at: "23:50" }, { do: greet_timeout, handle: 출근중, expect: [r7] } ] }
+  - { id: r7_greeting_before_join_does_not_count, <<: *v2, steps: [ { do: say, channel: room, text: "안녕", expect: [] }, { do: join, handle: 별사탕, at: "23:52" }, { do: greet_timeout, handle: 별사탕, expect: [r7] } ] }
   - id: r3_vs_r7_dilemma_silent_breaks_r7_only
     <<: *v2
     steps:
