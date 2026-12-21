@@ -6,7 +6,9 @@ import { Prompt } from "./Prompt";
 export interface MenuItem {
   key: string;
   label: string;
-  to: Screen;
+  to?: Screen;
+  /** 화면 이동 대신 실행할 일 (환경 설정 열기 등) */
+  run?: () => void;
 }
 
 const WIDTH = 40;
@@ -47,7 +49,8 @@ export function Menu(props: { title: string; items: MenuItem[]; header?: string[
         maxLength={10}
         onSubmit={(t) => {
           const hit = props.items.find((i) => i.key === t);
-          if (hit) void move(hit.to);
+          if (hit?.run) hit.run();
+          else if (hit?.to) void move(hit.to);
         }}
       />
     </div>

@@ -4,11 +4,18 @@ import type { ReactElement } from "react";
 import type { Screen } from "../api/types";
 import { useGame } from "../game/GameProvider";
 import { ChatRoom } from "./ChatRoom";
+import { Archive } from "./Archive";
+import { Bbs } from "./Bbs";
 import { Club } from "./Club";
+import { Homepage } from "./Homepage";
+import { Letter } from "./Letter";
 import { MainMenu } from "./MainMenu";
 import { MemberCheck } from "./MemberCheck";
 import { Modem } from "./Modem";
-import { Placeholder } from "./Placeholder";
+import { Ending } from "./Ending";
+import { Offline } from "./Offline";
+import { RoomVhs } from "./RoomVhs";
+import { RuleNote } from "./RuleNote";
 
 // Record<Screen, …>라서 명세에 화면이 늘면 여기서 타입 오류가 난다.
 export const SCREEN_VIEWS: Record<Screen, () => ReactElement> = {
@@ -17,14 +24,14 @@ export const SCREEN_VIEWS: Record<Screen, () => ReactElement> = {
   main_menu: () => <MainMenu />,
   club: () => <Club />,
   chat_room: () => <ChatRoom />,
-  bbs: () => <Placeholder title="게시판" back="club" />,
-  archive: () => <Placeholder title="자료실" back="club" />,
-  homepage: () => <Placeholder title="홈페이지" back="main_menu" />,
-  letter: () => <Placeholder title="편지" back="chat_room" />,
-  rule_note: () => <Placeholder title="규칙 노트" back="chat_room" />,
-  room_vhs: () => <Placeholder title="방" back="main_menu" />,
-  offline: () => <Placeholder title="오프라인" back="main_menu" />,
-  ending: () => <Placeholder title="끝" back="main_menu" />,
+  bbs: () => <Bbs />,
+  archive: () => <Archive />,
+  homepage: () => <Homepage />,
+  letter: () => <Letter />,
+  rule_note: () => <RuleNote />,
+  room_vhs: () => <RoomVhs />,
+  offline: () => <Offline />,
+  ending: () => <Ending />,
 };
 
 export function ScreenRouter() {

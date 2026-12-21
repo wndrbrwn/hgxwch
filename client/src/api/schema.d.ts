@@ -238,7 +238,7 @@ export interface components {
              * @description 이 행동으로 생긴 이벤트. 시간이 걸리는 연출은 GET events로 온다
              * @default []
              */
-            events: (components["schemas"]["NpcTypingEvent"] | components["schemas"]["NpcMessageEvent"] | components["schemas"]["NpcJoinEvent"] | components["schemas"]["NpcLeaveEvent"] | components["schemas"]["SystemEvent"] | components["schemas"]["RuleViolationEvent"] | components["schemas"]["ClueUnlockedEvent"] | components["schemas"]["DirectionEvent"] | components["schemas"]["StatePatchEvent"])[];
+            events: (components["schemas"]["NpcTypingEvent"] | components["schemas"]["NpcMessageEvent"] | components["schemas"]["NpcJoinEvent"] | components["schemas"]["NpcLeaveEvent"] | components["schemas"]["SystemEvent"] | components["schemas"]["RuleViolationEvent"] | components["schemas"]["ClueUnlockedEvent"] | components["schemas"]["StoryEvent"] | components["schemas"]["StatePatchEvent"])[];
             log?: components["schemas"]["LogView"] | null;
             post?: components["schemas"]["PostView"] | null;
         };
@@ -300,6 +300,11 @@ export interface components {
              * @description 아직 엔딩이 아니면 null
              */
             ending?: ("A" | "B" | "C" | "D" | "bad") | null;
+            /**
+             * Epilogue
+             * @description 엔딩 확정 시 2007년 에필로그 연출. 서비스 종료 공지(system_msg)와 마지막 접속(monologue). 엔딩이 아니면 빈 배열
+             */
+            epilogue?: components["schemas"]["StoryEvent"][];
             state: components["schemas"]["SessionState"];
         };
         /** ClueUnlockedEvent */
@@ -384,8 +389,9 @@ export interface components {
              */
             step: string;
             /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
+             * Type
+             * @default event
+             * @constant
              */
             type: "event";
         };
@@ -875,7 +881,7 @@ export interface components {
              */
             type: "signup";
         };
-        SseEvent: components["schemas"]["NpcTypingEvent"] | components["schemas"]["NpcMessageEvent"] | components["schemas"]["NpcJoinEvent"] | components["schemas"]["NpcLeaveEvent"] | components["schemas"]["SystemEvent"] | components["schemas"]["RuleViolationEvent"] | components["schemas"]["ClueUnlockedEvent"] | components["schemas"]["DirectionEvent"] | components["schemas"]["StatePatchEvent"];
+        SseEvent: components["schemas"]["NpcTypingEvent"] | components["schemas"]["NpcMessageEvent"] | components["schemas"]["NpcJoinEvent"] | components["schemas"]["NpcLeaveEvent"] | components["schemas"]["SystemEvent"] | components["schemas"]["RuleViolationEvent"] | components["schemas"]["ClueUnlockedEvent"] | components["schemas"]["StoryEvent"] | components["schemas"]["StatePatchEvent"];
         /** StatePatchEvent */
         StatePatchEvent: {
             patch: components["schemas"]["SessionStatePatch"];
@@ -910,6 +916,481 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /**
+         * StorySystemMsgStep
+         * @description YAML system_msg. 시스템 줄 (입퇴장, 공지)
+         */
+        StorySystemMsgStep: {
+            /**
+             * Type
+             * @default event
+             * @constant
+             */
+            type: "event";
+            /** Event Id */
+            event_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            step: "system_msg";
+            text: string;
+        };
+        /**
+         * StoryChatStep
+         * @description YAML npc_scripted + 이벤트의 lines를 합친 것. scripted=true면 LLM 없이 content 대사 그대로
+         */
+        StoryChatStep: {
+            /**
+             * Type
+             * @default event
+             * @constant
+             */
+            type: "event";
+            /** Event Id */
+            event_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            step: "chat";
+            npc: string;
+            /** @description 화면에 찍을 대화명. 서버가 characters의 handle로 채운다. 없으면 클라이언트는 npc id를 쓰지 않고 줄을 건너뛴다 */
+            handle?: string;
+            line: string;
+            scripted: boolean;
+            /**
+             * @default room
+             * @enum {unknown}
+             */
+            channel: "room" | "whisper";
+        };
+        /**
+         * StoryTypingStep
+         * @description NPC 입력 중 표시
+         */
+        StoryTypingStep: {
+            /**
+             * Type
+             * @default event
+             * @constant
+             */
+            type: "event";
+            /** Event Id */
+            event_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            step: "typing";
+            npc: string;
+            /** @description 화면에 찍을 대화명. 서버가 characters의 handle로 채운다. 없으면 클라이언트는 npc id를 쓰지 않고 줄을 건너뛴다 */
+            handle?: string;
+            sec?: number;
+        };
+        /**
+         * StoryMirrorTypingStep
+         * @description YAML mirror_typing. 플레이어가 치는 글자를 그대로 따라 친다. sec 또는 while 중 하나
+         */
+        StoryMirrorTypingStep: {
+            /**
+             * Type
+             * @default event
+             * @constant
+             */
+            type: "event";
+            /** Event Id */
+            event_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            step: "mirror_typing";
+            sec?: number;
+            /** @constant */
+            while?: "player_typing";
+        };
+        /**
+         * StoryEchoPlayerStep
+         * @description YAML echo_player_message. 플레이어 글을 한 번 더 찍는다. text는 서버가 PII 필터를 거쳐 채운다
+         */
+        StoryEchoPlayerStep: {
+            /**
+             * Type
+             * @default event
+             * @constant
+             */
+            type: "event";
+            /** Event Id */
+            event_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            step: "echo_player";
+            text: string;
+        };
+        /**
+         * StoryAudioDuckStep
+         * @description YAML audio_duck
+         */
+        StoryAudioDuckStep: {
+            /**
+             * Type
+             * @default event
+             * @constant
+             */
+            type: "event";
+            /** Event Id */
+            event_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            step: "audio_duck";
+            layers: string[];
+            sec?: number;
+            hold?: boolean;
+            one_by_one?: boolean;
+            over_sec?: number;
+        };
+        /**
+         * StoryAudioReleaseStep
+         * @description YAML audio_release
+         */
+        StoryAudioReleaseStep: {
+            /**
+             * Type
+             * @default event
+             * @constant
+             */
+            type: "event";
+            /** Event Id */
+            event_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            step: "audio_release";
+            sec: number;
+        };
+        /**
+         * StoryFxRampStep
+         * @description YAML fx_ramp. 소리 없이 서서히 올린다 (깜짝 놀래키기 금지)
+         */
+        StoryFxRampStep: {
+            /**
+             * Type
+             * @default event
+             * @constant
+             */
+            type: "event";
+            /** Event Id */
+            event_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            step: "fx_ramp";
+            to: string;
+            sec: number;
+        };
+        /**
+         * StorySfxStep
+         * @description YAML sfx
+         */
+        StorySfxStep: {
+            /**
+             * Type
+             * @default event
+             * @constant
+             */
+            type: "event";
+            /** Event Id */
+            event_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            step: "sfx";
+            name: string;
+        };
+        /**
+         * StoryScreenStep
+         * @description YAML screen
+         */
+        StoryScreenStep: {
+            /**
+             * Type
+             * @default event
+             * @constant
+             */
+            type: "event";
+            /** Event Id */
+            event_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            step: "screen";
+            name: string;
+        };
+        /**
+         * StoryOffscreenVoiceStep
+         * @description YAML offscreen_voice. 화면 밖 목소리
+         */
+        StoryOffscreenVoiceStep: {
+            /**
+             * Type
+             * @default event
+             * @constant
+             */
+            type: "event";
+            /** Event Id */
+            event_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            step: "offscreen_voice";
+            text: string;
+        };
+        /**
+         * StoryMonologueStep
+         * @description YAML monologue. 독백 여러 줄
+         */
+        StoryMonologueStep: {
+            /**
+             * Type
+             * @default event
+             * @constant
+             */
+            type: "event";
+            /** Event Id */
+            event_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            step: "monologue";
+            lines: string[];
+        };
+        /**
+         * StoryClockStep
+         * @description YAML force_clock + advance_clock. force는 time(HH:MM)으로 고정, advance는 minutes만큼 진행 (단위는 advance_clock 값 그대로, 게임 시계 분으로 추정)
+         */
+        StoryClockStep: {
+            /**
+             * Type
+             * @default event
+             * @constant
+             */
+            type: "event";
+            /** Event Id */
+            event_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            step: "clock";
+            /** @enum {string} */
+            mode: "force" | "advance";
+            time?: string;
+            minutes?: number;
+        };
+        /**
+         * StoryLetterStep
+         * @description YAML give_letter
+         */
+        StoryLetterStep: {
+            /**
+             * Type
+             * @default event
+             * @constant
+             */
+            type: "event";
+            /** Event Id */
+            event_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            step: "letter";
+            version: string;
+        };
+        /**
+         * StoryClueStep
+         * @description YAML unlock_clue
+         */
+        StoryClueStep: {
+            /**
+             * Type
+             * @default event
+             * @constant
+             */
+            type: "event";
+            /** Event Id */
+            event_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            step: "clue";
+            clue_id: string;
+        };
+        /**
+         * StoryEvent
+         * @description content/acts/*.yaml의 sequence 단계 중 클라이언트로 보내는 것. step으로 구분. 서버 전용(보내지 않음): delay_sec, chance, if, wait_player, group_chat_hint, outcomes, effects, no_npc_reaction. YAML 키와 step 대응은 docs/architecture.md.
+         */
+        StoryEvent: components["schemas"]["StorySystemMsgStep"] | components["schemas"]["StoryChatStep"] | components["schemas"]["StoryTypingStep"] | components["schemas"]["StoryMirrorTypingStep"] | components["schemas"]["StoryEchoPlayerStep"] | components["schemas"]["StoryAudioDuckStep"] | components["schemas"]["StoryAudioReleaseStep"] | components["schemas"]["StoryFxRampStep"] | components["schemas"]["StorySfxStep"] | components["schemas"]["StoryScreenStep"] | components["schemas"]["StoryOffscreenVoiceStep"] | components["schemas"]["StoryMonologueStep"] | components["schemas"]["StoryClockStep"] | components["schemas"]["StoryLetterStep"] | components["schemas"]["StoryClueStep"] | components["schemas"]["StoryLightsOffStep"] | components["schemas"]["StoryLaptopClockStep"] | components["schemas"]["StoryLaptopScreenStep"] | components["schemas"]["StoryNarrationStep"] | components["schemas"]["StoryScreenInsertStep"] | components["schemas"]["StorySlowTurnStep"] | components["schemas"]["StoryChoiceStep"];
+        /**
+         * StoryLightsOffStep
+         * @description YAML lights_off. 형광등이 하나씩 꺼진다. 소리 없이 조용히 (act4 ev_seat_23)
+         */
+        StoryLightsOffStep: {
+            /**
+             * Type
+             * @default event
+             * @constant
+             */
+            type: "event";
+            /** Event Id */
+            event_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            step: "lights_off";
+            one_by_one?: boolean;
+            over_sec?: number;
+        };
+        /**
+         * StoryLaptopClockStep
+         * @description YAML laptop_clock. 노트북 화면의 시계 문자열 (act4 ev_midnight)
+         */
+        StoryLaptopClockStep: {
+            /**
+             * Type
+             * @default event
+             * @constant
+             */
+            type: "event";
+            /** Event Id */
+            event_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            step: "laptop_clock";
+            text: string;
+        };
+        /**
+         * StoryLaptopScreenStep
+         * @description YAML laptop_screen. 노트북 화면 색이 천천히 바뀐다 (act4 ev_midnight)
+         */
+        StoryLaptopScreenStep: {
+            /**
+             * Type
+             * @default event
+             * @constant
+             */
+            type: "event";
+            /** Event Id */
+            event_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            step: "laptop_screen";
+            color_shift: string;
+            over_sec?: number;
+        };
+        /**
+         * StoryNarrationStep
+         * @description YAML narration. 오프라인 장면의 서술 한 줄 (act4)
+         */
+        StoryNarrationStep: {
+            /**
+             * Type
+             * @default event
+             * @constant
+             */
+            type: "event";
+            /** Event Id */
+            event_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            step: "narration";
+            text: string;
+        };
+        /**
+         * StoryScreenInsertStep
+         * @description YAML screen_insert. 화면에 끼어드는 한 줄 (act4 ev_last_log). from은 보낸 인물 id
+         */
+        StoryScreenInsertStep: {
+            /**
+             * Type
+             * @default event
+             * @constant
+             */
+            type: "event";
+            /** Event Id */
+            event_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            step: "screen_insert";
+            text: string;
+            from_id?: string;
+        };
+        /**
+         * StorySlowTurnStep
+         * @description YAML slow_turn. 장면 속 대상이 천천히 고개를 돌린다 (act4 ev_seat_23)
+         */
+        StorySlowTurnStep: {
+            /**
+             * Type
+             * @default event
+             * @constant
+             */
+            type: "event";
+            /** Event Id */
+            event_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            step: "slow_turn";
+            target: string;
+            duration_sec: number;
+        };
+        /**
+         * StoryChoiceStep
+         * @description YAML choice. 지금 보이는 선택지만 담는다 (조건 미충족·hidden 선택지는 보내지 않는다). 고르면 POST /choices
+         */
+        StoryChoiceStep: {
+            /**
+             * Type
+             * @default event
+             * @constant
+             */
+            type: "event";
+            /** Event Id */
+            event_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            step: "choice";
+            options: {
+                /** @enum {string} */
+                id: "mc_send" | "mc_keep" | "mc_tell" | "mc_page";
+                label: string;
+            }[];
         };
     };
     responses: never;

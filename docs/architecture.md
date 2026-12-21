@@ -222,8 +222,8 @@ state_patch     {partial_state}
 | `delay_sec`, `chance`, `if`, `wait_player`, `group_chat_hint`, `outcomes`, `effects`, `no_npc_reaction` | (보내지 않음) | 서버 전용 |
 
 > shared/ 변경 기록: 2026-12-19 `StoryEvent` 추가, SSE·actions 응답의 `event` 항목을 `DirectionEvent`에서 `StoryEvent`로 연결 (`DirectionEvent`는 삭제하지 않고 남김).
-> shared/ 변경 기록: 2026-12-20 `ChoiceResponse.epilogue` 추가 (`StoryEvent[]`, 기본 빈 배열). 엔딩 확정 시 서비스 종료 공지(`system_msg`)와 `epilogue_2007`(`monologue`)을 담는다.
 > shared/ 변경 기록: 2026-12-20 `StoryEvent`에 4막 연출 step 추가 (`lights_off`, `laptop_clock`, `laptop_screen`, `narration`, `screen_insert`(YAML `from` → `from_id`), `slow_turn`). 근거: `content/acts/act4.yaml`.
+> shared/ 변경 기록: 2026-12-20 `ChoiceResponse.epilogue` 추가 (`StoryEvent[]`, 기본 빈 배열). 엔딩 확정 시 서비스 종료 공지(`system_msg`)와 `epilogue_2007`(`monologue`)을 담는다.
 > shared/ 변경 기록: 2026-12-20 `StoryEvent`에 `choice` step 추가 (`options[{id,label}]`, 지금 보이는 선택지만. 조건 미충족·hidden은 보내지 않는다). 근거: `act4.yaml` ev_midnight.
 > shared/ 변경 기록: 2026-12-21 `SessionState.anomalies`(`AnomalyView`: `hgxwch_count`, `photo_stage`, `chulgeun_greetings[{at, place}]`) 추가. 근거: `act2·act3.yaml` ev_count_*, ev_photo_*, ev_chulgeun_location. 이유·정체는 담지 않는다.
 > shared/ 변경 기록: 2026-12-21 `StoryEvent`에 2~4막 연출 step 추가 (`play_audio`, `vhs_still`, `text_insert`, `note_from`(서버가 `handle` 채움), `list_reveal`(`{player_real_name}`은 서버가 본인 본명으로 채움), `input_prefill`(PII 필터 통과 흔적만), `room_vhs_focus`). 근거: `act2~4.yaml`. YAML의 `note`는 보내지 않는다.

@@ -1,7 +1,7 @@
 // 한 줄 입력. 엔터로 보낸다. 브라우저 기본 커서 대신 블록 커서를 그린다.
 import { useEffect, useRef, useState } from "react";
 
-export function Prompt(props: { label?: string; maxLength?: number; onSubmit(text: string): void }) {
+export function Prompt(props: { label?: string; maxLength?: number; onSubmit(text: string): void; onChange?(text: string): void }) {
   const [text, setText] = useState("");
   const ref = useRef<HTMLInputElement>(null);
   useEffect(() => ref.current?.focus(), []);
@@ -14,7 +14,8 @@ export function Prompt(props: { label?: string; maxLength?: number; onSubmit(tex
         const t = text.trim();
         if (!t) return;
         setText("");
-        props.onSubmit(t);
+        props.onSubmit(t); // 전송을 먼저 알린다. 흔적 수집기가 비움과 전송을 구분해야 한다.
+        props.onChange?.("");
       }}
     >
       <span>{props.label ?? "> "}</span>
@@ -30,7 +31,10 @@ export function Prompt(props: { label?: string; maxLength?: number; onSubmit(tex
           maxLength={props.maxLength ?? 200}
           spellCheck={false}
           autoComplete="off"
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            setText(e.target.value);
+            props.onChange?.(e.target.value);
+          }}
           onBlur={(e) => e.currentTarget.focus()}
         />
       </span>

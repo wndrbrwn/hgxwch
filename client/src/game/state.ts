@@ -1,26 +1,79 @@
 // 클라이언트 쪽 게임 상태. 서버 상태(SessionState)를 그대로 비추고,
 // 화면에 찍힌 줄(log)만 클라이언트가 따로 갖는다.
-import type { SessionState, SessionStatePatch, SseEvent } from "../api/types";
+import type { Screen, SessionState, SessionStatePatch, SseEvent } from "../api/types";
 
 export type LogLine =
   | { kind: "system"; text: string }
   | { kind: "npc"; id: string; handle: string; text: string; done: boolean; stamp?: string | null }
-  | { kind: "me"; handle: string; text: string };
+  | { kind: "me"; handle: string; text: string }
+  /** 독백, 방 밖 목소리처럼 대화가 아닌 연출 줄 */
+  | { kind: "aside"; text: string };
+
+export interface Stage {
+  /** 형광등이 하나씩(또는 한꺼번에) 꺼진다. n은 새 이벤트마다 올라 같은 연출도 다시 시작한다. */
+  lights: { oneByOne: boolean; overSec: number; n: number } | null;
+  /** 노트북 화면. on이면 장면 대신 노트북이 보인다. */
+  laptop: { on: boolean; clock: string | null; shift: { to: string; overSec: number } | null };
+  /** 장면 속 대상이 천천히 고개를 돌린다 */
+  turn: { target: string; sec: number } | null;
+  /** 지금 보이는 선택지 (서버가 보낸 것만). 고르면 비운다. */
+  choice: { id: string; label: string }[] | null;
+}
+
+export const initialStage: Stage = { lights: null, laptop: { on: false, clock: null, shift: null }, turn: null, choice: null };
 
 export interface GameState {
   session: SessionState | null;
   log: LogLine[];
   /** 지금 "입력 중…"인 대화명 */
   typing: string[];
+  /** 마지막으로 말한 이벤트 인물의 대화명. mirror_typing이 누구를 따라 칠지 정한다. */
+  speaker: string | null;
+  /** 플레이어가 칠 때 같이 "입력 중…"이 켜지는 대화명 (mirror_typing) */
+  mirror: string | null;
+  /** 서버가 올린 화면 효과 목표. 실제 연출은 공포 연출 엔진이 맡는다. */
+  fx: { to: string; sec: number } | null;
+  /** 줄여 둔 소리 층. 연출 엔진이 읽는다. */
+  duck: { layers: string[]; sec: number; hold: boolean; oneByOne: boolean } | null;
+  /** 소리 재생기가 읽을 효과음 이름. 재생기가 비운다. */
+  sfx: string[];
+  /** 오프라인 장면 연출 상태 (4막). 화면이 읽고 CSS 단계로 그린다. */
+  stage: Stage;
+  /** 이벤트로 얻은 단서 id (화면에는 내지 않는다) */
+  clues: string[];
 }
 
 export type GameMsg =
   | { type: "session"; session: SessionState }
   | { type: "sse"; event: SseEvent }
   | { type: "me"; text: string }
-  | { type: "system"; text: string };
+  | { type: "system"; text: string }
+  /** 재생기가 효과음 큐를 가져간 뒤 비운다 */
+  | { type: "sfx_clear" }
+  /** 선택을 보냈다. 선택지를 걷고 서버가 준 세션 상태로 맞춘다. */
+  | { type: "chose"; session: SessionState };
 
-export const initialGameState: GameState = { session: null, log: [], typing: [] };
+export const initialGameState: GameState = {
+  session: null,
+  log: [],
+  typing: [],
+  speaker: null,
+  mirror: null,
+  fx: null,
+  duck: null,
+  sfx: [],
+  stage: initialStage,
+  clues: [],
+};
+
+/** 이벤트 screen step 이름 → 클라이언트 화면. 모르는 이름은 건너뛴다. */
+const STORY_SCREENS: Record<string, Screen> = {
+  transition_to_vhs: "offline",
+  laptop: "offline",
+  y2k_member_check: "member_check",
+  reconnect: "modem",
+  room_vhs: "room_vhs",
+};
 
 /** null을 "비움"으로 받는 필드. 나머지 필드의 null은 "바뀌지 않음"으로 본다. */
 const NULLABLE = new Set<keyof SessionStatePatch>(["room", "handle", "countdown_seconds", "ending", "scene"]);
@@ -50,6 +103,10 @@ export function reduce(state: GameState, msg: GameMsg): GameState {
     }
     case "system":
       return { ...state, log: pushLog(state.log, { kind: "system", text: msg.text }) };
+    case "chose":
+      return { ...state, session: msg.session, stage: { ...state.stage, choice: null }, log: [] };
+    case "sfx_clear":
+      return state.sfx.length ? { ...state, sfx: [] } : state;
     case "sse":
       return reduceEvent(state, msg.event);
   }
@@ -90,12 +147,122 @@ function reduceEvent(state: GameState, e: SseEvent): GameState {
       return { ...state, typing, log };
     }
     case "npc_join":
+      return { ...state, log: pushLog(state.log, { kind: "system", text: `*** ${e.handle}님이 입장하셨습니다 ***` }) };
     case "npc_leave":
+      return {
+        ...state,
+        typing: state.typing.filter((h) => h !== e.handle),
+        log: pushLog(state.log, { kind: "system", text: `*** ${e.handle}님이 퇴장하셨습니다 ***` }),
+      };
+    case "event":
+      return reduceStory(state, e);
     case "rule_violation":
     case "clue_unlocked":
-    case "event":
-      // 입퇴장 문구, 판정 결과, 연출은 1단계 작업에서 다룬다.
-      // 입퇴장의 인원 변화는 서버가 state_patch(room)로 함께 보낸다.
+      // 판정 결과 연출은 이후 작업에서 다룬다. 입퇴장 인원 변화는 서버가 state_patch(room)로 보낸다.
+      return state;
+  }
+}
+
+type StoryEvent = Extract<SseEvent, { type: "event" }>;
+
+/** 이벤트 step 중 글줄로 찍는 것만 다룬다. 소리·효과·화면 전환 step은 이후 작업에서 다룬다. */
+function reduceStory(state: GameState, e: StoryEvent): GameState {
+  switch (e.step) {
+    case "system_msg": {
+      // 따라 치던 인물이 나가면 따라 치기를 멈춘다
+      const left = state.mirror !== null && e.text.includes(`${state.mirror} 님이 퇴장`);
+      return {
+        ...state,
+        mirror: left ? null : state.mirror,
+        log: pushLog(state.log, { kind: "system", text: e.text }),
+      };
+    }
+    case "mirror_typing":
+      // 대상은 직전에 말한 인물. 없으면 건너뛴다 (대화명 없이 "입력 중"을 낼 수 없다)
+      return state.speaker ? { ...state, mirror: state.speaker } : state;
+    case "fx_ramp":
+      // 효과는 소리 없이 서서히: 3초 미만으로 올리지 않는다 (horror_direction)
+      return { ...state, fx: { to: e.to, sec: Math.max(3, e.sec) } };
+    case "audio_duck":
+      return {
+        ...state,
+        duck: { layers: e.layers, sec: e.sec ?? 0, hold: !!e.hold, oneByOne: !!e.one_by_one },
+      };
+    case "audio_release":
+      return { ...state, duck: null };
+    case "typing": {
+      // handle이 없으면 대화명을 알 수 없으므로 건너뛴다 (npc id를 화면에 내지 않는다)
+      if (!e.handle) return state;
+      const handle = e.handle;
+      return { ...state, speaker: handle, typing: [...state.typing.filter((h) => h !== handle), handle] };
+    }
+    case "chat": {
+      if (!e.handle) return state;
+      const handle = e.handle;
+      const line: LogLine = {
+        kind: "npc",
+        id: `story-${e.event_id}-${state.log.length}`,
+        handle,
+        text: e.line,
+        done: true,
+        stamp: null,
+      };
+      return {
+        ...state,
+        speaker: handle,
+        typing: state.typing.filter((h) => h !== handle),
+        log: pushLog(state.log, line),
+      };
+    }
+    case "monologue": {
+      let log = state.log;
+      for (const text of e.lines) log = pushLog(log, { kind: "aside", text });
+      return { ...state, log };
+    }
+    case "offscreen_voice":
+      return { ...state, log: pushLog(state.log, { kind: "aside", text: e.text }) };
+    case "echo_player": {
+      // 서버가 PII 필터를 통과시킨 text만 보낸다
+      const handle = state.session?.handle ?? "";
+      return { ...state, log: pushLog(state.log, { kind: "me", handle, text: e.text }) };
+    }
+    case "sfx":
+      return { ...state, sfx: [...state.sfx, e.name] };
+    case "clue":
+      return state.clues.includes(e.clue_id) ? state : { ...state, clues: [...state.clues, e.clue_id] };
+    case "screen": {
+      const screen = STORY_SCREENS[e.name];
+      if (!screen || !state.session) return state;
+      const stage = e.name === "laptop" ? { ...state.stage, laptop: { ...state.stage.laptop, on: true } } : state.stage;
+      return { ...state, stage, session: { ...state.session, screen } };
+    }
+    case "letter": {
+      // 서버 state_patch가 먼저 오지 않았을 때만 보충한다
+      const ses = state.session;
+      if (!ses || ses.letters.includes(e.version)) return state;
+      return { ...state, session: { ...ses, letters: [...ses.letters, e.version] } };
+    }
+    case "lights_off":
+      return { ...state, stage: { ...state.stage, lights: { oneByOne: !!e.one_by_one, overSec: Math.max(0, e.over_sec ?? 0), n: (state.stage.lights?.n ?? 0) + 1 } } };
+    case "laptop_clock":
+      return { ...state, stage: { ...state.stage, laptop: { ...state.stage.laptop, clock: e.text } } };
+    case "laptop_screen": {
+      // 색은 천천히 번진다. 3초 미만으로 바꾸지 않는다.
+      const shift = { to: e.color_shift.split("→").pop()?.trim() ?? e.color_shift, overSec: Math.max(3, e.over_sec ?? 3) };
+      return { ...state, stage: { ...state.stage, laptop: { ...state.stage.laptop, shift } } };
+    }
+    case "choice":
+      return { ...state, stage: { ...state.stage, choice: e.options.length ? e.options : null } };
+    case "narration":
+      return { ...state, log: pushLog(state.log, { kind: "aside", text: e.text }) };
+    case "screen_insert":
+      return { ...state, log: pushLog(state.log, { kind: "system", text: e.text }) };
+    case "slow_turn":
+      return { ...state, stage: { ...state.stage, turn: { target: e.target, sec: Math.max(3, e.duration_sec) } } };
+    case "clock":
+      // 시계 값은 서버 state_patch(game_clock)가 기준이다
+      return state;
+    default:
       return state;
   }
 }

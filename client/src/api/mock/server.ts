@@ -4,10 +4,15 @@ import type { ApiClient } from "../client";
 import { ApiError } from "../client";
 import type {
   ActionResult,
+  BbsSearchResponse,
   AdvanceResponse,
+  ChoiceRequest,
+  ChoiceResponse,
   CreateSessionRequest,
   CreateSessionResponse,
   GameAction,
+  HomepagePage,
+  LetterView,
   Screen,
   SendMessageRequest,
   SessionState,
@@ -15,7 +20,7 @@ import type {
   SseEvent,
 } from "../types";
 import { SCREENS } from "../types";
-import { MOCK_LINES, MOCK_PRESENT, MOCK_ROOM_ID, MOCK_START_CLOCK } from "./data";
+import { MOCK_POSTS, MOCK_HOMEPAGE, MOCK_LETTERS, MOCK_LINES, MOCK_PRESENT, MOCK_ROOM_ID, MOCK_START_CLOCK } from "./data";
 
 export interface MockOptions {
   /** 연출 지연(ms). 테스트에서는 0 */
@@ -38,6 +43,8 @@ const sleep = (ms: number, signal?: AbortSignal) =>
 export class MockApiClient implements ApiClient {
   private state: SessionState | null = null;
   private seq = 0;
+  private readonly unlocked = new Set<string>();
+  private readonly readPosts = new Set<string>();
   private readonly delayMs: number;
   private readonly random: () => number;
 
@@ -59,7 +66,7 @@ export class MockApiClient implements ApiClient {
       handle: null,
       room: null,
       clues: [],
-      letters: [],
+      letters: ["v1"],
       rule_notes: [],
       unlocked_areas: [],
     };
@@ -98,6 +105,32 @@ export class MockApiClient implements ApiClient {
           res.events.push({ type: "state_patch", patch: { room: null } });
         }
         return res;
+      }
+      case "password": {
+        // 판정은 서버 몫이다. mock은 임시 값으로만 흉내 낸다.
+        if (action.target !== "homepage_secret" || action.value !== "1004") return { accepted: false, events: [] };
+        this.unlocked.add("hp_secret");
+        return { accepted: true, events: [] };
+      }
+      case "rule_note": {
+        const e = action.entry;
+        s.rule_notes = [...s.rule_notes.filter((n) => n.rule_no !== e.rule_no), e];
+        return { accepted: true, events: [] };
+      }
+      case "accuse": {
+        // 판정은 서버 몫이다. mock은 한 번 썼다는 표시만 남기고 인정하지 않는다.
+        const n = s.rule_notes.find((x) => x.rule_no === action.rule_no);
+        if (s.act !== 4) throw new ApiError(409, { code: "not_act4", message: "4막 아님" });
+        if (n?.accused) throw new ApiError(409, { code: "already_accused", message: "이미 지목" });
+        const base = n ?? { rule_no: action.rule_no, status: "unknown" as const, author_guess: null, memo: "", accused: false };
+        s.rule_notes = [...s.rule_notes.filter((x) => x.rule_no !== action.rule_no), { ...base, accused: true }];
+        return { accepted: false, events: [] };
+      }
+      case "read_post": {
+        const post = MOCK_POSTS.find((p) => p.id === action.post_id);
+        if (!post) return { accepted: false, events: [] };
+        this.readPosts.add(post.id);
+        return { accepted: true, events: [], post: { ...post } };
       }
       default:
         // 다른 행동은 뼈대 단계에서 흉내 내지 않는다
@@ -149,6 +182,46 @@ export class MockApiClient implements ApiClient {
     s.room = null;
     s.screen = "modem";
     return { monologue: [], state: structuredClone(s) };
+  }
+
+  async getLetter(version: string): Promise<LetterView> {
+    const s = this.need();
+    const letter = MOCK_LETTERS[version];
+    if (!letter || !s.letters.includes(version)) {
+      throw new ApiError(404, { code: "letter_not_found", message: "받지 않은 편지" });
+    }
+    return structuredClone(letter);
+  }
+
+  async choose(req: ChoiceRequest): Promise<ChoiceResponse> {
+    const s = this.need();
+    const ending = { mc_send: "A", mc_keep: "B", mc_tell: "C", mc_page: "D" } as const;
+    if (req.choice === "mc_send" && (req.recipients ?? []).length === 0) {
+      throw new ApiError(422, { code: "recipients_required", message: "받는 사람" });
+    }
+    if (req.choice === "mc_page" && !req.reply_text) throw new ApiError(422, { code: "reply_required", message: "답장" });
+    s.screen = "ending";
+    s.ending = ending[req.choice];
+    return {
+      state: structuredClone(s),
+      ending: ending[req.choice],
+      epilogue: [{ type: "event", event_id: "mock_epilogue", step: "system_msg", text: "*** 그동안 누리넷을 이용해 주셔서 감사합니다. ***" }],
+    };
+  }
+
+  async searchBbs(q: string, page: number): Promise<BbsSearchResponse> {
+    this.need();
+    const hits = MOCK_POSTS.filter((p) => !q || p.title.includes(q) || p.body.includes(q)).reverse();
+    const posts = hits.slice((page - 1) * 10, page * 10).map((p) => ({ id: p.id, board: p.board, handle: p.handle, date: p.date, title: p.title, read: this.readPosts.has(p.id) }));
+    return { query: q, total: hits.length, posts };
+  }
+
+  async getHomepage(page: string): Promise<HomepagePage> {
+    this.need();
+    if (page === "hp_secret" && !this.unlocked.has(page)) throw new ApiError(403, { code: "locked", message: "잠긴 페이지" });
+    const html = MOCK_HOMEPAGE[page];
+    if (html === undefined) throw new ApiError(404, { code: "page_not_found", message: "없는 페이지" });
+    return { page, html };
   }
 
   private enterRoom(): ActionResult {

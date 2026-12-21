@@ -4,6 +4,8 @@
 // 본명, 숨기는 것, 진상, 규칙 작성자 같은 비공개 정보는 넣지 않는다 (privacy.test.ts에서 검사).
 // content/ 파일을 직접 읽지 않는다. 번들에 content가 섞이지 않게 하기 위해서다.
 
+import type { LetterView, PostView } from "../types";
+
 export const MOCK_START_CLOCK = "1999-12-27T23:00:00";
 export const MOCK_ROOM_ID = "room3";
 
@@ -14,3 +16,42 @@ export const MOCK_LINES: Record<(typeof MOCK_PRESENT)[number], readonly string[]
   "0000": ["공지 정리 중임. 나중에."],
   별사탕: ["ㅋㅋ 그쳐그쳐^^", "앗 잠깐만용 정신없당ㅠ"],
 };
+
+/** 받은 편지 v1. 화면에 공개되는 문안만 둔다 (규칙의 작성자·출처·버릇은 넣지 않는다). */
+export const MOCK_LETTERS: Record<string, LetterView> = {
+  v1: {
+    version: "v1",
+    from_handle: "HGXWCH",
+    received_at: "1999-12-28T00:00",
+    corruption: 0,
+    header:
+      "이 편지는 영국에서 최초로 시작되어 일 년에 한 바퀴씩 세계를 돌며 받는 사람에게 행운을 주었습니다. 이제 이 편지는 당신에게 왔습니다.\n\n이 편지의 규칙은 바뀌지 않습니다. 아래 사항을 지키는 한, 당신은 안전합니다.",
+    lines: [
+      { no: 1, text: "이 편지는 96시간 안에 당신을 떠나야 합니다. 행운이 필요한 7명에게 보내십시오. 7명보다 많이 보내지 마십시오.", struck: false },
+      { no: 2, text: "이 편지를 버리거나, 찢거나, 낙서하지 마십시요.", struck: false },
+      { no: 3, text: "새벽 2시 22분 이후에 입장한 사람에게는 답하지 마십시오. 당신이 아는 대화명이어도 마찬가지입니다.", struck: false },
+    ],
+    footer: "보내면 7년의 행운이, 보내지 않으면 3년의 불행이 있을 것입니다.",
+  },
+};
+
+// 홈페이지 임시 페이지 (mock 전용). 실제 내용은 서버와 content가 정한다.
+export const MOCK_HOMEPAGE: Record<string, string> = {
+  hp_index: "<center><font color=\"#c0c0c0\" size=\"5\">~galaxy</font><br>최근 업데이트 12/21<hr></center><p><a href=\"hp:hp_profile\">프로필</a> <a href=\"hp:hp_video\">영상</a> <a href=\"hp:hp_guestbook\">방명록</a> <a href=\"hp:hp_diary\">일기</a></p><p><a href=\"hp:hp_photo\">사진</a> <a href=\"hp:hp_links\">링크</a> <a href=\"hp:hp_notice\">공지</a> <a href=\"hp:hp_board\">글모음</a> <a href=\"hp:hp_counter\">방문자</a></p>",
+  hp_profile: "<p>직업: 교정<br>좋아하는 것: 정확한 문장<br>싫어하는 것: 대답 없는 것</p><a href=\"hp:hp_index\">처음으로</a>",
+  hp_video: "<p>동생 방</p><p>(영상은 준비 중입니다)</p><a href=\"hp:hp_index\">처음으로</a>",
+  hp_guestbook: "<table border=\"1\"><tr><td>별사탕</td><td>왔다 갑니당~</td></tr><tr><td>은하수</td><td>-&gt; \"갑니당\"이 아니라 \"갑니다\". 반갑습니다.</td></tr></table><a href=\"hp:hp_index\">처음으로</a>",
+  hp_diary: "<p>12/20 맑음. 글을 고쳤다.</p><a href=\"hp:hp_index\">처음으로</a>",
+  hp_photo: "<p>사진 없음</p><a href=\"hp:hp_index\">처음으로</a>",
+  hp_links: "<a href=\"hp:hp_index\">처음으로</a><p><a href=\"hp:hp_notice\">공지</a> <a href=\"hp:hp_board\">글모음</a> <a href=\"hp:hp_secret\">???</a></p>",
+  hp_notice: "<p>공지: 방명록 맞춤법은 제가 고칩니다.</p><a href=\"hp:hp_index\">처음으로</a>",
+  hp_board: "<p>쓴 글 모음 (준비 중)</p><a href=\"hp:hp_index\">처음으로</a>",
+  hp_secret: "<p>1998-01-25<br>일곱 집을 찾아갔다. 전부 모른다고 했다.</p><a href=\"hp:hp_index\">처음으로</a>",
+  hp_counter: "<center>방문자 000412</center><a href=\"hp:hp_index\">처음으로</a>",
+};
+
+/** 게시판 임시 글 (mock 전용). 실제 글은 서버가 content/bbs에서 읽는다. */
+export const MOCK_POSTS: readonly PostView[] = [
+  { id: "mock_p1", board: "자유게시판", handle: "별사탕", date: "1999-12-26 22:10", title: "다들 크리스마스 잘 보냈어용?", body: "전 집에만 있었어용ㅠ" },
+  { id: "mock_p2", board: "자유게시판", handle: "0000", date: "1999-12-27 01:05", title: "Y2K 대비 정리", body: "정리 중임. 나중에." },
+];

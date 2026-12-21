@@ -3,14 +3,19 @@ import { ApiError, type ApiClient } from "./client";
 import { parseSse } from "./sse";
 import type {
   ActionResult,
+  BbsSearchResponse,
   AdvanceResponse,
   CreateSessionRequest,
   CreateSessionResponse,
   ErrorBody,
   GameAction,
+  HomepagePage,
+  LetterView,
   SendMessageRequest,
   SessionState,
   SseEvent,
+  ChoiceRequest,
+  ChoiceResponse,
 } from "./types";
 
 type FetchFn = typeof fetch;
@@ -45,6 +50,27 @@ export class HttpApiClient implements ApiClient {
   async advance(): Promise<AdvanceResponse> {
     const res = await this.request(this.path("/advance"), { method: "POST" });
     return (await res.json()) as AdvanceResponse;
+  }
+
+  async getLetter(version: string): Promise<LetterView> {
+    const res = await this.request(this.path(`/letters/${encodeURIComponent(version)}`), { method: "GET" });
+    return (await res.json()) as LetterView;
+  }
+
+  async choose(req: ChoiceRequest): Promise<ChoiceResponse> {
+    const res = await this.request(this.path("/choices"), { method: "POST", body: req });
+    return (await res.json()) as ChoiceResponse;
+  }
+
+  async searchBbs(q: string, page: number): Promise<BbsSearchResponse> {
+    const qs = new URLSearchParams({ q, page: String(page) });
+    const res = await this.request(`${this.path("/bbs/search")}?${qs.toString()}`, { method: "GET" });
+    return (await res.json()) as BbsSearchResponse;
+  }
+
+  async getHomepage(page: string): Promise<HomepagePage> {
+    const res = await this.request(this.path(`/homepage/${encodeURIComponent(page)}`), { method: "GET" });
+    return (await res.json()) as HomepagePage;
   }
 
   async *sendMessage(req: SendMessageRequest, signal?: AbortSignal): AsyncGenerator<SseEvent> {

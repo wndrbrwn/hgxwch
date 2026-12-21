@@ -1,0 +1,118 @@
+// 편지 뷰어. 받은 버전을 보여 주고, 지워진 줄은 쓰인 뒤 줄이 그어진다.
+import { useEffect, useState } from "react";
+import { ApiError } from "../api/client";
+import type { LetterView } from "../api/types";
+import { useGame } from "../game/GameProvider";
+import { useTypewriter } from "../fx/useTypewriter";
+import { Prompt } from "./Prompt";
+
+const GLYPHS = ["▒", "░", "▓", "□"];
+
+/** 글자 깨짐. 단계가 높을수록 많이 깨진다. 같은 입력은 항상 같은 결과다 (다시 그려도 흔들리지 않는다). */
+export function corrupt(text: string, level: number): string {
+  if (level <= 0) return text;
+  const every = Math.max(2, 14 - level * 3);
+  let i = 0;
+  let out = "";
+  for (const ch of text) {
+    i++;
+    out += ch.trim() !== "" && (i * 7 + level * 5) % every === 0 ? (GLYPHS[(i + level) % GLYPHS.length] ?? "▒") : ch;
+  }
+  return out;
+}
+
+export interface Segment {
+  text: string;
+  struck: boolean;
+}
+
+/** 편지를 줄 단위 조각으로 나눈다. text가 null인 줄은 번호만 남은 빈 줄이다. */
+export function toSegments(letter: LetterView): Segment[] {
+  const c = letter.corruption ?? 0;
+  const segs: Segment[] = letter.header.split("\n").map((t) => ({ text: corrupt(t, c), struck: false }));
+  segs.push({ text: "", struck: false });
+  for (const l of letter.lines) {
+    segs.push({ text: `${l.no}. ${l.text == null ? "" : corrupt(l.text, c)}`.trimEnd(), struck: !!l.struck });
+  }
+  segs.push({ text: "", struck: false });
+  for (const t of letter.footer.split("\n")) segs.push({ text: corrupt(t, c), struck: false });
+  return segs;
+}
+
+/** 전체에서 n글자까지 썼을 때 각 조각이 보여 줄 글자와 완료 여부 (줄바꿈도 한 글자 시간으로 센다) */
+export function visibleParts(segs: readonly Segment[], n: number): { shown: string; done: boolean }[] {
+  let left = n;
+  return segs.map((s) => {
+    const take = Math.max(0, Math.min(s.text.length, left));
+    left -= s.text.length + 1;
+    return { shown: s.text.slice(0, take), done: take >= s.text.length && left >= 0 };
+  });
+}
+
+export function LetterBody({ letter, cps }: { letter: LetterView; cps: number }) {
+  const segs = toSegments(letter);
+  const total = segs.reduce((a, s) => a + s.text.length + 1, 0);
+  const typed = useTypewriter("x".repeat(total), cps).length;
+  const parts = visibleParts(segs, typed);
+  return (
+    <div role="document" aria-label={`편지 ${letter.version}`}>
+      {segs.map((s, i) => {
+        const p = parts[i];
+        // 줄이 다 쓰인 뒤에야 긋는다 (쓰고 → 지운다)
+        const struck = s.struck && p?.done;
+        return (
+          <div key={i} className={struck ? "struck" : undefined}>
+            {p?.shown || " "}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export function Letter() {
+  const { state, move, getLetter, timing } = useGame();
+  const versions = state.session?.letters ?? [];
+  const [sel, setSel] = useState(Math.max(0, versions.length - 1));
+  const [letter, setLetter] = useState<LetterView | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const version = versions[sel];
+
+  useEffect(() => {
+    if (version == null) return;
+    let live = true;
+    setLetter(null);
+    setErr(null);
+    getLetter(version)
+      .then((l) => live && setLetter(l))
+      .catch((e: unknown) => {
+        if (!live) return;
+        setErr(e instanceof ApiError && e.status === 404 ? "받은 편지가 없습니다." : "*** 통신 상태가 고르지 않습니다 ***");
+      });
+    return () => {
+      live = false;
+    };
+  }, [getLetter, version]);
+
+  const from = letter ? letter.from_handle || "(알 수 없음)" : "";
+  return (
+    <div>
+      <div className="hi">
+        {letter ? `[편지함] ${letter.version} · 보낸이 ${from} · ${letter.received_at.replace("T", " ")}` : "[편지함]"}
+      </div>
+      <div>{"─".repeat(60)}</div>
+      {versions.length === 0 && <div className="dim">받은 편지가 없습니다.</div>}
+      {err && <div className="sys">{err}</div>}
+      {letter && <LetterBody key={letter.version} letter={letter} cps={timing.typeCps * 4} />}
+      <div>{"─".repeat(60)}</div>
+      <div className="dim">{`${versions.length > 1 ? `1~${versions.length} : 편지 고르기   ` : ""}0 또는 /나가기 : 대화방`}</div>
+      <Prompt
+        onSubmit={(t) => {
+          if (t === "0" || t === "/나가기") return void move("chat_room");
+          const n = Number(t);
+          if (Number.isInteger(n) && n >= 1 && n <= versions.length) setSel(n - 1);
+        }}
+      />
+    </div>
+  );
+}

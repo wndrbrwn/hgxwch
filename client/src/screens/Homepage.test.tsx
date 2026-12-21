@@ -1,0 +1,45 @@
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MockApiClient } from "../api/mock/server";
+import { MOCK_HOMEPAGE } from "../api/mock/data";
+import { GameProvider } from "../game/GameProvider";
+import { Homepage } from "./Homepage";
+
+afterEach(cleanup);
+
+it("홈페이지에서 번호로 페이지 10개를 돌아보고, 잠긴 쪽은 막힌다", async () => {
+  const api = new MockApiClient({ delayMs: 0, random: () => 0 });
+  await api.createSession({ difficulty: "normal", record_input: true });
+  const { container } = render(
+    <GameProvider api={api} timing={{ modemMs: 0, typeCps: 0, fx: 0 }}>
+      <Homepage />
+    </GameProvider>,
+  );
+  const type = async (text: string) => {
+    const input = screen.getByLabelText("입력");
+    await act(async () => {
+      fireEvent.change(input, { target: { value: text } });
+      fireEvent.submit(input.closest("form")!);
+    });
+  };
+  const body = () => container.querySelector(".hp-body")?.textContent ?? "";
+  await waitFor(() => expect(body()).toContain("최근 업데이트 12/21"));
+  expect(Object.keys(MOCK_HOMEPAGE).filter((k) => k !== "hp_secret")).toHaveLength(10);
+
+  // 처음 페이지의 링크 9개를 번호로 열고, 각 페이지의 첫 링크(처음으로)로 돌아온다
+  for (let n = 1; n <= 9; n++) {
+    await type(String(n));
+    await waitFor(() => expect(body()).not.toContain("최근 업데이트"));
+    await type("1");
+    await waitFor(() => expect(body()).toContain("최근 업데이트 12/21"));
+  }
+  // 링크 페이지의 ??? 는 잠겨 있다
+  await type("6");
+  await waitFor(() => expect(body()).toContain("???"));
+  await type("4");
+  await waitFor(() => expect(body()).toContain("잠긴 페이지입니다."));
+  // 틀린 비밀번호는 아무 일도 없고, 맞으면 열린다 (판정은 서버/mock)
+  await type("0000");
+  await waitFor(() => expect(body()).toContain("비밀번호가 맞지 않습니다."));
+  await type("1004");
+  await waitFor(() => expect(body()).toContain("일곱 집을 찾아갔다"));
+});

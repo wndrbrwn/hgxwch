@@ -1,0 +1,59 @@
+import { AudioEngine, clampGain, LAYERS, MAX_GAIN, MIN_RESTORE_SEC, resolveLayers } from "./audio";
+
+function fakeCtx() {
+  const calls: { layer: number; op: string; v?: number; t: number }[] = [];
+  let n = 0;
+  return {
+    calls,
+    ctx: {
+      currentTime: 10,
+      destination: {},
+      createGain() {
+        const layer = n++;
+        return {
+          connect() {},
+          gain: {
+            value: 0,
+            cancelScheduledValues() {},
+            setValueAtTime(v: number, t: number) { calls.push({ layer, op: "set", v, t }); },
+            linearRampToValueAtTime(v: number, t: number) { calls.push({ layer, op: "ramp", v, t }); },
+          },
+        };
+      },
+    },
+  };
+}
+
+describe("resolveLayers", () => {
+  it("all_but과 모르는 이름을 처리한다", () => {
+    expect(resolveLayers(["all_but_fluorescent"])).toEqual(LAYERS.filter((l) => l !== "fluorescent"));
+    expect(resolveLayers(["fluorescent", "nope"])).toEqual(["fluorescent"]);
+  });
+});
+
+describe("AudioEngine", () => {
+  it("음량은 상한을 넘지 않는다", () => {
+    expect(clampGain(9)).toBe(MAX_GAIN);
+    expect(clampGain(NaN)).toBe(0);
+  });
+  it("duck sec 0은 바로 0, one_by_one은 층마다 늦게 시작", () => {
+    const { ctx, calls } = fakeCtx();
+    const e = new AudioEngine(ctx);
+    e.duck(["fluorescent", "modem_hiss"], 0, true);
+    const ramps = calls.filter((c) => c.op === "ramp");
+    expect(ramps.map((r) => r.v)).toEqual([0, 0]);
+    expect(ramps[0]!.t).toBe(10);
+    expect(ramps[1]!.t).toBeGreaterThan(10);
+  });
+  it("되돌리기는 최소 시간 이상 걸리고 상한 이하", () => {
+    const { ctx, calls } = fakeCtx();
+    const e = new AudioEngine(ctx);
+    e.release(0, 5);
+    const ramps = calls.filter((c) => c.op === "ramp");
+    expect(ramps.length).toBe(LAYERS.length);
+    for (const r of ramps) {
+      expect(r.t - 10).toBeGreaterThanOrEqual(MIN_RESTORE_SEC);
+      expect(r.v).toBeLessThanOrEqual(MAX_GAIN);
+    }
+  });
+});

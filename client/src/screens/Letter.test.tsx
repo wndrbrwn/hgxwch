@@ -1,0 +1,81 @@
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MockApiClient } from "../api/mock/server";
+import type { LetterView } from "../api/types";
+import { App } from "../App";
+import { corrupt, LetterBody, toSegments, visibleParts } from "./Letter";
+
+afterEach(cleanup);
+
+const sample: LetterView = {
+  version: "v2",
+  from_handle: "별사탕",
+  received_at: "1999-12-28T23:20",
+  corruption: 0,
+  header: "머리말",
+  lines: [
+    { no: 7, text: "일곱째", struck: false },
+    { no: 8, text: null, struck: false },
+    { no: 13, text: "지워질 줄", struck: true },
+  ],
+  footer: "맺음말",
+};
+
+describe("편지 뷰어", () => {
+  it("corrupt: 0단계는 그대로, 같은 입력은 같은 결과, 단계가 높을수록 많이 깨진다", () => {
+    const t = "이 편지는 96시간 안에 당신을 떠나야 합니다.";
+    expect(corrupt(t, 0)).toBe(t);
+    expect(corrupt(t, 2)).toBe(corrupt(t, 2));
+    const broken = (s: string) => [...s].filter((c) => "▒░▓□".includes(c)).length;
+    expect(broken(corrupt(t, 1))).toBeGreaterThan(0);
+    expect(broken(corrupt(t, 4))).toBeGreaterThan(broken(corrupt(t, 1)));
+    expect(corrupt(t, 3)).toHaveLength(t.length);
+  });
+
+  it("빈 줄(text null)은 번호만 남는다", () => {
+    const segs = toSegments(sample);
+    expect(segs.map((s) => s.text)).toContain("8.");
+    expect(segs.find((s) => s.text.startsWith("13."))?.struck).toBe(true);
+  });
+
+  it("visibleParts: 앞 줄부터 써지고 줄이 다 써져야 done", () => {
+    const segs = toSegments(sample);
+    const none = visibleParts(segs, 0);
+    expect(none[0]?.shown).toBe("");
+    const all = visibleParts(segs, 10_000);
+    expect(all.every((p) => p.done)).toBe(true);
+  });
+
+  it("지워진 줄은 다 쓰인 뒤에 줄이 그어진다", () => {
+    const { container } = render(<LetterBody letter={sample} cps={0} />);
+    const struck = container.querySelectorAll(".struck");
+    expect(struck).toHaveLength(1);
+    expect(struck[0]?.textContent).toBe("13. 지워질 줄");
+  });
+
+  it("대화방 /편지 → 받은 v1 표시 → 0으로 돌아간다", async () => {
+    const api = new MockApiClient({ delayMs: 0, random: () => 0 });
+    const utils = render(<App api={api} timing={{ modemMs: 0, typeCps: 0, fx: 0 }} />);
+    const current = () => utils.container.querySelector("[data-screen]")?.getAttribute("data-screen");
+    const type = async (text: string) => {
+      const input = screen.getByLabelText("입력");
+      await act(async () => {
+        fireEvent.change(input, { target: { value: text } });
+        fireEvent.submit(input.closest("form")!);
+      });
+    };
+    await waitFor(() => expect(current()).toBe("member_check"));
+    await type("홍길동");
+    await type("나그네");
+    await waitFor(() => expect(current()).toBe("main_menu"));
+    await type("1");
+    await waitFor(() => expect(current()).toBe("club"));
+    await type("3");
+    await waitFor(() => expect(current()).toBe("chat_room"));
+    await type("/편지");
+    await waitFor(() => expect(current()).toBe("letter"));
+    await waitFor(() => expect(screen.getByText(/2\. 이 편지를 버리거나/)).toBeTruthy());
+    expect(screen.getByText(/보낸이 HGXWCH/)).toBeTruthy();
+    await type("0");
+    await waitFor(() => expect(current()).toBe("chat_room"));
+  });
+});

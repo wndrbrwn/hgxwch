@@ -1,19 +1,38 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, type ReactNode } from "react";
+import { createContext, useState, useCallback, useContext, useEffect, useMemo, useReducer, useRef, type ReactNode } from "react";
 import type { ApiClient } from "../api/client";
-import type { ActionResult, GameAction, Screen, SseEvent } from "../api/types";
+import type { ActionResult, ChoiceRequest, GameAction, BbsSearchResponse, HomepagePage, LetterView, Screen, SseEvent } from "../api/types";
+import { loadSettings, saveSettings, fxIntensity, type Settings } from "./settings";
 import { initialGameState, reduce, type GameState } from "./state";
 
 export interface Timing {
   /** 모뎀 접속 화면에 머무는 시간(ms) */
   modemMs: number;
+  /** 대화 글자 흐름 속도(글자/초). 0이면 바로 표시 */
+  typeCps: number;
+  /** CRT 효과 강도 0~1 (환경 설정) */
+  fx: number;
 }
 
 interface GameApi {
   state: GameState;
   timing: Timing;
+  settings: Settings;
+  setSettings(s: Settings): void;
   move(screen: Screen): Promise<void>;
+  /** 자정 선택. 성공하면 엔딩 화면으로 넘어가고 2007 에필로그가 이어진다. 실패하면 false. */
+  choose(req: ChoiceRequest): Promise<boolean>;
   act(action: GameAction): Promise<ActionResult | null>;
   say(text: string): Promise<void>;
+  /** 입력창 흔적을 보낸다. 화면에 아무것도 남기지 않고, 실패해도 조용히 넘어간다. */
+  trace(t: Extract<GameAction, { type: "input_trace" }>): void;
+  /** 받은 편지 본문 읽기 (화면 전용 조회) */
+  getLetter(version: string): Promise<LetterView>;
+  /** 홈페이지 페이지 읽기 (화면 전용 조회) */
+  getHomepage(page: string): Promise<HomepagePage>;
+  /** 게시판 목록·검색 (화면 전용 조회) */
+  searchBbs(q: string, page: number): Promise<BbsSearchResponse>;
+  /** 소리 재생기가 효과음 큐를 비운다 */
+  clearSfx(): void;
 }
 
 const Ctx = createContext<GameApi | null>(null);
@@ -32,22 +51,41 @@ const newMsgId = () => `c${Date.now().toString(36)}-${(++msgSeq).toString(36)}`;
 export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; children: ReactNode }) {
   const { api } = props;
   const [state, dispatch] = useReducer(reduce, initialGameState);
-  const timing = useMemo<Timing>(() => ({ modemMs: 1800, ...props.timing }), [props.timing]);
+  const [settings, setSettingsState] = useState<Settings>(loadSettings);
+  const setSettings = useCallback((s: Settings) => {
+    setSettingsState(s);
+    saveSettings(s);
+  }, []);
+  // 설정의 화면 효과 단계가 기본이고, props.timing(테스트)이 있으면 그것이 우선한다
+  const timing = useMemo<Timing>(() => ({ modemMs: 1800, typeCps: 40, fx: fxIntensity(settings.fx), ...props.timing }), [props.timing, settings.fx]);
   const started = useRef(false);
 
   const feed = useCallback((events: readonly SseEvent[]) => {
     for (const event of events) dispatch({ type: "sse", event });
   }, []);
 
-  // 세션 시작과 서버 이벤트 스트림
+  // 세션 시작
   useEffect(() => {
     if (started.current) return; // StrictMode 이중 실행 방지
     started.current = true;
-    const ctrl = new AbortController();
     void (async () => {
       try {
         const res = await api.createSession({ difficulty: "normal", record_input: true });
         dispatch({ type: "session", session: res.state });
+      } catch (err) {
+        console.error(err);
+        dispatch({ type: "system", text: CONN_ERROR });
+      }
+    })();
+  }, [api]);
+
+  // 서버 이벤트 스트림은 접속 중일 때만 연다 (접속 전에는 서버가 바로 끝낸다)
+  const connected = state.session?.connected ?? false;
+  useEffect(() => {
+    if (!connected) return;
+    const ctrl = new AbortController();
+    void (async () => {
+      try {
         for await (const e of api.events(ctrl.signal)) dispatch({ type: "sse", event: e });
       } catch (err) {
         if (!ctrl.signal.aborted) {
@@ -56,13 +94,20 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
         }
       }
     })();
-  }, [api]);
+    return () => ctrl.abort();
+  }, [api, connected]);
 
   const act = useCallback(
     async (action: GameAction) => {
       try {
         const res = await api.action(action);
         feed(res.events);
+        // 서버가 상태 변화를 patch로 알리지 않은 행동(가입, 접속)은 상태를 다시 읽어 맞춘다.
+        // 지목은 인정되지 않아도(accepted=false) 서버가 "한 번 썼다"고 기록하므로 항상 다시 읽는다.
+        const changed = res.accepted || action.type === "accuse";
+        if (changed && !res.events.some((e) => e.type === "state_patch")) {
+          dispatch({ type: "session", session: await api.getState() });
+        }
         return res;
       } catch (err) {
         console.error(err);
@@ -90,6 +135,39 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
     [api],
   );
 
-  const value = useMemo(() => ({ state, timing, move, act, say }), [state, timing, move, act, say]);
+  const getLetter = useCallback((version: string) => api.getLetter(version), [api]);
+  const choose = useCallback(
+    async (req: ChoiceRequest) => {
+      try {
+        const res = await api.choose(req);
+        dispatch({ type: "chose", session: res.state });
+        feed(res.epilogue ?? []);
+        return true;
+      } catch (err) {
+        console.error(err);
+        dispatch({ type: "system", text: CONN_ERROR });
+        return false;
+      }
+    },
+    [api, feed],
+  );
+
+  const trace = useCallback(
+    (t: Extract<GameAction, { type: "input_trace" }>) => {
+      if (!settings.record) return;
+      api.action(t).catch(() => undefined);
+    },
+    [api, settings.record],
+  );
+
+  const getHomepage = useCallback((page: string) => api.getHomepage(page), [api]);
+  const searchBbs = useCallback((q: string, page: number) => api.searchBbs(q, page), [api]);
+
+  const clearSfx = useCallback(() => dispatch({ type: "sfx_clear" }), []);
+
+  const value = useMemo(
+    () => ({ state, timing, settings, setSettings, move, choose, act, say, trace, getLetter, getHomepage, searchBbs, clearSfx }),
+    [state, timing, settings, setSettings, move, choose, act, say, trace, getLetter, getHomepage, searchBbs, clearSfx],
+  );
   return <Ctx.Provider value={value}>{props.children}</Ctx.Provider>;
 }

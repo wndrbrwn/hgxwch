@@ -1,0 +1,43 @@
+// 방 VHS 뷰어. 화면 밖 에셋 없이 글과 잡음 줄로만 그린다.
+// 재생·거꾸로·확대는 서버에 MediaAction으로 보내고, 돌아온 이벤트의 글줄을 그대로 보여 준다.
+import { useGame } from "../game/GameProvider";
+import type { GameAction } from "../api/types";
+import { Prompt } from "./Prompt";
+
+// 대상 id는 content/facts/truth.yaml의 f_room_video(동생 방 영상)를 따른다.
+export const VHS_TARGET = "room_video";
+
+
+/** 입력을 MediaAction으로 바꾼다. 모르는 입력은 null. */
+export function parseVhsInput(t: string): GameAction | null {
+  const map: Record<string, "play_video" | "reverse_play" | "zoom"> = {
+    "1": "play_video",
+    "2": "reverse_play",
+    "3": "zoom",
+  };
+  const action = map[t.trim()];
+  return action ? ({ type: "media", action, target: VHS_TARGET } as GameAction) : null;
+}
+
+export function RoomVhs() {
+  const { state, act, move } = useGame();
+  const lines = state.log.slice(-8);
+  return (
+    <div>
+      <div className="hi">방 영상</div>
+      <div className="dim">▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒</div>
+      {lines.map((l, i) => (
+        <div key={i}>{"text" in l ? l.text : ""}</div>
+      ))}
+      <div className="dim">▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒</div>
+      <div>1 재생   2 거꾸로   3 확대   0 나가기</div>
+      <Prompt
+        onSubmit={(t) => {
+          if (t === "0" || t === "/나가기") return void move("main_menu");
+          const a = parseVhsInput(t);
+          if (a) void act(a);
+        }}
+      />
+    </div>
+  );
+}

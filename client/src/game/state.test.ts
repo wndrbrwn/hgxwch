@@ -66,3 +66,91 @@ describe("reduce", () => {
     expect(s).toBe(initialGameState);
   });
 });
+
+describe("입퇴장", () => {
+  it("입장·퇴장 문구를 시스템 줄로 찍고, 퇴장하면 입력 중 표시를 지운다", () => {
+    let s: GameState = { ...initialGameState, typing: ["0000"] };
+    s = reduce(s, { type: "sse", event: { type: "npc_join", handle: "비누" } });
+    s = reduce(s, { type: "sse", event: { type: "npc_leave", handle: "0000" } });
+    expect(s.log).toEqual([
+      { kind: "system", text: "*** 비누님이 입장하셨습니다 ***" },
+      { kind: "system", text: "*** 0000님이 퇴장하셨습니다 ***" },
+    ]);
+    expect(s.typing).toEqual([]);
+  });
+});
+
+describe("story 이벤트", () => {
+  const ev = (e: Record<string, unknown>) =>
+    ({ type: "sse", event: { type: "event", event_id: "ev_x", ...e } }) as unknown as Parameters<typeof reduce>[1];
+  const start: GameState = reduce(initialGameState, { type: "session", session: base });
+
+  it("system_msg, monologue, offscreen_voice를 줄로 찍는다", () => {
+    let s = reduce(start, ev({ step: "system_msg", text: "공지" }));
+    s = reduce(s, ev({ step: "monologue", lines: ["삼수.", "은하수가 안 보인다."] }));
+    s = reduce(s, ev({ step: "offscreen_voice", text: "밥 먹어라" }));
+    expect(s.log.map((l) => l.kind)).toEqual(["system", "aside", "aside", "aside"]);
+  });
+
+  it("chat은 handle로 npc 줄을 만들고 입력 중 표시를 지운다", () => {
+    let s = reduce(start, ev({ step: "typing", npc: "sysop", handle: "0000" }));
+    expect(s.typing).toEqual(["0000"]);
+    s = reduce(s, ev({ step: "chat", npc: "sysop", handle: "0000", line: "안녕", scripted: true }));
+    expect(s.typing).toEqual([]);
+    expect(s.log[0]).toMatchObject({ kind: "npc", handle: "0000", text: "안녕", done: true });
+  });
+
+  it("handle이 없으면 npc id를 내지 않고 건너뛴다", () => {
+    const s = reduce(start, ev({ step: "chat", npc: "sysop", line: "안녕", scripted: true }));
+    expect(s.log).toHaveLength(0);
+  });
+
+  it("echo_player는 내 줄로, 소리·효과 step은 무시한다", () => {
+    let s = reduce(start, ev({ step: "echo_player", text: "저 여기 있어요" }));
+    expect(s.log[0]).toMatchObject({ kind: "me", handle: "나그네" });
+    s = reduce(s, ev({ step: "sfx", name: "door_knock_soft" }));
+    expect(s.log).toHaveLength(1);
+  });
+
+  it("mirror_typing은 직전 화자를 따라 치고, 그 인물이 나가면 멈춘다", () => {
+    let s = reduce(start, ev({ step: "mirror_typing", while: "player_typing" }));
+    expect(s.mirror).toBeNull(); // 화자가 없으면 건너뛴다
+    s = reduce(s, ev({ step: "chat", npc: "entity_222", handle: "은하수", line: "너 본명이 뭐야.", scripted: true }));
+    s = reduce(s, ev({ step: "mirror_typing", while: "player_typing" }));
+    expect(s.mirror).toBe("은하수");
+    s = reduce(s, ev({ step: "system_msg", text: "*** 은하수 님이 퇴장하셨습니다 ***" }));
+    expect(s.mirror).toBeNull();
+  });
+
+  it("sfx·clue는 상태에 쌓고, screen은 아는 이름만 화면을 바꾼다", () => {
+    let s = reduce(start, ev({ step: "sfx", name: "door_knock_soft" }));
+    expect(s.sfx).toEqual(["door_knock_soft"]);
+    s = reduce(s, ev({ step: "clue", clue_id: "c_letter_v1" }));
+    s = reduce(s, ev({ step: "clue", clue_id: "c_letter_v1" }));
+    expect(s.clues).toEqual(["c_letter_v1"]);
+    const before = s.session?.screen;
+    s = reduce(s, ev({ step: "screen", name: "unknown_x" }));
+    expect(s.session?.screen).toBe(before);
+    s = reduce(s, ev({ step: "screen", name: "room_vhs" }));
+    expect(s.session?.screen).toBe("room_vhs");
+    s = reduce(s, ev({ step: "letter", version: "v1" }));
+    s = reduce(s, ev({ step: "letter", version: "v1" }));
+    expect(s.session?.letters.filter((v) => v === "v1")).toHaveLength(1);
+  });
+
+  it("fx_ramp는 3초 미만으로 올리지 않고, audio_duck은 release로 풀린다", () => {
+    let s = reduce(start, ev({ step: "fx_ramp", to: "vhs_light", sec: 0 }));
+    expect(s.fx).toEqual({ to: "vhs_light", sec: 3 });
+    s = reduce(s, ev({ step: "audio_duck", layers: ["fluorescent"], sec: 0, hold: true }));
+    expect(s.duck).toMatchObject({ layers: ["fluorescent"], hold: true });
+    s = reduce(s, ev({ step: "audio_release", sec: 6 }));
+    expect(s.duck).toBeNull();
+  });
+});
+
+describe("sfx_clear", () => {
+  it("효과음 큐를 비운다", () => {
+    const s = { ...initialGameState, sfx: ["a"] };
+    expect(reduce(s, { type: "sfx_clear" }).sfx).toEqual([]);
+  });
+});

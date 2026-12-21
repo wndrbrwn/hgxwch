@@ -1,0 +1,145 @@
+// 오프라인 장면 (4막 PC방). VHS로 찍은 화면 위에 날짜·재생 표시, 형광등, 노트북, 대화창이 얹힌다.
+// 정전은 조용히: 형광등은 하나씩 꺼지고, 소리·번쩍임·부드러운 전환은 없다 (horror_direction).
+import { useEffect, useState } from "react";
+import { useGame } from "../game/GameProvider";
+import type { Stage } from "../game/state";
+import { Line } from "./ChatRoom";
+import { Prompt } from "./Prompt";
+
+const PLACES: Record<string, string> = { sc_pcbang: "신촌 사거리 PC방", sc_home: "집" };
+const LIGHTS = 6;
+// 뒷모습이 고개를 돌리는 단계. 얼굴은 끝내 그리지 않는다.
+const TURN_FRAMES = ["▀██▀", "▀██▄", "▀█▌▄", "▀▌ ▄", "▀▌ ▖"];
+
+export function fmtCountdown(sec: number): string {
+  const s = Math.max(0, Math.floor(sec));
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${p(Math.floor(s / 3600))}:${p(Math.floor((s % 3600) / 60))}:${p(s % 60)}`;
+}
+
+/** i번째 형광등이 꺼지는 시각(초). one_by_one이면 over_sec에 걸쳐 차례로, 아니면 한꺼번에. */
+export function lightOffDelay(i: number, lights: NonNullable<Stage["lights"]>): number {
+  return lights.oneByOne ? (lights.overSec * i) / Math.max(1, LIGHTS - 1) : 0;
+}
+
+function Lights({ lights }: { lights: Stage["lights"] }) {
+  return (
+    <div aria-label="형광등" className="of-lights" key={lights?.n ?? 0}>
+      {Array.from({ length: LIGHTS }, (_, i) => (
+        <span
+          key={i}
+          className={lights ? "of-light off" : "of-light"}
+          style={lights ? { animationDelay: `${lightOffDelay(i, lights)}s` } : undefined}
+        >
+          ▭
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function Turn({ turn }: { turn: NonNullable<Stage["turn"]> }) {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    setI(0);
+    const step = (turn.sec * 1000) / (TURN_FRAMES.length - 1);
+    const id = setInterval(() => setI((v) => Math.min(TURN_FRAMES.length - 1, v + 1)), step);
+    return () => clearInterval(id);
+  }, [turn]);
+  return (
+    <div className="dim" aria-label={turn.target}>
+      {TURN_FRAMES[i]}
+    </div>
+  );
+}
+
+function Laptop({ laptop }: { laptop: Stage["laptop"] }) {
+  const to = laptop.shift?.to ?? "blue";
+  return (
+    <div
+      className={`of-laptop of-${to === "grey" || to === "gray" ? "grey" : "blue"}`}
+      style={laptop.shift ? { transitionDuration: `${laptop.shift.overSec}s` } : undefined}
+      role="region"
+      aria-label="노트북"
+    >
+      <div>{laptop.clock ?? ""}</div>
+    </div>
+  );
+}
+
+/** 받는 사람 입력("a, b c")을 대화명 목록으로. 빈 값과 중복은 버리고 7명까지만 받는다. */
+export function parseRecipients(text: string): string[] {
+  return [...new Set(text.split(/[,\s]+/).map((t) => t.trim()).filter(Boolean))].slice(0, 7);
+}
+
+type Step = { kind: "pick" } | { kind: "send" } | { kind: "page" };
+
+/** 자정 선택. 서버가 보낸(지금 보이는) 선택지만 번호로 보여 준다. */
+function Choices({ options }: { options: { id: string; label: string }[] }) {
+  const { choose } = useGame();
+  const [step, setStep] = useState<Step>({ kind: "pick" });
+  const [msg, setMsg] = useState<string | null>(null);
+  const send = async (req: Omit<Parameters<typeof choose>[0], "recipients"> & { recipients?: string[] }) => {
+    if (!(await choose({ recipients: [], ...req }))) setMsg("*** 통신 상태가 고르지 않습니다 ***");
+  };
+  return (
+    <div>
+      {step.kind === "pick" &&
+        options.map((o, i) => (
+          <div key={o.id} className="hi">
+            {`${i + 1}. ${o.label}`}
+          </div>
+        ))}
+      {step.kind === "send" && <div className="dim">받는 사람의 대화명을 적어 주십시오. (최대 7명, 쉼표로 구분)</div>}
+      {step.kind === "page" && <div className="dim">전화가 연결됩니다. 하고 싶은 말을 적어 주십시오.</div>}
+      {msg && <div className="sys">{msg}</div>}
+      <Prompt
+        label={step.kind === "pick" ? "선택 > " : "> "}
+        onSubmit={(t) => {
+          setMsg(null);
+          if (step.kind === "send") {
+            const recipients = parseRecipients(t);
+            return void (recipients.length ? send({ choice: "mc_send", recipients }) : setMsg("대화명을 적어 주십시오."));
+          }
+          if (step.kind === "page") return void send({ choice: "mc_page", reply_text: t.slice(0, 200) });
+          const o = options[Number(t) - 1];
+          if (!o) return;
+          if (o.id === "mc_send") setStep({ kind: "send" });
+          else if (o.id === "mc_page") setStep({ kind: "page" });
+          else if (o.id === "mc_keep" || o.id === "mc_tell") void send({ choice: o.id });
+        }}
+      />
+    </div>
+  );
+}
+
+export function Offline() {
+  const { state, say } = useGame();
+  const s = state.session;
+  const stage = state.stage;
+  const [left, setLeft] = useState<number | null>(s?.countdown_seconds ?? null);
+  useEffect(() => {
+    setLeft(s?.countdown_seconds ?? null);
+    if (s?.countdown_seconds == null) return;
+    const id = setInterval(() => setLeft((v) => (v == null ? v : Math.max(0, v - 1))), 1000);
+    return () => clearInterval(id);
+  }, [s?.countdown_seconds]);
+
+  const place = s?.scene ? (PLACES[s.scene] ?? "") : "";
+  return (
+    <div className="of-vhs">
+      <div className="dim">{`▶ PLAY  SP   ${(s?.game_clock ?? "").replace("T", " ").slice(0, 16)}${place ? `   ${place}` : ""}`}</div>
+      {left != null && <div className="hi">{`남은 시간 ${fmtCountdown(left)}`}</div>}
+      <Lights lights={stage.lights} />
+      {stage.turn && <Turn turn={stage.turn} />}
+      {stage.laptop.on && <Laptop laptop={stage.laptop} />}
+      <div>{"─".repeat(60)}</div>
+      <div role="log">
+        {state.log.map((l, i) => (
+          <Line key={l.kind === "npc" ? l.id : `${l.kind}-${i}`} line={l} />
+        ))}
+      </div>
+      {stage.choice ? <Choices options={stage.choice} /> : <Prompt onSubmit={(t) => void say(t)} />}
+    </div>
+  );
+}
