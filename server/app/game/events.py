@@ -566,6 +566,9 @@ class EventRunner:
             s.clock.start_countdown(int(arg))
         elif name == "set_flag":
             s.flags.add(arg)
+        elif name == "set_npc_mode":
+            if "timestamp" in arg:
+                s.npc_stamps[arg["npc"]] = str(arg["timestamp"])
         elif name == "set_counter":
             # {name: "+1"}은 더하기, {name: 3}은 그 값으로
             for key, val in arg.items():

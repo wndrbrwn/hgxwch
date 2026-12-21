@@ -283,6 +283,7 @@ class NpcDialogue:
         if typing_on:
             yield NpcTypingEvent(handle=npc.handle, typing=True)
         message_id = uuid.uuid4().hex[:12]
+        date = session.npc_stamps.get(npc.id)
         for i, line in enumerate(lines):
             if self._human:
                 wait = self._human.typing_seconds(npc, line)
@@ -296,6 +297,8 @@ class NpcDialogue:
                 message_id=f"{message_id}-{i}",
                 chunk=line,
                 done=True,
+                # 그 사람의 시계만 다른 날에 멈춰 있다 (act3 ev_disk_found). 시각은 지금 게임 시각
+                stamp=f"{date} {session.clock.now:%H:%M}" if date else None,
             )
             session.chat_log.append(ChatLine(npc.handle, line, channel, to))
             if human:

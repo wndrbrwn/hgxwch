@@ -73,3 +73,13 @@ def test_counter_condition_and_effect(content):
     assert not _holds({"counter_gte": {"x": 1}}, s, set())
     s.counters["x"] = 1
     assert _holds({"counter_gte": {"x": 1}}, s, set())
+
+
+def test_set_npc_mode_timestamp_effect(content):
+    from app.game import EventRunner as Runner
+
+    s = _session(content, 3)
+    Runner(content)._effect(s, "ev_x", {"set_npc_mode": {"npc": "dawn3am", "timestamp": "97/12/21"}})
+    assert s.npc_stamps == {"dawn3am": "97/12/21"}
+    Runner(content)._effect(s, "ev_y", {"set_npc_mode": {"npc": "eunhasu", "mode": "offline_full"}})
+    assert "eunhasu" not in s.npc_stamps
