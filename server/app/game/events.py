@@ -311,6 +311,19 @@ class EventRunner:
         lines = [ln for step in end.sequence if "monologue" in step for ln in step["monologue"]]
         return False, lines
 
+    def night_end(self, s: GameSession) -> list[SseEvent]:
+        """밤이 끝났으면 이 밤의 끝 이벤트(ev_night_end_*)를 한 번 발동한다. 이미 했으면 빈 목록."""
+        if not s.clock.night_over:
+            return []
+        act = self._content.acts.get(f"act{s.act}")
+        if act is None:
+            return []
+        mine = [e for e in act.events if not e.night or e.night == s.night]
+        end = next((e for e in mine if e.id.startswith("ev_night_end")), None)
+        if end is None or end.id in s.events_done:
+            return []
+        return self._run(s, end)
+
     def fire(self, s: GameSession, event_id: str) -> list[SseEvent]:
         """스토리 디렉터가 고른 이벤트를 한 번만 발동한다 (조건과 상관없이)."""
         act = self._content.acts.get(f"act{s.act}")

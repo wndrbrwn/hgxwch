@@ -96,3 +96,20 @@ def test_reading_byeol_post_opens_homepage_hint(content):
     ev = runner.poll(s)
     assert "homepage_galaxy" in s.areas
     assert any("GO HOME" in (getattr(e, "line", "") or "") for e in ev)
+
+
+def test_middle_night_ends_on_room_screen(content):
+    """3막 n3처럼 막의 마지막이 아닌 밤도 04:00이면 밤 끝 이벤트가 한 번 돈다."""
+    s = _session(content, 3)
+    runner = EventRunner(content)
+    assert s.night == "n3"
+    assert runner.night_end(s) == []  # 아직 밤 중
+    s.clock.advance(10_000)
+    ev = runner.night_end(s)
+    assert "ev_night_end_3" in s.events_done
+    assert any(
+        getattr(getattr(e, "step", None), "name", None) == "room_vhs"
+        or getattr(e, "name", None) == "room_vhs"
+        for e in ev
+    ), ev
+    assert runner.night_end(s) == []  # 한 번만

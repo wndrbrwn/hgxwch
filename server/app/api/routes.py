@@ -156,6 +156,8 @@ def _story_tick(request: Request, s: GameSession) -> list[SseEvent]:
         runner = request.app.state.events
         for event_id in d.safety_events(s):
             out += runner.fire(s, event_id)
+        # 막의 중간 밤(예: 3막 n3)도 04:00이면 그 밤의 끝 이벤트로 방(VHS) 화면에 넘긴다
+        out += runner.night_end(s)
     return out
 
 
