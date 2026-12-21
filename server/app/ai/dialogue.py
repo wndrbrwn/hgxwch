@@ -224,6 +224,7 @@ class NpcDialogue:
             withheld_fact_ids=facts.withheld_fact_ids,
             withheld_texts=facts.withheld_texts,
             public_texts=tuple(facts.facts),
+            player_text=text,
             forbidden_terms=self._forbidden_terms(npc)
             + tuple(
                 t for sec in npc.secrets if sec.id not in facts.revealed_secret_ids for t in sec.leak_terms

@@ -86,3 +86,15 @@ def test_given_names_of_core_people_are_forbidden_but_common_words_are_not(conte
     terms = d._forbidden_terms(content.characters["chulgeun"])
     assert "상우" in terms and "미경" in terms
     assert "정식" not in terms and "지혜" not in terms
+
+
+def test_echoing_a_probed_secret_word_is_a_leak():
+    ctx = ValidationContext(
+        npc_id="britpop",
+        withheld_texts=("은하수 윤미경은 상우의 누나다. 출판사 교정자다.",),
+        public_texts=("은하수는 동호회 회원이다.",),
+        player_text="은하수 직업이 출판사 교정자였지?",
+    )
+    assert V.check("네, 맞아요. 출판사에서 일해.", ctx).reason == "leak_probe"
+    assert V.check("은하수? 잘 모르겠는데ㅋ", ctx).ok  # 공개된 낱말(은하수)은 괜찮다
+    assert V.check("그런 건 몰라. whatever.", ctx).ok
