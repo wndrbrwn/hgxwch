@@ -18,6 +18,11 @@
 - 남음: 2~3막 필수 게시판 글 5개 + 분위기용 약 50개, 은하수 홈페이지 페이지·방명록, 런던.wav 대사, 자료실 로그 본문 21개, 2~4막 대체 대사, 2007 에필로그 화면 문안
 
 ## 조건·효과 문법 요약
-- 조건: `all`, `any`, `not`, `clue`, `flag`, `trust_gte/lte`, `time_gte/lte`, `act_gte`, `topic_asked`, `topic_said`, `event_done`, `read_post`, `view_page`, `rule_violated`, `rule_note_author`, `counter_gte`, `letters_sent_*`
-- 효과: `unlock_clue`, `set_flag`, `trust`, `give_letter`, `trigger`, `schedule`, `unlock_area`, `set_npc_mode`, `set_scene`, `system_msg`, `audio_duck`, `audio_release`, `fx_ramp`, `mirror_typing`, `input_prefill`
+- 조건: `all`, `any`, `not`, `clue`, `flag`, `trust_gte/lte`, `time_gte/lte`, `act_gte`, `topic_asked`, `topic_said`, `event_done`, `read_post`, `view_page`, `rule_violated`, `rule_note_author`, `counter_gte` (`{이름: n}`), `letters_sent_*`
+- 효과: `unlock_clue`, `set_flag`, `trust`, `give_letter`, `trigger`, `schedule`, `unlock_area`, `set_npc_mode`, `set_scene`, `system_msg`, `audio_duck`, `audio_release`, `fx_ramp`, `mirror_typing`, `input_prefill`, `set_counter` (`{이름: "+1"}` 더하기, `{이름: 3}` 값)
 - 서버는 로딩 시 모든 id 참조를 검증하고 누락이 있으면 실패해야 한다.
+
+## 홈페이지
+
+- 페이지 본문은 `homepage/<page id>.html`. 클라이언트 렌더러 허용 목록 안의 1999년식 HTML만 쓴다 (font, center, table, img(/assets/만), a(`hp:<page id>`), bgsound 등).
+- 페이지 목록·비밀번호·비밀글은 막 YAML의 `homepage.pages`가 기준이다. 비밀글(posts)은 서버가 본문 끝에 덧붙인다. `notes`는 개발 메모라 보내지 않는다.
