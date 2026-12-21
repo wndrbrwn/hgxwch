@@ -26,6 +26,7 @@ def system_prompt(
     clock_hhmm: str,
     memory: list[str] | None = None,
     hint: str | None = None,
+    members: list[str] | None = None,
 ) -> str:
     out = [
         f"너는 PC통신 동호회 대화방의 '{npc.handle}'이다. ({npc.role}) 지금은 1999년 12월 {clock_hhmm}.",
@@ -40,6 +41,9 @@ def system_prompt(
         out.append("예시:")
         out += [f"  {e}" for e in npc.speech.examples]
         out.append("")
+    if members:
+        # 다른 회원의 공개 소개 한 줄. 남의 일을 지어내지 않게 (public_profile은 비밀이 없다)
+        out += ["[회원들] (동호회에 알려진 것만)", *[f"- {m}" for m in members], ""]
     out.append("[아는 것]")
     out += [f"- {t}" for t in facts.facts] or ["- (특별히 말할 것 없음)"]
     if memory:
@@ -55,6 +59,17 @@ def system_prompt(
     return "\n".join(out)
 
 
+def member_lines(characters: dict[str, Character], npc_id: str) -> list[str]:
+    """npc_id를 뺀 대화하는 회원들의 '대화명: 공개 소개 첫 문장'."""
+    out = []
+    for c in characters.values():
+        if c.id == npc_id or not c.uses_llm or not c.public_profile:
+            continue
+        first = c.public_profile.strip().split(". ")[0].rstrip(".")
+        out.append(f"{c.handle}: {first}.")
+    return out
+
+
 def build_messages(
     npc: Character,
     facts: PublicFacts,
@@ -65,6 +80,7 @@ def build_messages(
     clock_hhmm: str,
     memory: list[str] | None = None,
     hint: str | None = None,
+    members: list[str] | None = None,
 ) -> list[ChatMessage]:
     """최근 대화는 한 덩어리 데이터로 넣고, 플레이어 말은 마지막 user 메시지에 인용 형태로 둔다."""
     recent = history[-HISTORY_LINES:]
@@ -72,7 +88,10 @@ def build_messages(
     user = f"[최근 대화]\n{log}\n\n<{player_handle}> {player_text}\n\n{npc.handle}의 다음 대사만 쓴다."
     return [
         ChatMessage(
-            role="system", content=system_prompt(npc, facts, clock_hhmm=clock_hhmm, memory=memory, hint=hint)
+            role="system",
+            content=system_prompt(
+                npc, facts, clock_hhmm=clock_hhmm, memory=memory, hint=hint, members=members
+            ),
         ),
         ChatMessage(role="user", content=user),
     ]

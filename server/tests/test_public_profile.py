@@ -104,3 +104,23 @@ def test_echoed_or_public_terms_pass(npc, player, reply):
 def test_leak_terms_reference_real_facts():
     ids = {f.id for f in CONTENT.truth.facts}
     assert CONTENT.leak_terms.terms and set(CONTENT.leak_terms.terms) <= ids
+
+
+def test_member_lines_list_other_voiced_members_from_public_profile():
+    from app.ai.prompt import member_lines
+
+    lines = member_lines(CONTENT.characters, "dawn3am")
+    handles = {line.split(":")[0] for line in lines}
+    assert "새벽세시" not in handles and "HGXWCH" not in handles
+    assert {"별사탕", "0000", "브릿팝", "출근중"} <= handles
+    assert any("스티커사진" in line for line in lines)
+    assert not any(n in "".join(lines) for n in NAMES)
+
+
+def test_members_reach_the_system_prompt():
+    from app.ai.prompt import member_lines
+
+    npc = CONTENT.characters["dawn3am"]
+    members = member_lines(CONTENT.characters, npc.id)
+    prompt = system_prompt(npc, PublicFacts([], [], [], frozenset()), clock_hhmm="01:00", members=members)
+    assert "[회원들]" in prompt and "별사탕: 오락실 스티커사진" in prompt

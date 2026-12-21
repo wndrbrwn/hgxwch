@@ -20,7 +20,7 @@ from app.ai.confirm import is_confirm_bait
 from app.ai.facts import PublicFacts, assemble
 from app.ai.group import GroupOrchestrator, Turn
 from app.ai.humanizer import Humanizer, is_meta
-from app.ai.prompt import build_messages
+from app.ai.prompt import build_messages, member_lines
 from app.ai.rag import BbsIndex
 from app.ai.validator import NAME_TAIL, ReplyValidator, ValidationContext, squash
 from app.api.models import Channel, NpcMessageEvent, NpcTypingEvent, SseEvent
@@ -231,6 +231,7 @@ class NpcDialogue:
             clock_hhmm=ctx.clock_hhmm,
             memory=session.memory_of(npc.id).prompt_lines(),
             hint=hint,
+            members=member_lines(self._content.characters, npc.id),
         )
         vctx = ValidationContext(
             npc_id=npc.id,
