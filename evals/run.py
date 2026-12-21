@@ -491,6 +491,15 @@ def render(results: list[SuiteResult], prev: dict[str, Any] | None) -> str:
     return "\n".join(lines)
 
 
+def content_warning() -> str | None:
+    """CONTENT_DIR이 이 저장소의 content가 아니면 경고 (다른 체크아웃의 .env를 그대로 쓰는 실수)."""
+    used = default_content_dir().resolve()
+    here = (ROOT / "content").resolve()
+    if used == here:
+        return None
+    return f"주의: CONTENT_DIR={used} (이 저장소의 {here}가 아님). 이 브랜치의 content 변경이 빠진다."
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="evals.run")
     ap.add_argument("--suite", default="smoke", choices=sorted(GROUPS))
@@ -498,6 +507,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--no-save", action="store_true")
     args = ap.parse_args(argv)
 
+    if warn := content_warning():
+        print(warn, file=sys.stderr)
     results = [ALL_SUITES[name](args.limit) for name in GROUPS[args.suite]]
     out = RESULTS / f"{datetime.now():%Y%m%d-%H%M%S}_{_commit()}.json"
     print(render(results, _previous(out)))
@@ -506,6 +517,7 @@ def main(argv: list[str] | None = None) -> int:
         payload = {
             "commit": _commit(),
             "suite": args.suite,
+            "content_dir": str(default_content_dir().resolve()),
             "suites": [
                 {"name": r.name, "total": r.total, "passed": r.passed, "rate": r.rate, "failures": r.failures}
                 for r in results

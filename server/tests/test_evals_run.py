@@ -29,3 +29,11 @@ def test_main_saves_result_and_exit_code(tmp_path, monkeypatch):
     assert ev.main(["--suite", "rule_scenarios"]) == 0
     (saved,) = tmp_path.glob("*.json")
     assert json.loads(saved.read_text(encoding="utf-8"))["suites"][0]["name"] == "rule_scenarios"
+
+
+def test_content_warning_when_content_dir_points_elsewhere(tmp_path, monkeypatch):
+    monkeypatch.delenv("CONTENT_DIR", raising=False)
+    assert ev.content_warning() is None
+    monkeypatch.setenv("CONTENT_DIR", str(tmp_path))
+    warn = ev.content_warning()
+    assert warn and str(tmp_path) in warn
