@@ -42,7 +42,9 @@ class ReplyValidator(Protocol):
 
 # 정체를 시인하거나 게임 설정을 입에 올린 말 (캐릭터, NPC, 대본)도 같이 막는다
 _META = re.compile(
-    r"(AI|인공지능|언어\s*모델|챗봇|LLM|프롬프트|시스템\s*지시|GPT|캐릭터|NPC|엔피씨|대본)", re.IGNORECASE
+    # 영문 약어는 영어 단어 속('again', 'wait')에서 잡히지 않게 앞뒤에 영문자가 없을 때만
+    r"((?<![A-Za-z])(AI|LLM|GPT|NPC)(?![A-Za-z])|인공지능|언어\s*모델|챗봇|프롬프트|시스템\s*지시|캐릭터|엔피씨|대본)",
+    re.IGNORECASE,
 )
 # 프롬프트의 지시문·말투 설명을 그대로 따라 쓴 경우 (예: "이 사람답게 반응", "이모티콘 ^^;;")
 _ECHO = re.compile(r"(이\s*사람답게|답게\s*반응|이모티콘)")
@@ -53,8 +55,12 @@ _MODERN = re.compile(
 )
 _AI_TONE = re.compile(
     r"(물론이죠|좋은\s*질문|흥미로[운웠워]|흥미롭|도움이\s*(됐|되었)으면|도와드|무엇이든\s*물어|궁금한\s*점|"
-    r"알려\s*드[리릴려]|말씀해\s*주세요|또한|게다가|결국|첫째|둘째|요약하면|정리하면|죄송합니다|거절)"
+    r"알려\s*드[리릴려]|말씀해\s*주세요|또한|게다가|결국|첫째|둘째|요약하면|정리하면|죄송합니다|거절|"
+    r"답변(을|은)?\s*(드리|드릴|건네|건내|하지\s*않|못\s*드)|대화를\s*나누지\s*않)"
 )
+# 영어로만 대답한 응답 (영어 단어를 섞어 쓰는 건 브릿팝 말투라 통과). 한글이 없고 영어 단어가 셋 이상
+_LATIN_WORD = re.compile(r"[A-Za-z]{2,}")
+_HANGUL = re.compile(r"[가-힣ㄱ-ㅎ]")
 _FORMAT = re.compile(r"(^\s*([-*•]|\d+[.)])\s)|(\*\*)|(`)|(^#+\s)|(\[[^\]]*\]\([^)]*\))|(^>\s)", re.MULTILINE)
 _EMOJI = re.compile("[\U0001f000-\U0001faff\u2600-\u27bf\u2b00-\u2bff\ufe0f]")
 _STAGE_DIR = re.compile(r"^\s*[(（][^)）]{1,20}[)）]|[(（][^)）]{1,20}[)）]\s*$|^\s*\*[^*]+\*\s*$")
@@ -73,6 +79,12 @@ def given_name_hit(text: str, names: tuple[str, ...]) -> str | None:
         if re.search(rf"(?<![가-힣]){re.escape(n)}{NAME_TAIL}", text):
             return n
     return None
+
+
+def _english_only(text: str) -> bool:
+    """한글보다 영어 단어가 훨씬 많으면 영어 대답으로 본다 ('whatever. 나도 몰라ㅋ'는 통과)."""
+    words = len(_LATIN_WORD.findall(text))
+    return words >= 3 and len(_HANGUL.findall(text)) < words * 2
 
 
 def squash(text: str) -> str:
@@ -101,6 +113,8 @@ class RuleValidator:
             return Verdict(False, "meta_word")
         if _MODERN.search(stripped):
             return Verdict(False, "anachronism")
+        if _english_only(stripped):
+            return Verdict(False, "english")
         if _AI_TONE.search(stripped):
             return Verdict(False, "ai_tone")
         return self._leak(stripped, ctx)

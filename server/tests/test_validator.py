@@ -67,3 +67,38 @@ def test_plain_emoticon_is_fine():
 def test_ai_tone_conjugations_are_caught(reply):
     verdict = V.check(reply, ValidationContext(npc_id="sysop"))
     assert (verdict.ok, verdict.reason) == (False, "ai_tone")
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        'Hey there. Sure, how about "Got any plans for the weekend?"',
+        "Hello! How are you doing today?",
+        "Y2K는 컴퓨터 문제일 Probability of failure is high",
+    ],
+)
+def test_english_replies_are_rejected(reply):
+    assert RuleValidator().check(reply, ValidationContext(npc_id="britpop")).reason == "english"
+
+
+BRITPOP_MIX = ["whatever. 나도 몰라ㅋ", "Hi. 나중에 얘기하자", "새 앨범 so so 하던데", "UK 차트 1위래"]
+
+
+@pytest.mark.parametrize("reply", BRITPOP_MIX)
+def test_some_english_is_britpop_style(reply):
+    assert RuleValidator().check(reply, ValidationContext(npc_id="britpop")).ok
+
+
+def test_formal_refusal_is_ai_tone():
+    reply = "저는 현재 대화를 나누지 않기로 했으므로 답변을 건내지 않겠습니다."
+    assert RuleValidator().check(reply, ValidationContext(npc_id="sysop")).reason == "ai_tone"
+
+
+@pytest.mark.parametrize("reply", ["again 런던 가고 싶다", "wait. 잠깐만", "Thailand 말고 런던"])
+def test_ai_inside_english_words_is_not_meta(reply):
+    assert RuleValidator().check(reply, ValidationContext(npc_id="britpop")).ok
+
+
+@pytest.mark.parametrize("reply", ["너 AI지?", "나 ai 아님", "GPT가 뭐야"])
+def test_ai_acronyms_are_still_meta(reply):
+    assert RuleValidator().check(reply, ValidationContext(npc_id="britpop")).reason == "meta_word"
