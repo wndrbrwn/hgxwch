@@ -5,6 +5,7 @@ import { ApiError } from "../api/client";
 import type { LetterView } from "../api/types";
 import { useGame } from "../game/GameProvider";
 import { useTypewriter } from "../fx/useTypewriter";
+import { Pick } from "./Pick";
 import { Prompt } from "./Prompt";
 
 /** 편지함·규칙 노트에서 대화방으로 돌아가는 입력 */
@@ -101,13 +102,22 @@ export function Letter() {
     };
   }, [getLetter, version]);
 
+  const submit = (t: string) => {
+    if (EXIT_INPUTS.has(t)) return void move("chat_room").then((ok) => setExitErr(!ok));
+    const n = Number(t);
+    if (Number.isInteger(n) && n >= 1 && n <= versions.length) setSel(n - 1);
+  };
   const from = letter ? letter.from_handle || "(알 수 없음)" : "";
   return (
     <div>
       <div className="hi">
         {letter ? `[편지함] ${letter.version} · 보낸이 ${from} · ${letter.received_at.replace("T", " ")}` : "[편지함]"}
       </div>
-      <div className="dim">{EXIT_HINT}</div>
+      <div className="dim">
+        <Pick input="0" onPick={submit}>
+          {EXIT_HINT}
+        </Pick>
+      </div>
       <div>{HR}</div>
       {versions.length === 0 && <div className="dim">받은 편지가 없습니다.</div>}
       {err && <div className="sys">{err}</div>}
@@ -115,13 +125,7 @@ export function Letter() {
       <div>{HR}</div>
       <div className="dim">{`${versions.length > 1 ? `1~${versions.length} : 편지 고르기   ` : ""}0 또는 /q : 대화방`}</div>
       {exitErr && <div className="sys">{EXIT_FAILED}</div>}
-      <Prompt
-        onSubmit={(t) => {
-          if (EXIT_INPUTS.has(t)) return void move("chat_room").then((ok) => setExitErr(!ok));
-          const n = Number(t);
-          if (Number.isInteger(n) && n >= 1 && n <= versions.length) setSel(n - 1);
-        }}
-      />
+      <Prompt onSubmit={submit} />
     </div>
   );
 }

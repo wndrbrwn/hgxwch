@@ -4,6 +4,7 @@ import { HR } from "./hr";
 import { useEffect, useMemo, useState } from "react";
 import type { LetterView } from "../api/types";
 import { useGame } from "../game/GameProvider";
+import { Pick } from "./Pick";
 import { Prompt } from "./Prompt";
 import { EXIT_FAILED, EXIT_HINT, EXIT_INPUTS } from "./Letter";
 import { applyNoteCommand, diffLetters, parseAccuse, STATUS_LABEL } from "./ruleNote";
@@ -56,7 +57,11 @@ export function RuleNote() {
   return (
     <div>
       <div className="hi">[규칙 노트]</div>
-      <div className="dim">{EXIT_HINT}</div>
+      <div className="dim">
+        <Pick input="0" onPick={submit}>
+          {EXIT_HINT}
+        </Pick>
+      </div>
       <div>{HR}</div>
       {rules.length === 0 && <div className="dim">받은 편지가 없습니다.</div>}
       {rules.map((r) => {

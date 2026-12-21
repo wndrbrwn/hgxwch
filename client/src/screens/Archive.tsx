@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { GameAction } from "../api/types";
 import { useGame } from "../game/GameProvider";
+import { Pick } from "./Pick";
 import { Prompt } from "./Prompt";
 import { ServerLog } from "./ServerLog";
 
@@ -46,33 +47,41 @@ export function Archive() {
   const files = visibleFiles(actNo);
   const logNo = actNo >= 3 ? String(files.length + 1) : null;
   const f = sel ? files[Number(sel) - 1] : null;
+  const submit = (t: string) => {
+    if (t === "0" || t === "/나가기") {
+      if (sel) return setSel(null);
+      return void move("club");
+    }
+    if (!sel && t === logNo) return setLogs(true);
+    if (!sel) return void (files[Number(t) - 1] && setSel(t));
+    const a = toMedia(files, sel, t);
+    if (a) void act(a);
+  };
+  const row = (input: string, text: string) => (
+    <Pick key={input} block input={input} onPick={submit}>
+      {text}
+    </Pick>
+  );
   if (logs) return <ServerLog onExit={() => setLogs(false)} />;
   return (
     <div>
       <div className="hi">자료실</div>
       {!f
         ? [
-            ...files.map((x, i) => <div key={x.id}>{`${i + 1}. ${x.name}`}</div>),
-            logNo && <div key="logs">{`${logNo}. 누리넷 서버 로그`}</div>,
+            ...files.map((x, i) => row(String(i + 1), `${i + 1}. ${x.name}`)),
+            logNo && row(logNo, `${logNo}. 누리넷 서버 로그`),
           ]
         : [
             <div key="n">{f.name}</div>,
-            ...Object.entries(f.verbs).map(([k, v]) => <div key={k}>{`${k}. ${v.label}`}</div>),
+            ...Object.entries(f.verbs).map(([k, v]) => row(k, `${k}. ${v.label}`)),
           ]}
       {f && state.log.slice(-6).map((l, i) => <div key={i}>{"text" in l ? l.text : ""}</div>)}
-      <div className="dim">0 또는 /나가기 : 이전 화면</div>
-      <Prompt
-        onSubmit={(t) => {
-          if (t === "0" || t === "/나가기") {
-            if (sel) return setSel(null);
-            return void move("club");
-          }
-          if (!sel && t === logNo) return setLogs(true);
-          if (!sel) return void (files[Number(t) - 1] && setSel(t));
-          const a = toMedia(files, sel, t);
-          if (a) void act(a);
-        }}
-      />
+      <div className="dim">
+        <Pick input="0" onPick={submit}>
+          0 또는 /나가기 : 이전 화면
+        </Pick>
+      </div>
+      <Prompt onSubmit={submit} />
     </div>
   );
 }

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { ServerLogView } from "../api/types";
 import { useGame } from "../game/GameProvider";
+import { Pick } from "./Pick";
 import { Prompt } from "./Prompt";
 
 const MONTH = /^(\d{4})-(\d{2})$/;
@@ -44,6 +45,18 @@ export function ServerLog({ onExit }: { onExit: () => void }) {
   const opened = view?.opened ?? null;
   const openedCount = opened ? months.find((m) => m.month === opened)?.connections ?? 0 : null;
 
+  const submit = (t: string) => {
+    if (t === "0" || t === "/나가기") return onExit();
+    const month = toMonth(
+      t,
+      months.map((m) => m.month),
+    );
+    if (!month) return;
+    void act({ type: "view_server_logs", month }).then((res) => {
+      if (res?.accepted && res.server_log) setView(res.server_log);
+    });
+  };
+
   return (
     <div>
       <div className="hi">누리넷 서버 로그</div>
@@ -51,7 +64,9 @@ export function ServerLog({ onExit }: { onExit: () => void }) {
       {!view && !failed && <div className="dim">불러오는 중...</div>}
       {months.map((m, i) => (
         <div key={m.month} className={m.month === opened ? "hi" : undefined}>
-          {`${String(i + 1).padStart(2, " ")}. ${monthLabel(m.month)}  접속 기록 ${m.connections}건`}
+          <Pick block input={String(i + 1)} onPick={submit}>
+            {`${String(i + 1).padStart(2, " ")}. ${monthLabel(m.month)}  접속 기록 ${m.connections}건`}
+          </Pick>
         </div>
       ))}
       {opened && (
@@ -60,20 +75,13 @@ export function ServerLog({ onExit }: { onExit: () => void }) {
           {openedCount ? `접속 기록 ${openedCount}건` : "기록이 없습니다."}
         </div>
       )}
-      <div className="dim">번호 또는 년-월(예: 1999-12) : 열기 / 0 또는 /나가기 : 이전 화면</div>
-      <Prompt
-        onSubmit={(t) => {
-          if (t === "0" || t === "/나가기") return onExit();
-          const month = toMonth(
-            t,
-            months.map((m) => m.month),
-          );
-          if (!month) return;
-          void act({ type: "view_server_logs", month }).then((res) => {
-            if (res?.accepted && res.server_log) setView(res.server_log);
-          });
-        }}
-      />
+      <div className="dim">
+        {"번호 또는 년-월(예: 1999-12) : 열기 / "}
+        <Pick input="0" onPick={submit}>
+          0 또는 /나가기 : 이전 화면
+        </Pick>
+      </div>
+      <Prompt onSubmit={submit} />
     </div>
   );
 }

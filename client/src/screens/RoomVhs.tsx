@@ -4,6 +4,7 @@ import { useState } from "react";
 import { VhsFrame } from "../fx/VhsFrame";
 import { useGame } from "../game/GameProvider";
 import type { GameAction } from "../api/types";
+import { Pick } from "./Pick";
 import { Prompt } from "./Prompt";
 
 // 대상 id는 content/acts의 play_video 조건(target: vhs_room, 동생 방 영상)을 따른다.
@@ -28,6 +29,14 @@ export function RoomVhs() {
   const { state, act, move } = useGame();
   const [mode, setMode] = useState<string | null>(null);
   const lines = state.log.slice(-8);
+  const submit = (t: string) => {
+    if (t === "0" || t === "/나가기") return void move("main_menu");
+    const a = parseVhsInput(t);
+    if (a) {
+      setMode(t.trim());
+      void act(a);
+    }
+  };
   return (
     <div>
       <div className="hi">방 영상</div>
@@ -35,17 +44,22 @@ export function RoomVhs() {
       {lines.map((l, i) => (
         <div key={i}>{"text" in l ? l.text : ""}</div>
       ))}
-      <div>1 재생   2 거꾸로   3 확대   0 나가기</div>
-      <Prompt
-        onSubmit={(t) => {
-          if (t === "0" || t === "/나가기") return void move("main_menu");
-          const a = parseVhsInput(t);
-          if (a) {
-            setMode(t.trim());
-            void act(a);
-          }
-        }}
-      />
+      <div>
+        {[
+          ["1", "1 재생"],
+          ["2", "2 거꾸로"],
+          ["3", "3 확대"],
+          ["0", "0 나가기"],
+        ].map(([k, label], i) => (
+          <span key={k}>
+            {i > 0 && "   "}
+            <Pick input={k!} onPick={submit}>
+              {label}
+            </Pick>
+          </span>
+        ))}
+      </div>
+      <Prompt onSubmit={submit} />
     </div>
   );
 }

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { BbsSearchResponse, PostView } from "../api/types";
 import { useGame } from "../game/GameProvider";
+import { Pick } from "./Pick";
 import { Prompt } from "./Prompt";
 
 export const PAGE_SIZE = 10; // 서버 BBS_PAGE_SIZE와 같다
@@ -53,6 +54,7 @@ export function Bbs() {
 
   const pages = list ? Math.max(1, Math.ceil(list.total / PAGE_SIZE)) : 1;
 
+  const pick = (t: string) => void onSubmit(t);
   const onSubmit = async (t: string) => {
     const c = parseBbsInput(t);
     setNote(null);
@@ -96,7 +98,11 @@ export function Bbs() {
           <div>────────────────────────────────────────</div>
           <div style={{ whiteSpace: "pre-wrap" }}>{post.body}</div>
           <div>────────────────────────────────────────</div>
-          <div className="dim">0 : 목록</div>
+          <div className="dim">
+            <Pick input="0" onPick={pick}>
+              0 : 목록
+            </Pick>
+          </div>
         </div>
       ) : (
         <div>
@@ -104,14 +110,29 @@ export function Bbs() {
           {list?.posts.length === 0 && <div className="dim">글이 없습니다.</div>}
           {list?.posts.map((p, i) => (
             <div key={p.id} className={p.read ? "dim" : undefined}>
-              {`${String(listNo(page, i)).padStart(4)} ${pad(p.title, 30)} ${pad(p.handle, 10)} ${p.date.slice(5, 10)}`}
+              <Pick block input={String(listNo(page, i))} onPick={pick}>
+                {`${String(listNo(page, i)).padStart(4)} ${pad(p.title, 30)} ${pad(p.handle, 10)} ${p.date.slice(5, 10)}`}
+              </Pick>
             </div>
           ))}
-          <div className="dim">{`[${page}/${pages}쪽]  번호 : 읽기 / 찾기 단어 / 다음 / 이전 / 0 : 나가기`}</div>
+          <div className="dim">
+            {`[${page}/${pages}쪽]  번호 : 읽기 / 찾기 단어 / `}
+            <Pick input="다음" onPick={pick}>
+              다음
+            </Pick>
+            {" / "}
+            <Pick input="이전" onPick={pick}>
+              이전
+            </Pick>
+            {" / "}
+            <Pick input="0" onPick={pick}>
+              0 : 나가기
+            </Pick>
+          </div>
         </div>
       )}
       {note && <div className="sys">{note}</div>}
-      <Prompt onSubmit={(t) => void onSubmit(t)} />
+      <Prompt onSubmit={pick} />
     </div>
   );
 }
