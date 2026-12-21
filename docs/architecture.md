@@ -228,6 +228,7 @@ state_patch     {partial_state}
 > shared/ 변경 기록: 2026-12-21 `SessionState.anomalies`(`AnomalyView`: `hgxwch_count`, `photo_stage`, `chulgeun_greetings[{at, place}]`) 추가. 근거: `act2·act3.yaml` ev_count_*, ev_photo_*, ev_chulgeun_location. 이유·정체는 담지 않는다.
 > shared/ 변경 기록: 2026-12-21 `StoryEvent`에 2~4막 연출 step 추가 (`play_audio`, `vhs_still`, `text_insert`, `note_from`(서버가 `handle` 채움), `list_reveal`(`{player_real_name}`은 서버가 본인 본명으로 채움), `input_prefill`(PII 필터 통과 흔적만), `room_vhs_focus`). 근거: `act2~4.yaml`. YAML의 `note`는 보내지 않는다.
 > shared/ 변경 기록: 2026-12-21 `ViewServerLogsAction`(`type: view_server_logs`, `month?: YYYY-MM`), `ServerLogView`(`months[{month, connections}]`, `opened`), `ActionResult.server_log` 추가. 근거: `act3.yaml` dawn_archive.server_gap, c_log_gap unlock_when. 기간·건수는 content에 없어 서버 상수(1997-01~1999-12, 1997-12만 0건, 3막부터).
+> shared/ 변경 기록: 2026-12-22 `StoryEvent`에 `room_vhs_play` step 추가 (`duration_sec`, `camera`: center·toward_door·at_door, `door_light`). 영상 길이·카메라 위치는 서버가 `room_video_views`와 막으로 정한다. 근거: `act2.yaml` ev_room_video_1 note, `act3.yaml` ev_room_video_door.
 
 ## 7. 관측
 
