@@ -24,6 +24,7 @@ def test_every_act_has_fallback_for_every_llm_npc_in_it(content):
 
 def test_fallback_lines_pass_validator(content):
     names = tuple(content.truth.real_names.values())
+    names += ("상우", "미경")  # 이름만 불러도 본명 (dialogue.GIVEN_NAME_KEYS)
     for act, fb in content.fallback.items():
         for npc, topics in fb.by_npc.items():
             for topic, lines in topics.items():
@@ -75,3 +76,13 @@ def test_unopened_text_secret_is_withheld(content):
     facts = assemble(content, npc, ctx)
     assert not any("대답하는지" in f for f in facts.facts)  # 프롬프트에도 없다
     assert any("대답하는지" in t for t in facts.withheld_texts)
+
+
+def test_given_names_of_core_people_are_forbidden_but_common_words_are_not(content):
+    from app.ai.dialogue import NpcDialogue
+    from app.llm.fake import FakeProvider
+
+    d = NpcDialogue(content, FakeProvider(["..."]), RuleValidator())
+    terms = d._forbidden_terms(content.characters["chulgeun"])
+    assert "상우" in terms and "미경" in terms
+    assert "정식" not in terms and "지혜" not in terms

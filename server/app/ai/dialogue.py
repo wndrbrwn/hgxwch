@@ -34,6 +34,8 @@ from app.llm.gateway import cache_key
 log = logging.getLogger(__name__)
 
 MAX_RETRIES = 2
+# 성 없이 이름만 불러도 막는 본명 (보통 낱말과 겹치지 않는 것만)
+GIVEN_NAME_KEYS = ("pisces", "eunhasu")
 RAG_TOP_K = 2  # NPC 프롬프트에 넣는 게시글 수
 RAG_CHARS = 160  # 글당 최대 글자 수
 _SENTENCE_END = re.compile(r"(?<=[.!?…~])\s+|\n+")
@@ -164,6 +166,9 @@ class NpcDialogue:
                 v = names.get(item.removeprefix("real_names."))
                 if v and not v.startswith("{"):
                     out.append(v)
+        # 성을 뺀 이름만 불러도 본명이다 (윤상우 → 상우). 다른 이름(정식, 지혜 …)은 보통 낱말과 겹쳐서 뺀다
+        if "real_names.*" in npc.never_say:
+            out += [names[k][1:] for k in GIVEN_NAME_KEYS if len(names.get(k, "")) == 3]
         return tuple(out)
 
     def recall_posts(self, session: GameSession, npc: Character, text: str) -> list[str]:
