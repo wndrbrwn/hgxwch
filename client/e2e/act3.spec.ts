@@ -55,6 +55,8 @@ test("3막 실서버: 넷째 밤 새벽세시가 알려 준 자료실을 0412로
   await expect(page.locator("main")).toContainText("비밀번호를 입력하세요.");
   await type(page, "0412");
   await expect(page.locator("main")).toContainText("971118.LOG");
-  await type(page, "1");
+  // 목록은 서버가 일상 로그와 섞어 날짜순으로 준다. 번호는 화면에서 읽는다
+  const logNo = ((await page.getByText(/\d+\. 971118\.LOG/).textContent()) ?? "").split(".")[0]!;
+  await type(page, logNo.trim());
   await expect(page.getByRole("log")).toContainText("[물고기자리]");
 });

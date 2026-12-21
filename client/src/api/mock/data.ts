@@ -57,6 +57,18 @@ export const MOCK_POSTS: readonly PostView[] = [
   { id: "mock_p2", board: "자유게시판", handle: "0000", date: "1999-12-27 01:05", title: "Y2K 대비 정리", body: "정리 중임. 나중에." },
 ];
 
+// 새벽세시 자료실 파일 목록 (날짜순, 일상 로그 log_f_ 섞임). 실제 목록은 서버가 content에서 만든다
+export const MOCK_LOG_IDS: readonly string[] = [
+  "log_971118",
+  "log_971219_notice",
+  "log_971220",
+  "log_971221_0115",
+  "log_971221_0222",
+  "log_f_980305",
+  "log_991222_v0",
+  "log_991223_0412",
+];
+
 /** 서버 로그 달 목록 (mock 전용 임시 숫자). act3.yaml server_gap대로 1997년 12월은 넣지 않는다. */
 export const MOCK_SERVER_LOG_MONTHS: { month: string; connections: number }[] = [
   { month: "1997-10", connections: 412 },

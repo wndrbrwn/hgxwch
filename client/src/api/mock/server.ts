@@ -20,7 +20,7 @@ import type {
   SseEvent,
 } from "../types";
 import { SCREENS } from "../types";
-import { MOCK_POSTS, MOCK_HOMEPAGE, MOCK_SERVER_LOG_MONTHS, MOCK_LETTERS, MOCK_LINES, MOCK_PRESENT, MOCK_ROOM_ID, MOCK_START_CLOCK } from "./data";
+import { MOCK_POSTS, MOCK_HOMEPAGE, MOCK_SERVER_LOG_MONTHS, MOCK_LOG_IDS, MOCK_LETTERS, MOCK_LINES, MOCK_PRESENT, MOCK_ROOM_ID, MOCK_START_CLOCK } from "./data";
 
 export interface MockOptions {
   /** 연출 지연(ms). 테스트에서는 0 */
@@ -131,6 +131,11 @@ export class MockApiClient implements ApiClient {
         const base = n ?? { rule_no: action.rule_no, status: "unknown" as const, author_guess: null, memo: "", accused: false };
         s.rule_notes = [...s.rule_notes.filter((x) => x.rule_no !== action.rule_no), { ...base, accused: true }];
         return { accepted: false, events: [] };
+      }
+      case "list_logs": {
+        // 서버는 act3.yaml dawn_archive.files와 content/logs의 일상 로그를 날짜순으로 준다. mock은 몇 개만
+        if (!this.unlocked.has("dawn_archive_open")) return { accepted: false, events: [] };
+        return { accepted: true, events: [], log_ids: [...MOCK_LOG_IDS] };
       }
       case "open_log": {
         // 서버는 content 요약 속 인용 대사만 준다. mock은 줄 하나로 흉내 낸다
