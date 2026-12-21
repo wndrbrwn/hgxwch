@@ -58,6 +58,7 @@ from app.game.archive import open_log
 from app.game.director import StoryDirector
 from app.game.endings import EndingJudge
 from app.game.events import EventRunner
+from app.game.homepage import read_page
 from app.game.letters import build_letter
 from app.game.live import LiveRules
 from app.game.server_logs import view_server_logs
@@ -412,9 +413,17 @@ def search_bbs(
 
 
 @router.get("/sessions/{session_id}/homepage/{page}", response_model=HomepagePage, tags=["play"])
-def get_homepage(session_id: SessionId, token: Token, page: Annotated[str, Path()]) -> HomepagePage:
+def get_homepage(
+    request: Request, session_id: SessionId, token: Token, page: Annotated[str, Path()]
+) -> HomepagePage:
     """홈페이지 페이지. 잠긴 페이지는 403."""
-    _not_implemented()
+    # 없거나 아직 주소를 모르는(영역이 안 열린) 페이지는 404
+    s = _find(request, session_id, token)
+    try:
+        html = read_page(request.app.state.content, s, page)
+    except GameError as e:
+        raise HTTPException(status_code=403 if e.code == "locked" else 404, detail=e.code) from e
+    return HomepagePage(page=page, html=html)
 
 
 @router.post("/sessions/{session_id}/advance", response_model=AdvanceResponse, tags=["session"])

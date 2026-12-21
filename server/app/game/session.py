@@ -42,6 +42,9 @@ ROOM_ID = "room3"  # 대화방 3번 '새벽 수다방' (content/facts/truth.yaml
 # 서버 이벤트만 들어갈 수 있는 화면
 _SERVER_ONLY: frozenset[Screen] = frozenset({"offline", "ending"})
 # 대화방은 동호회에서만 들어간다. 편지함·규칙 노트는 대화방 위에 잠깐 여는 화면이라 바로 돌아온다
+# 먼저 열려 있어야 하는 영역 (주소를 알기 전에는 갈 수 없다). act2 ev_homepage_hint가 연다
+_AREA: dict[Screen, str] = {"homepage": "homepage_galaxy"}
+
 _ENTRY: dict[Screen, frozenset[Screen]] = {
     "chat_room": frozenset({"club", "chat_room", "letter", "rule_note"}),
 }
@@ -209,6 +212,9 @@ class GameSession:
             raise GameError("forbidden_screen", f"{target}는 서버만 전환한다")
         if target not in _ONLINE:
             raise GameError("invalid_screen")
+        need = _AREA.get(target)
+        if need is not None and need not in self.areas:
+            raise GameError("area_locked", f"{target}는 {need}가 열려야 갈 수 있음")
         allowed_from = _ENTRY.get(target)
         if allowed_from is not None and self.screen not in allowed_from:
             raise GameError("invalid_screen", f"{self.screen}에서 {target}로 갈 수 없음")
