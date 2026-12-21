@@ -213,6 +213,7 @@ state_patch     {partial_state}
 | `mirror_typing` | `mirror_typing` | `sec` 또는 `while` |
 | `echo_player_message` | `echo_player` | text는 PII 필터 통과분만 |
 | `audio_duck`, `audio_release` | 같은 이름 | |
+| (`chat`, `typing`의 `handle`) | `handle` | 화면에 찍을 대화명. 서버가 characters의 handle로 채움 (spec: 추가) |
 | `fx_ramp` | `fx_ramp` | `sec` 최소 3 |
 | `sfx`, `screen`, `offscreen_voice`, `monologue` | 같은 이름 | sfx·screen은 `name`, 나머지는 `text`/`lines` |
 | `force_clock`, `advance_clock` | `clock` | `mode` force/advance |
@@ -222,6 +223,8 @@ state_patch     {partial_state}
 
 > shared/ 변경 기록: 2026-12-19 `StoryEvent` 추가, SSE·actions 응답의 `event` 항목을 `DirectionEvent`에서 `StoryEvent`로 연결 (`DirectionEvent`는 삭제하지 않고 남김).
 > shared/ 변경 기록: 2026-12-20 `ChoiceResponse.epilogue` 추가 (`StoryEvent[]`, 기본 빈 배열). 엔딩 확정 시 서비스 종료 공지(`system_msg`)와 `epilogue_2007`(`monologue`)을 담는다.
+> shared/ 변경 기록: 2026-12-20 `StoryEvent`에 4막 연출 step 추가 (`lights_off`, `laptop_clock`, `laptop_screen`, `narration`, `screen_insert`(YAML `from` → `from_id`), `slow_turn`). 근거: `content/acts/act4.yaml`.
+> shared/ 변경 기록: 2026-12-20 `StoryEvent`에 `choice` step 추가 (`options[{id,label}]`, 지금 보이는 선택지만. 조건 미충족·hidden은 보내지 않는다). 근거: `act4.yaml` ev_midnight.
 
 ## 7. 관측
 
