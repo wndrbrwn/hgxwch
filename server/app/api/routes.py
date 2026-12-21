@@ -36,6 +36,7 @@ from app.api.models import (
     LetterView,
     MediaAction,
     MoveAction,
+    OpenLogAction,
     PasswordAction,
     PostSummary,
     PostView,
@@ -52,6 +53,7 @@ from app.api.models import (
 from app.game import GameError, GameSession, tells
 from app.game.anomalies import PLACEHOLDER as NEIGHBORHOOD
 from app.game.anomalies import AnomalyScheduler
+from app.game.archive import open_log
 from app.game.director import StoryDirector
 from app.game.endings import EndingJudge
 from app.game.events import EventRunner
@@ -340,6 +342,11 @@ def do_action(
             if not s.connected:
                 raise GameError("not_connected")
             return ActionResult(accepted=True, events=_live(request).on_handle(s, body.handle))
+        elif isinstance(body, OpenLogAction):
+            log, clue_steps = open_log(request.app.state.content, s, body.log_id)
+            if log is None:
+                return ActionResult(accepted=False)
+            return ActionResult(accepted=True, log=log, events=[*clue_steps, *_tell_events(request, s)])
         elif isinstance(body, InputTraceAction):
             stored = s.traces.record(
                 s.night, s.act, body.deleted_text, body.hesitation_ms, body.chars_per_sec
