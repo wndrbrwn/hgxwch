@@ -25,7 +25,7 @@ describe("소리 에셋 연결", () => {
     }
     expect(LAYERS).toContain("music");
     // 무서운 순간에 하나씩 끌 수 있도록 형광등·방·전화선 잡음 층에 늘 소리가 깔린다
-    expect(AMBIENCE.map((a) => a.layer).sort()).toEqual(["fluorescent", "modem_hiss", "room"]);
+    expect(AMBIENCE.map((a) => a.layer).sort()).toEqual(["fluorescent", "keyboard_others", "modem_hiss", "room"]);
     for (const a of AMBIENCE) expect(a.gain).toBeLessThanOrEqual(0.5);
   });
 

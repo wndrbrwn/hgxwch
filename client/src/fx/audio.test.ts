@@ -25,6 +25,13 @@ function fakeCtx() {
 }
 
 describe("resolveLayers", () => {
+  it("콘텐츠의 다른 이름(mod, keyboards, fans, keyboard_others)도 층으로 읽는다", () => {
+    expect(resolveLayers(["keyboard_others"])).toEqual(["keyboard_others"]);
+    expect(resolveLayers(["keyboards", "game_sfx", "fans", "voices"])).toEqual(["keyboard_others", "room"]);
+    expect(resolveLayers(["all_but_mod"])).not.toContain("music");
+    expect(resolveLayers(["all_but_mod"])).toContain("fluorescent");
+  });
+
   it("연출 목소리(voice)는 all에 묶이지 않고 이름으로만 줄어든다", () => {
     expect(resolveLayers(["all"])).not.toContain("voice");
     expect(resolveLayers(["all", "voice"])).toContain("voice");

@@ -10,6 +10,8 @@ export const SFX: Readonly<Record<string, { file: string; layer: Layer; gain: nu
   modem_connect: { file: "sfx/modem_connect.wav", layer: "modem_hiss", gain: 0.8 },
   phone_ring: { file: "sfx/phone_ring.wav", layer: "room", gain: 0.6 },
   keyboard_typing: { file: "sfx/keyboard_typing.wav", layer: "keyboard", gain: 0.5 },
+  // 다른 사람들의 타자 소리. 같은 녹음을 더 작게, 다른 층으로
+  keyboard_others: { file: "sfx/keyboard_typing.wav", layer: "keyboard_others", gain: 0.25 },
   // 런던.wav: 삐삐 음성사서함 메시지 (자료실 wav_london). scripts/gen_london.mjs로 만든다
   london: { file: "sfx/london.wav", layer: "room", gain: 0.8 },
   // 런던.wav를 거꾸로 틀 때 서버 play_audio(act2 ev_london_reversed)로 얹는 작은 목소리.
@@ -22,9 +24,11 @@ export const SFX: Readonly<Record<string, { file: string; layer: Layer; gain: nu
  * 늘 깔려 있는 방 소리. 무서운 순간엔 audio_duck이 층째로 하나씩 끈다 (형광등 → 모뎀 잡음 → ...).
  * connectedOnly는 접속 중일 때만 (전화선 잡음).
  */
-export const AMBIENCE: readonly { file: string; layer: Layer; gain: number; connectedOnly?: boolean }[] = [
+export const AMBIENCE: readonly { file: string; layer: Layer; gain: number; connectedOnly?: boolean; pcbangOnly?: boolean }[] = [
   { file: "sfx/fluorescent_hum.wav", layer: "fluorescent", gain: 0.35 },
   { file: "sfx/room_tone.wav", layer: "room", gain: 0.4 },
+  // PC방(4막 sc_pcbang)의 키보드들. pcbangOnly
+  { file: "sfx/keyboard_typing.wav", layer: "keyboard_others", gain: 0.2, pcbangOnly: true },
   // scripts/gen_modem_hiss.mjs로 만든다
   { file: "sfx/modem_hiss.wav", layer: "modem_hiss", gain: 0.3, connectedOnly: true },
 ];
@@ -239,6 +243,17 @@ export function playBgm(): Stop | null {
     out.gain.linearRampToValueAtTime(0, t + fadeSec);
     for (const o of oscs) o.stop(t + fadeSec);
   };
+}
+
+/** 다른 사람 키 한 번 (대화방에서 누가 입력 중일 때). 녹음이 아직 안 불러졌으면 조용히 넘긴다 */
+export function othersClick(): void {
+  const file = SFX.keyboard_others!.file;
+  const buf = decoded.get(file);
+  if (!buf) {
+    if (ctx) void load(file);
+    return;
+  }
+  playSfx("keyboard_others", { offset: clickOffset(buf.duration, Math.random()), duration: KEY_CLICK_SEC });
 }
 
 /** 222.MOD를 반복 재생한다. 재생기(libopenmpt)는 처음 부를 때만 불러온다. 돌려준 함수로 천천히 끈다. */

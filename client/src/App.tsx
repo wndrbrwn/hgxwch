@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ApiClient } from "./api/client";
 import { GameProvider, useGame, type Timing } from "./game/GameProvider";
 import { Monitor } from "./fx/Monitor";
-import { AMBIENCE, MOD_ASSETS, QUIET_GAIN, armAudioUnlock, audioEngine, onAudioReady, playLoop, playMod, playSfx } from "./fx/sound";
+import { AMBIENCE, MOD_ASSETS, QUIET_GAIN, armAudioUnlock, audioEngine, onAudioReady, othersClick, playLoop, playMod, playSfx } from "./fx/sound";
 import { fxBoost } from "./fx/crt";
 import { fxIntensity, loadSettings, soundGain } from "./game/settings";
 import { ScreenRouter } from "./screens/ScreenRouter";
@@ -61,9 +61,27 @@ function AudioLayer() {
   const online = inGame && !!s?.connected;
   useEffect(() => {
     if (!inGame) return;
-    const stops = AMBIENCE.filter((a) => !a.connectedOnly).map((a) => playLoop(a.file, a.layer, a.gain));
+    const stops = AMBIENCE.filter((a) => !a.connectedOnly && !a.pcbangOnly).map((a) => playLoop(a.file, a.layer, a.gain));
     return () => stops.forEach((st) => st?.(2));
   }, [inGame]);
+  const pcbang = inGame && s?.screen === "offline" && s.scene === "sc_pcbang";
+  useEffect(() => {
+    if (!pcbang) return;
+    const stops = AMBIENCE.filter((a) => a.pcbangOnly).map((a) => playLoop(a.file, a.layer, a.gain));
+    return () => stops.forEach((st) => st?.(2));
+  }, [pcbang]);
+  // 대화방에서 누가 입력 중이면 작게 타자 소리가 난다 (불규칙한 간격)
+  const othersTyping = online && s?.screen === "chat_room" && state.typing.length > 0;
+  useEffect(() => {
+    if (!othersTyping) return;
+    let t: ReturnType<typeof setTimeout>;
+    const tick = () => {
+      othersClick();
+      t = setTimeout(tick, 90 + Math.random() * 160);
+    };
+    tick();
+    return () => clearTimeout(t);
+  }, [othersTyping]);
   useEffect(() => {
     if (!online) return;
     const stops = AMBIENCE.filter((a) => a.connectedOnly).map((a) => playLoop(a.file, a.layer, a.gain));
