@@ -97,6 +97,8 @@ def _holds(cond: dict[str, Any], s: GameSession, done: set[str], act: dict[str, 
             ok = s.trust_of(v["npc"], None) >= int(v["value"])
         elif k == "topic_asked":
             ok = (v["npc"], v["topic"]) in s.topics_asked
+        elif k == "topic_said":
+            ok = (v["to"], v["topic"]) in s.topics_asked
         elif k == "flag":
             ok = v in s.flags
         elif k == "clue":

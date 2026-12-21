@@ -1,0 +1,80 @@
+"""플레이어 발화의 주제 분류 v1 (코드, 키워드). 단서·이벤트 조건(topic_asked, topic_said)에 쓰인다.
+
+- 정밀도 우선: 엉뚱한 말에 단서가 풀리면 추리가 무너진다 (docs/eval.md). 분명한 표현만 잡는다.
+- content 조건에서 실제로 쓰는 주제만 다룬다. 나머지 막 topics는 아직 조건에 쓰이지 않는다.
+- LLM 분류기로 바꿀 때도 이 표가 정답 기준(골드)의 출발점이 된다.
+- 고백(confession)은 세 갈래(대학생 거짓말, 오타 로그, 1998년 문 앞)를 따로 센다.
+"""
+
+from __future__ import annotations
+
+import re
+
+from app.content import ContentBundle
+from app.game.session import GameSession
+
+# 주제 → 이 중 하나라도 맞으면 그 주제 (정규식, 공백 무시하고 비교)
+_TOPICS: dict[str, tuple[str, ...]] = {
+    "time_222": (r"0?2[:시]22분?", r"두시이십이분", r"2시22", r"222분"),
+    "homepage": (r"홈페이지", r"홈피", r"~?galaxy"),
+    "britpop_message": (r"0000.*쪽지|쪽지.*0000",),
+    "tell_perfect": (r"맞춤법.*(완벽|틀린)", r"틀린(데|게|글자).*없"),
+    "tell_spelling": (r"아니였", r"맞춤법.*틀"),
+    "tell_oldword": (r"필히",),
+    "tell_precision": (r"분단위", r"몇분까지", r"\d{1,2}시\d{1,2}분.*(정확|딱)"),
+    "tell_kome": (r"※", r"당구장표시", r"쌀미"),
+}
+_CONFESSION: dict[str, tuple[str, ...]] = {
+    "student_lie": (r"대학생아니", r"대학생이라고.*거짓", r"사실.*삼수", r"삼수생", r"재수생"),
+    "typo_log": (r"오타.*(일부러|내가|저장|로그)", r"(일부러|내가).*오타"),
+    "doorstep": (r"(98|1998)년?.*(문앞|현관|찾아)", r"문앞에.*(나|내가)"),
+}
+CONFESSION_ALL = len(_CONFESSION)
+
+
+def _squash(text: str) -> str:
+    return re.sub(r"\s+", "", text)
+
+
+def classify(text: str) -> set[str]:
+    t = _squash(text)
+    found = {topic for topic, pats in _TOPICS.items() if any(re.search(p, t) for p in pats)}
+    if confession_items(text):
+        found.add("confession")
+    return found
+
+
+def confession_items(text: str) -> set[str]:
+    t = _squash(text)
+    return {k for k, pats in _CONFESSION.items() if any(re.search(p, t) for p in pats)}
+
+
+class TopicTracker:
+    """메시지 하나를 듣는 NPC들에게 주제를 기록한다. 고백 갈래가 다 모이면 confessed_all."""
+
+    def __init__(self, content: ContentBundle) -> None:
+        self._c = content
+        self._by_handle = {c.handle: c.id for c in content.characters.values() if c.controlled_by is None}
+
+    def listeners(self, s: GameSession, channel: str, to: str | None) -> list[str]:
+        if to is not None:
+            npc = self._by_handle.get(to) or (to if to in self._c.characters else None)
+            return [npc] if npc else []
+        if channel == "offline":
+            act = self._c.acts.get(f"act{s.act}")
+            return [k for k in (act.offline_cast if act else {}) if k in self._c.characters]
+        return [self._by_handle[h] for h in sorted(s.live.room) if h in self._by_handle]
+
+    def hear(self, s: GameSession, channel: str, to: str | None, text: str) -> set[str]:
+        topics = classify(text)
+        if not topics:
+            return topics
+        who = self.listeners(s, channel, to)
+        for npc in who:
+            for topic in topics:
+                s.topics_asked.add((npc, topic))
+        if "confession" in topics and "eunhasu" in who:
+            s.confession_items |= confession_items(text)
+            if len(s.confession_items) >= CONFESSION_ALL:
+                s.flags.add("confessed_all")
+        return topics

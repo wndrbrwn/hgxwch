@@ -57,6 +57,8 @@ from app.game.endings import EndingJudge
 from app.game.events import EventRunner
 from app.game.letters import build_letter
 from app.game.live import LiveRules
+from app.game.tells import TellUnlocker
+from app.game.topics import TopicTracker
 
 BBS_PAGE_SIZE = 10
 
@@ -113,6 +115,13 @@ def _live(request: Request) -> LiveRules:
         runner = getattr(st, "events", None) or EventRunner(st.content)
         live = st.live = LiveRules(st.content, runner, _endings(request))
     return live
+
+
+def _topics(request: Request) -> TopicTracker:
+    t: TopicTracker | None = getattr(request.app.state, "topics", None)
+    if t is None:
+        t = request.app.state.topics = TopicTracker(request.app.state.content)
+    return t
 
 
 def _director(request: Request) -> StoryDirector:
@@ -185,7 +194,10 @@ def _state(request: Request, s: GameSession) -> SessionState:
 
 def _tell_events(request: Request, s: GameSession) -> list[StoryClueStep]:
     """본 것·노트·질문이 바뀐 뒤 새로 풀린 버릇 단서."""
-    return [StoryClueStep(event_id="tell_unlock", clue_id=c) for c in request.app.state.tells.sync(s)]
+    unlocker: TellUnlocker | None = getattr(request.app.state, "tells", None)
+    if unlocker is None:
+        unlocker = request.app.state.tells = TellUnlocker(request.app.state.content)
+    return [StoryClueStep(event_id="tell_unlock", clue_id=c) for c in unlocker.sync(s)]
 
 
 def _end_night_if_over(s: GameSession) -> list[StatePatchEvent]:
@@ -230,6 +242,9 @@ def send_message(
     session.messages_sent += 1
     # 규칙 판정이 먼저다 (코드). 위반 반응이 NPC 대답보다 앞에 나간다
     judged = _live(request).on_message(session, body.channel, body.text, body.to)
+    # 주제 분류(코드)는 NPC 대답 전에. 이 말로 풀리는 이벤트·단서는 다음 events 폴링과 디렉터가 처리한다
+    _topics(request).hear(session, body.channel, body.to, body.text)
+    judged += [*_tell_events(request, session), *_story_tick(request, session)]
 
     async def stream() -> AsyncIterator[str]:
         for event in judged:
