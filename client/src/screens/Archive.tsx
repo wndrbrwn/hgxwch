@@ -7,18 +7,34 @@ import { Prompt } from "./Prompt";
 import { ServerLog } from "./ServerLog";
 
 type Verb = "play" | "reverse_play" | "zoom" | "preview" | "play_video";
-// 대상 id는 content/acts/act3.yaml(런던.wav, 사진)과 truth.yaml(동생 방 영상)을 따른 임시 이름이다.
-export const FILES: { id: string; name: string; verbs: Partial<Record<string, Verb>> }[] = [
-  { id: "london_wav", name: "런던.wav", verbs: { "1": "preview", "2": "play", "3": "reverse_play" } },
-  { id: "photo", name: "사진.jpg", verbs: { "1": "preview", "2": "zoom" } },
-  { id: "room_video", name: "동생방.avi", verbs: { "1": "preview", "2": "play_video" } },
+type Cmd = { action: Verb; region?: string; label: string };
+// 대상 id와 region은 content/acts의 player_action 조건(target, region)을 그대로 따른다.
+export const FILES: { id: string; name: string; fromAct?: number; verbs: Record<string, Cmd> }[] = [
+  {
+    id: "wav_london",
+    name: "런던.wav",
+    verbs: { "1": { action: "preview", label: "미리듣기" }, "2": { action: "play", label: "재생" }, "3": { action: "reverse_play", label: "거꾸로" } },
+  },
+  {
+    id: "photo_a3",
+    name: "사진.jpg",
+    verbs: { "1": { action: "preview", label: "보기" }, "2": { action: "zoom", label: "확대" }, "3": { action: "zoom", region: "background", label: "뒤쪽 확대" } },
+  },
+  { id: "vhs_room", name: "동생방.avi", verbs: { "1": { action: "preview", label: "미리보기" }, "2": { action: "play_video", label: "재생" } } },
+  // 내려받기는 98%에서 끊긴다 (act3 ev_mod_preview). 미리듣기만 둔다.
+  { id: "mod222", name: "222.MOD", fromAct: 3, verbs: { "1": { action: "preview", label: "미리듣기" } } },
 ];
-const VERB_LABEL: Record<Verb, string> = { preview: "미리듣기", play: "재생", reverse_play: "거꾸로", zoom: "확대", play_video: "재생" };
 
-export function toMedia(fileNo: string, cmd: string): GameAction | null {
-  const f = FILES[Number(fileNo) - 1];
-  const action = f?.verbs[cmd];
-  return f && action ? ({ type: "media", action, target: f.id } as GameAction) : null;
+/** 지금 막에서 보이는 파일 목록 */
+export function visibleFiles(act: number) {
+  return FILES.filter((f) => (f.fromAct ?? 0) <= act);
+}
+
+export function toMedia(files: typeof FILES, fileNo: string, cmd: string): GameAction | null {
+  const f = files[Number(fileNo) - 1];
+  const c = f?.verbs[cmd];
+  if (!f || !c) return null;
+  return { type: "media", action: c.action, target: f.id, ...(c.region ? { region: c.region } : {}) } as GameAction;
 }
 
 export function Archive() {
@@ -26,20 +42,22 @@ export function Archive() {
   const [sel, setSel] = useState<string | null>(null);
   const [logs, setLogs] = useState(false);
   // 서버 로그는 3막부터 (shared ViewServerLogsAction). 파일 번호 다음 번호로 둔다.
-  const logNo = (state.session?.act ?? 0) >= 3 ? String(FILES.length + 1) : null;
-  const f = sel ? FILES[Number(sel) - 1] : null;
+  const actNo = state.session?.act ?? 0;
+  const files = visibleFiles(actNo);
+  const logNo = actNo >= 3 ? String(files.length + 1) : null;
+  const f = sel ? files[Number(sel) - 1] : null;
   if (logs) return <ServerLog onExit={() => setLogs(false)} />;
   return (
     <div>
       <div className="hi">자료실</div>
       {!f
         ? [
-            ...FILES.map((x, i) => <div key={x.id}>{`${i + 1}. ${x.name}`}</div>),
+            ...files.map((x, i) => <div key={x.id}>{`${i + 1}. ${x.name}`}</div>),
             logNo && <div key="logs">{`${logNo}. 누리넷 서버 로그`}</div>,
           ]
         : [
             <div key="n">{f.name}</div>,
-            ...Object.entries(f.verbs).map(([k, v]) => <div key={k}>{`${k}. ${VERB_LABEL[v as Verb]}`}</div>),
+            ...Object.entries(f.verbs).map(([k, v]) => <div key={k}>{`${k}. ${v.label}`}</div>),
           ]}
       {f && state.log.slice(-6).map((l, i) => <div key={i}>{"text" in l ? l.text : ""}</div>)}
       <div className="dim">0 또는 /나가기 : 이전 화면</div>
@@ -50,8 +68,8 @@ export function Archive() {
             return void move("club");
           }
           if (!sel && t === logNo) return setLogs(true);
-          if (!sel) return void (FILES[Number(t) - 1] && setSel(t));
-          const a = toMedia(sel, t);
+          if (!sel) return void (files[Number(t) - 1] && setSel(t));
+          const a = toMedia(files, sel, t);
           if (a) void act(a);
         }}
       />

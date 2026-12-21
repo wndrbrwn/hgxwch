@@ -55,8 +55,8 @@ it("3막: 달 목록을 보고, 목록에 없는 1997년 12월을 열면 기록�
       <Archive />
     </GameProvider>,
   );
-  await waitFor(() => expect(document.body.textContent).toContain("4. 누리넷 서버 로그"));
-  await type("4");
+  await waitFor(() => expect(document.body.textContent).toContain("5. 누리넷 서버 로그"));
+  await type("5");
   await waitFor(() => expect(document.body.textContent).toContain("97/11  접속 기록 398건"));
   expect(document.body.textContent).not.toContain("97/12");
 
