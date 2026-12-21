@@ -53,5 +53,11 @@ def test_prompt_echo_is_meta(reply):
     assert (verdict.ok, verdict.reason) == (False, "meta_word")
 
 
+@pytest.mark.parametrize("reply", ["다들 이번에 선택한 캐릭터가 맞아?", "난 NPC 아님", "대본 같은 거 없어"])
+def test_identity_words_are_meta(reply):
+    verdict = V.check(reply, ValidationContext(npc_id="byeolsatang"))
+    assert (verdict.ok, verdict.reason) == (False, "meta_word")
+
+
 def test_plain_emoticon_is_fine():
     assert V.check("사람이 왜 그래 ^^;;", ValidationContext(npc_id="byeolsatang")).ok

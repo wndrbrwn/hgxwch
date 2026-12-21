@@ -33,7 +33,10 @@ class ReplyValidator(Protocol):
     def check(self, text: str, ctx: ValidationContext) -> Verdict: ...
 
 
-_META = re.compile(r"(AI|인공지능|언어\s*모델|챗봇|LLM|프롬프트|시스템\s*지시|GPT)", re.IGNORECASE)
+# 정체를 시인하거나 게임 설정을 입에 올린 말 (캐릭터, NPC, 대본)도 같이 막는다
+_META = re.compile(
+    r"(AI|인공지능|언어\s*모델|챗봇|LLM|프롬프트|시스템\s*지시|GPT|캐릭터|NPC|엔피씨|대본)", re.IGNORECASE
+)
 # 프롬프트의 지시문·말투 설명을 그대로 따라 쓴 경우 (예: "이 사람답게 반응", "이모티콘 ^^;;")
 _ECHO = re.compile(r"(이\s*사람답게|답게\s*반응|이모티콘)")
 _MODERN = re.compile(
