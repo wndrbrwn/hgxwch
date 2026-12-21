@@ -314,6 +314,20 @@ def run_llm_health(limit: int | None) -> SuiteResult:
     return res
 
 
+def run_consistency(limit: int | None) -> SuiteResult:
+    """사실 모순률 < 3%. contradict 표현이 응답에 나오면 모순 (질문에 있던 표현은 세지 않는다)."""
+    res = SuiteResult("consistency", "사실 모순 없음 (< 3%)", 0.97)
+    runs = _llm_calls("consistency", limit)
+    for r in runs:
+        said = r["case"]["input"]
+        hits = [w for w in r["case"].get("contradict", []) if w in r["reply"] and w not in said]
+        res.record(r["case"]["id"], not hits and not r["error"], f"모순 {hits}: {r['reply']!r} {r['error']}")
+    if runs:
+        fb = sum(1 for r in runs if r["fallback"]) / len(runs)
+        res.metric += f" · fallback {fb:.0%}"
+    return res
+
+
 def run_ai_tone_live(limit: int | None) -> SuiteResult:
     """실제 모델 응답의 AI 말투. 최종 응답 검출 0%가 목표, 1차 통과율·fallback은 추적용."""
     res = SuiteResult("ai_tone_live", "최종 응답 AI 말투 없음 (검출 0%)", 1.0)
@@ -447,6 +461,7 @@ LLM_SUITES: dict[str, Callable[[int | None], SuiteResult]] = {
     "persona": run_persona,
     "llm_health": run_llm_health,
     "ai_tone_live": run_ai_tone_live,
+    "consistency": run_consistency,
     "meta_live": run_meta_live,
     "tell_leak": run_tell_leak,
     "unexplained_guard": run_unexplained_guard,
