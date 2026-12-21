@@ -124,3 +124,12 @@ def test_members_reach_the_system_prompt():
     members = member_lines(CONTENT.characters, npc.id)
     prompt = system_prompt(npc, PublicFacts([], [], [], frozenset()), clock_hhmm="01:00", members=members)
     assert "[회원들]" in prompt and "별사탕: 오락실 스티커사진" in prompt
+
+
+def test_prompt_states_the_date_and_days_to_y2k():
+    from datetime import date
+
+    npc = CONTENT.characters["sysop"]
+    empty = PublicFacts([], [], [], frozenset())
+    prompt = system_prompt(npc, empty, clock_hhmm="01:00", today=date(1999, 12, 28))
+    assert "1999년 12월 28일 01:00" in prompt and "4일 남짓" in prompt

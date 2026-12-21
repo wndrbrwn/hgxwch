@@ -232,6 +232,7 @@ class NpcDialogue:
             memory=session.memory_of(npc.id).prompt_lines(),
             hint=hint,
             members=member_lines(self._content.characters, npc.id),
+            today=session.clock.now.date(),
         )
         vctx = ValidationContext(
             npc_id=npc.id,

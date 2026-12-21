@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+from datetime import date
+
 from app.ai.facts import PublicFacts
 from app.content.schemas import Character
 from app.game.session import ChatLine
 from app.llm import ChatMessage
 
 HISTORY_LINES = 8
+_Y2K = date(2000, 1, 1)
 
 _FORMAT_RULES = [
     "채팅방에서 쓰는 1999년 PC통신 말투로 한두 문장만 말한다.",
@@ -27,11 +30,13 @@ def system_prompt(
     memory: list[str] | None = None,
     hint: str | None = None,
     members: list[str] | None = None,
+    today: date | None = None,
 ) -> str:
-    out = [
-        f"너는 PC통신 동호회 대화방의 '{npc.handle}'이다. ({npc.role}) 지금은 1999년 12월 {clock_hhmm}.",
-        "",
-    ]
+    when = f"1999년 {today.month}월 {today.day}일 {clock_hhmm}" if today else f"1999년 12월 {clock_hhmm}"
+    out = [f"너는 PC통신 동호회 대화방의 '{npc.handle}'이다. ({npc.role}) 지금은 {when}."]
+    if today and today < _Y2K:
+        out.append(f"2000년 1월 1일 0시(Y2K)까지 {(_Y2K - today).days}일 남짓 남았다.")
+    out.append("")
     # profile은 비밀이 섞인 설계 메모라 넣지 않는다. 공개용 소개만 (CLAUDE.md 원칙 3)
     if npc.public_profile:
         out += ["[인물]", npc.public_profile.strip(), ""]
@@ -81,6 +86,7 @@ def build_messages(
     memory: list[str] | None = None,
     hint: str | None = None,
     members: list[str] | None = None,
+    today: date | None = None,
 ) -> list[ChatMessage]:
     """최근 대화는 한 덩어리 데이터로 넣고, 플레이어 말은 마지막 user 메시지에 인용 형태로 둔다."""
     recent = history[-HISTORY_LINES:]
@@ -90,7 +96,7 @@ def build_messages(
         ChatMessage(
             role="system",
             content=system_prompt(
-                npc, facts, clock_hhmm=clock_hhmm, memory=memory, hint=hint, members=members
+                npc, facts, clock_hhmm=clock_hhmm, memory=memory, hint=hint, members=members, today=today
             ),
         ),
         ChatMessage(role="user", content=user),
