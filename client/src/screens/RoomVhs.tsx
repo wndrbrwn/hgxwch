@@ -32,6 +32,35 @@ export const LIGHT_LAST_SEC = 2;
 /** 마지막으로 누른 버튼 → 데크 표시. 거꾸로 틀면 트래킹이 어긋난 화면을 쓴다. */
 export const DECK_OSD: Record<string, string> = { "1": "▶ PLAY", "2": "◀ REV", "3": "ZOOM" };
 
+/**
+ * 방 VHS 화면 구석 소품. 평소엔 글자가 뭉개져 읽히지 않고, 서버 room_vhs_focus가 오면 다음에 이 화면을 볼 때
+ * 잠깐(FOCUS_MS) 초점이 맞아 글자가 읽힌다 (act3 ev_mod_preview: '쌤 곡' 카세트). 흐림 필터 대신 글자를 가린다.
+ */
+export const FOCUS_LABELS: Record<string, { blurred: string; sharp: string }> = {
+  cassette_label: { blurred: "‥ ‥", sharp: "쌤 곡" },
+};
+export const FOCUS_MS = 4000;
+let focusSeen = 0; // 이미 보여 준 초점 연출 번호 (화면을 다시 열어도 한 번만)
+
+function Cassette() {
+  const { state } = useGame();
+  const f = state.stage.focus;
+  const [sharp, setSharp] = useState(false);
+  useEffect(() => {
+    if (!f || f.n <= focusSeen || !FOCUS_LABELS[f.target]) return;
+    focusSeen = f.n;
+    setSharp(true);
+    const t = setTimeout(() => setSharp(false), FOCUS_MS);
+    return () => clearTimeout(t);
+  }, [f]);
+  const label = FOCUS_LABELS.cassette_label!;
+  return (
+    <div className="rv-cassette" aria-label="카세트">
+      {`[▭ ${sharp ? label.sharp : label.blurred}]`}
+    </div>
+  );
+}
+
 export function RoomVhs() {
   const { state, act, move, advance } = useGame();
   const [mode, setMode] = useState<string | null>(null);
@@ -69,6 +98,7 @@ export function RoomVhs() {
       >
         {showTape ? `${ended ? "■ STOP" : "▶ PLAY"} ${tapeCounter(sec)}` : mode ? DECK_OSD[mode] : "■ STOP"}
       </VhsFrame>
+      <Cassette />
       {lines.map((l, i) => (
         <div key={i}>{"text" in l ? l.text : ""}</div>
       ))}

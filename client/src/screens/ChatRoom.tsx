@@ -48,6 +48,10 @@ export function Line({ line }: { line: LogLine }) {
   switch (line.kind) {
     case "system":
       return <div className="sys">{line.text}</div>;
+    case "note":
+      return <div className="note">{`┌ 쪽지 (${line.handle}) ┐ ${line.text}`}</div>;
+    case "insert":
+      return <div className="insert">{line.text}</div>;
     case "aside":
       return <div className="dim">{line.text}</div>;
     case "me":
@@ -58,7 +62,7 @@ export function Line({ line }: { line: LogLine }) {
 }
 
 export function ChatRoom() {
-  const { state, move, say, trace } = useGame();
+  const { state, move, say, trace, timing } = useGame();
   const tracer = useRef<InputTracer | null>(null);
   useEffect(() => {
     tracer.current = new InputTracer(trace, Date.now());
@@ -112,6 +116,8 @@ export function ChatRoom() {
       )}
       {typers.length > 0 && <div className="dim">{`${typers.join(", ")}님이 입력 중…`}</div>}
       <Prompt
+        prefill={state.stage.prefill}
+        fx={timing.fx}
         onBack={() => command("/q")}
         onChange={(t) => {
           setTypingNow(t.length > 0);

@@ -67,6 +67,44 @@ function Laptop({ laptop }: { laptop: Stage["laptop"] }) {
   );
 }
 
+/**
+ * VHS 정지 화면. 그림은 /assets/vhs/stills/<id>.png (사람이 나중에 찍어 넣는다, AI_TELLS.md).
+ * 파일이 없으면 테이프 잡음 화면으로 대신한다. id는 화면에 쓰지 않는다.
+ */
+export const STILL_DIR = "/assets/vhs/stills";
+function Still({ id }: { id: string }) {
+  const [missing, setMissing] = useState(false);
+  return (
+    <div className="of-still" aria-label="정지 화면">
+      {missing ? (
+        <img src="/assets/vhs/noise_03.png" alt="" />
+      ) : (
+        <img src={`${STILL_DIR}/${encodeURIComponent(id)}.png`} alt="" onError={() => setMissing(true)} />
+      )}
+      <span className="of-still-osd">❚❚ STILL</span>
+    </div>
+  );
+}
+
+/** 이름 목록이 한 줄씩 드러난다 (트래커 샘플 이름 칸). 효과 끔이면 한 번에 */
+export const REVEAL_STEP_MS = 1500;
+function Reveal({ list, fx }: { list: NonNullable<Stage["list"]>; fx: number }) {
+  const [n, setN] = useState(fx > 0 ? 0 : list.names.length);
+  useEffect(() => {
+    if (n >= list.names.length) return;
+    const t = setTimeout(() => setN((v) => v + 1), REVEAL_STEP_MS);
+    return () => clearTimeout(t);
+  }, [n, list.names.length]);
+  return (
+    <div className="of-list" role="list" aria-label={list.title}>
+      <div className="dim">{list.title}</div>
+      {list.names.slice(0, n).map((name, i) => (
+        <div key={i} role="listitem">{`${String(i + 1).padStart(2, "0")}  ${name}`}</div>
+      ))}
+    </div>
+  );
+}
+
 /** 받는 사람 입력("a, b c")을 대화명 목록으로. 빈 값과 중복은 버리고 7명까지만 받는다. */
 export function parseRecipients(text: string): string[] {
   return [...new Set(text.split(/[,\s]+/).map((t) => t.trim()).filter(Boolean))].slice(0, 7);
@@ -114,7 +152,7 @@ function Choices({ options }: { options: { id: string; label: string }[] }) {
 }
 
 export function Offline() {
-  const { state, say } = useGame();
+  const { state, say, timing } = useGame();
   const s = state.session;
   const stage = state.stage;
   const [left, setLeft] = useState<number | null>(s?.countdown_seconds ?? null);
@@ -133,14 +171,16 @@ export function Offline() {
       {left != null && <div className="hi">{`남은 시간 ${fmtCountdown(left)}`}</div>}
       <Lights lights={stage.lights} />
       {stage.turn && <Turn turn={stage.turn} />}
+      {stage.still && <Still key={stage.still.n} id={stage.still.id} />}
       {stage.laptop.on && <Laptop laptop={stage.laptop} />}
+      {stage.list && <Reveal key={stage.list.n} list={stage.list} fx={timing.fx} />}
       <div>{"─".repeat(60)}</div>
       <div role="log">
         {state.log.map((l, i) => (
           <Line key={l.kind === "npc" ? l.id : `${l.kind}-${i}`} line={l} />
         ))}
       </div>
-      {stage.choice ? <Choices options={stage.choice} /> : <Prompt onSubmit={(t) => void say(t)} />}
+      {stage.choice ? <Choices options={stage.choice} /> : <Prompt onSubmit={(t) => void say(t)} prefill={stage.prefill} fx={timing.fx} />}
     </div>
   );
 }

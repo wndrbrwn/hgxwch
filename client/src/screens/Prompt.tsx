@@ -11,6 +11,10 @@ export const isTypingKey = (key: string, repeat: boolean) =>
     key === "Enter" ||
     key === "Process");
 
+/** 스스로 쳐지는 글자 한 자 간격(ms) */
+export const PREFILL_SLOW_MS = 380;
+export const PREFILL_MS = 120;
+
 export function Prompt(props: {
   label?: string;
   maxLength?: number;
@@ -18,6 +22,10 @@ export function Prompt(props: {
   onChange?(text: string): void;
   /** 뒤로 가기 ([뒤로] 버튼·Esc). 없으면 이 화면에선 뒤로 갈 곳이 없다 */
   onBack?(): void;
+  /** 서버 input_prefill: 입력창에 글자가 스스로 쳐진다. n이 바뀔 때마다 처음부터. 보내지는 않는다 */
+  prefill?: { text: string; slow: boolean; n: number } | null;
+  /** 0이면 한 번에 채운다 (효과 끔) */
+  fx?: number;
 }) {
   const [text, setText] = useState("");
   const ref = useRef<HTMLInputElement>(null);
@@ -25,6 +33,23 @@ export function Prompt(props: {
   const back = useRef(props.onBack);
   back.current = props.onBack;
   const hasBack = props.onBack !== undefined;
+  const pre = props.prefill;
+  const preN = pre?.n ?? 0;
+  useEffect(() => {
+    if (!pre) return;
+    const { text: full, slow } = pre;
+    if ((props.fx ?? 1) <= 0) return void setText(full);
+    let i = 0;
+    setText("");
+    const id = setInterval(() => {
+      i += 1;
+      setText(Array.from(full).slice(0, i).join(""));
+      if (i >= Array.from(full).length) clearInterval(id);
+    }, slow ? PREFILL_SLOW_MS : PREFILL_MS);
+    return () => clearInterval(id);
+    // n이 바뀔 때만 다시 친다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [preN]);
   useEffect(
     () => (hasBack ? registerBack(() => back.current?.()) : undefined),
     [hasBack],

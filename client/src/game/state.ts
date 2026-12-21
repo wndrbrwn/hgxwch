@@ -7,7 +7,11 @@ export type LogLine =
   | { kind: "npc"; id: string; handle: string; text: string; done: boolean; stamp?: string | null }
   | { kind: "me"; handle: string; text: string }
   /** 독백, 방 밖 목소리처럼 대화가 아닌 연출 줄 */
-  | { kind: "aside"; text: string };
+  | { kind: "aside"; text: string }
+  /** 쪽지 본문 (note_from). 보낸 사람 대화명은 서버가 채운다 */
+  | { kind: "note"; handle: string; text: string }
+  /** 화면에 끼워 넣는 글 (text_insert, 예: 수첩 한 줄) */
+  | { kind: "insert"; text: string };
 
 export interface Stage {
   /** 형광등이 하나씩(또는 한꺼번에) 꺼진다. n은 새 이벤트마다 올라 같은 연출도 다시 시작한다. */
@@ -20,9 +24,27 @@ export interface Stage {
   choice: { id: string; label: string }[] | null;
   /** 동생 방 영상 한 번 재생. 길이·카메라는 서버가 정한다. n은 재생마다 올라 같은 값이어도 다시 튼다. */
   roomTape: { durationSec: number; camera: "center" | "toward_door" | "at_door"; doorLight: boolean; n: number } | null;
+  /** 오프라인 장면의 VHS 정지 화면 id (vhs_still) */
+  still: { id: string; n: number } | null;
+  /** 이름 목록이 한 줄씩 드러난다 (list_reveal, 예: 트래커 샘플 이름 칸) */
+  list: { title: string; names: string[]; n: number } | null;
+  /** 입력창에 글자가 스스로 쳐진다 (input_prefill). 보내지는 않는다 */
+  prefill: { text: string; slow: boolean; n: number } | null;
+  /** 방 VHS 화면에서 잠깐 초점이 잡히는 소품 (room_vhs_focus). 다음에 방 영상을 볼 때 한 번 */
+  focus: { target: string; n: number } | null;
 }
 
-export const initialStage: Stage = { lights: null, laptop: { on: false, clock: null, shift: null }, turn: null, choice: null, roomTape: null };
+export const initialStage: Stage = {
+  lights: null,
+  laptop: { on: false, clock: null, shift: null },
+  turn: null,
+  choice: null,
+  roomTape: null,
+  still: null,
+  list: null,
+  prefill: null,
+  focus: null,
+};
 
 export interface GameState {
   session: SessionState | null;
@@ -296,6 +318,21 @@ function reduceStory(state: GameState, e: StoryEvent): GameState {
           roomTape: { durationSec: e.duration_sec, camera: e.camera, doorLight: !!e.door_light, n: (state.stage.roomTape?.n ?? 0) + 1 },
         },
       };
+    case "note_from":
+      return { ...state, log: pushLog(state.log, { kind: "note", handle: e.handle, text: e.text }) };
+    case "text_insert":
+      return { ...state, log: pushLog(state.log, { kind: "insert", text: e.text }) };
+    case "vhs_still":
+      return { ...state, stage: { ...state.stage, still: { id: e.still, n: (state.stage.still?.n ?? 0) + 1 } } };
+    case "list_reveal":
+      return { ...state, stage: { ...state.stage, list: { title: e.title, names: e.names, n: (state.stage.list?.n ?? 0) + 1 } } };
+    case "input_prefill":
+      return {
+        ...state,
+        stage: { ...state.stage, prefill: { text: e.text, slow: (e.typing ?? "slow") === "slow", n: (state.stage.prefill?.n ?? 0) + 1 } },
+      };
+    case "room_vhs_focus":
+      return { ...state, stage: { ...state.stage, focus: { target: e.target, n: (state.stage.focus?.n ?? 0) + 1 } } };
     case "clock":
       // 시계 값은 서버 state_patch(game_clock)가 기준이다
       return state;

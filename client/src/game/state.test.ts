@@ -182,3 +182,25 @@ describe("night (다음 밤)", () => {
     expect(s.session).toBe(session);
   });
 });
+
+describe("2~4막 연출 step (쪽지·끼운 글·스틸·이름 목록·자동 입력·초점)", () => {
+  const e = (step: Record<string, unknown>) =>
+    ({ type: "sse", event: { type: "event", event_id: "ev", ...step } }) as unknown as Parameters<typeof reduce>[1];
+  it("쪽지와 끼운 글은 줄로, 나머지는 무대 상태로 쌓고 n이 올라간다", () => {
+    let s = reduce(initialGameState, e({ step: "note_from", npc: "byeolsatang", handle: "별사탕", text: "이거 또 왔어용ㅠ" }));
+    s = reduce(s, e({ step: "text_insert", text: "4번. 남." }));
+    expect(s.log).toEqual([
+      { kind: "note", handle: "별사탕", text: "이거 또 왔어용ㅠ" },
+      { kind: "insert", text: "4번. 남." },
+    ]);
+    s = reduce(s, e({ step: "vhs_still", still: "pcbang_entrance" }));
+    s = reduce(s, e({ step: "vhs_still", still: "chulgeun_seat" }));
+    expect(s.stage.still).toEqual({ id: "chulgeun_seat", n: 2 });
+    s = reduce(s, e({ step: "list_reveal", title: "SAMPLE NAMES", names: ["가", "나"] }));
+    expect(s.stage.list).toEqual({ title: "SAMPLE NAMES", names: ["가", "나"], n: 1 });
+    s = reduce(s, e({ step: "input_prefill", text: "지운 문장", typing: "slow" }));
+    expect(s.stage.prefill).toEqual({ text: "지운 문장", slow: true, n: 1 });
+    s = reduce(s, e({ step: "room_vhs_focus", target: "cassette_label" }));
+    expect(s.stage.focus).toEqual({ target: "cassette_label", n: 1 });
+  });
+});

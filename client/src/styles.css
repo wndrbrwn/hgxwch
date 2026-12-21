@@ -338,3 +338,44 @@ body,
 .back-btn:active {
   border-style: inset;
 }
+
+/* 쪽지와 끼워 넣은 글 (note_from, text_insert) */
+.note {
+  color: #ffff80;
+}
+.insert {
+  color: #e8e0c8;
+  padding-left: 2ch;
+}
+/* 오프라인 VHS 정지 화면: 테두리만, 둥근 모서리·그림자 없음 */
+.of-still {
+  position: relative;
+  width: 320px;
+  height: 240px;
+  border: 1px solid #555;
+  margin: 4px 0;
+  background: #000;
+}
+.of-still img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: pixelated;
+}
+.of-still-osd {
+  position: absolute;
+  top: 6px;
+  left: 8px;
+  color: #e8e8e8;
+}
+.of-list {
+  margin: 4px 0;
+  padding: 2px 8px;
+  border: 1px solid #808080;
+  background: #000;
+  color: #c0c0c0;
+}
+.rv-cassette {
+  text-align: right;
+  color: #a0a0a0;
+}
