@@ -9,7 +9,8 @@ import { Prompt } from "./Prompt";
 import { EXIT_FAILED, EXIT_HINT, EXIT_INPUTS } from "./Letter";
 import { applyNoteCommand, diffLetters, parseAccuse, STATUS_LABEL } from "./ruleNote";
 
-export function RuleNote() {
+/** onExit이 있으면 나갈 때 대화방으로 옮기지 않고 그것을 부른다 (4막 PC방에서 겹쳐 열 때) */
+export function RuleNote({ onExit }: { onExit?: () => void } = {}) {
   const { state, move, act, getLetter } = useGame();
   const versions = state.session?.letters ?? [];
   const notes = state.session?.rule_notes ?? [];
@@ -30,7 +31,7 @@ export function RuleNote() {
   const rules = useMemo(() => (latest ? latest.lines.filter((l) => l.text != null) : []), [latest]);
 
   const submit = (t: string) => {
-    if (EXIT_INPUTS.has(t)) return void move("chat_room").then((ok) => !ok && setMsg([EXIT_FAILED]));
+    if (EXIT_INPUTS.has(t)) return onExit ? onExit() : void move("chat_room").then((ok) => !ok && setMsg([EXIT_FAILED]));
     if (t === "/비교") {
       if (letters.length < 2) return setMsg(["비교할 편지가 하나뿐입니다."]);
       const lines: string[] = [];

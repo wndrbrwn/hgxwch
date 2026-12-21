@@ -161,3 +161,26 @@ describe("수첩 확대", () => {
     expect(sent).toHaveBeenCalledWith({ type: "media", action: "zoom", target: "notebook_page", region: "corner" });
   });
 });
+
+describe("PC방에서 규칙 노트", () => {
+  it("/규칙을 누르면 노트가 겹쳐 열리고, 0으로 닫으면 오프라인 장면으로 돌아온다 (서버 화면 이동 없음)", async () => {
+    const api = new MockApiClient({ delayMs: 0, random: () => 0 });
+    const create = api.createSession.bind(api);
+    vi.spyOn(api, "createSession").mockImplementation(async (req) => {
+      const res = await create(req);
+      return { ...res, state: { ...res.state, connected: true, screen: "offline" } };
+    });
+    vi.spyOn(api, "events").mockImplementation(async function* () {});
+    const sent = vi.spyOn(api, "action");
+    render(
+      <GameProvider api={api} timing={{ modemMs: 0, typeCps: 0, fx: 0 }}>
+        <Offline />
+      </GameProvider>,
+    );
+    fireEvent.click(await screen.findByText("/규칙 : 규칙 노트"));
+    await screen.findByText(/규칙 노트/, { selector: ".hi" });
+    fireEvent.click(screen.getByRole("button", { name: "◀ 뒤로" }));
+    await screen.findByText("/규칙 : 규칙 노트");
+    expect(sent.mock.calls.some(([a]) => a.type === "move")).toBe(false);
+  });
+});

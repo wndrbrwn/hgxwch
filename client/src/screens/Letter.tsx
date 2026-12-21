@@ -77,7 +77,8 @@ export function LetterBody({ letter, cps }: { letter: LetterView; cps: number })
   );
 }
 
-export function Letter() {
+/** onExit이 있으면 나갈 때 대화방으로 옮기지 않고 그것을 부른다 (4막 PC방에서 겹쳐 열 때) */
+export function Letter({ onExit }: { onExit?: () => void } = {}) {
   const { state, move, getLetter, timing, act } = useGame();
   const [info, setInfo] = useState<string | null>(null);
   const versions = state.session?.letters ?? [];
@@ -104,7 +105,7 @@ export function Letter() {
   }, [getLetter, version]);
 
   const submit = (t: string) => {
-    if (EXIT_INPUTS.has(t)) return void move("chat_room").then((ok) => setExitErr(!ok));
+    if (EXIT_INPUTS.has(t)) return onExit ? onExit() : void move("chat_room").then((ok) => setExitErr(!ok));
     if (t === "/정보" || t === "정보") return void senderInfo();
     const n = Number(t);
     if (Number.isInteger(n) && n >= 1 && n <= versions.length) {

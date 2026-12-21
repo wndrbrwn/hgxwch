@@ -4,8 +4,10 @@ import { useEffect, useState } from "react";
 import { useGame } from "../game/GameProvider";
 import type { Stage } from "../game/state";
 import { Line } from "./ChatRoom";
+import { Letter } from "./Letter";
 import { Pick } from "./Pick";
 import { Prompt } from "./Prompt";
+import { RuleNote } from "./RuleNote";
 
 const PLACES: Record<string, string> = { sc_pcbang: "신촌 사거리 PC방", sc_home: "집" };
 const LIGHTS = 6;
@@ -170,7 +172,15 @@ export function Offline() {
     const found = (res?.events ?? []).some((e) => "step" in e && e.step === "clue");
     setZoomed(found ? "모서리에 작은 숫자가 적혀 있다." : "더 보이는 것이 없다.");
   };
-  const submit = (t: string) => (zoomRegion && ZOOM_INPUTS.has(t.trim()) ? void zoom() : void say(t));
+  // PC방에서도 규칙 노트(4막 작성자 지목)와 편지함은 화면 위에 겹쳐 연다. 서버 화면은 그대로 오프라인
+  const [overlay, setOverlay] = useState<"rule_note" | "letter" | null>(null);
+  const submit = (t: string) => {
+    const c = t.trim();
+    if (c === "/규칙") return setOverlay("rule_note");
+    if (c === "/편지") return setOverlay("letter");
+    if (zoomRegion && ZOOM_INPUTS.has(c)) return void zoom();
+    void say(t);
+  };
   const [left, setLeft] = useState<number | null>(s?.countdown_seconds ?? null);
   useEffect(() => {
     setLeft(s?.countdown_seconds ?? null);
@@ -179,6 +189,10 @@ export function Offline() {
     return () => clearInterval(id);
   }, [s?.countdown_seconds]);
 
+  if (overlay && !stage.choice) {
+    const close = () => setOverlay(null);
+    return <div className="of-vhs">{overlay === "rule_note" ? <RuleNote onExit={close} /> : <Letter onExit={close} />}</div>;
+  }
   const place = s?.scene ? (PLACES[s.scene] ?? "") : "";
   return (
     <div className="of-vhs">
@@ -198,6 +212,15 @@ export function Offline() {
       {zoomed && <div className="dim">{zoomed}</div>}
       {stage.laptop.on && <Laptop laptop={stage.laptop} />}
       {stage.list && <Reveal key={stage.list.n} list={stage.list} fx={timing.fx} />}
+      <div className="dim">
+        <Pick input="/규칙" onPick={submit}>
+          /규칙 : 규칙 노트
+        </Pick>
+        {"   "}
+        <Pick input="/편지" onPick={submit}>
+          /편지 : 편지함
+        </Pick>
+      </div>
       <div>{"─".repeat(60)}</div>
       <div role="log">
         {state.log.map((l, i) => (
