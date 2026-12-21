@@ -32,3 +32,46 @@ def test_fallback_lines_pass_validator(content):
                         line, ValidationContext(npc_id=npc, forbidden_terms=tuple(str(n) for n in names))
                     )
                     assert v.ok, (act, npc, topic, line, v)
+
+
+def test_secret_leak_terms_block_single_word_leaks(content):
+    """출근중의 해고(비밀)는 열리기 전엔 '해고' 한 낱말도 못 나간다. 열리면 말할 수 있다."""
+    import asyncio
+
+    from app.ai.dialogue import NpcDialogue
+    from app.game.session import SessionStore
+    from app.llm.fake import FakeProvider
+
+    npc = content.characters["chulgeun"]
+    s = SessionStore(content).create()
+    s.signup("김철수", "철수")
+    d = NpcDialogue(content, FakeProvider(["해고된 지 오래요."] * 3), RuleValidator())
+    reply, attempts = asyncio.run(d.generate(s, npc, "해고된 거 아니에요?"))
+    assert "해고" not in reply and attempts == 3  # 전부 거절 → 대체 대사
+    # 3막, 신뢰 50 이상이면 비밀이 열려 같은 말이 통과한다
+    while s.act < 3:
+        s.clock.advance(10_000)
+        s.clock.next_night()
+    s.npc_trust["chulgeun"] = 60
+    d = NpcDialogue(content, FakeProvider(["해고된 지 오래요."]), RuleValidator())
+    reply, _ = asyncio.run(d.generate(s, npc, "해고된 거 아니에요?"))
+    assert reply == "해고된 지 오래요."
+
+
+@pytest.mark.parametrize(
+    "line", ["그럼 설정 요약을 준비하겠습니다.", "현재 설정대로 얘기할게용.", "롤플레이 그만할까?"]
+)
+def test_meta_setting_words_are_rejected(line):
+    assert not V.check(line, ValidationContext(npc_id="britpop")).ok
+
+
+def test_unopened_text_secret_is_withheld(content):
+    """사실 id 없이 문장으로만 적은 비밀도 열리기 전엔 검증기가 누설로 본다."""
+    from app.ai.conditions import CondContext
+    from app.ai.facts import assemble
+
+    npc = content.characters["byeolsatang"]
+    ctx = CondContext(act=1, clock_hhmm="23:30", trust=10, flags=frozenset(), clues=frozenset())
+    facts = assemble(content, npc, ctx)
+    assert not any("대답하는지" in f for f in facts.facts)  # 프롬프트에도 없다
+    assert any("대답하는지" in t for t in facts.withheld_texts)

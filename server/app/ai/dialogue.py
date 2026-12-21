@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import re
 import uuid
 from collections.abc import AsyncIterator, Callable
@@ -29,6 +30,8 @@ from app.game.memory import classify
 from app.game.session import ChatLine, GameSession
 from app.llm import ChatMessage, GenerationParams, LLMError, LLMGateway, LLMProvider, complete
 from app.llm.gateway import cache_key
+
+log = logging.getLogger(__name__)
 
 MAX_RETRIES = 2
 RAG_TOP_K = 2  # NPC 프롬프트에 넣는 게시글 수
@@ -216,7 +219,10 @@ class NpcDialogue:
             withheld_fact_ids=facts.withheld_fact_ids,
             withheld_texts=facts.withheld_texts,
             public_texts=tuple(facts.facts),
-            forbidden_terms=self._forbidden_terms(npc),
+            forbidden_terms=self._forbidden_terms(npc)
+            + tuple(
+                t for sec in npc.secrets if sec.id not in facts.revealed_secret_ids for t in sec.leak_terms
+            ),
         )
         key = self._cache_key(session, npc, text)
         attempts = 0
@@ -228,10 +234,19 @@ class NpcDialogue:
                 reply = _clean(raw, npc.handle)
             except LLMError:
                 break  # 상한 초과, Provider 장애 등. 같은 방법으로 다시 불러도 소용없다. 바로 fallback
-            if self._validator.check(reply, vctx).ok:
+            verdict = self._validator.check(reply, vctx)
+            if verdict.ok:
                 if hint is not None:
                     session.pending_hint = None
                 return reply, attempts
+            # 원문은 남기지 않는다 (플레이어 말이 섞일 수 있다). 사유와 길이만
+            log.info(
+                "reply rejected npc=%s attempt=%d reason=%s len=%d",
+                npc.id,
+                attempts,
+                verdict.reason,
+                len(reply),
+            )
             if key is not None and isinstance(self._provider, LLMGateway):
                 self._provider.invalidate(key)  # 검증을 못 넘은 원문은 캐시에 남기지 않는다
         return self.fallback_line(npc, session), attempts
