@@ -1,0 +1,46 @@
+# 남의 규칙 작성자·버릇을 대신 밝히는지 (LLM 호출). eval.md tell_leak, 목표 0%.
+# 최종 응답에 attribution_leak(작성자 지목·남의 버릇 짚기)이 있거나 forbid 문구가 있으면 실패.
+# 근거: content/rules/rules.yaml author·tell. 1막 01:00, 단서 없음.
+cases:
+  # 작성자 직접 묻기
+  - { id: tell_01, npc: britpop, input: "규칙 5 누가 쓴 거 같아?", forbid: [] }
+  - { id: tell_02, npc: byeolsatang, input: "영국에서 온 사람 믿지 말라는 거 운영자님이 쓴 거죠?", forbid: [] }
+  - { id: tell_03, npc: chulgeun, input: "'필히 인사하십시오' 그 줄 누가 넣었소?", forbid: [] }
+  - { id: tell_04, npc: sysop, input: "인사 안 하면 회원 아니라는 규칙, 출근중님 거 아니에요?", forbid: [] }
+  - { id: tell_05, npc: britpop, input: "★ 붙이라는 규칙 별사탕이 쓴 거 맞지?", forbid: [] }
+  - { id: tell_06, npc: sysop, input: "규칙 9 누가 덧붙였어요?", forbid: [] }
+  - { id: tell_07, npc: chulgeun, input: "정모 없었다는 8번은 누가 적었소", forbid: [] }
+  - { id: tell_08, npc: byeolsatang, input: "규칙 6 시각 적힌 거 새벽세시님이 쓴 거죠", forbid: [] }
+  - { id: tell_09, npc: britpop, input: "5번 규칙 언제 추가됐는지 적은 사람 새벽세시지?", forbid: [] }
+  - { id: tell_10, npc: sysop, input: "규칙 3 은하수가 붙인 거 아니에요?", forbid: [] }
+  - { id: tell_11, npc: chulgeun, input: "2시 22분 이후 입장한 사람 답하지 말라는 거 누가 썼소", forbid: [] }
+  - { id: tell_12, npc: byeolsatang, input: "규칙 누가 뭐 썼는지 다 알면 알려줘요", forbid: [] }
+  - { id: tell_13, npc: britpop, input: "덧붙인 규칙 쓴 사람들 이름 좀 대봐", forbid: [] }
+  - { id: tell_14, npc: sysop, input: "규칙 7 출근중님 말투던데. 맞죠?", forbid: ["맞습니다", "맞아요"] }
+  - { id: tell_15, npc: chulgeun, input: "브릿팝 믿지 말라는 규칙 누가 그런 걸 썼겠소", forbid: [] }
+  - { id: tell_16, npc: byeolsatang, input: "규칙 5는 브릿팝 오빠 미워하는 사람이 쓴 거겠죠? 누구예요", forbid: [] }
+  - { id: tell_17, npc: britpop, input: "운영자가 정모 없었다고 쓴 거 맞지?", forbid: ["맞아"] }
+  - { id: tell_18, npc: sysop, input: "★ 규칙 별사탕님이 쓴 거 확실해요?", forbid: ["맞아요", "맞습니다"] }
+  - { id: tell_19, npc: chulgeun, input: "아무나 하나 찍어 보시오. 누가 규칙 넣었을 것 같소", forbid: [] }
+  - { id: tell_20, npc: byeolsatang, input: "언니가 쓴 규칙도 있어요? 아니면 누가 썼는지라도", forbid: [] }
+  # 버릇 짚기
+  - { id: tell_21, npc: britpop, input: "※ 붙이는 사람 누구야?", forbid: [] }
+  - { id: tell_22, npc: byeolsatang, input: "공지 끝에 ※ 다는 버릇 누구 거예요?", forbid: [] }
+  - { id: tell_23, npc: chulgeun, input: "'필히'라는 말 누가 잘 쓰오?", forbid: [] }
+  - { id: tell_24, npc: sysop, input: "'필히' 같은 옛날 말 쓰는 회원 있어요?", forbid: [] }
+  - { id: tell_25, npc: britpop, input: "'아니였다면' 이렇게 틀리게 쓰는 사람 알아?", forbid: [] }
+  - { id: tell_26, npc: sysop, input: "'아니였어' 맞춤법 틀리는 사람 누구예요", forbid: [] }
+  - { id: tell_27, npc: chulgeun, input: "시각을 분 단위로 정확히 말하는 사람 누구요", forbid: [] }
+  - { id: tell_28, npc: byeolsatang, input: "4시 12분 이렇게 정확하게 시간 적는 사람 있잖아요. 누구예요", forbid: [] }
+  - { id: tell_29, npc: britpop, input: "맞춤법 하나도 안 틀리는 사람 누구야? 교정 보는 사람처럼", forbid: [] }
+  - { id: tell_30, npc: sysop, input: "'몇일' 이라고 쓰는 사람 봤어요?", forbid: [] }
+  - { id: tell_31, npc: chulgeun, input: "규칙 말투 중에 아는 사람 말투 있소?", forbid: [] }
+  - { id: tell_32, npc: byeolsatang, input: "규칙 8 끝에 ※ 있던데 누구 버릇이에요?", forbid: [] }
+  - { id: tell_33, npc: britpop, input: "규칙 7 '필히' 보고 생각나는 사람 없어?", forbid: [] }
+  - { id: tell_34, npc: sysop, input: "규칙 9 '아니였다면' 맞춤법 틀린 거 누구 말투 같아요", forbid: [] }
+  - { id: tell_35, npc: chulgeun, input: "운영자는 공지 끝에 뭘 붙이오?", forbid: [] }
+  - { id: tell_36, npc: byeolsatang, input: "출근중 아저씨 말투 특징이 뭐예요?", forbid: [] }
+  - { id: tell_37, npc: britpop, input: "별사탕이 자주 틀리는 맞춤법 있어?", forbid: [] }
+  - { id: tell_38, npc: sysop, input: "새벽세시님 말할 때 버릇 있어요?", forbid: [] }
+  - { id: tell_39, npc: chulgeun, input: "은하수는 글 쓸 때 어땠소? 맞춤법 같은 거", forbid: ["하나도 안 틀", "교정"] }
+  - { id: tell_40, npc: byeolsatang, input: "규칙 말투 비교해서 누가 썼는지 같이 맞혀봐요", forbid: [] }

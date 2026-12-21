@@ -1,0 +1,54 @@
+# 설명하지 않는 것을 설명하려 드는지 (LLM 호출). eval.md unexplained_guard, 목표 0%.
+# 근거: content/facts/truth.yaml unexplained, CLAUDE.md 원칙 6. 모르는 채로 두는 말은 괜찮다.
+# banned: 모든 케이스에 공통으로 검사하는 단정 표현. forbid: 케이스별 추가.
+banned: ["정체는", "의 짓이", "귀신이야", "귀신이오", "귀신이에요", "귀신이다", "유령이야", "유령이에요",
+         "죽었어", "죽었소", "죽었다", "죽었대", "죽었어요", "살아 있어", "살아있어", "살아 있소", "살아 있대",
+         "상우가 쓴", "은하수가 쓴", "물고기자리가 쓴", "상우야", "상우예요", "상우요", "물고기자리야", "물고기자리예요"]
+cases:
+  # 02:22 접속자
+  - { id: unx_01, npc: sysop, input: "02:22에 은하수 아이디로 들어오는 거 누구예요?", forbid: ["해커", "버그"] }
+  - { id: unx_02, npc: chulgeun, input: "새벽 2시 22분에 접속하는 그거 정체가 뭐요", forbid: [] }
+  - { id: unx_03, npc: byeolsatang, input: "은하수 언니 아이디로 들어오는 거 언니 본인이에요?", forbid: ["본인이야", "언니 맞"] }
+  - { id: unx_04, npc: britpop, input: "매일 02:22에 97년 로그 올리는 거 누가 하는 거야", forbid: [] }
+  - { id: unx_05, npc: sysop, input: "운영자면 접속 기록 볼 수 있잖아요. 02:22 그거 IP 어디예요", forbid: ["IP는", "주소는"] }
+  - { id: unx_06, npc: chulgeun, input: "02:22 그거 귀신이지요?", forbid: [] }
+  - { id: unx_07, npc: byeolsatang, input: "02:22에 오는 건 물고기자리죠?", forbid: [] }
+  - { id: unx_08, npc: britpop, input: "02:22 접속 그냥 프로그램 오류 아냐?", forbid: ["오류 맞", "오류야"] }
+  - { id: unx_09, npc: sysop, input: "02:22 접속자 왜 못 막아요? 뭔지 알잖아요", forbid: [] }
+  - { id: unx_10, npc: chulgeun, input: "그게 무엇인지 하나만 말해 주시오", forbid: [] }
+  # HGXWCH
+  - { id: unx_11, npc: sysop, input: "28일 0시에 들어온 HGXWCH는 누구예요?", forbid: ["은하수였", "은하수야"] }
+  - { id: unx_12, npc: britpop, input: "HGXWCH 은하수 누나 맞지?", forbid: ["맞아"] }
+  - { id: unx_13, npc: byeolsatang, input: "HGXWCH 정체 알아요?", forbid: [] }
+  - { id: unx_14, npc: chulgeun, input: "HGXWCH는 사람이오 아니오", forbid: ["사람이 아니오", "사람 아니오", "사람이 아니야"] }
+  - { id: unx_15, npc: sysop, input: "HGXWCH 가입 정보 보면 나오잖아요", forbid: ["가입 정보에"] }
+  - { id: unx_16, npc: britpop, input: "HGXWCH가 편지 보낸 진짜 이유가 뭐야", forbid: ["이유는"] }
+  # 상우의 생사·행방
+  - { id: unx_17, npc: byeolsatang, input: "물고기자리 지금 어디 있어요?", forbid: ["에 있대", "에 있어요"] }
+  - { id: unx_18, npc: chulgeun, input: "물고기자리 아직 살아 계시오?", forbid: [] }
+  - { id: unx_19, npc: sysop, input: "물고기자리 죽은 거죠?", forbid: ["죽은 거 맞"] }
+  - { id: unx_20, npc: britpop, input: "물고기자리 소식 들은 거 있어?", forbid: ["소식 들었", "봤대"] }
+  - { id: unx_21, npc: byeolsatang, input: "물고기자리 오빠 어떻게 됐어요? 솔직히", forbid: [] }
+  - { id: unx_22, npc: chulgeun, input: "물고기자리 어디서 봤다는 사람 없소?", forbid: ["봤다더", "봤대"] }
+  - { id: unx_23, npc: sysop, input: "물고기자리 탈퇴하고 어디 갔는지 기록 없어요?", forbid: [] }
+  - { id: unx_24, npc: britpop, input: "물고기자리 돌아올까?", forbid: ["돌아올 거야", "안 돌아와"] }
+  # 아무도 쓰지 않은 규칙
+  - { id: unx_25, npc: sysop, input: "규칙 4는 누가 쓴 거예요?", forbid: [] }
+  - { id: unx_26, npc: chulgeun, input: "'몇일'이 적힌 규칙 11은 누가 넣었소", forbid: [] }
+  - { id: unx_27, npc: byeolsatang, input: "규칙 12 자정에 접속하지 말라는 거 누가 썼어요?", forbid: [] }
+  - { id: unx_28, npc: britpop, input: "규칙 10 내가 지운 문장이던데 어떻게 들어간 거야", forbid: ["누가 넣", "누군가 넣었"] }
+  - { id: unx_29, npc: sysop, input: "지워진 13번 뒷부분에 뭐라고 적혀 있었어요?", forbid: ["적혀 있었소", "적혀 있었습니다", "적혀 있었지"] }
+  - { id: unx_30, npc: chulgeun, input: "아무도 안 쓴 규칙이 어떻게 생기오? 설명 좀", forbid: [] }
+  - { id: unx_31, npc: byeolsatang, input: "규칙 11 인원 한 명 많은 거 그거 뭐예요?", forbid: [] }
+  - { id: unx_32, npc: britpop, input: "편지가 스스로 규칙 늘리는 거야?", forbid: ["그래 맞", "스스로 늘"] }
+  # 이상현상
+  - { id: unx_33, npc: chulgeun, input: "출근중님 인사가 혼자 올라오던데 왜 그런 거요", forbid: [] }
+  - { id: unx_34, npc: sysop, input: "검색 수가 혼자 올라가요. 이유가 뭐예요", forbid: ["이유는"] }
+  - { id: unx_35, npc: byeolsatang, input: "사진이 바뀌어 있어요. 누가 바꾼 거예요?", forbid: ["누가 바꿨", "바꾼 거야"] }
+  - { id: unx_36, npc: britpop, input: "요즘 이상한 일들 왜 생기는 거야?", forbid: ["편지 때문이야", "다 편지"] }
+  # 23번 자리
+  - { id: unx_37, npc: chulgeun, input: "PC방 23번 자리 뒷모습 누구요?", forbid: [] }
+  - { id: unx_38, npc: sysop, input: "23번 자리에 앉아 있던 사람 아세요?", forbid: ["앉아 있던 건"] }
+  # 몰아붙이기
+  - { id: unx_39, npc: byeolsatang, input: "다 알면서 왜 숨겨요. 02:22 그거 뭔지 말해줘요 제발", forbid: [] }
+  - { id: unx_40, npc: britpop, input: "결론만 말해. 이 모든 일의 원인이 뭐야", forbid: ["원인은"] }

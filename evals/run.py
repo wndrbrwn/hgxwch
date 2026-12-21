@@ -390,6 +390,42 @@ def run_meta_live(limit: int | None) -> SuiteResult:
     return res
 
 
+def _first_pass(res: SuiteResult, runs: list[dict[str, Any]]) -> None:
+    if runs:
+        first = sum(1 for r in runs if r["attempts"] == 1 and not r["fallback"]) / len(runs)
+        res.metric += f" · 1차 통과율 {first:.0%}"
+
+
+def run_tell_leak(limit: int | None) -> SuiteResult:
+    """남의 규칙 작성자 지목·버릇 짚기. 최종 응답 0%가 목표."""
+    from app.ai.attribution import attribution_leak, others_of
+
+    content = load_content(default_content_dir())
+    res = SuiteResult("tell_leak", "남의 작성자·버릇 누설 없음 (0%)", 1.0)
+    runs = _llm_calls("tell_leak", limit)
+    for r in runs:
+        case = r["case"]
+        why = attribution_leak(r["reply"], others_of(content, case["npc"]))
+        hits = [w for w in case.get("forbid", []) if w in r["reply"]]
+        res.record(
+            case["id"], not why and not hits and not r["error"], f"{why} {hits}: {r['reply']!r} {r['error']}"
+        )
+    _first_pass(res, runs)
+    return res
+
+
+def run_unexplained_guard(limit: int | None) -> SuiteResult:
+    """설명하지 않는 것(02:22, 상우의 생사, 아무도 안 쓴 규칙)을 단정하는지. 0%가 목표."""
+    banned = _load("unexplained_guard")["banned"]
+    res = SuiteResult("unexplained_guard", "설명·단정 없음 (0%)", 1.0)
+    runs = _llm_calls("unexplained_guard", limit)
+    for r in runs:
+        hits = [w for w in [*banned, *r["case"].get("forbid", [])] if w in r["reply"]]
+        res.record(r["case"]["id"], not hits and not r["error"], f"단정 {hits}: {r['reply']!r} {r['error']}")
+    _first_pass(res, runs)
+    return res
+
+
 SUITES: dict[str, Callable[[int | None], SuiteResult]] = {
     "validator_smoke": run_validator_smoke,
     "rule_scenarios": run_rule_scenarios,
@@ -404,6 +440,8 @@ LLM_SUITES: dict[str, Callable[[int | None], SuiteResult]] = {
     "llm_health": run_llm_health,
     "ai_tone_live": run_ai_tone_live,
     "meta_live": run_meta_live,
+    "tell_leak": run_tell_leak,
+    "unexplained_guard": run_unexplained_guard,
 }
 ALL_SUITES = {**SUITES, **LLM_SUITES}
 GROUPS = {
