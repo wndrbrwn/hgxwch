@@ -19,12 +19,12 @@ it("재생은 카운터가 올라가고 끝나면 안내가 나온다, 거꾸로
   vi.useFakeTimers();
   const { container, rerender } = render(<VoicemailTape mode="play" run={1} fx={1} />);
   expect(container.textContent).toContain("▶ 00:00");
-  act(() => vi.advanceTimersByTime(250 * 3));
+  act(() => vi.advanceTimersByTime(1000 * 3));
   expect(container.textContent).toContain("00:03");
-  act(() => vi.advanceTimersByTime(250 * TAPE_STEPS));
+  act(() => vi.advanceTimersByTime(1000 * TAPE_STEPS));
   expect(container.textContent).toContain("메시지가 끝났습니다.");
   rerender(<VoicemailTape mode="reverse_play" run={2} fx={1} />);
-  expect(container.textContent).toContain(`◀◀ 00:${TAPE_STEPS}`);
+  expect(container.textContent).toContain(`◀◀ 00:0${TAPE_STEPS}`);
   expect(container.textContent).not.toContain("메시지가 끝났습니다.");
 });
 
@@ -57,4 +57,11 @@ it("자료실 런던.wav는 음성사서함 안내로 보이고 재생하면 테
   expect(container.querySelector(".vm-tape")).toBeNull();
   await type("2"); // 사진: 사서함 안내 없음
   expect(container.textContent).not.toContain("음성사서함");
+});
+
+it("거꾸로 재생용 샘플은 순서만 뒤집고 원본은 건드리지 않는다", async () => {
+  const { reverseSamples } = await import("../fx/sound");
+  const a = Float32Array.from([0.1, 0.2, 0.3]);
+  expect(Array.from(reverseSamples(a))).toEqual([Float32Array.from([0.3])[0], Float32Array.from([0.2])[0], Float32Array.from([0.1])[0]]);
+  expect(a[0]).toBeCloseTo(0.1);
 });

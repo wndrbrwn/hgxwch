@@ -9,6 +9,8 @@ export const SFX: Readonly<Record<string, { file: string; layer: Layer; gain: nu
   modem_connect: { file: "sfx/modem_connect.wav", layer: "modem_hiss", gain: 0.8 },
   phone_ring: { file: "sfx/phone_ring.wav", layer: "room", gain: 0.6 },
   keyboard_typing: { file: "sfx/keyboard_typing.wav", layer: "keyboard", gain: 0.5 },
+  // 런던.wav: 삐삐 음성사서함 메시지 (자료실 wav_london). scripts/gen_london.mjs로 만든다
+  london: { file: "sfx/london.wav", layer: "room", gain: 0.8 },
 };
 export const MOD_FILE = "music/222.MOD";
 export const MOD_GAIN = 0.7;
@@ -80,8 +82,23 @@ function load(file: string): Promise<AudioBuffer | null> {
   return p;
 }
 
+const reversedCache = new Map<string, AudioBuffer>();
+/** 거꾸로 뒤집은 버퍼. 파일마다 한 번만 만든다. */
+function reversed(c: AudioContext, file: string, buf: AudioBuffer): AudioBuffer {
+  let r = reversedCache.get(file);
+  if (!r) {
+    r = c.createBuffer(buf.numberOfChannels, buf.length, buf.sampleRate);
+    for (let ch = 0; ch < buf.numberOfChannels; ch++) r.getChannelData(ch).set(reverseSamples(buf.getChannelData(ch)));
+    reversedCache.set(file, r);
+  }
+  return r;
+}
+
+/** 샘플 순서를 뒤집은 새 배열 (원본은 그대로) */
+export const reverseSamples = (data: Float32Array): Float32Array => Float32Array.from(data).reverse();
+
 /** 효과음을 튼다. 소리가 아직 꺼져 있거나 모르는 이름이면 null. 돌려준 함수로 천천히 끈다. */
-export function playSfx(name: string, opts: { offset?: number; duration?: number } = {}): Stop | null {
+export function playSfx(name: string, opts: { offset?: number; duration?: number; reverse?: boolean } = {}): Stop | null {
   const spec = SFX[name];
   const c = ctx;
   const e = engine;
@@ -94,7 +111,7 @@ export function playSfx(name: string, opts: { offset?: number; duration?: number
     g = c.createGain();
     g.gain.value = spec.gain;
     src = c.createBufferSource();
-    src.buffer = buf;
+    src.buffer = opts.reverse ? reversed(c, spec.file, buf) : buf;
     src.connect(g);
     g.connect(e.node(spec.layer) as AudioNode);
     src.start(0, opts.offset ?? 0, opts.duration);

@@ -1,6 +1,7 @@
 // 자료실. 파일을 고르면 종류에 맞는 명령(재생·거꾸로·확대·미리듣기)을 MediaAction으로 보낸다.
 // 돌아온 글줄만 보여 준다. 소리·그림 에셋은 사람이 만든 것만 쓴다 (여기서는 글과 잡음 줄뿐).
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { playSfx } from "../fx/sound";
 import type { GameAction } from "../api/types";
 import { useGame } from "../game/GameProvider";
 import { Pick } from "./Pick";
@@ -45,6 +46,13 @@ export function Archive() {
   const { state, act, move, timing } = useGame();
   const [sel, setSel] = useState<string | null>(null);
   const [tape, setTape] = useState<{ mode: "play" | "reverse_play"; run: number } | null>(null);
+  // 지금 울리는 사서함 메시지. 다시 누르거나 나가면 천천히 끈다
+  const stopClip = useRef<((fadeSec?: number) => void) | null>(null);
+  const clip = (opts: { reverse?: boolean; duration?: number }) => {
+    stopClip.current?.(0.3);
+    stopClip.current = playSfx("london", opts);
+  };
+  useEffect(() => () => stopClip.current?.(0.5), []);
   const [logs, setLogs] = useState(false);
   // 서버 로그는 3막부터 (shared ViewServerLogsAction). 파일 번호 다음 번호로 둔다.
   const actNo = state.session?.act ?? 0;
@@ -54,6 +62,8 @@ export function Archive() {
   const submit = (t: string) => {
     if (t === "0" || t === "/나가기") {
       setTape(null);
+      stopClip.current?.(0.5);
+      stopClip.current = null;
       if (sel) return setSel(null);
       return void move("club");
     }
@@ -62,7 +72,10 @@ export function Archive() {
     const a = toMedia(files, sel, t);
     if (!a) return;
     const verb = files[Number(sel) - 1]?.verbs[t]?.action;
-    if (f?.voicemail && (verb === "play" || verb === "reverse_play")) setTape((p) => ({ mode: verb, run: (p?.run ?? 0) + 1 }));
+    if (f?.voicemail && (verb === "play" || verb === "reverse_play")) {
+      setTape((p) => ({ mode: verb, run: (p?.run ?? 0) + 1 }));
+      clip({ reverse: verb === "reverse_play" });
+    } else if (f?.voicemail && verb === "preview") clip({ duration: 3 });
     void act(a);
   };
   const row = (input: string, text: string) => (

@@ -4,8 +4,9 @@ import { useEffect, useState } from "react";
 
 const NOISE = "░▒▓";
 const WIDTH = 16;
-export const TAPE_STEPS = 12;
-const STEP_MS = 250;
+/** 런던.wav 길이(초)와 같다. 카운터 한 칸 = 1초 */
+export const TAPE_STEPS = 9;
+const STEP_MS = 1000;
 
 /** n번째 단계의 잡음 줄. 같은 n이면 항상 같은 모양 (테스트·재현용) */
 export function noiseLine(n: number): string {
