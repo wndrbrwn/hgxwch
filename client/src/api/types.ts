@@ -32,6 +32,7 @@ export type GameAction =
   | S["SignupAction"]
   | S["ReadPostAction"]
   | S["OpenLogAction"]
+  | S["ListLogsAction"]
   | S["SendNoteAction"]
   | S["ChangeHandleAction"]
   | S["MoveAction"]

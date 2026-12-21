@@ -242,6 +242,11 @@ export interface components {
             log?: components["schemas"]["LogView"] | null;
             post?: components["schemas"]["PostView"] | null;
             server_log?: components["schemas"]["ServerLogView"] | null;
+            /**
+             * Log Ids
+             * @description list_logs 결과: 열 수 있는 자료실 파일 id, 날짜순
+             */
+            log_ids?: string[] | null;
         };
         /** AdvanceResponse */
         AdvanceResponse: {
@@ -1652,6 +1657,17 @@ export interface components {
              */
             door_light: boolean;
         };
+        /**
+         * ListLogsAction
+         * @description 새벽세시 자료실 파일 목록 (비밀번호로 연 뒤). 날짜순 log_id. 닫혀 있으면 accepted=false.
+         */
+        ListLogsAction: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "list_logs";
+        };
     };
     responses: never;
     parameters: never;
@@ -1736,7 +1752,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SignupAction"] | components["schemas"]["ReadPostAction"] | components["schemas"]["OpenLogAction"] | components["schemas"]["SendNoteAction"] | components["schemas"]["ChangeHandleAction"] | components["schemas"]["MoveAction"] | components["schemas"]["CommandAction"] | components["schemas"]["MediaAction"] | components["schemas"]["PasswordAction"] | components["schemas"]["RuleNoteAction"] | components["schemas"]["AccuseAction"] | components["schemas"]["InputTraceAction"] | components["schemas"]["ViewServerLogsAction"];
+                "application/json": components["schemas"]["SignupAction"] | components["schemas"]["ReadPostAction"] | components["schemas"]["OpenLogAction"] | components["schemas"]["SendNoteAction"] | components["schemas"]["ChangeHandleAction"] | components["schemas"]["MoveAction"] | components["schemas"]["CommandAction"] | components["schemas"]["MediaAction"] | components["schemas"]["PasswordAction"] | components["schemas"]["RuleNoteAction"] | components["schemas"]["AccuseAction"] | components["schemas"]["InputTraceAction"] | components["schemas"]["ViewServerLogsAction"] | components["schemas"]["ListLogsAction"];
             };
         };
         responses: {
