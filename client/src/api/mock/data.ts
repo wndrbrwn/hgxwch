@@ -55,3 +55,11 @@ export const MOCK_POSTS: readonly PostView[] = [
   { id: "mock_p1", board: "자유게시판", handle: "별사탕", date: "1999-12-26 22:10", title: "다들 크리스마스 잘 보냈어용?", body: "전 집에만 있었어용ㅠ" },
   { id: "mock_p2", board: "자유게시판", handle: "0000", date: "1999-12-27 01:05", title: "Y2K 대비 정리", body: "정리 중임. 나중에." },
 ];
+
+/** 서버 로그 달 목록 (mock 전용 임시 숫자). act3.yaml server_gap대로 1997년 12월은 넣지 않는다. */
+export const MOCK_SERVER_LOG_MONTHS: { month: string; connections: number }[] = [
+  { month: "1997-10", connections: 412 },
+  { month: "1997-11", connections: 398 },
+  { month: "1998-01", connections: 351 },
+  { month: "1998-02", connections: 377 },
+];
