@@ -98,7 +98,7 @@ def test_loose_topics_cover_every_fallback_topic_in_content():
 
     from app.game.topics import _LOOSE, _TOPICS
 
-    known = set(_LOOSE) | set(_TOPICS)
+    known = set(_LOOSE) | set(_TOPICS) | {"confession"}  # classify가 고백 갈래를 모아 낸다
     root = Path(__file__).resolve().parents[2] / "content" / "fallback"
     for path in root.glob("*.yaml"):
         for npc, by_topic in yaml.safe_load(path.read_text(encoding="utf-8")).items():
