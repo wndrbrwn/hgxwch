@@ -383,3 +383,44 @@ body,
   text-align: right;
   color: #a0a0a0;
 }
+
+/* 막 전환 테이프 라벨: 검은 테이프 몸통, 누런 종이 라벨, 홀로그램 스티커 (둥근 모서리·그림자 없음) */
+.tape {
+  display: inline-block;
+  background: #101010;
+  border: 2px solid #808080;
+  padding: 0.6em 1.2em;
+  margin: 0.5em 0;
+}
+.tape-label {
+  position: relative;
+  background: #eee6cc;
+  color: #202040;
+  padding: 0.4em 4ch 0.4em 1.5ch;
+  min-width: 30ch;
+}
+.tape-hand {
+  display: inline-block;
+  font-style: italic;
+  transform: rotate(-2deg);
+  letter-spacing: 0.05em;
+}
+.tape-holo {
+  position: absolute;
+  right: 1ch;
+  top: 0.3em;
+  width: 2.5ch;
+  height: 1.2em;
+  display: flex;
+  flex-direction: column;
+}
+/* 홀로그램은 색 띠 네 줄로 (그라데이션 없이) */
+.tape-holo > span {
+  flex: 1;
+}
+.tape-window {
+  color: #808080;
+  text-align: center;
+  margin-top: 0.4em;
+  white-space: pre;
+}

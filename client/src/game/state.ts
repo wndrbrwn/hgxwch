@@ -65,6 +65,8 @@ export interface GameState {
   stage: Stage;
   /** 이벤트로 얻은 단서 id (화면에는 내지 않는다) */
   clues: string[];
+  /** 막 전환 테이프 라벨을 이미 보여 준 막 (모뎀 화면이 새 막에서 한 번만 보인다) */
+  actSeen: number | null;
 }
 
 /** 효과음 한 번. sec는 앞에서부터 그만큼만, quiet는 작게 */
@@ -83,6 +85,8 @@ export type GameMsg =
   | { type: "sfx_clear" }
   /** 다음 밤으로 넘어갔다. 지난 밤의 대화·연출을 걷고 밤 끝 독백만 남긴다. */
   | { type: "night"; session: SessionState; monologue: string[] }
+  /** 막 전환 테이프 라벨을 보여 줬다 */
+  | { type: "act_seen"; act: number }
   /** 선택을 보냈다. 선택지를 걷고 서버가 준 세션 상태로 맞춘다. */
   | { type: "chose"; session: SessionState };
 
@@ -97,6 +101,7 @@ export const initialGameState: GameState = {
   sfx: [],
   stage: initialStage,
   clues: [],
+  actSeen: null,
 };
 
 /** 이벤트 screen step 이름 → 클라이언트 화면. 모르는 이름은 건너뛴다. */
@@ -135,7 +140,10 @@ export function reduce(state: GameState, msg: GameMsg): GameState {
     case "night": {
       let log: LogLine[] = [];
       for (const text of msg.monologue) log = pushLog(log, { kind: "aside", text });
-      return { ...initialGameState, session: msg.session, log, clues: state.clues };
+      return { ...initialGameState, session: msg.session, log, clues: state.clues, actSeen: state.actSeen };
+    }
+    case "act_seen": {
+      return { ...state, actSeen: msg.act };
     }
     case "me": {
       const handle = state.session?.handle ?? "";

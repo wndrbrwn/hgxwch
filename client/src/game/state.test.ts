@@ -207,3 +207,14 @@ describe("2~4막 연출 step (쪽지·끼운 글·스틸·이름 목록·자동 
     expect(s.stage.focus).toEqual({ target: "cassette_label", n: 1 });
   });
 });
+
+describe("막 전환 테이프 라벨", () => {
+  it("본 막은 다음 밤으로 넘어가도 기억한다 (같은 막에서는 다시 보이지 않는다)", () => {
+    let s: GameState = reduce(initialGameState, { type: "session", session: base });
+    expect(s.actSeen).toBeNull();
+    s = reduce(s, { type: "act_seen", act: 1 });
+    s = reduce(s, { type: "night", session: { ...base, act: 2 }, monologue: [] });
+    expect(s.actSeen).toBe(1);
+    expect(s.session?.act).toBe(2);
+  });
+});
