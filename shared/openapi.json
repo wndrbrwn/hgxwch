@@ -116,6 +116,21 @@
                 "type": "null"
               }
             ]
+          },
+          "log_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "list_logs 결과: 열 수 있는 자료실 파일 id, 날짜순",
+            "title": "Log Ids"
           }
         },
         "required": [
@@ -3098,6 +3113,20 @@
         ],
         "title": "StoryRoomVhsPlayStep",
         "type": "object"
+      },
+      "ListLogsAction": {
+        "additionalProperties": false,
+        "description": "새벽세시 자료실 파일 목록 (비밀번호로 연 뒤). 날짜순 log_id. 닫혀 있으면 accepted=false.",
+        "properties": {
+          "type": {
+            "const": "list_logs",
+            "default": "list_logs",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "title": "ListLogsAction",
+        "type": "object"
       }
     }
   },
@@ -3217,6 +3246,7 @@
                     "change_handle": "#/components/schemas/ChangeHandleAction",
                     "command": "#/components/schemas/CommandAction",
                     "input_trace": "#/components/schemas/InputTraceAction",
+                    "list_logs": "#/components/schemas/ListLogsAction",
                     "media": "#/components/schemas/MediaAction",
                     "move": "#/components/schemas/MoveAction",
                     "open_log": "#/components/schemas/OpenLogAction",
@@ -3268,6 +3298,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/ViewServerLogsAction"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ListLogsAction"
                   }
                 ],
                 "title": "Body"
