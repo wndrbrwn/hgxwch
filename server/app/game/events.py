@@ -45,15 +45,24 @@ def _key(hhmm: str) -> int:
     return minutes + 1440 if minutes < 720 else minutes
 
 
-def _holds(cond: dict[str, Any], s: GameSession, done: set[str]) -> bool:
+# 플레이어 행동 조건의 세부 키 (`when: {on: player_action, action: zoom, target: ..., region: ...}`)
+_ACTION_KEYS = ("action", "target", "region", "command")
+
+
+def _holds(cond: dict[str, Any], s: GameSession, done: set[str], act: dict[str, str] | None = None) -> bool:
+    """조건 평가. act는 지금 막 일어난 플레이어 행동 (없으면 행동 조건은 거짓)."""
     now = s.clock.now.strftime("%H:%M")
     for k, v in cond.items():
         if k == "all":
-            ok = all(_holds(c, s, done) for c in v)
+            ok = all(_holds(c, s, done, act) for c in v)
         elif k == "any":
-            ok = any(_holds(c, s, done) for c in v)
+            ok = any(_holds(c, s, done, act) for c in v)
         elif k == "not":
-            ok = not _holds(v, s, done)
+            ok = not _holds(v, s, done, act)
+        elif k == "on":
+            ok = act is not None and act.get("on") == v
+        elif k in _ACTION_KEYS:
+            ok = act is not None and act.get(k) == str(v)
         elif k == "time_gte":
             ok = _key(now) >= _key(v)
         elif k == "time_lte":
@@ -71,6 +80,14 @@ def _holds(cond: dict[str, Any], s: GameSession, done: set[str]) -> bool:
         if not ok:
             return False
     return True
+
+
+def _mentions_on(cond: Any) -> bool:
+    if isinstance(cond, dict):
+        return "on" in cond or any(_mentions_on(v) for v in cond.values())
+    if isinstance(cond, list):
+        return any(_mentions_on(c) for c in cond)
+    return False
 
 
 @dataclass
@@ -100,6 +117,8 @@ class EventRunner:
             for ev in act.events:
                 if ev.id in s.events_done or ev.id in s.events_running or not ev.sequence or ev.when is None:
                     continue
+                if ev.night and ev.night != s.night:
+                    continue
                 try:
                     if not _holds(ev.when, s, s.events_done):
                         continue
@@ -120,6 +139,63 @@ class EventRunner:
             if ev.id not in s.events_done and w.get("on") == on and str(w.get("value")) == value:
                 out += self._run(s, ev)
         return out
+
+    def act_on(self, s: GameSession, on: str, **detail: str | None) -> list[SseEvent]:
+        """플레이어 행동(명령어, 미디어, 종료 등)으로 풀리는 이벤트를 바로 발동한다. 한 번씩만.
+
+        조건에 `on`이 들어 있는 이벤트만 본다. 시계 이벤트가 행동 때문에 앞당겨 발동하지 않게 하려는 것.
+        """
+        act = self._content.acts.get(f"act{s.act}")
+        if act is None:
+            return []
+        ctx = {"on": on, **{k: v for k, v in detail.items() if v is not None}}
+        out: list[SseEvent] = []
+        for ev in act.events:
+            if ev.id in s.events_done or ev.id in s.events_running or ev.when is None:
+                continue
+            if (ev.night and ev.night != s.night) or not _mentions_on(ev.when):
+                continue
+            try:
+                if not _holds(ev.when, s, s.events_done, ctx):
+                    continue
+            except _Unsupported:
+                continue
+            out += self._run(s, ev)
+        return out
+
+    def quit(self, s: GameSession) -> tuple[bool, list[str]]:
+        """접속 종료 시도. (가로막혔는가, 밤 끝 독백).
+
+        - 종료에 반응하는 이벤트가 있으면 (예: 1막 02:22 전 종료 → ev_222)
+          그것을 시계 연출로 시작하고 종료를 막는다.
+        - 아니면 이 밤의 밤 끝 이벤트(ev_night_end_*)를 마무리해 효과를 적용한다.
+          일찍 끊어도 밤을 끝낸 것으로 본다.
+        """
+        act = self._content.acts.get(f"act{s.act}")
+        if act is None:
+            return False, []
+        ctx = {"on": "player_command_quit"}
+        mine = [e for e in act.events if not e.night or e.night == s.night]
+        for ev in mine:
+            if ev.id.startswith("ev_night_end") or ev.id in s.events_done or ev.id in s.events_running:
+                continue
+            if ev.when is None or not _mentions_on(ev.when):
+                continue
+            try:
+                if _holds(ev.when, s, s.events_done, ctx):
+                    self._start(s, ev)
+                    return True, []
+            except _Unsupported:
+                continue
+        end = next((e for e in mine if e.id.startswith("ev_night_end")), None)
+        if end is None:
+            return False, []
+        for pb in list(s.playbacks):  # 진행 중인 연출은 기다림 없이 마무리
+            self._drain(s, pb, hurry=True)
+        if end.id not in s.events_done:
+            self._run(s, end)
+        lines = [ln for step in end.sequence if "monologue" in step for ln in step["monologue"]]
+        return False, lines
 
     def fire(self, s: GameSession, event_id: str) -> list[SseEvent]:
         """스토리 디렉터가 고른 이벤트를 한 번만 발동한다 (조건과 상관없이)."""
@@ -249,6 +325,13 @@ class EventRunner:
             return self._unlock(s, arg, event_id)
         elif name == "unlock_area":
             s.areas.add(arg)
+        elif name == "trigger":
+            # 연출·효과가 있는 이벤트만 바로 발동한다 (그룹 채팅 이벤트는 디렉터·오케스트레이터 몫)
+            act = self._content.acts.get(f"act{s.act}")
+            target = next((e for e in act.events if e.id == arg), None) if act else None
+            if target is not None and (target.sequence or target.effects):
+                if target.id not in s.events_done and target.id not in s.events_running:
+                    return self._start(s, target)
         return []
 
     def _unlock(self, s: GameSession, clue_id: str, event_id: str) -> list[SseEvent]:

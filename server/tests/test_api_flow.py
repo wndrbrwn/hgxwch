@@ -120,16 +120,40 @@ def test_healthz_and_cors(monkeypatch):
     assert "access-control-allow-origin" not in r.headers
 
 
-def test_advance_moves_to_next_night_and_rejects_after_last(client):
+def _session(client, base, h):
+    sid = base.rsplit("/", 1)[1]
+    return client.app.state.sessions.get(sid, h["X-Session-Token"])
+
+
+def _finish_night(client, base, h):
+    """밤 끝까지 시계를 보내고 남은 이벤트를 흘려보낸다."""
+    s = _session(client, base, h)
+    s.clock.set_time(s.clock.night.end)
+    client.app.state.events.poll(s)
+
+
+def test_quit_before_222_is_interrupted_by_222(client):
+    base, h = _start(client)
+    _play_in(client, base, h)
+    res = client.post(f"{base}/advance", headers=h)
+    assert res.status_code == 409 and res.json()["detail"] == "quit_interrupted"
+    s = _session(client, base, h)
+    assert s.connected and "ev_222" in s.events_running | s.events_done
+    assert s.clock.now.strftime("%H:%M") == "02:22"
+
+
+def test_advance_after_night_end_returns_monologue(client):
     base, h = _start(client)
     _play_in(client, base, h)
     before = client.get(f"{base}/state", headers=h).json()
+    _finish_night(client, base, h)
     res = client.post(f"{base}/advance", headers=h)
     assert res.status_code == 200
     body = res.json()
     assert body["state"]["night"] != before["night"]
     assert body["state"]["connected"] is False and body["state"]["screen"] == "modem"
-    assert isinstance(body["monologue"], list)
+    assert "ev_night_end_1" in _session(client, base, h).events_done
+    assert body["monologue"] == ["행운의 편지라니. 고등학교 때 받아본 것 같기도 하고."]
     assert client.post(f"{base}/advance", headers={"X-Session-Token": "bad"}).status_code == 401
 
 
@@ -137,12 +161,12 @@ def test_advance_walks_every_night_then_409_on_last(client):
     base, h = _start(client)
     _play_in(client, base, h)
     for _ in range(20):
+        _finish_night(client, base, h)
         res = client.post(f"{base}/advance", headers=h)
         if res.status_code == 409:
             assert res.json()["detail"] == "last_night"
             return
-        assert res.status_code == 200
-        # 다시 접속해야 다음 밤을 이어 간다
+        assert res.status_code == 200, res.json()
         back = client.post(f"{base}/actions", headers=h, json={"type": "move", "screen": "main_menu"})
         assert back.status_code == 200 and back.json()["accepted"]
     raise AssertionError("마지막 밤에서 409가 나오지 않았다")

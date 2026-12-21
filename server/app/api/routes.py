@@ -24,12 +24,14 @@ from app.api.models import (
     ChoiceRequest,
     ChoiceResponse,
     ClueView,
+    CommandAction,
     CreateSessionRequest,
     CreateSessionResponse,
     ErrorBody,
     HomepagePage,
     InputTraceAction,
     LetterView,
+    MediaAction,
     MoveAction,
     PasswordAction,
     PostSummary,
@@ -119,18 +121,6 @@ def _state(request: Request, s: GameSession) -> SessionState:
 def _tell_events(request: Request, s: GameSession) -> list[StoryClueStep]:
     """본 것·노트·질문이 바뀐 뒤 새로 풀린 버릇 단서."""
     return [StoryClueStep(event_id="tell_unlock", clue_id=c) for c in request.app.state.tells.sync(s)]
-
-
-def _night_end_monologue(request: Request, s: GameSession) -> list[str]:
-    """이미 발동한 밤 끝 이벤트(ev_night_end_*)의 독백. content 문장 그대로."""
-    act = request.app.state.content.acts.get(f"act{s.act}")
-    lines: list[str] = []
-    for ev in act.events if act else []:
-        if ev.id.startswith("ev_night_end") and ev.id in s.events_done:
-            for step in ev.sequence or []:
-                if isinstance(step, dict) and "monologue" in step:
-                    lines.extend(step["monologue"])
-    return lines
 
 
 def _end_night_if_over(s: GameSession) -> list[StatePatchEvent]:
@@ -247,6 +237,16 @@ def do_action(
         elif isinstance(body, AccuseAction):
             result = _endings(request).accuse(s, body.rule_no, body.accused_handle)
             return ActionResult(accepted=result.verdict == "acknowledged")
+        elif isinstance(body, MediaAction):
+            events = request.app.state.events.act_on(
+                s, "player_action", action=body.action, target=body.target, region=body.region
+            )
+            return ActionResult(accepted=True, events=events)
+        elif isinstance(body, CommandAction):
+            events = request.app.state.events.act_on(
+                s, "player_command", command=body.command, target=body.target
+            )
+            return ActionResult(accepted=True, events=events)
         elif isinstance(body, InputTraceAction):
             stored = s.traces.record(
                 s.night, s.act, body.deleted_text, body.hesitation_ms, body.chars_per_sec
@@ -314,7 +314,14 @@ def get_homepage(session_id: SessionId, token: Token, page: Annotated[str, Path(
 def advance(request: Request, session_id: SessionId, token: Token) -> AdvanceResponse:
     """접속 종료, 다음 밤으로. 마지막 밤이거나 엔딩 뒤에는 409."""
     s = _find(request, session_id, token)
-    monologue = _night_end_monologue(request, s)
+    if s.ending is not None:
+        raise HTTPException(status_code=409, detail="game_over")
+    if s.clock.is_last_night:
+        raise HTTPException(status_code=409, detail="last_night")
+    _sync_clock(request, s)
+    interrupted, monologue = request.app.state.events.quit(s)
+    if interrupted:  # 종료가 가로막혔다. 연출은 events 스트림으로 이어진다
+        raise HTTPException(status_code=409, detail="quit_interrupted")
     try:
         s.advance_night()
     except GameError as e:

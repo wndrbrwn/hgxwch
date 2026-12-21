@@ -252,3 +252,65 @@ def test_player_triggered_event_is_not_paced(content):
     assert not s.playbacks
     runner.trigger(s, "none", "x")
     assert not s.playbacks
+
+
+def _to_act(s, act_no):
+    while s.act < act_no:
+        s.clock.set_time(s.clock.night.end)
+        s.clock.next_night()
+    s.connected = True
+
+
+def test_saved_log_command_unlocks_clue(play):
+    s, runner = play
+    runner.act_on(s, "player_command", command="/저장로그")
+    assert "c_saved_typo_log" in s.clues
+    assert "ev_saved_typo_log" in s.events_done
+
+
+def test_unrelated_command_does_nothing(play):
+    s, runner = play
+    assert runner.act_on(s, "player_command", command="/정보", target="sysop") == []
+    assert "c_saved_typo_log" not in s.clues
+
+
+def test_reverse_play_london_wav_in_act2(play):
+    s, runner = play
+    _to_act(s, 2)
+    assert runner.act_on(s, "player_action", action="play", target="wav_london") == []
+    out = runner.act_on(s, "player_action", action="reverse_play", target="wav_london")
+    assert out and "ev_london_reversed" in s.events_done
+
+
+def test_notebook_corner_zoom_gives_pager_number_only_on_corner(play):
+    s, runner = play
+    _to_act(s, 4)
+    runner.act_on(s, "player_action", action="zoom", target="notebook_page", region="middle")
+    assert "c_pager_number" not in s.clues
+    runner.act_on(s, "player_action", action="zoom", target="notebook_page", region="corner")
+    assert "c_pager_number" in s.clues
+
+
+def test_night_bound_events_do_not_fire_on_other_nights(content, play):
+    s, runner = play
+    _to_act(s, 3)
+    assert s.night == "n3"
+    s.clock.set_time(s.clock.night.end)
+    runner.poll(s)
+    n4 = {e.id for e in content.acts["act3"].events if e.night == "n4"}
+    assert not (n4 & (s.events_done | s.events_running))
+
+
+def test_quit_before_222_starts_222_and_blocks(play):
+    s, runner = play
+    interrupted, lines = runner.quit(s)
+    assert interrupted and lines == []
+    assert "ev_222" in s.events_running | s.events_done
+
+
+def test_quit_after_night_runs_night_end_effects(play):
+    s, runner = play
+    s.clock.set_time(s.clock.night.end)
+    interrupted, lines = runner.quit(s)
+    assert not interrupted and lines
+    assert "act1_complete" in s.flags
