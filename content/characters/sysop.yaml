@@ -34,6 +34,8 @@ lies:
   - { about: f_logs_deleted, claim: "로그는 1년 지나면 자동 삭제됨." }
   - { about: f_meetup_1997, claim: "97년 12월엔 정모 없었음. 착각하신 듯." }
 secrets:
+  # 정모 날 그 말은 돌아온 로그(2막 c_old_log_1)나 3막 로그(c_log_plea)로 플레이어가 먼저 봐야 한다. 그 전엔 꺼내지 않는다
+  - { id: s_sysop_plea_line, fact: f_plea, reveal_when: { any: [ { clue: c_old_log_1 }, { clue: c_log_plea } ] } }
   - { id: s_sysop_r5, rule_author: r5, reveal_when: { all: [ { act_gte: 4 }, { any: [ { clue: c_tell_kome }, { clue: c_britpop_message } ] } ] } }
   - { id: s_sysop_r8, rule_author: r8, reveal_when: { all: [ { clue: c_log_meetup_notice }, { clue: c_tell_kome } ] } }
   # 브릿팝의 쪽지는 브릿팝에게서 먼저 나와야 한다 (act2 c_britpop_message). 0000은 플레이어가 알고 따질 때만 인정한다

@@ -34,6 +34,8 @@ lies:
   - { about: f_britpop_lie, claim: "런던에 여자친구 있어. 내년에 다시 갈 거야." }
   - { about: f_plea_reactions, claim: "그날 난 일찍 취해서 기억 안 나." }
 secrets:
+  # 정모 날 그 말은 돌아온 로그(2막 c_old_log_1)나 3막 로그(c_log_plea)로 플레이어가 먼저 봐야 한다. 그 전엔 꺼내지 않는다
+  - { id: s_britpop_plea_line, fact: f_plea, reveal_when: { any: [ { clue: c_old_log_1 }, { clue: c_log_plea } ] } }
   - { id: s_britpop_message, fact: f_britpop_message, reveal_when: { all: [ { act_gte: 2 }, { trust_gte: 45 } ] } }
   - { id: s_britpop_plea, fact: f_plea_reactions, reveal_when: { all: [ { act_gte: 4 }, { flag: confront_started } ] }, text: "그날 편지를 꺼내 농담한 게 자기였다는 것" }
   - { id: s_britpop_lie, fact: f_britpop_lie, reveal_when: { all: [ { act_gte: 4 }, { trust_gte: 55 } ] } }
