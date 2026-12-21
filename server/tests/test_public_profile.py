@@ -133,3 +133,15 @@ def test_prompt_states_the_date_and_days_to_y2k():
     empty = PublicFacts([], [], [], frozenset())
     prompt = system_prompt(npc, empty, clock_hhmm="01:00", today=date(1999, 12, 28))
     assert "1999년 12월 28일 01:00" in prompt and "4일 남짓" in prompt
+
+
+def test_static_prompt_prefix_does_not_change_with_clock_or_facts():
+    """로컬 모델의 프롬프트 캐시가 먹도록 시각·사실은 뒤에 둔다."""
+    from datetime import date
+
+    npc = CONTENT.characters["sysop"]
+    fa, fb = PublicFacts(["사실 A"], [], [], frozenset()), PublicFacts(["사실 B"], [], [], frozenset())
+    a = system_prompt(npc, fa, clock_hhmm="01:00", today=date(1999, 12, 28))
+    b = system_prompt(npc, fb, clock_hhmm="02:17", today=date(1999, 12, 29))
+    head = a.split("[아는 것]")[0]
+    assert b.startswith(head) and "[규칙]" in head and "01:00" not in head

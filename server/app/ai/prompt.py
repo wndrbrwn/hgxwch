@@ -32,11 +32,9 @@ def system_prompt(
     members: list[str] | None = None,
     today: date | None = None,
 ) -> str:
-    when = f"1999년 {today.month}월 {today.day}일 {clock_hhmm}" if today else f"1999년 12월 {clock_hhmm}"
-    out = [f"너는 PC통신 동호회 대화방의 '{npc.handle}'이다. ({npc.role}) 지금은 {when}."]
-    if today and today < _Y2K:
-        out.append(f"2000년 1월 1일 0시(Y2K)까지 {(_Y2K - today).days}일 남짓 남았다.")
-    out.append("")
+    # 순서: 바뀌지 않는 것(인물·말투·회원·규칙)을 앞에, 바뀌는 것(사실·기억·시각)을 뒤에.
+    # 로컬 모델은 앞부분이 같으면 계산을 재사용한다 (첫 줄에 분 단위 시각이 있으면 매분 처음부터 다시 읽는다)
+    out = [f"너는 PC통신 동호회 대화방의 '{npc.handle}'이다. ({npc.role}) 때는 1999년 12월.", ""]
     # profile은 비밀이 섞인 설계 메모라 넣지 않는다. 공개용 소개만 (CLAUDE.md 원칙 3)
     if npc.public_profile:
         out += ["[인물]", npc.public_profile.strip(), ""]
@@ -49,7 +47,9 @@ def system_prompt(
     if members:
         # 다른 회원의 공개 소개 한 줄. 남의 일을 지어내지 않게 (public_profile은 비밀이 없다)
         out += ["[회원들] (동호회에 알려진 것만)", *[f"- {m}" for m in members], ""]
-    out.append("[아는 것]")
+    out.append("[규칙]")
+    out += [f"- {r}" for r in _FORMAT_RULES]
+    out += ["", "[아는 것]"]
     out += [f"- {t}" for t in facts.facts] or ["- (특별히 말할 것 없음)"]
     if memory:
         out += ["", "[기억] (지난 밤들에 이 사람과 있었던 일. 말투와 태도에만 반영한다)"]
@@ -59,8 +59,10 @@ def system_prompt(
         out += [f"- {c}" for c in facts.lies]
     if hint:
         out += ["", "[이번에 슬쩍 꺼낼 이야기] (자세히 설명하지 않는다. 지나가듯 한 마디)", f"- {hint}"]
-    out += ["", "[규칙]"]
-    out += [f"- {r}" for r in _FORMAT_RULES]
+    when = f"1999년 {today.month}월 {today.day}일 {clock_hhmm}" if today else f"1999년 12월 {clock_hhmm}"
+    out += ["", f"[지금] {when}."]
+    if today and today < _Y2K:
+        out.append(f"2000년 1월 1일 0시(Y2K)까지 {(_Y2K - today).days}일 남짓 남았다.")
     return "\n".join(out)
 
 
