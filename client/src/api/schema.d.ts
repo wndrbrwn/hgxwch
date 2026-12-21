@@ -241,6 +241,7 @@ export interface components {
             events: (components["schemas"]["NpcTypingEvent"] | components["schemas"]["NpcMessageEvent"] | components["schemas"]["NpcJoinEvent"] | components["schemas"]["NpcLeaveEvent"] | components["schemas"]["SystemEvent"] | components["schemas"]["RuleViolationEvent"] | components["schemas"]["ClueUnlockedEvent"] | components["schemas"]["StoryEvent"] | components["schemas"]["StatePatchEvent"])[];
             log?: components["schemas"]["LogView"] | null;
             post?: components["schemas"]["PostView"] | null;
+            server_log?: components["schemas"]["ServerLogView"] | null;
         };
         /** AdvanceResponse */
         AdvanceResponse: {
@@ -1577,6 +1578,48 @@ export interface components {
              */
             type: "event";
         };
+        /**
+         * ViewServerLogsAction
+         * @description 누리넷 서버 로그 뷰어 (3막부터). month 없이 보내면 달 목록만, month를 주면 그 달을 연다.
+         */
+        ViewServerLogsAction: {
+            /**
+             * Month
+             * @example 1997-12
+             */
+            month?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "view_server_logs";
+        };
+        /** ServerLogMonth */
+        ServerLogMonth: {
+            /**
+             * Connections
+             * @description 그 달의 접속 기록 수
+             */
+            connections: number;
+            /**
+             * Month
+             * @description YYYY-MM
+             */
+            month: string;
+        };
+        /** ServerLogView */
+        ServerLogView: {
+            /**
+             * Months
+             * @description 볼 수 있는 달, 오래된 순
+             */
+            months: components["schemas"]["ServerLogMonth"][];
+            /**
+             * Opened
+             * @description 이번에 연 달 (month를 보냈을 때)
+             */
+            opened?: string | null;
+        };
     };
     responses: never;
     parameters: never;
@@ -1661,7 +1704,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SignupAction"] | components["schemas"]["ReadPostAction"] | components["schemas"]["OpenLogAction"] | components["schemas"]["SendNoteAction"] | components["schemas"]["ChangeHandleAction"] | components["schemas"]["MoveAction"] | components["schemas"]["CommandAction"] | components["schemas"]["MediaAction"] | components["schemas"]["PasswordAction"] | components["schemas"]["RuleNoteAction"] | components["schemas"]["AccuseAction"] | components["schemas"]["InputTraceAction"];
+                "application/json": components["schemas"]["SignupAction"] | components["schemas"]["ReadPostAction"] | components["schemas"]["OpenLogAction"] | components["schemas"]["SendNoteAction"] | components["schemas"]["ChangeHandleAction"] | components["schemas"]["MoveAction"] | components["schemas"]["CommandAction"] | components["schemas"]["MediaAction"] | components["schemas"]["PasswordAction"] | components["schemas"]["RuleNoteAction"] | components["schemas"]["AccuseAction"] | components["schemas"]["InputTraceAction"] | components["schemas"]["ViewServerLogsAction"];
             };
         };
         responses: {
