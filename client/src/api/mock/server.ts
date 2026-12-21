@@ -184,7 +184,12 @@ export class MockApiClient implements ApiClient {
     if (req.text.length < 1 || req.text.length > 200) {
       throw new ApiError(422, { code: "invalid_text", message: "길이" });
     }
-    const who = MOCK_PRESENT[Math.floor(this.random() * MOCK_PRESENT.length)] ?? MOCK_PRESENT[0];
+    // 귓속말은 그 사람만 대답한다 (방에 없는 대화명이면 아무도 대답하지 않는다)
+    if (req.channel === "whisper" && !MOCK_PRESENT.some((h) => h === req.to)) return;
+    const who =
+      req.channel === "whisper"
+        ? MOCK_PRESENT.find((h) => h === req.to)!
+        : (MOCK_PRESENT[Math.floor(this.random() * MOCK_PRESENT.length)] ?? MOCK_PRESENT[0]);
     const lines = MOCK_LINES[who];
     const line = lines[Math.floor(this.random() * lines.length)] ?? lines[0] ?? "...";
     const id = `m${++this.seq}`;
@@ -199,7 +204,7 @@ export class MockApiClient implements ApiClient {
       yield {
         type: "npc_message",
         handle: who,
-        channel: "room",
+        channel: req.channel === "whisper" ? "whisper" : "room",
         message_id: id,
         chunk: parts[i] ?? "",
         done: i === parts.length - 1,

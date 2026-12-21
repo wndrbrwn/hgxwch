@@ -29,9 +29,16 @@ export const ROOM_HINT_ITEMS: { input: string; label: string }[] = [
 ];
 export const ROOM_HINT = "※ " + ROOM_HINT_ITEMS.map((h) => h.label).join("   ");
 
-/** 지금 동작하는 명령어만 적는다. 귓속말(/w)·/저장로그·/정보는 아직 서버로 보내지 않는다. */
+/** 귓속말: "/w 대화명 할 말" (또는 /귓). 대화명은 띄어쓰기 없이 */
+export function parseWhisper(t: string): { to: string; text: string } | null {
+  const m = /^\/(?:w|귓)\s+(\S+)\s+(.+)$/.exec(t.trim());
+  return m ? { to: m[1]!, text: m[2]!.trim() } : null;
+}
+
+/** 지금 동작하는 명령어만 적는다. /저장로그·/정보는 아직 대화방에서 보내지 않는다. */
 export const ROOM_HELP = [
   "──── 대화방 명령어 ────",
+  "/w 대화명 말  귓속말",
   "/편지        받은 편지 보기",
   "/규칙        규칙 노트",
   "/나가기, /q  대화방 나가기",
@@ -41,7 +48,9 @@ function NpcLine({ line }: { line: Extract<LogLine, { kind: "npc" }> }) {
   const { timing } = useGame();
   const body = useTypewriter(line.text, timing.typeCps);
   // 날짜가 찍힌 사람(예: 새벽세시 [97/12/21 01:15])은 서버가 준 날짜·시각을 그대로 앞에 붙인다
-  return <div>{`${line.stamp ? `[${line.stamp}] ` : ""}[${line.handle}] ${body}`}</div>;
+  const stamp = line.stamp ? `[${line.stamp}] ` : "";
+  if (line.whisper) return <div className="whisper">{`${stamp}[${line.handle}님의 귓속말] ${body}`}</div>;
+  return <div>{`${stamp}[${line.handle}] ${body}`}</div>;
 }
 
 export function Line({ line }: { line: LogLine }) {
@@ -55,14 +64,18 @@ export function Line({ line }: { line: LogLine }) {
     case "aside":
       return <div className="dim">{line.text}</div>;
     case "me":
-      return <div className="hi">{`[${line.handle}] ${line.text}`}</div>;
+      return line.to ? (
+        <div className="whisper">{`[${line.to}님께 귓속말] ${line.text}`}</div>
+      ) : (
+        <div className="hi">{`[${line.handle}] ${line.text}`}</div>
+      );
     case "npc":
       return <NpcLine line={line} />;
   }
 }
 
 export function ChatRoom() {
-  const { state, move, say, trace, timing } = useGame();
+  const { state, move, say, whisper, trace, timing } = useGame();
   const tracer = useRef<InputTracer | null>(null);
   useEffect(() => {
     tracer.current = new InputTracer(trace, Date.now());
@@ -73,6 +86,7 @@ export function ChatRoom() {
   const room = state.session?.room;
   const [typingNow, setTypingNow] = useState(false);
   const [help, setHelp] = useState(false);
+  const [whisperHelp, setWhisperHelp] = useState(false);
   // 플레이어가 치는 동안 같이 켜지고 꺼진다. 소리 없음.
   /** 명령어면 처리하고 true. 누른 명령과 친 명령이 같은 길을 탄다. */
   const command = (t: string): boolean => {
@@ -114,6 +128,7 @@ export function ChatRoom() {
           {ROOM_HELP.join("\n")}
         </div>
       )}
+      {whisperHelp && <div className="sys">귓속말 : /w 대화명 할 말</div>}
       {typers.length > 0 && <div className="dim">{`${typers.join(", ")}님이 입력 중…`}</div>}
       <Prompt
         prefill={state.stage.prefill}
@@ -125,6 +140,10 @@ export function ChatRoom() {
         }}
         onSubmit={(t) => {
           tracer.current?.send(Date.now());
+          setWhisperHelp(false);
+          const w = parseWhisper(t);
+          if (w) return void whisper(w.to, w.text);
+          if (/^\/(?:w|귓)\b/.test(t.trim())) return void setWhisperHelp(true);
           if (!command(t)) void say(t);
         }}
       />

@@ -4,8 +4,8 @@ import type { Screen, SessionState, SessionStatePatch, SseEvent } from "../api/t
 
 export type LogLine =
   | { kind: "system"; text: string }
-  | { kind: "npc"; id: string; handle: string; text: string; done: boolean; stamp?: string | null }
-  | { kind: "me"; handle: string; text: string }
+  | { kind: "npc"; id: string; handle: string; text: string; done: boolean; stamp?: string | null; whisper?: boolean }
+  | { kind: "me"; handle: string; text: string; to?: string }
   /** 독백, 방 밖 목소리처럼 대화가 아닌 연출 줄 */
   | { kind: "aside"; text: string }
   /** 쪽지 본문 (note_from). 보낸 사람 대화명은 서버가 채운다 */
@@ -77,7 +77,7 @@ export interface SfxCue {
 export type GameMsg =
   | { type: "session"; session: SessionState }
   | { type: "sse"; event: SseEvent }
-  | { type: "me"; text: string }
+  | { type: "me"; text: string; to?: string }
   | { type: "system"; text: string }
   /** 재생기가 효과음 큐를 가져간 뒤 비운다 */
   | { type: "sfx_clear" }
@@ -139,7 +139,8 @@ export function reduce(state: GameState, msg: GameMsg): GameState {
     }
     case "me": {
       const handle = state.session?.handle ?? "";
-      return { ...state, log: pushLog(state.log, { kind: "me", handle, text: msg.text }) };
+      const line: LogLine = msg.to ? { kind: "me", handle, text: msg.text, to: msg.to } : { kind: "me", handle, text: msg.text };
+      return { ...state, log: pushLog(state.log, line) };
     }
     case "system":
       return { ...state, log: pushLog(state.log, { kind: "system", text: msg.text }) };
@@ -184,6 +185,7 @@ function reduceEvent(state: GameState, e: SseEvent): GameState {
           text: e.chunk,
           done: e.done,
           stamp: e.stamp ?? null,
+          ...(e.channel === "whisper" ? { whisper: true } : {}),
         };
         return { ...state, typing, log: pushLog(state.log, line) };
       }

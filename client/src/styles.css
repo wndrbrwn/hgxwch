@@ -343,6 +343,10 @@ body,
 .note {
   color: #ffff80;
 }
+/* 귓속말: 보낸 것과 받은 것 모두 (16색 팔레트의 밝은 자홍) */
+.whisper {
+  color: #ff55ff;
+}
 .insert {
   color: #e8e0c8;
   padding-left: 2ch;
