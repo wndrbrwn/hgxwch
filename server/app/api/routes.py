@@ -106,6 +106,9 @@ def _find(request: Request, session_id: str, token: str) -> GameSession:
     return session
 
 
+TALK_COMMAND = "/말걸기"
+
+
 def _endings(request: Request) -> EndingJudge:
     judge: EndingJudge | None = getattr(request.app.state, "endings", None)
     if judge is None:
@@ -347,9 +350,9 @@ def do_action(
                 events = [*events, room_tape.tape_step(s, events)]
             return ActionResult(accepted=True, events=events)
         elif isinstance(body, CommandAction):
-            events = request.app.state.events.act_on(
-                s, "player_command", command=body.command, target=body.target
-            )
+            # "/말걸기 대상"은 그 자리 사람에게 말을 거는 행동 (4막 PC방 카운터: player_talks_to)
+            on = "player_talks_to" if body.command == TALK_COMMAND else "player_command"
+            events = request.app.state.events.act_on(s, on, command=body.command, target=body.target)
             return ActionResult(accepted=True, events=events)
         elif isinstance(body, ChangeHandleAction):
             if not s.connected:

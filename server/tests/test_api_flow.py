@@ -271,3 +271,20 @@ def test_pcbang_cast_is_present_and_eunhasu_after_arrival(client):
     assert "eunhasu" not in ids
     s.events_done.add("ev_eunhasu")
     assert "eunhasu" in {n.id for n in d.present_npcs(s)}
+
+
+def test_talking_to_pcbang_counter_runs_counter_event(client):
+    """4막 PC방: /말걸기 counter → ev_counter_phone (카운터 전화 안내, unlock_action)."""
+    base, h = _start(client)
+    _play_in(client, base, h)
+    s = _session(client, base, h)
+    while s.act < 4:
+        s.clock.advance(10_000)
+        s.clock.next_night()
+    s.screen, s.scene = "offline", "sc_pcbang"
+    res = client.post(
+        f"{base}/actions", headers=h, json={"type": "command", "command": "/말걸기", "target": "counter"}
+    )
+    lines = [e.get("line") for e in res.json()["events"] if e.get("step") == "chat"]
+    assert lines == ["전화? 저기 카운터 거 써. 시내만 돼."]
+    assert "counter_phone" in s.areas
