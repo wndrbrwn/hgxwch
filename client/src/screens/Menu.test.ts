@@ -12,3 +12,13 @@ describe("박스 메뉴", () => {
     expect(widths.size).toBe(1);
   });
 });
+
+describe("GO 명령", () => {
+  it("GO HOME과 주소를 읽는다 (대소문자 무시)", async () => {
+    const { parseGo } = await import("./Menu");
+    expect(parseGo("go home")).toEqual({ address: "" });
+    expect(parseGo("GO HOME ~Galaxy")).toEqual({ address: "~galaxy" });
+    expect(parseGo("1")).toBeNull();
+    expect(parseGo("gohome")).toBeNull();
+  });
+});
