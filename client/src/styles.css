@@ -322,3 +322,19 @@ body,
   background: #a8a8a8;
   color: var(--blue);
 }
+
+/* 화면마다 입력줄 위에 두는 뒤로 버튼. 윈도우98식 회색, 둥근 모서리·그림자 없음 */
+.back-row {
+  margin: 4px 0 2px;
+}
+.back-btn {
+  background: #c0c0c0;
+  color: #000;
+  border: 2px outset #e0e0e0;
+  font: inherit;
+  padding: 0 8px;
+  cursor: pointer;
+}
+.back-btn:active {
+  border-style: inset;
+}

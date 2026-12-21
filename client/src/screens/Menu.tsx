@@ -101,7 +101,7 @@ export function Menu(props: { title: string; items: MenuItem[]; header?: string[
         maxLength={24}
         onSubmit={choose}
         // 뒤로는 화면 이동인 0번만. 메인 메뉴의 "0. 접속 종료"처럼 밤을 끝내는 일은 Esc로 하지 않는다
-        onBack={props.items.some((i) => i.key === "0" && i.to) ? () => choose("0") : undefined}
+        onBack={asking ? () => setAsking(false) : props.items.some((i) => i.key === "0" && i.to) ? () => choose("0") : undefined}
       />
     </div>
   );

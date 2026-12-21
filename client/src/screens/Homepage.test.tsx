@@ -50,3 +50,34 @@ it("홈페이지에서 번호로 페이지 10개를 돌아보고, 잠긴 쪽은 
   await type("1004");
   await waitFor(() => expect(body()).toContain("일곱 집을 찾아갔다"));
 });
+
+it("뒤로 버튼은 이전 페이지로, 처음 페이지에서는 홈페이지를 나간다", async () => {
+  const api = new MockApiClient({ delayMs: 0, random: () => 0 });
+  await api.createSession({ difficulty: "normal", record_input: true });
+  const move = vi.spyOn(api, "action");
+  const { container } = render(
+    <GameProvider api={api} timing={{ modemMs: 0, typeCps: 0, fx: 0 }}>
+      <Homepage />
+    </GameProvider>,
+  );
+  const body = () => container.querySelector(".hp-body")?.textContent ?? "";
+  const input = () => screen.getByLabelText("입력");
+  await waitFor(() => expect(body()).toContain("최근 업데이트 12/21"));
+  await act(async () => {
+    fireEvent.change(input(), { target: { value: "3" } });
+    fireEvent.submit(input().closest("form")!);
+  });
+  await waitFor(() => expect(body()).toContain("방명록 (1/2)"));
+  await act(async () => {
+    fireEvent.change(input(), { target: { value: "2" } });
+    fireEvent.submit(input().closest("form")!);
+  });
+  await waitFor(() => expect(body()).toContain("방명록 (2/2)"));
+  await act(async () => screen.getByRole("button", { name: "◀ 뒤로" }).click());
+  await waitFor(() => expect(body()).toContain("방명록 (1/2)"));
+  await act(async () => screen.getByRole("button", { name: "◀ 뒤로" }).click());
+  await waitFor(() => expect(body()).toContain("최근 업데이트 12/21"));
+  expect(move).not.toHaveBeenCalledWith({ type: "move", screen: "main_menu" });
+  await act(async () => screen.getByRole("button", { name: "◀ 뒤로" }).click());
+  expect(move).toHaveBeenCalledWith({ type: "move", screen: "main_menu" });
+});
