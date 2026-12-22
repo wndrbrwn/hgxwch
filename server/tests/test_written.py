@@ -8,6 +8,7 @@ import pytest
 
 from app.ai import NpcDialogue, RuleValidator
 from app.ai.attribution import others_of
+from app.ai.dialogue import parrots
 from app.ai.humanizer import Humanizer
 from app.ai.ownwords import keep_own_words
 from app.ai.validator import ValidationContext
@@ -840,3 +841,9 @@ def test_everyday_talk_at_the_pcbang_has_an_answer_for_everyone(content, pcbang)
     ):
         for who in ("sysop", "byeolsatang", "britpop", "dawn3am", "eunhasu"):
             assert written_line(content, pcbang, content.characters[who], text), (who, text)
+
+
+def test_repeating_what_someone_else_just_said_is_caught():
+    said = ["26일 이후로는 접속 안 했어."]
+    assert parrots("아니였어, 26일 이후로는 접속 안 했으니까^^;;", said)
+    assert not parrots("26일이면 성탄절 다음날이네용", said)

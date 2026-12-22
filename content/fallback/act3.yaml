@@ -24,6 +24,7 @@ sysop:
 chulgeun:
   default: ["허허. 오늘도 회사가 바쁘오.", "인사는 필히 하고 지내시오."]
 byeolsatang:
+  hgxwch_count: ["세지 마용... 어제보다 많아용"]
   star_off: ["달아용ㅠ 안달면 걱정되잖아용"]
   london_message: ["오빠 자랑인데... 요즘은 좀 그래용"]
   mod222: ["저는 그 파일 무서워서 안 틀었어용"]

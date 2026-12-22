@@ -190,6 +190,17 @@ def drop_repeats(reply: str, own_recent: list[str], heard: str) -> str:
     return reply if len(kept) == len(parts) else " ".join(kept)
 
 
+PARROT_MIN = 10  # 이만큼 똑같이 이어지면 우연이 아니다 (띄어쓰기 뺀 글자 수)
+PARROT_LINES = 12
+
+
+def parrots(reply: str, others_said: list[str]) -> bool:
+    """남이 방금 한 말을 제 얘기처럼 옮겼나 ('26일 이후로는 접속 안 했으니까'). 작은 모델이 자주 한다."""
+    r = squash(reply)
+    pieces = {r[i : i + PARROT_MIN] for i in range(len(r) - PARROT_MIN + 1)}
+    return any(p in squash(t) for t in others_said for p in pieces)
+
+
 BRIEF_CHARS = 50
 
 
@@ -571,6 +582,11 @@ class NpcDialogue:
             return fixed, 1
         speaker = speaker or session.handle or "손님"
         own = self._recent(session, npc)
+        others_said = [
+            c.text
+            for c in session.chat_log[-PARROT_LINES:]
+            if c.speaker not in (npc.handle, session.handle) and c.heard_by(npc.handle)
+        ]
         ctx = self._ctx(session, npc)
         facts = assemble(self._content, npc, ctx)
         if speaker == session.handle:
@@ -654,6 +670,8 @@ class NpcDialogue:
                     verdict = Verdict(False, "repeat")
                 elif session.act < 4 and "은하수" not in session.live.room and false_arrival(reply):
                     verdict = Verdict(False, "false_arrival")
+                elif parrots(reply, others_said):
+                    verdict = Verdict(False, "repeat")
                 elif broken(reply, npc.id, text):
                     verdict = Verdict(False, "broken")
                 elif spare is None and not self._slow and off_style(reply, npc.id):
