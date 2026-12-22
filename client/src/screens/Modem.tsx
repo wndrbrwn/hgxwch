@@ -16,7 +16,7 @@ export const REDIAL_MS = 4000;
 
 /**
  * 밤 끝 독백 위에 지난 밤이 끝난 내 방 정지 화면 (새 밤 id → 그림). 사람은 손까지만.
- * 그림은 scripts/gen_stills.mjs가 그린 대체물이다 (AI_TELLS.md).
+ * 3D를 못 쓰면 같은 장면을 찍어 둔 그림(scripts/gen_stills.mjs)을 보인다.
  */
 export const NIGHT_END_STILLS: Readonly<Record<string, string>> = {
   n1: "room_n0",

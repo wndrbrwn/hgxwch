@@ -70,33 +70,20 @@ export const TURN_STEPS = 8;
 /** 끝까지 가도 이만큼만 돈다. 귀와 턱 윤곽까지, 얼굴은 보이지 않는다 */
 export const TURN_MAX = 0.7;
 
-/** 단계 i(0~TURN_STEPS)에서 돈 정도 */
-export function turnAt(i: number): number {
-  return (Math.min(TURN_STEPS, Math.max(0, i)) / TURN_STEPS) * TURN_MAX;
-}
+/** 예비 그림으로 볼 때 고개가 도는 그림 수 (seat_23_back_1~4.png, scripts/gen_stills.mjs) */
+export const TURN_PICTURES = 4;
 
-/**
- * 23번 자리 정지 화면(seat_23_back) 위에 얹는 고개. 뒤통수(그림 속 160,148)의 오른쪽에 귀가 드러나고,
- * 반 넘게 돌면 뺨 가장자리 선만 희미하게 생긴다. 눈·코·입은 그리지 않는다.
- */
-export function TurnHead({ p }: { p: number }) {
-  const ear = { cx: 186 - 7 * p, rx: 1.5 + 3 * p };
-  return (
-    <svg className="of-still-over" viewBox="0 0 320 240" aria-hidden="true">
-      <ellipse cx={ear.cx} cy={150} rx={ear.rx} ry={7} fill="#2a221d" />
-      {p > 0.35 && <path d={`M${186 - 4 * p},134 Q${190 - 2 * p},156 ${180 - 6 * p},178`} fill="none" stroke="#2f2722" strokeWidth={1 + 2 * p} />}
-    </svg>
-  );
-}
-
+/** 3D를 못 쓸 때: 고개를 돌린 그림을 원래 그림 위에서 차례로 바꾼다. 미리 다 불러 둬서 깜빡이지 않는다 */
 function TurnOnStill({ turn }: { turn: NonNullable<Stage["turn"]> }) {
   const [i, setI] = useState(0);
   useEffect(() => {
     setI(0);
-    const id = setInterval(() => setI((v) => Math.min(TURN_STEPS, v + 1)), (turn.sec * 1000) / TURN_STEPS);
+    const id = setInterval(() => setI((v) => Math.min(TURN_PICTURES, v + 1)), (turn.sec * 1000) / TURN_PICTURES);
     return () => clearInterval(id);
   }, [turn]);
-  return <TurnHead p={turnAt(i)} />;
+  return Array.from({ length: TURN_PICTURES }, (_, k) => (
+    <img key={k} src={`${STILL_DIR}/${TURN_STILL}_${k + 1}.png`} alt="" style={{ position: "absolute", inset: 0, visibility: i === k + 1 ? "visible" : "hidden" }} />
+  ));
 }
 
 function Laptop({ laptop, children }: { laptop: Stage["laptop"]; children?: ReactNode }) {
@@ -115,7 +102,7 @@ function Laptop({ laptop, children }: { laptop: Stage["laptop"]; children?: Reac
 }
 
 /**
- * VHS 정지 화면. 그림은 /assets/vhs/stills/<id>.png (사람이 나중에 찍어 넣는다, AI_TELLS.md).
+ * VHS 정지 화면. 그림은 /assets/vhs/stills/<id>.png (3D를 못 쓸 때 본다, scripts/gen_stills.mjs).
  * 파일이 없으면 테이프 잡음 화면으로 대신한다. id는 화면에 쓰지 않는다.
  * 어떤 그림을 띄울지는 서버 vhs_still이 먼저, 그 사이는 game/stills.ts가 고른다.
  */
@@ -210,7 +197,8 @@ export function SceneShot({ id, fallback }: { id: string; fallback: ReactNode })
 
 export function Still({ id, lights = null, turn = null, corner = false, children }: { id: string; corner?: boolean; lights?: Stage["lights"]; turn?: Stage["turn"]; children?: ReactNode }) {
   const [missing, setMissing] = useState(false);
-  const style = stillDimStyle(lights);
+  // 정전 뒤 노트북은 어두운 채로 찍혀 있고, 카운터에는 비상등이 남는다
+  const style = id === SCREEN_STILLS.laptop ? undefined : lights && id === PHONE_STILL ? { filter: "brightness(0.5)" } : stillDimStyle(lights);
   const [flat, setFlat] = useState(false);
   const flatten = useCallback(() => setFlat(true), []);
   if (isShot(id) && !flat)

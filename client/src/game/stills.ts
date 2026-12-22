@@ -1,7 +1,7 @@
 // 4막 오프라인 장면에서 클라이언트가 고르는 VHS 정지 화면.
 // 서버가 보내는 vhs_still(입구, 빈자리, 수첩)이 먼저다. 그 사이에는 말하는 사람의 뒷모습·손을 보여 주고,
 // 23번 자리(slow_turn)와 정전 뒤 노트북(screen: laptop), 집을 나설 때(screen: transition_to_vhs)는 그 장면 그림으로 바꾼다.
-// 그림은 scripts/gen_stills.mjs가 그린 대체물이다 (AI_TELLS.md). 얼굴은 어느 그림에도 없다.
+// 3D를 못 쓰면 같은 장면을 찍어 둔 그림(scripts/gen_stills.mjs)을 보인다. 얼굴은 어느 그림에도 없다.
 import type { Stage } from "./state";
 
 /** 확대해 볼 수 있는 정지 화면 → 서버에 보낼 확대 부위. 확대 결과(단서)는 서버가 정한다 */

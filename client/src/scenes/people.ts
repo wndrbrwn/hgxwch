@@ -308,7 +308,9 @@ export function buildBody(b: MeshBuilder, l: Look, t: Skin): void {
     let wrist: V3;
     if (l.hands === "ear" && x === 1) {
       el = [x * (s + 0.1), y(0.72), sz - 0.13];
-      wrist = [0.1, H + 0.12, sz - 0.05];
+      // 귀에 댄 손바닥
+      wrist = [0.112, H + 0.045, sz - 0.075];
+      hand(b, wrist, [-0.1, 0.9, 0.42], [0, 0.42, -0.9], [-0.99, -0.1, 0], [0.16, 0.14, 0.16, 0.2, 0], 1, t.skin);
     } else if (l.hands === "peace" && x === 1) {
       el = [s + 0.07, y(0.5), sz - 0.12];
       wrist = [0.115, H + 0.1, sz - 0.13];
@@ -328,20 +330,25 @@ export function buildBody(b: MeshBuilder, l: Look, t: Skin): void {
       hand(b, wrist, [x * 0.5, 0.86, 0], [0, 0, -1], [-x * 0.86, 0.5, 0], [0.06, 0.05, 0.08, 0.12, 0], 1, t.skin);
     } else if (l.hands === "lap" || l.hands === "ear" || l.hands === "peace" || l.hands === "block") {
       el = [x * (s + 0.035), y(0.42), sz + 0.0];
-      wrist = [x * 0.07, 0.58, -0.24];
+      // 허벅지에 얹은 손
+      wrist = [x * 0.1, 0.585, -0.19];
+      hand(b, wrist, [-x * 0.3, -0.05, -0.95], [-x * 0.95, 0, 0.3], [0, -1, 0.05], [0.14, 0.12, 0.14, 0.18, 0.2], 0.7, t.skin);
     } else if (l.hands === "down") {
       el = [x * (s + 0.012), y(0.4), sz + 0.01];
       wrist = [x * (s + 0.02), 0.4, sz + 0.0];
+      hand(b, wrist, [0, -1, 0], [0, 0, -1], [-x, 0, 0], [0.18, 0.22, 0.26, 0.3, 0.1], 0.3, t.skin);
     } else {
       el = [x * (s + 0.045), y(0.46), sz - 0.03];
-      wrist = [x * 0.1, 0.8, -0.5];
+      // 자판에 얹은 손. 손목은 책상 모서리에 걸치고, 손가락은 저마다 조금씩 다르게 굽는다
+      wrist = [x * 0.105, 0.782, -0.395];
+      hand(b, wrist, [-x * 0.16, 0.1, -0.98], [-x * 0.98, 0, 0.16], [0, -1, -0.1], x === 1 ? [0.24, 0.34, 0.3, 0.26, 0.1] : [0.34, 0.26, 0.36, 0.3, 0.05], 0.8, t.skin);
     }
     tube(b, [sh[0], sh[1] + 0.02, sh[2]], el, arm * 1.18, arm, t.coat);
     tube(b, el, wrist, arm, arm * 0.72, t.coat);
     const dir = [wrist[0] - el[0], wrist[1] - el[1], wrist[2] - el[2]] as const;
     const dl = Math.hypot(...dir) || 1;
-    // 손을 따로 만든 자세는 손목에서 끝난다
-    if (l.hands === "chin" || (x === 1 && (l.hands === "peace" || l.hands === "block"))) continue;
+    // 앨범을 든 손은 앨범에 가려 손목만 잇는다. 다른 자세는 위에서 손을 붙였다
+    if (l.hands !== "album") continue;
     tube(b, wrist, [wrist[0] + (dir[0] / dl) * 0.075, wrist[1] + (dir[1] / dl) * 0.075, wrist[2] + (dir[2] / dl) * 0.075], 0.021, 0.014, t.skin, {}, 5);
   }
   if (t.back) {
