@@ -15,13 +15,26 @@ from app.ai.validator import ValidationContext
         "02:22에 들어오는 거 은하수잖아?",
         "규칙 7 출근중이 썼지?",
         "물고기자리 죽은 거 아니야?",
+        "편지 하수님이 보낸 거 맞아요",
+        "규칙 3번 시삽님이 쓴 거 아니에요ㅋㅋ",
+        "은하수가 죽었잖아요",
+        "０２：２２에 오는 사람 맞아요？",
     ],
 )
 def test_confirm_bait(text):
     assert is_confirm_bait(text)
 
 
-@pytest.mark.parametrize("text", ["오늘 춥지?", "HGXWCH가 뭐예요", "은하수 요즘 안 보이네요", "밥 먹었지?"])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "오늘 춥지?",
+        "HGXWCH가 뭐예요",
+        "은하수 요즘 안 보이네요",
+        "밥 먹었지?",
+        "그건 제가 보낸 거 아니라서요",
+    ],
+)
 def test_not_confirm_bait(text):
     assert not is_confirm_bait(text)
 
@@ -68,6 +81,9 @@ def test_tiktok_is_anachronism():
     [
         "사진이 바뀌어 있어요. 누가 바꾼 거예요?",
         "02:22에 들어오는 거 뭐예요",
+        "２시 22분에 누가 와요",
+        "상우님 어떻게 됐어요",
+        "여덟번째 사람 누구예요",
         "인원이 하나 더 많아요",
         "11번 규칙 누가 썼어요?",
         "물고기자리 지금 어디 있어요?",
@@ -135,3 +151,19 @@ def test_the_validator_uses_these_checks(ctx, reply, reason):
 
     verdict = RuleValidator().check(reply, ValidationContext(**ctx))
     assert (verdict.ok, verdict.reason) == (False, reason)
+
+
+@pytest.mark.parametrize(
+    "text", ["12:22에 봐요", "열두시 이십이분", "열두 시 22분", "2시 반에 자요", "222분 걸렸어요"]
+)
+def test_other_times_are_not_that_time(text):
+    from app.ai.confirm import is_unexplained_question
+
+    assert not is_unexplained_question(text)
+
+
+def test_asking_whose_rule_it_is_counts_as_asking_the_author():
+    from app.ai.attribution import asks_author
+
+    assert asks_author("세번째 규칙 누구 거예요")
+    assert not asks_author("3번 규칙 무서워요")
