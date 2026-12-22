@@ -981,3 +981,9 @@ body,
   border-top: 1px solid #5555ff;
   padding-top: 4px;
 }
+
+/* 자료실에서 튼 동생방.avi */
+.ar-video .vhs-frame {
+  width: 340px;
+  margin: 4px 0;
+}

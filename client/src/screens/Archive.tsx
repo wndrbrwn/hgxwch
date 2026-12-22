@@ -11,6 +11,9 @@ import { padCells } from "./Menu";
 import { Pick } from "./Pick";
 import { Prompt } from "./Prompt";
 import { openPhoto, Photo, type PhotoView } from "./Photo";
+import { RoomScene } from "../fx/RoomScene";
+import { VhsFrame } from "../fx/VhsFrame";
+import { TapeView } from "./RoomVhs";
 import { ServerLog } from "./ServerLog";
 import { VoicemailTape } from "./VoicemailTape";
 import type { LogLine } from "../game/state";
@@ -96,6 +99,8 @@ export function Archive() {
   };
   useEffect(() => () => stopClip.current?.(0.5), []);
   const [logs, setLogs] = useState(false);
+  // 동생방.avi: 재생은 서버가 정한 길이로 튼다. 미리보기는 첫 장면에서 멈춰 있다
+  const [video, setVideo] = useState<"still" | "play" | null>(null);
   // 사진.jpg: 서버가 받은 뒤 열린 사진을 보인다 (보기 = 전체, 확대·뒤쪽 확대 = 그 부분)
   const [photo, setPhoto] = useState<{ id: string; view: PhotoView } | null>(null);
   // 서버 로그는 3막부터 (shared ViewServerLogsAction). 파일 번호 다음 번호로 둔다.
@@ -129,6 +134,7 @@ export function Archive() {
     if (t === "0" || t === "/나가기") {
       setTape(null);
       setPhoto(null);
+      setVideo(null);
       stopClip.current?.(0.5);
       stopClip.current = null;
       if (doc) return setDoc(null);
@@ -158,6 +164,7 @@ export function Archive() {
       setTape((p) => ({ mode: verb, run: (p?.run ?? 0) + 1 }));
       clip({ reverse: verb === "reverse_play" });
     } else if (f?.voicemail && verb === "preview") clip({ duration: 3 });
+    if (f?.id === "vhs_room") setVideo(verb === "play_video" ? "play" : "still");
     const pid = f?.id === "photo_a3" ? openPhoto(state.session?.unlocked_areas) : null;
     const view: PhotoView = a.type === "media" && a.region === "background" ? "background" : verb === "zoom" ? "zoom" : "full";
     void act(a).then((res) => {
@@ -213,6 +220,15 @@ export function Archive() {
         </div>
       )}
       {f && photo && <Photo key={`${photo.id}-${photo.view}`} id={photo.id} view={photo.view} />}
+      {f?.id === "vhs_room" && video && (
+        <div className="ar-video">
+          {video === "play" && state.stage.roomTape ? (
+            <TapeView key={state.stage.roomTape.n} tape={state.stage.roomTape} />
+          ) : (
+            <VhsFrame scene={video === "still" ? <RoomScene camera="center" progress={0} doorLight={false} /> : undefined}>❚❚ STILL</VhsFrame>
+          )}
+        </div>
+      )}
       {f?.voicemail && (
         <VoicemailTape
           mode={tape?.mode ?? null}

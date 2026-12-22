@@ -157,3 +157,34 @@ it("올리지 않은 파일은 보이지 않고, 글 파일은 처음부터 읽�
   expect(screen.getByRole("document").textContent).toContain("물이 미지근하오");
   expect(sent).not.toHaveBeenCalled();
 });
+
+it("동생방.avi를 재생하면 서버가 정한 길이로 영상이 돈다", async () => {
+  const api = new MockApiClient({ delayMs: 0, random: () => 0 });
+  const create = api.createSession.bind(api);
+  vi.spyOn(api, "createSession").mockImplementation(async (req) => {
+    const res = await create(req);
+    (api as unknown as { state: SessionState }).state.unlocked_areas = ["homepage_galaxy"];
+    return { ...res, state: { ...res.state, unlocked_areas: ["homepage_galaxy"] } };
+  });
+  const real = api.action.bind(api);
+  vi.spyOn(api, "action").mockImplementation(async (a) =>
+    a.type === "media" && a.action === "play_video"
+      ? { accepted: true, events: [{ type: "event", event_id: "ev_room_video_1", step: "room_vhs_play", duration_sec: 40, camera: "center", door_light: false }] }
+      : real(a),
+  );
+  render(<GameProvider api={api} timing={{ modemMs: 0, typeCps: 0, fx: 0 }}><Archive /></GameProvider>);
+  await screen.findByText(/1\. 동생방\.avi/);
+  const type = async (t: string) => {
+    const input = screen.getByLabelText("입력");
+    await act(async () => {
+      fireEvent.change(input, { target: { value: t } });
+      fireEvent.submit(input.closest("form")!);
+    });
+  };
+  await type("1");
+  expect(document.querySelector(".vhs-frame")).toBeNull();
+  await type("2");
+  expect(document.querySelector(".vhs-osd")?.textContent).toBe("▶ PLAY 0:00:00");
+  await type("0");
+  expect(document.querySelector(".vhs-frame")).toBeNull();
+});

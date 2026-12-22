@@ -5,7 +5,7 @@ import { ScrollPane } from "../fx/Monitor";
 import { RoomScene } from "../fx/RoomScene";
 import { VhsFrame } from "../fx/VhsFrame";
 import { useGame } from "../game/GameProvider";
-import type { LogLine } from "../game/state";
+import type { LogLine, Stage } from "../game/state";
 import type { GameAction } from "../api/types";
 import { Pick } from "./Pick";
 import { Prompt } from "./Prompt";
@@ -88,20 +88,26 @@ function Cassette() {
   );
 }
 
+/** 동생 방 영상 한 번. 길이·카메라·문틈 빛은 서버가 정한 그대로, 처음부터 1초씩 센다 */
+export function TapeView({ tape }: { tape: NonNullable<Stage["roomTape"]> }) {
+  const [sec, setSec] = useState(0);
+  useEffect(() => {
+    setSec(0);
+    const id = setInterval(() => setSec((s) => (s >= tape.durationSec ? s : s + 1)), 1000);
+    return () => clearInterval(id);
+  }, [tape]);
+  return (
+    <VhsFrame scene={<RoomScene camera={tape.camera} progress={sec / tape.durationSec} doorLight={tape.doorLight && sec >= tape.durationSec - LIGHT_LAST_SEC} />}>
+      {`${sec >= tape.durationSec ? "■ STOP" : "▶ PLAY"} ${tapeCounter(sec)}`}
+    </VhsFrame>
+  );
+}
+
 export function RoomVhs() {
   const { state, act, move, advance } = useGame();
   const [mode, setMode] = useState<string | null>(null);
   const tape = state.stage.roomTape;
-  const [sec, setSec] = useState(0);
-  // 서버가 재생을 알려 오면 처음부터 1초씩 센다. 길이는 서버가 정한 duration_sec뿐이다
-  useEffect(() => {
-    setSec(0);
-    if (!tape) return;
-    const id = setInterval(() => setSec((s) => (s >= tape.durationSec ? s : s + 1)), 1000);
-    return () => clearInterval(id);
-  }, [tape]);
   const showTape = mode === "1" && tape !== null;
-  const ended = showTape && sec >= tape.durationSec;
   const lines = tapeLines(state.log).slice(-8);
   const submit = (t: string) => {
     // 밤이 끝나 접속이 끊긴 뒤의 방이면 테이프를 끄고 다음 밤으로 간다
@@ -117,16 +123,7 @@ export function RoomVhs() {
       <div className="hi">방 영상</div>
       {/* 영상은 위에 고정하고 카세트는 오른쪽에. 아래로 쌓으면 화면을 넘쳐 영상이 위로 밀려난다 */}
       <div className="rv-top">
-        <VhsFrame
-          tracking={mode === "2"}
-          scene={
-            showTape ? (
-              <RoomScene camera={tape.camera} progress={sec / tape.durationSec} doorLight={tape.doorLight && sec >= tape.durationSec - LIGHT_LAST_SEC} />
-            ) : undefined
-          }
-        >
-          {showTape ? `${ended ? "■ STOP" : "▶ PLAY"} ${tapeCounter(sec)}` : mode ? DECK_OSD[mode] : "■ STOP"}
-        </VhsFrame>
+        {showTape ? <TapeView key={tape.n} tape={tape} /> : <VhsFrame tracking={mode === "2"}>{mode ? DECK_OSD[mode] : "■ STOP"}</VhsFrame>}
         <Cassette />
       </div>
       <ScrollPane className="rv-log">
