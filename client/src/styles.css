@@ -681,14 +681,30 @@ body,
   background: #000;
   cursor: pointer;
 }
-/* 엔딩 장면: 컷 위에 한 줄. 위아래를 검게 막아 글이 늘 읽히게 */
+/* 엔딩 장면: 위는 컷, 아래는 한 줄. 불투명한 띠로 그림을 덮으면 가려진 만큼 반대쪽이 뚫려 보이는
+   브라우저가 있어서 겹치지 않고 나란히 둔다 */
+.finale {
+  display: flex;
+  flex-direction: column;
+}
+.finale > .room-scene {
+  display: block;
+  flex: 1 1 0;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+}
+.finale > div.room-scene > .room-scene {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
 .finale-line {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  min-height: 60px;
-  padding: 18px 40px 26px;
+  flex: none;
+  box-sizing: border-box;
+  height: 100px;
+  margin-top: auto;
+  padding: 20px 40px 0;
   background: #000;
   color: #e8e8e0;
   text-align: center;
