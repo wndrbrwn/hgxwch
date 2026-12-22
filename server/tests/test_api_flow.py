@@ -90,6 +90,21 @@ def test_event_stream_plays_whole_night(client):
     assert state["countdown_seconds"] is not None
 
 
+def test_event_stream_heartbeat_and_no_buffering_headers(client, monkeypatch):
+    from app.api import routes
+
+    monkeypatch.setattr(routes, "HEARTBEAT_SEC", 0.0)
+    base, h = _start(client)
+    _play_in(client, base, h)
+    for screen in ("club", "chat_room"):
+        client.post(f"{base}/actions", headers=h, json={"type": "move", "screen": screen})
+    with client.stream("GET", f"{base}/events", headers=h) as res:
+        assert res.headers["cache-control"] == "no-cache" and res.headers["x-accel-buffering"] == "no"
+        lines = list(res.iter_lines())
+    assert ": ping" in lines
+    assert any(line.startswith("data: ") for line in lines)
+
+
 def test_move_to_club_after_connect(client):
     base, h = _start(client)
     _play_in(client, base, h)

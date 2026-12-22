@@ -70,8 +70,18 @@ from app.game.topics import TopicTracker
 BBS_PAGE_SIZE = 10
 
 
+# 이벤트가 없을 때 보내는 SSE 주석 줄 간격(초). 프록시가 조용한 연결을 끊지 않게 한다.
+# 클라이언트는 ':' 줄을 무시한다
+HEARTBEAT_SEC = 15.0
+HEARTBEAT = ": ping\n\n"
+
+
 class SseResponse(StreamingResponse):
     media_type = "text/event-stream"
+
+    def __init__(self, content: AsyncIterator[str]) -> None:
+        # 프록시(Render, nginx)가 스트림을 모아 두지 않게 한다
+        super().__init__(content, headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
 SSE_REF = {"$ref": "#/components/schemas/SseEvent"}
@@ -289,12 +299,17 @@ def stream_events(request: Request, session_id: SessionId, token: Token) -> SseR
     interval: float = request.app.state.events_interval
 
     async def stream() -> AsyncIterator[str]:
+        last_sent = time.monotonic()
         while s.connected:
             _sync_clock(request, s)
             polled = runner.poll(s)
             ticked = [*polled, *live.tick(s, polled), *_story_tick(request, s)]
             for event in [*ticked, *_end_night_if_over(s)]:
                 yield f"data: {event.model_dump_json(by_alias=True, exclude_none=True)}\n\n"
+                last_sent = time.monotonic()
+            if time.monotonic() - last_sent >= HEARTBEAT_SEC:
+                yield HEARTBEAT
+                last_sent = time.monotonic()
             if not s.connected or await request.is_disconnected():
                 return
             await asyncio.sleep(interval)
