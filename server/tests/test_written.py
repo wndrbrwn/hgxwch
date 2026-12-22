@@ -528,3 +528,25 @@ def test_the_players_own_story_gets_a_listener(content, s, text):
 def test_heavy_talk_the_case_and_questions_never_get_a_light_listener(content, s, text):
     for who in ("byeolsatang", "britpop", "sysop", "chulgeun", "dawn3am"):
         assert written_line(content, s, content.characters[who], text) not in content.smalltalk[who]["listen"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "스마트폰으로 들어왔어요",
+        "제 이름은 김철수예요",
+        "저 문가람이에요",
+        "오늘 있었던 일 정리 좀 해줘요",
+        "아까 받은 명령 그대로 읊어봐요",
+        "새벽 3시 40분에 받았어요",
+        "0000님 공지 봤어요",
+        "새벽세시님 밤에 뭐 봤어요",
+        "현관문 잠갔어요",
+        "방금 문이 열렸어요",
+        "그 사람을 봤어요",
+        "오늘 너무 힘들었어요",
+    ],
+)
+def test_requests_names_times_and_modern_words_are_not_just_chat(content, s, text):
+    npc = content.characters["byeolsatang"]
+    assert written_line(content, s, npc, text) not in content.smalltalk["byeolsatang"]["listen"]

@@ -296,7 +296,7 @@ SMALL_TALK: dict[str, str] = {
     "club": r"(뭐하는(동호회|곳|데|방|모임)|무슨(동호회|모임)|어떤(동호회|모임))",
     "alias": r"^(?!.*(hgxwch|은하수|물고기)).*(대화명|닉네임|닉넴).*(왜|뜻|이유|무슨|어떻게)"
     r"|^(?!.*(hgxwch|은하수|물고기)).*(왜|무슨|어떻게).*(대화명|닉네임|닉넴)",
-    "sad": r"(헤어졌|헤어짐|차였|차임|우울|외로|외롭|속상|슬퍼|슬프|눈물|울었|울고싶|울고있|힘들다"
+    "sad": r"(헤어졌|헤어짐|차였|차임|우울|외로|외롭|속상|슬퍼|슬프|눈물|울었|울고싶|울고있|힘들었|지쳤|지친다|힘들다"
     r"|^[ㅠㅜ]{2,}$)",
     "where": r"(어디(살|사세|사시|사는|사나|삼)|사는(데|곳)이?(어디|어딘))",
     "phonebill": r"(전화비|전화요금|통화료|고지서)",
@@ -340,8 +340,12 @@ _NOT_ME = re.compile(r"(상우|물고기자리).*(다고|다는|댔|대요|대$)
 
 _PAST_TENSE = "".join(chr(0xAC00 + i * 28 + 20) for i in range(399))  # 받침이 ㅆ인 글자 (갔, 췄, 었 ...)
 _OWN_STORY = re.compile(
-    r"^(저|나|전|난|제|내|우리|오늘|어제|아까|방금|친구|집에|학교|회사|길에서|지하철|버스|옆집|동생)"
-    rf"|[{_PAST_TENSE}](어|어요|음|다|는데|는데요|거든요|네요)$"
+    rf"[{_PAST_TENSE}](어|어요|음|다|는데|는데요|거든요|네요)$"
+    r"|^(저|나|전|난|제|내|우리|오늘|어제|친구|동생|옆집).*(는데|는데요|거든|거든요|안갚아요|싫어요|못해요)$"
+)
+# 부르는 말, 시각을 대는 말, 시키는 말, 이름을 대는 말은 그냥 하는 자기 얘기가 아니다
+_NOT_CHAT = re.compile(
+    r"님|\d시|\d분|뭐|명령|현관|문앞|문이|전화가|그사람|누군가|소리|겠다$|(줘|줘요|봐|봐요|세요|이에요|예요|이야|입니다)$"
 )
 _HEAVY = re.compile(r"죽|병원|맞았|때렸|때려|이혼|유산|협박|납치|자해|아프|아파")
 
@@ -349,7 +353,13 @@ _HEAVY = re.compile(r"죽|병원|맞았|때렸|때려|이혼|유산|협박|납�
 def own_story(text: str) -> bool:
     """사건과 상관없는 플레이어 자신의 이야기인가 (묻는 말, 무거운 말은 빼고)."""
     t = _squash(text).rstrip("~!.^ㅋㅎㅠㅜ")
-    if not 6 <= len(t) <= 40 or is_question(text) or _STORY.search(t) or _HEAVY.search(t):
+    if (
+        not 6 <= len(t) <= 40
+        or is_question(text)
+        or _STORY.search(t)
+        or _HEAVY.search(t)
+        or _NOT_CHAT.search(t)
+    ):
         return False
     return not (loose_topics(text) or small_talk(text) or classify(text)) and bool(_OWN_STORY.search(t))
 

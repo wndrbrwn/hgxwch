@@ -194,7 +194,7 @@ def written_line(content: ContentBundle, s: GameSession, npc: Character, text: s
     if not odd and s.act < 4:
         mine = content.smalltalk.get(npc.id, {})
         pools += [mine[t] for t in small_talk(text) if t in mine]
-        if own_story(text):
+        if own_story(text) and modern_word(text) is None:  # 1999년에 없는 말에는 되묻는다
             pools.append(mine.get(LISTEN, []))
     said = [c.text for c in s.chat_log if c.speaker == npc.handle and len(c.text) > 3]
     for lines in pools:
