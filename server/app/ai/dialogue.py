@@ -75,7 +75,31 @@ def _clean(text: str, handle: str) -> str:
         text = text[m.end() :]  # 그것뿐이면 빈 응답이 되어 다시 생성한다
     if text.startswith(f"{handle}:") or text.startswith(f"{handle} :"):
         text = text.split(":", 1)[1]
-    return _CLEAN.sub("", text, count=1).strip() if text.lstrip().startswith("<") else text.strip()
+    text = _CLEAN.sub("", text, count=1).strip() if text.lstrip().startswith("<") else text.strip()
+    return _own_lines(text, handle)
+
+
+_TAG = re.compile(r"<([^<>\n]{1,12})>")
+_LINE_SPEAKER = re.compile(r"^\s*([^\s:<>]{1,12})\s*:\s")
+
+
+def _own_lines(text: str, handle: str) -> str:
+    """모델이 대화를 이어 써서 다른 사람(플레이어 포함)의 줄까지 만들면 그 앞에서 자른다.
+
+    다음 줄에 붙은 자기 대화명 머리말('<출근중> ')은 떼고 이어 쓴다.
+    """
+    kept: list[str] = []
+    for i, line in enumerate(text.split("\n")):
+        tag = _TAG.search(line)
+        if tag is not None and tag.group(1).strip() != handle:
+            kept.append(line[: tag.start()])
+            break
+        if i > 0 and (m := _LINE_SPEAKER.match(line)) and m.group(1) != handle:
+            break
+        kept.append(_TAG.sub("", line) if tag is not None else line)
+        if i > 0 and line.lstrip().startswith(f"{handle}:"):
+            kept[-1] = line.split(":", 1)[1]
+    return "\n".join(part.strip() for part in kept if part.strip())
 
 
 def _echoed_term(reply: str, player_text: str, vctx: ValidationContext) -> str | None:

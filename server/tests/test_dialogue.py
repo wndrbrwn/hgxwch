@@ -431,3 +431,21 @@ def test_chat_log_is_capped(content, session):
     assert len(session.chat_log) <= CHAT_LOG_KEEP + 10  # 이번 턴의 대답 줄만큼만 넘친다
     assert session.chat_log[0].text != "0"
     assert any(c.text == "새 말" for c in session.chat_log)
+
+
+@pytest.mark.parametrize(
+    ("raw", "want"),
+    [
+        ("괜찮소.\n<별사탕> 나도 그래용", "괜찮소."),
+        ("괜찮소.\n별사탕: 나도 그래용", "괜찮소."),
+        ("괜찮소.\n<손님> 고맙소", "괜찮소."),  # 플레이어의 말까지 지어내지 않는다
+        ("그렇소. <손님> 네", "그렇소."),
+        ("<출근중> 그렇소.\n<출근중> 또 보오.", "그렇소.\n또 보오."),
+        ("그렇소.\n출근중: 또 보오.", "그렇소.\n또 보오."),
+        ("좋소 ^^ <-- 이거 보오", "좋소 ^^ <-- 이거 보오"),
+    ],
+)
+def test_clean_cuts_lines_written_for_someone_else(raw, want):
+    from app.ai.dialogue import _clean
+
+    assert _clean(raw, "출근중") == want
