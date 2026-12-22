@@ -161,3 +161,13 @@ def test_confirm_bait_without_a_question_mark():
 
     assert is_confirm_bait("이거 니가 보낸거지ㅋㅋ")
     assert not is_confirm_bait("오늘 춥지ㅋㅋ")
+
+
+def test_members_know_what_just_happened(content, s):
+    d, p = make(content, "아까 그 쪽지용?")
+    say(d, s, "whisper", "별사탕", "뭐해")
+    assert "HGXWCH라는 처음 보는 사람" not in p.calls[-1][0][0].content
+    s.events_done.add("ev_hgxwch_first_join")
+    say(d, s, "whisper", "별사탕", "이 편지 뭐임")
+    system = p.calls[-1][0][0].content
+    assert "HGXWCH라는 처음 보는 사람" in system and "이틀째 안 보인다" in system

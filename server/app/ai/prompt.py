@@ -33,6 +33,7 @@ def system_prompt(
     *,
     memory: list[str] | None = None,
     members: list[str] | None = None,
+    situation: list[str] | None = None,
 ) -> str:
     """바뀌지 않는 앞부분. 로컬 모델은 앞에서부터 같은 만큼만 계산을 다시 쓴다 (CPU에서는 이게 응답 시간이다).
 
@@ -63,6 +64,9 @@ def system_prompt(
     if memory:
         out += ["", "[기억] (지난 밤들에 이 사람과 있었던 일. 말투와 태도에만 반영한다)"]
         out += [f"- {m}" for m in memory]
+    if situation:
+        out += ["", "[요즘 대화방에서 있었던 일] (누가 물으면 아는 만큼만. 이유는 모른다)"]
+        out += [f"- {t}" for t in situation]
     return "\n".join(out)
 
 
@@ -134,13 +138,15 @@ def build_messages(
     hint: str | None = None,
     members: list[str] | None = None,
     posts: list[str] | None = None,
+    situation: list[str] | None = None,
     today: date | None = None,
 ) -> list[ChatMessage]:
     """최근 대화는 한 덩어리 데이터로 넣고, 지금 들은 말은 마지막 user 메시지에 인용 형태로 둔다."""
     turn = turn_prompt(
         npc, history, speaker, text, clock_hhmm=clock_hhmm, posts=posts, hint=hint, today=today
     )
+    system = system_prompt(npc, facts, memory=memory, members=members, situation=situation)
     return [
-        ChatMessage(role="system", content=system_prompt(npc, facts, memory=memory, members=members)),
+        ChatMessage(role="system", content=system),
         ChatMessage(role="user", content=turn),
     ]

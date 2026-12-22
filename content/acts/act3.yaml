@@ -8,6 +8,7 @@ nights:
   - { id: n3, start: "1999-12-29T23:00", end: "1999-12-30T04:00" }
   - { id: n4, start: "1999-12-30T23:00", end: "1999-12-31T04:00" }
 
+situation: "은하수는 여전히 안 보인다. 이상한 일이 이어지는데 다들 별일 아닌 듯 지낸다."
 topics: [letter_v3, star, rule_10, hgxwch_count, photo, london_message, chulgeun_missing, disk, logs_1997, tutor, cassette, mod222, meetup_place, tell_kome, tell_precision, tell_oldword, tell_spelling, tell_perfect]
 
 presence:
@@ -26,6 +27,7 @@ presence:
 events:
   # ===================== n3 =====================
   - id: ev_letter_v3
+    known: { britpop: "편지가 또 와서 받은 그대로 회원들에게 돌렸다. 7명을 채워야 해서.", all: "규칙이 11개로 늘어난 편지가 돌았다. 10번은 규칙이 아니라 누가 쓰다 만 문장 같다. 누구 문장인지는 모른다." }
     night: n3
     when: { time_gte: "23:15" }
     sequence:
@@ -59,6 +61,7 @@ events:
     max_npc_turns: 5
 
   - id: ev_chulgeun_greeting_persists
+    known: { all: "출근중과 이틀째 연락이 안 된다. 그런데 아침 인사 글은 게시판에 계속 올라온다. 글이 올라오니 별일 없겠거니 한다." }
     night: n3
     when: { time_gte: "23:00" }
     type: board
@@ -66,6 +69,7 @@ events:
     effects: [ { unlock_clue: c_chulgeun_greeting } ]
 
   - id: ev_count_49
+    known: { sysop: "HGXWCH가 49명이 됐다. 정확히 7배라서 표를 만들었다. 표로 만드니 마음이 편하다.", all: "HGXWCH가 49명이 됐고 0000이 표를 올렸다." }
     night: n3
     when: { time_gte: "00:10" }
     type: npc_scripted
@@ -74,6 +78,7 @@ events:
     effects: [ { unlock_clue: c_count_table } ]
 
   - id: ev_album_retro
+    known: { byeolsatang: "98년에 찍은 사진에도 그 사람이 있다. 원래 없었는데. 앨범에 빈칸이 없어져서 좋다.", all: "별사탕이 98년 사진에도 그 사람이 있다고 했다." }
     night: n3
     when: { time_gte: "00:40" }
     type: npc_scripted
@@ -90,6 +95,7 @@ events:
     note: "아무도 애인이 없다는 말을 꺼내지 않는다. 런던.wav 2, 3이 자료실에 올라온다"
 
   - id: ev_222_n3
+    known: { all: "02:22에 은하수 아이디가 들어와 1997년 0000의 말을 한 줄 올리고 나갔다. 0000은 말이 없었다." }
     night: n3
     when: { time_gte: "02:22" }
     force_clock: "02:22"
@@ -128,6 +134,7 @@ events:
     effects: [ { unlock_clue: c_chulgeun_location } ]
 
   - id: ev_count_343
+    known: { sysop: "HGXWCH가 343명이 됐다. 표 마지막 칸에 자기 이름을 적었다. 왜 적었는지 모른다. 편하다.", all: "HGXWCH가 343명이 됐다. 0000이 표 마지막 칸에 자기 이름을 적었다고 한다." }
     night: n4
     when: { time_gte: "23:40" }
     type: npc_scripted
@@ -136,6 +143,7 @@ events:
     effects: [ { unlock_clue: c_count_own_name } ]
 
   - id: ev_meetup_place
+    known: { all: "31일 밤 9시 신촌 사거리 PC방에서 번개를 하기로 정해졌다. 원래 호프집이 있던 자리다." }
     night: n4
     when: { time_gte: "00:05" }
     type: npc_scripted
@@ -144,6 +152,7 @@ events:
     effects: [ { unlock_clue: c_meetup_place } ]
 
   - id: ev_photo_room
+    known: { byeolsatang: "오늘 찍은 사진에는 그 사람이 렌즈 바로 앞에 있다. 이제 자주 봐서 반갑다.", all: "별사탕이 새 사진을 올렸다. 그 사람이 렌즈 바로 앞까지 왔다." }
     night: n4
     when: { time_gte: "00:30" }
     type: npc_scripted
@@ -187,6 +196,7 @@ events:
     description: "영상이 길어져 있고, 카메라가 문 바로 앞에 와 있다. 문은 닫혀 있다. 마지막 프레임에 문틈 아래로 빛이 새어 나온다"
 
   - id: ev_222_n4
+    known: { all: "02:22에 은하수 아이디가 들어와 '다들 잘 들어갔어?'라는 1997년 말을 올리고 나갔다." }
     night: n4
     when: { time_gte: "02:22" }
     force_clock: "02:22"

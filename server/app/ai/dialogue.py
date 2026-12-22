@@ -69,6 +69,7 @@ CHAIN_MAX_SEC = (
     8.0  # 대답 하나에 이보다 오래 걸리는 PC에서는 연쇄 반응을 만들지 않는다 (수다 대본이 대신한다)
 )
 RETRY_TEMPERATURE = 0.9
+SITUATION_EVENTS = 3  # 프롬프트에 넣는 최근 사건 수
 RAG_TOP_K = 1  # NPC 프롬프트에 넣는 게시글 수
 RAG_CHARS = 80  # 글당 최대 글자 수
 RAG_MIN_SCORE = 5.5  # 이보다 낮으면 흔한 어미만 겹친 글이다 ('다들 뭐해요' ↔ '다들 힘내시오')
@@ -245,7 +246,8 @@ class NpcDialogue:
         facts = assemble(self._content, npc, self._ctx(session, npc))
         facts = replace(facts, facts=[self._unname(t) for t in facts.facts])
         memory = session.memory_of(npc.id).prompt_lines()
-        system = system_prompt(npc, facts, memory=memory, members=self._members)
+        around = self.situation(session, npc)
+        system = system_prompt(npc, facts, memory=memory, members=self._members, situation=around)
         return [
             ChatMessage(role="system", content=system),
             ChatMessage(role="user", content="[최근 대화]\n"),
@@ -427,6 +429,18 @@ class NpcDialogue:
         """본명 금지 대상의 성을 뺀 이름 (세 글자 이름만: '윤상우' → '상우')."""
         return tuple(n[1:] for n in self._forbidden_terms(npc) if len(n) == 3)
 
+    def situation(self, session: GameSession, npc: Character) -> list[str]:
+        """이 사람이 아는 요즘 일: 막 시작 상황 + 이번 막에서 이미 일어난 최근 사건 (content known)."""
+        act = self._content.acts.get(f"act{session.act}")
+        if act is None:
+            return []
+        seen = [
+            line
+            for ev in act.events
+            if ev.id in session.events_done and (line := ev.known.get(npc.id) or ev.known.get("all"))
+        ]
+        return [t for t in (act.situation, *seen[-SITUATION_EVENTS:]) if t]
+
     def recall_posts(self, session: GameSession, npc: Character, text: str) -> list[str]:
         """질문과 관련된, 이 NPC가 읽었을 수 있는 게시글 요약. 권한은 BbsIndex가 코드로 거른다."""
         if self._bbs is None:
@@ -487,6 +501,7 @@ class NpcDialogue:
         posts = self.recall_posts(session, npc, text)
         facts = replace(facts, facts=[self._unname(t) for t in facts.facts])
         posts = [self._unname(t) for t in posts]
+        around = self.situation(session, npc)
         hint = session.pending_hint[1] if session.pending_hint and session.pending_hint[0] == npc.id else None
         messages = build_messages(
             npc,
@@ -499,13 +514,14 @@ class NpcDialogue:
             hint=hint,
             members=self._members,
             posts=posts,
+            situation=around,
             today=session.clock.now.date(),
         )
         vctx = ValidationContext(
             npc_id=npc.id,
             withheld_fact_ids=facts.withheld_fact_ids,
             withheld_texts=facts.withheld_texts,
-            public_texts=(*facts.facts, *posts),
+            public_texts=(*facts.facts, *posts, *around),
             forbidden_terms=self._forbidden_terms(npc),
             given_names=self._given_names(npc),
             others=others_of(self._content, npc.id),

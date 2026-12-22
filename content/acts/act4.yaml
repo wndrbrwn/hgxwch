@@ -8,6 +8,7 @@ id: act4
 title: 밀레니엄 번개
 night: { id: n5, start: "1999-12-31T19:00", end: "2000-01-01T00:30" }
 
+situation: "1999년 12월 31일 밤. 신촌 사거리 PC방에 회원들이 처음 모여 앉았다. 출근중의 자리에는 양복 윗도리만 걸려 있다."
 topics: [letter_v4, rule_12, struck_13, notebook, tutor, doorstep, student_lie, confession, rule_authors, mod222, seat_23]
 
 scenes:
@@ -75,6 +76,7 @@ events:
     note: "새벽세시는 1997년 정모 시각(저녁 7시)을 말한다. 아무도 짚지 않는다"
 
   - id: ev_eunhasu
+    known: { eunhasu: "PC방에 와서 다 같이 앉아 있다. 편지는 자기가 한 번 보냈다고 말했다. 26일 이후로는 접속하지 않았다.", all: "은하수가 PC방에 왔다. 편지는 자기가 한 번 보냈고 26일 이후로는 접속하지 않았다고 했다. 그럼 매일 02:22에 온 건 누구인지 아무도 묻지 않는다." }
     scene: sc_pcbang
     when: { time_gte: "21:30" }
     type: offline_chat
