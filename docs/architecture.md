@@ -199,6 +199,7 @@ NPC 대사가 "AI 게임" 티를 내지 않도록 생성 앞뒤에 붙는 층. �
 
 - `messages`의 `channel: offline`은 4막 PC방(화면 `offline`, 장면 `sc_pcbang`)에서만 받는다. 그 자리 사람들(`offline_cast`, 은하수는 `ev_eunhasu` 뒤)이 대답한다.
 - `actions`의 `command`: `/정보` + `target: <편지 버전>_sender`는 보낸 사람 조회(4막 v4), `/말걸기` + `target`은 그 자리 사람에게 말 걸기(`player_talks_to`, 4막 카운터).
+- 클라이언트 전용(서버에 보내지 않음): 대화방 `/쪽지`는 이 세션에 받은 `note_from` 쪽지함(읽기·지우기), 자료실 "다운로드"는 28.8k 속도 진행 막대 연출(222.MOD는 98%에서 NO CARRIER). 게임 상태를 바꾸지 않는다.
 - `media` `zoom`: `target`은 정지 화면 id, `region`은 부위 (4막 `notebook_page` `corner`).
 
 ### SSE 이벤트 타입

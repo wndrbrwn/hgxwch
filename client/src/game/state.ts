@@ -67,6 +67,20 @@ export interface GameState {
   clues: string[];
   /** 막 전환 테이프 라벨을 이미 보여 준 막 (모뎀 화면이 새 막에서 한 번만 보인다) */
   actSeen: number | null;
+  /** 쪽지함: 이 세션에 받은 쪽지 (note_from). 읽음·지우기는 화면 정리일 뿐 서버에 알리지 않는다 */
+  notes: NoteItem[];
+  /** 마지막으로 매긴 쪽지 번호 */
+  noteSeq: number;
+}
+
+export interface NoteItem {
+  /** 받은 순서 번호 (지워도 바뀌지 않는다) */
+  n: number;
+  handle: string;
+  text: string;
+  /** 받은 게임 시각 "HH:MM" (모르면 null) */
+  at: string | null;
+  read: boolean;
 }
 
 /** 효과음 한 번. sec는 앞에서부터 그만큼만, quiet는 작게 */
@@ -87,6 +101,8 @@ export type GameMsg =
   | { type: "night"; session: SessionState; monologue: string[] }
   /** 막 전환 테이프 라벨을 보여 줬다 */
   | { type: "act_seen"; act: number }
+  | { type: "note_read"; n: number }
+  | { type: "note_delete"; n: number }
   /** 선택을 보냈다. 선택지를 걷고 서버가 준 세션 상태로 맞춘다. */
   | { type: "chose"; session: SessionState };
 
@@ -102,6 +118,8 @@ export const initialGameState: GameState = {
   stage: initialStage,
   clues: [],
   actSeen: null,
+  notes: [],
+  noteSeq: 0,
 };
 
 /** 이벤트 screen step 이름 → 클라이언트 화면. 모르는 이름은 건너뛴다. */
@@ -140,8 +158,12 @@ export function reduce(state: GameState, msg: GameMsg): GameState {
     case "night": {
       let log: LogLine[] = [];
       for (const text of msg.monologue) log = pushLog(log, { kind: "aside", text });
-      return { ...initialGameState, session: msg.session, log, clues: state.clues, actSeen: state.actSeen };
+      return { ...initialGameState, session: msg.session, log, clues: state.clues, actSeen: state.actSeen, notes: state.notes, noteSeq: state.noteSeq };
     }
+    case "note_read":
+      return { ...state, notes: state.notes.map((x) => (x.n === msg.n ? { ...x, read: true } : x)) };
+    case "note_delete":
+      return { ...state, notes: state.notes.filter((x) => x.n !== msg.n) };
     case "act_seen": {
       return { ...state, actSeen: msg.act };
     }
@@ -330,8 +352,16 @@ function reduceStory(state: GameState, e: StoryEvent): GameState {
           roomTape: { durationSec: e.duration_sec, camera: e.camera, doorLight: !!e.door_light, n: (state.stage.roomTape?.n ?? 0) + 1 },
         },
       };
-    case "note_from":
-      return { ...state, log: pushLog(state.log, { kind: "note", handle: e.handle, text: e.text }) };
+    case "note_from": {
+      const at = state.session?.game_clock?.slice(11, 16) || null;
+      const n = state.noteSeq + 1;
+      return {
+        ...state,
+        noteSeq: n,
+        log: pushLog(state.log, { kind: "note", handle: e.handle, text: e.text }),
+        notes: [...state.notes, { n, handle: e.handle, text: e.text, at, read: false }].slice(-50),
+      };
+    }
     case "text_insert":
       return { ...state, log: pushLog(state.log, { kind: "insert", text: e.text }) };
     case "vhs_still":

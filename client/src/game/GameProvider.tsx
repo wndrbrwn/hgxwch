@@ -41,6 +41,9 @@ interface GameApi {
   clearSfx(): void;
   /** 막 전환 테이프 라벨을 보여 줬다고 적는다 */
   markActSeen(act: number): void;
+  /** 쪽지함 정리 (화면 전용, 서버에 알리지 않는다) */
+  readNote(n: number): void;
+  deleteNote(n: number): void;
   /**
    * 접속 종료, 다음 밤으로. 서버가 종료를 가로막으면(quit_interrupted) 그대로 머물고 연출은 이벤트 스트림으로 온다.
    * 넘어갔으면 "next", 가로막혔으면 "held", 더 넘어갈 밤이 없거나 실패하면 "no".
@@ -203,6 +206,8 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
 
   const clearSfx = useCallback(() => dispatch({ type: "sfx_clear" }), []);
   const markActSeen = useCallback((n: number) => dispatch({ type: "act_seen", act: n }), []);
+  const readNote = useCallback((n: number) => dispatch({ type: "note_read", n }), []);
+  const deleteNote = useCallback((n: number) => dispatch({ type: "note_delete", n }), []);
 
   const advance = useCallback(async (): Promise<"next" | "held" | "no"> => {
     try {
@@ -221,8 +226,8 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
   }, [api]);
 
   const value = useMemo(
-    () => ({ state, timing, settings, setSettings, move, choose, act, say, whisper, refresh, trace, getLetter, getHomepage, searchBbs, clearSfx, markActSeen, advance }),
-    [state, timing, settings, setSettings, move, choose, act, say, whisper, refresh, trace, getLetter, getHomepage, searchBbs, clearSfx, markActSeen, advance],
+    () => ({ state, timing, settings, setSettings, move, choose, act, say, whisper, refresh, trace, getLetter, getHomepage, searchBbs, clearSfx, markActSeen, readNote, deleteNote, advance }),
+    [state, timing, settings, setSettings, move, choose, act, say, whisper, refresh, trace, getLetter, getHomepage, searchBbs, clearSfx, markActSeen, readNote, deleteNote, advance],
   );
   return <Ctx.Provider value={value}>{props.children}</Ctx.Provider>;
 }

@@ -6,6 +6,7 @@ import { InputTracer } from "../game/inputTrace";
 import { useGame } from "../game/GameProvider";
 import type { LogLine } from "../game/state";
 import { useTypewriter } from "../fx/useTypewriter";
+import { NoteBox } from "./NoteBox";
 import { Pick } from "./Pick";
 import { Prompt } from "./Prompt";
 
@@ -17,6 +18,9 @@ export const ROOM_COMMANDS: Record<string, Screen> = {
   "/규칙": "rule_note",
 };
 
+/** 쪽지함 명령. 서버로 보내지 않고 대화방 위에 쪽지함을 연다 */
+export const NOTEBOX_COMMANDS = new Set(["/쪽지", "/쪽지함"]);
+
 /** 도움말 명령. 서버로 보내지 않고 화면에만 목록을 보인다. */
 export const HELP_COMMANDS = new Set(["/?", "/도움", "/도움말"]);
 
@@ -25,6 +29,7 @@ export const ROOM_HINT_ITEMS: { input: string; label: string }[] = [
   { input: "/?", label: "도움말 /?" },
   { input: "/편지", label: "편지 /편지" },
   { input: "/규칙", label: "규칙 /규칙" },
+  { input: "/쪽지", label: "쪽지 /쪽지" },
   { input: "/q", label: "나가기 /q" },
 ];
 export const ROOM_HINT = "※ " + ROOM_HINT_ITEMS.map((h) => h.label).join("   ");
@@ -41,6 +46,7 @@ export const ROOM_HELP = [
   "/w 대화명 말  귓속말",
   "/편지        받은 편지 보기",
   "/규칙        규칙 노트",
+  "/쪽지        쪽지함 (읽기, 지우기)",
   "/나가기, /q  대화방 나가기",
 ];
 
@@ -87,9 +93,14 @@ export function ChatRoom() {
   const [typingNow, setTypingNow] = useState(false);
   const [help, setHelp] = useState(false);
   const [whisperHelp, setWhisperHelp] = useState(false);
+  const [noteBox, setNoteBox] = useState(false);
   // 플레이어가 치는 동안 같이 켜지고 꺼진다. 소리 없음.
   /** 명령어면 처리하고 true. 누른 명령과 친 명령이 같은 길을 탄다. */
   const command = (t: string): boolean => {
+    if (NOTEBOX_COMMANDS.has(t)) {
+      setNoteBox(true);
+      return true;
+    }
     if (HELP_COMMANDS.has(t)) {
       setHelp(true);
       return true;
@@ -99,6 +110,8 @@ export function ChatRoom() {
     void move(to);
     return true;
   };
+  const unread = state.notes.filter((x) => !x.read).length;
+  if (noteBox) return <NoteBox onExit={() => setNoteBox(false)} />;
   const typers = state.mirror && typingNow && !state.typing.includes(state.mirror) ? [...state.typing, state.mirror] : state.typing;
   return (
     <div>
@@ -112,7 +125,7 @@ export function ChatRoom() {
           <span key={h.input}>
             {i > 0 && "   "}
             <Pick input={h.input} onPick={command}>
-              {h.label}
+              {h.input === "/쪽지" && unread > 0 ? `${h.label} (새 ${unread})` : h.label}
             </Pick>
           </span>
         ))}
