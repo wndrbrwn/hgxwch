@@ -272,6 +272,6 @@ state_patch     {partial_state}
 | 대상 | 방법 |
 |---|---|
 | 클라이언트 | Vite 빌드 → itch.io HTML5 업로드 |
-| 서버 | Docker 이미지 → Render 무료 플랜 또는 Oracle 무료 VM |
+| 서버 | Docker 이미지 → Render 무료 플랜 또는 Oracle 무료 VM (순서·환경변수: `docs/deploy.md`) |
 | 콜드 스타트 | Render 슬립 대응: 첫 접속을 "모뎀 접속 중" 연출로 가림 |
 | LLM | 개발: Ollama / 배포: 무료 한도 있는 빠른 API, 상한 초과 시 fallback |
