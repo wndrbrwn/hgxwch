@@ -148,8 +148,9 @@ class Humanizer:
         if channel != "offline" and npc.id != "eunhasu" and self._rng.random() < 0.03 + 0.05 * depth:
             state.away_until[npc.id] = session.clock.now + timedelta(minutes=self._rng.randint(3, 12))
             state.ignored_streak = 0
-            # 귓속말은 물어본 사람이 기다린다. 말없이 사라지지 않고 한마디는 남긴다
-            lines = [x for x in persona.away if x is not None] if channel == "whisper" else persona.away
+            # 귓속말이나 이름을 불러 물은 말은 그 사람이 기다린다. 말없이 사라지지 않고 한마디는 남긴다
+            waited = channel == "whisper" or npc.called_in(text)
+            lines = [x for x in persona.away if x is not None] if waited else persona.away
             return Gate("away", self._rng.choice(lines) if lines else None)
         p = persona.whisper_p if channel == "whisper" else persona.room_p
         if npc.called_in(text):
@@ -159,7 +160,7 @@ class Humanizer:
         p = min(0.98, max(0.05, p))
         # 연달아 씹히면 답답하므로 귓속말은 한 번, 단체방은 두 번까지만 무시한다
         limit = 1 if channel == "whisper" else 2
-        if channel == "whisper" and ("?" in text or "？" in text):
+        if (channel == "whisper" or npc.called_in(text)) and ("?" in text or "？" in text):
             limit = 0  # 콕 집어 물은 것은 피하더라도 대답은 한다
         if state.ignored_streak < limit and self._rng.random() > p:
             state.ignored_streak += 1

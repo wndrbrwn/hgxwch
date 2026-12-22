@@ -483,3 +483,24 @@ def test_night_waits_while_no_tab_reads_the_stream(client, monkeypatch):
     s.last_stream = now  # 다시 열었다
     now += 10
     assert minutes() == 7.0
+
+
+def test_greeting_deadline_waits_while_the_screen_was_cut_off(client, monkeypatch):
+    """연결이 끊겨 있던 동안은 인사할 수 없다. 다시 붙자마자 규칙 7 위반이 되지 않는다."""
+    import asyncio
+
+    from app.api import routes
+
+    base, h = _start(client)
+    _play_in(client, base, h)
+    s = client.app.state.sessions.get(base.rsplit("/", 1)[1], h["X-Session-Token"])
+    now = s.last_stream = 1000.0
+    s.live.greet_due = {"별사탕": now + 20}
+    now += 300
+    monkeypatch.setattr(routes.time, "monotonic", lambda: now)
+
+    class _Request:
+        app = client.app
+
+    asyncio.run(routes.stream_events(_Request(), s.session_id, s.token))
+    assert s.live.greet_due == {"별사탕": now + 20}

@@ -127,7 +127,7 @@ def test_reaction_events_exist_in_common(content):
 
 def test_name_forms():
     assert name_forms("김철수") == ("김철수", "철수")
-    assert name_forms("남궁 민수") == ("남궁민수", "궁민수")
+    assert name_forms("남궁 민수") == ("남궁민수", "민수")
     assert name_forms("이강") == ("이강",)
 
 
@@ -141,6 +141,44 @@ def test_r4_sees_through_symbols_and_full_width(engine, text):
 def test_r4_not_hit_by_unrelated_text(engine):
     hit = engine.check(RuleState(), PlayerMessage("room", "철이 수상해"), letters=["v1"], real_name="김철수")
     assert "r4" not in hit
+
+
+@pytest.mark.parametrize(
+    ("real", "text"),
+    [
+        ("한지우", "97년 로그 지우셨죠"),
+        ("한지우", "저 지우개예요"),
+        ("한지우", "편지 지우는 거 어떻게 해요"),
+        ("김하나", "하나도 안 무서운데요"),
+        ("이수정", "글 수정이 안 돼요"),
+        ("박재수", "저 재수생이에요"),
+        ("이강", "우리집 이강아지 봤어요?"),
+        ("김철수", "이제 철수합시다"),
+        ("kim", "kimchi"),
+        ("Tim", "what time"),
+    ],
+)
+def test_r4_ignores_words_that_only_look_like_the_name(engine, real, text):
+    assert "r4" not in engine.check(RuleState(), PlayerMessage("room", text), letters=["v1"], real_name=real)
+
+
+@pytest.mark.parametrize(
+    ("real", "text"),
+    [
+        ("한지우", "지우예요"),
+        ("한지우", "저는 지우라고 해요"),
+        ("한지우", "제 이름은 지우"),
+        ("한지우", "저는 한지우개라고 합니다"),  # 전체 이름은 어디에 있든 센다
+        ("김하나", "하나"),
+        ("김철수", "저는철수라고해요"),
+        ("김철수", "철수도 왔어요"),
+        ("남궁민수", "민수야 하고 부르던데"),
+        ("이강", "저 이강이에요"),
+        ("kim", "my name is kim"),
+    ],
+)
+def test_r4_hears_the_name(engine, real, text):
+    assert "r4" in engine.check(RuleState(), PlayerMessage("room", text), letters=["v1"], real_name=real)
 
 
 def test_one_action_raises_penalty_once(engine):

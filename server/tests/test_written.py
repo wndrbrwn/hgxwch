@@ -49,6 +49,13 @@ def s(content):
         ("저 사실 대학생인데 기말 망했어요", "school"),
         ("나 너 좋아하는거 같아", "love"),
         ("저 이만 가볼게요", "bye"),
+        ("저 처음인데 여기 뭐하는 동호회에요?", "club"),
+        ("0000님 왜 대화명이 0000이에요?", "alias"),
+        ("나 남친이랑 헤어졌어 ㅠㅠ", "sad"),
+        ("다들 어디 살아요?", "where"),
+        ("전화비 또 많이 나왔다", "phonebill"),
+        ("요즘 볼만한 영화 있어요?", "movie"),
+        ("컴퓨터 새로 샀어요", "computer"),
     ],
 )
 def test_small_talk_is_recognised(text, topic):
@@ -56,7 +63,16 @@ def test_small_talk_is_recognised(text, topic):
 
 
 @pytest.mark.parametrize(
-    "text", ["물고기자리가 누구에요", "이 규칙 지켜야 돼요?", "로그 왜 지웠어요", "네", "그렇구나"]
+    "text",
+    [
+        "물고기자리가 누구에요",
+        "이 규칙 지켜야 돼요?",
+        "로그 왜 지웠어요",
+        "네",
+        "그렇구나",
+        "HGXWCH 대화명 뜻이 뭐에요",
+        "거기 뭐하는 사람이에요",
+    ],
 )
 def test_other_talk_is_not_small_talk(text):
     assert small_talk(text) == []
