@@ -120,3 +120,21 @@ def test_modern_words_get_a_puzzled_answer_from_everyone(content, s):
             got.add(line)
         assert len(got) == len(content.smalltalk[npc.id][MODERN]), npc.id  # 돌아가며 쓴다
     assert p.calls == [] and d.fallbacks == 0
+
+
+def test_denials_stop_once_the_player_has_seen_1997(content, s):
+    npc = content.characters["sysop"]
+    while s.act < 2:
+        s.clock.set_time(s.clock.night.end)
+        s.clock.next_night()
+    assert "정모 없었음" in written_line(content, s, npc, "97년에 정모 있었다면서요")
+    s.clues.add("c_old_log_1")
+    line = written_line(content, s, npc, "97년에 정모 있었다면서요")
+    assert line is None or "정모 없었음" not in line
+
+
+def test_lines_about_an_event_wait_for_it(content, s):
+    npc = content.characters["sysop"]
+    assert written_line(content, s, npc, "편지 봤어요?") is None
+    s.clues.add("c_letter_v1")
+    assert "스팸임" in written_line(content, s, npc, "편지 봤어요?")

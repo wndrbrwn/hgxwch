@@ -80,7 +80,7 @@ def test_reply_emits_at_most_two_speakers(content):
         content, FakeProvider(("브릿팝 님도 왔네용. 반가워용.", "Hi. 나도 반가움ㅋ")), RuleValidator()
     )
     present = npcs(content, "byeolsatang", "britpop", "sysop")
-    d.present_npcs = lambda _s: present  # type: ignore[method-assign]
+    d.present_npcs = lambda _s, **_kw: present  # type: ignore[method-assign]
 
     async def run():
         return [e async for e in d.reply(s, "room", None, "별사탕 님 안녕하세요")]

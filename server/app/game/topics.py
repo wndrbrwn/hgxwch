@@ -82,6 +82,7 @@ _LOOSE: dict[str, tuple[str, ...]] = {
     "eunhasu": (r"은하수", r"하수"),
     "meetup_place": (r"번개", r"장소", r"어디서"),
     "meetup_1997": (r"정모", r"97년", r"1997"),
+    "pisces": (r"물고기자리",),
     "y2k": (r"y2k", r"밀레니엄", r"2000년"),
     "birthday": (r"생일",),
     "work": (r"회사", r"알바", r"출근"),

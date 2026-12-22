@@ -181,3 +181,12 @@ def test_a_lie_is_offered_only_when_the_subject_comes_up(content, s):
     assert "평소처럼 얘기했어용" in user_of(p)
     say(d, s, "whisper", "출근중", "회사는 어때요")
     assert "Y2K 때문에 바쁘오" in user_of(p)
+
+
+def test_the_quiet_one_answers_when_spoken_to(content, s):
+    """새벽세시는 1~2막에 잠수 중이다. 먼저 말하지 않지만 말을 걸면 대답한다."""
+    d, _ = make(content, "...네")
+    s.clock.set_time(s.clock.night.start + timedelta(minutes=100))
+    assert d.choose_responder(s, "whisper", "새벽세시", "안 주무세요?").id == "dawn3am"
+    assert d.choose_responder(s, "room", None, "새벽세시님 계세요?").id == "dawn3am"
+    assert "dawn3am" not in {n.id for n in d.present_npcs(s)}

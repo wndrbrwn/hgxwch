@@ -16,6 +16,28 @@ from app.content.schemas import Character
 from app.game.session import GameSession
 from app.game.topics import loose_topics, small_talk
 
+# 막이 바뀌어도 그대로인 얘기. 2~3막에서 그 막의 대사가 없으면 1막 것을 쓴다
+_LASTING = ("work", "y2k", "birthday", "london", "meetup_1997", "pisces")
+# 플레이어가 1997년 일을 직접 본 뒤에는 모르는 척하는 대사로 넘기지 않는다
+_PAST = {"meetup_1997", "pisces"}
+_PAST_SEEN = {"c_old_log_1", "c_log_meetup_notice", "c_log_plea"}
+# 그 일이 일어난 뒤에만 쓸 수 있는 대사 (막, 주제) → 그 일의 단서. 아직이면 다른 대사나 모델에게 넘긴다
+_AFTER: dict[tuple[int, str], str] = {
+    (1, "letter"): "c_letter_v1",
+    (1, "rules"): "c_letter_v1",
+    (1, "hgxwch_name"): "c_letter_v1",
+    (2, "letter_v2"): "c_letter_v2",
+    (2, "rule_gap"): "c_letter_v2",
+    (2, "rule_7"): "c_letter_v2",
+    (2, "photo"): "c_photo_plus1",
+    (2, "london_message"): "c_london_wav",
+    (2, "hgxwch_count"): "c_count_7",
+    (2, "old_log"): "c_old_log_1",
+    (3, "letter_v3"): "c_letter_v3",
+    (3, "rule_10"): "c_letter_v3",
+    (3, "photo"): "c_album_retro",
+    (3, "hgxwch_count"): "c_count_table",
+}
 MAX_HEARD = 32  # 긴 말은 주제 하나로 볼 수 없다
 
 
@@ -37,7 +59,14 @@ def written_line(content: ContentBundle, s: GameSession, npc: Character, text: s
     act = content.fallback.get(f"act{s.act}")
     by_topic = act.by_npc.get(npc.id, {}) if act is not None else {}
     asked = loose_topics(text)
-    pools += [lines for topic, lines in by_topic.items() if topic != "default" and topic in asked]
+    for topic, lines in by_topic.items():
+        due = _AFTER.get((s.act, topic))
+        if topic in asked and (due is None or due in s.clues):
+            pools.append(lines)
+    if s.act in (2, 3) and "act1" in content.fallback:
+        first = content.fallback["act1"].by_npc.get(npc.id, {})
+        skip = _PAST if s.clues & _PAST_SEEN else set()
+        pools += [first[t] for t in _LASTING if t in first and t in asked and t not in skip]
     if s.act < 4:
         mine = content.smalltalk.get(npc.id, {})
         pools += [mine[t] for t in small_talk(text) if t in mine]

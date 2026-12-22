@@ -279,8 +279,8 @@ class NpcDialogue:
 
     # ------------------------------------------------------------------ 누가 말하나
 
-    def present_npcs(self, session: GameSession) -> list[Character]:
-        """지금 방에 있고 LLM이 말할 수 있는 NPC. 잠수(lurker)는 먼저 말하지 않는다."""
+    def present_npcs(self, session: GameSession, *, lurkers: bool = False) -> list[Character]:
+        """지금 방에 있고 LLM이 말할 수 있는 NPC. 잠수(lurker)는 말을 걸 때만 (lurkers=True) 센다."""
         act = self._content.acts.get(f"act{session.act}")
         if act is None:
             return []
@@ -292,7 +292,7 @@ class NpcDialogue:
         now = session.clock.now.strftime("%H:%M")
         out: list[Character] = []
         for p in presence:
-            if p.join == "never" or p.lurker:
+            if p.join == "never" or (p.lurker and not lurkers):
                 continue
             npc = self._content.characters.get(p.npc)
             if npc is None or npc.controlled_by is not None:
@@ -319,8 +319,11 @@ class NpcDialogue:
     def choose_responder(
         self, session: GameSession, channel: Channel, to: str | None, text: str
     ) -> Character | None:
-        present = self.present_npcs(session)
-        if channel == "room":  # 자리 비운 사람은 부를 때만 고른다 (그래도 대답은 없다)
+        present = self.present_npcs(session, lurkers=channel == "whisper")
+        if channel == "room":
+            called = [n for n in self.present_npcs(session, lurkers=True) if n.called_in(text)]
+            present = list({n.id: n for n in [*present, *called]}.values())
+            # 자리 비운 사람은 부를 때만 고른다 (그래도 대답은 없다)
             present = [n for n in present if n.called_in(text) or not self._away(session, n)]
         if channel == "whisper":
             return next((n for n in present if n.handle == to), None)
