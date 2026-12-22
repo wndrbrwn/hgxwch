@@ -116,7 +116,9 @@ class TopicTracker:
             return [npc] if npc else []
         if channel == "offline":
             act = self._c.acts.get(f"act{s.act}")
-            return [k for k in (act.offline_cast if act else {}) if k in self._c.characters]
+            cast = [k for k in (act.offline_cast if act else {}) if k in self._c.characters]
+            # 은하수는 도착(ev_eunhasu) 뒤에야 같은 자리에 있다 (NpcDialogue._pcbang_cast와 같은 조건)
+            return [k for k in cast if k != "eunhasu" or "ev_eunhasu" in s.events_done]
         return [self._by_handle[h] for h in sorted(s.live.room) if h in self._by_handle]
 
     def hear(self, s: GameSession, channel: str, to: str | None, text: str) -> set[str]:

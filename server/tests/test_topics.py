@@ -83,6 +83,10 @@ def test_confession_counts_branches_and_sets_confessed_all(content, s):
     while s.act < 4:
         s.clock.set_time(s.clock.night.end)
         s.clock.next_night()
+    # 은하수가 PC방에 오기 전에 한 고백은 은하수에게 닿지 않는다
+    t.hear(s, "offline", None, "사실 나 대학생 아니야. 삼수생이야.")
+    assert ("eunhasu", "confession") not in s.topics_asked and not s.confession_items
+    s.events_done.add("ev_eunhasu")
     t.hear(s, "offline", None, "사실 나 대학생 아니야. 삼수생이야.")
     assert ("eunhasu", "confession") in s.topics_asked and "confessed_all" not in s.flags
     t.hear(s, "offline", None, "오타 일부러 낸 거야. 로그 저장해 뒀어.")
