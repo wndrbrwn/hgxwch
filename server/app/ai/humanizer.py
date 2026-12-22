@@ -172,8 +172,8 @@ class Humanizer:
         p = min(0.98, max(0.05, p))
         # 연달아 씹히면 답답하므로 귓속말은 한 번, 단체방은 두 번까지만 무시한다
         limit = 1 if channel == "whisper" or asked else 2  # 물은 말이 두 번 내리 묻히면 방이 비어 보인다
-        if (channel == "whisper" or npc.called_in(text)) and asked:
-            limit = 0  # 콕 집어 물은 것은 피하더라도 대답은 한다
+        if (channel in ("whisper", "offline") or npc.called_in(text)) and asked:
+            limit = 0  # 콕 집어 물었거나 마주 앉아 물은 것은 피하더라도 대답은 한다
         if state.ignored_streak < limit and self._rng.random() > p:
             state.ignored_streak += 1
             return Gate("ignore")

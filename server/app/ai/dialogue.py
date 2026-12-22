@@ -33,7 +33,7 @@ from app.ai.style import NUDGES as STYLE_NUDGES
 from app.ai.style import off_style
 from app.ai.validator import NAME_TAIL, ReplyValidator, ValidationContext, Verdict, modern_word, squash
 from app.ai.warm import PromptWarmer
-from app.ai.written import puzzled_line, real_name_line, written_line
+from app.ai.written import puzzled_line, real_name_line, topic_ready, written_line
 from app.api.models import Channel, NpcMessageEvent, NpcTypingEvent, SseEvent
 from app.content import ContentBundle
 from app.content.schemas import Character
@@ -418,7 +418,14 @@ class NpcDialogue:
         if text:
             asked = loose_topics(text)
             # content에 적힌 순서대로 첫 주제를 고른다 (매번 같은 답이 나오게)
-            lines = next((v for k, v in by_topic.items() if k != "default" and k in asked and v), [])
+            lines = next(
+                (
+                    v
+                    for k, v in by_topic.items()
+                    if k != "default" and k in asked and v and topic_ready(session, k)
+                ),
+                [],
+            )
         lines = lines or by_topic.get("default") or ["..."]
         i = len(session.chat_log) % len(lines)
         # 이 NPC가 바로 전에 한 말과 같으면 다음 줄로 (LLM이 느릴 때 같은 대체 대사가 연달아 나오지 않게)

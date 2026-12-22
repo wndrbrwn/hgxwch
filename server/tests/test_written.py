@@ -267,3 +267,11 @@ def test_first_words_at_the_pcbang_are_answered(content, pcbang):
         ]
 
     assert asyncio.run(go())
+
+
+def test_pcbang_lines_about_the_past_wait_for_the_confessions(content, pcbang):
+    npc = content.characters["sysop"]
+    text = "시삽님 로그 왜 지웠어요"
+    assert written_line(content, pcbang, npc, text) is None
+    pcbang.events_done.add("ev_confront")
+    assert written_line(content, pcbang, npc, text) in content.fallback["act4"].by_npc["sysop"]["old_log"]

@@ -25,7 +25,8 @@ _LASTING = (
 # 플레이어가 1997년 일을 직접 본 뒤에는 모르는 척하는 대사로 넘기지 않는다
 _PAST = {"meetup_1997", "pisces"}
 _PAST_SEEN = {"c_old_log_1", "c_log_meetup_notice", "c_log_plea"}
-# 그 일이 일어난 뒤에만 쓸 수 있는 대사 (막, 주제) → 그 일의 단서. 아직이면 다른 대사나 모델에게 넘긴다
+# 그 일이 일어난 뒤에만 쓸 수 있는 대사 (막, 주제) → 그 일의 단서나 이벤트.
+# 아직이면 다른 대사나 모델에게 넘긴다
 _AFTER: dict[tuple[int, str], str] = {
     (1, "letter"): "c_letter_v1",
     (1, "rules"): "c_letter_v1",
@@ -41,6 +42,9 @@ _AFTER: dict[tuple[int, str], str] = {
     (3, "rule_10"): "c_letter_v3",
     (3, "photo"): "c_album_retro",
     (3, "hgxwch_count"): "c_count_table",
+    (4, "old_log"): "ev_confront",  # 각자 털어놓는 장면 뒤에
+    (4, "meetup_1997"): "ev_confront",
+    (4, "disk"): "ev_confront_dawn",
 }
 _COUNTS = {"hgxwch_count"}
 MAX_HEARD = 32  # 긴 말은 주제 하나로 볼 수 없다
@@ -77,6 +81,12 @@ def real_name_line(content: ContentBundle, s: GameSession, npc: Character, text:
     return _least_said(s, npc, lines)
 
 
+def topic_ready(s: GameSession, topic: str) -> bool:
+    """이 막에서 이 주제의 대사를 써도 되나 (그 일이 이미 일어났나)."""
+    due = _AFTER.get((s.act, topic))
+    return due is None or due in s.clues or due in s.events_done
+
+
 def written_line(content: ContentBundle, s: GameSession, npc: Character, text: str) -> str | None:
     if len(text) > MAX_HEARD or asks_author(text):
         return None
@@ -90,10 +100,9 @@ def written_line(content: ContentBundle, s: GameSession, npc: Character, text: s
     by_topic = act.by_npc.get(npc.id, {}) if act is not None else {}
     asked = loose_topics(text)
     for topic, lines in by_topic.items():
-        due = _AFTER.get((s.act, topic))
         if odd and topic not in _COUNTS:
             continue
-        if topic in asked and (due is None or due in s.clues):
+        if topic in asked and topic_ready(s, topic):
             pools.append(lines)
     if not odd and s.act in (2, 3) and "act1" in content.fallback:
         first = content.fallback["act1"].by_npc.get(npc.id, {})
