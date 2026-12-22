@@ -1,6 +1,7 @@
 // 박스 문자 메뉴와 번호 입력. 메뉴 입력줄에서는 통신식 GO 명령도 받는다 (GO HOME → 주소 → 개인 홈페이지).
 import { useState, type ReactNode } from "react";
 import type { Screen } from "../api/types";
+import { toKeys } from "../game/hangul";
 import { useGame } from "../game/GameProvider";
 import { Pick } from "./Pick";
 import { Prompt } from "./Prompt";
@@ -78,7 +79,7 @@ export const HOME_ADDRESSES: Record<string, string> = { "~galaxy": "homepage_gal
 
 /** "go home", "GO HOME ~galaxy" → { address } (주소가 없으면 ""). GO 명령이 아니면 null */
 export function parseGo(t: string): { address: string } | null {
-  const m = /^go\s+home(?:\s+(\S+))?$/i.exec(t.trim());
+  const m = /^go\s+home(?:\s+(\S+))?$/i.exec(toKeys(t.trim()));
   return m ? { address: (m[1] ?? "").toLowerCase() } : null;
 }
 
@@ -94,7 +95,7 @@ export function Menu(props: { title: string; items: MenuItem[]; header?: string[
   };
   const choose = (t: string) => {
     setNote(null);
-    if (asking) return goHome(t.trim().toLowerCase());
+    if (asking) return goHome(toKeys(t.trim()).toLowerCase());
     const go = parseGo(t);
     if (go) return go.address ? goHome(go.address) : setAsking(true);
     const hit = props.items.find((i) => i.key === t);

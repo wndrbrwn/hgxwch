@@ -9,6 +9,7 @@ import type { GameAction } from "../api/types";
 import { Pick } from "./Pick";
 import { Prompt } from "./Prompt";
 
+const PRESENCE = /님이 (입장|퇴장)하셨습니다/;
 // 대상 id는 content/acts의 play_video 조건(target: vhs_room, 동생 방 영상)을 따른다.
 export const VHS_TARGET = "vhs_room";
 
@@ -93,7 +94,8 @@ export function RoomVhs() {
   }, [tape]);
   const showTape = mode === "1" && tape !== null;
   const ended = showTape && sec >= tape.durationSec;
-  const lines = state.log.slice(-8);
+  // 접속이 끊긴 방이다. 대화방에 남은 사람들의 입장·퇴장 줄은 여기 것이 아니다
+  const lines = state.log.filter((l) => !(l.kind === "system" && PRESENCE.test(l.text))).slice(-8);
   const submit = (t: string) => {
     // 밤이 끝나 접속이 끊긴 뒤의 방이면 테이프를 끄고 다음 밤으로 간다
     if (t === "0" || t === "/나가기") return void (state.session?.connected ? move("main_menu") : advance());

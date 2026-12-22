@@ -121,3 +121,23 @@ it("방 구석 카세트: 평소엔 라벨이 뭉개져 있고, room_vhs_focus�
   fireEvent.error(box.querySelector("img")!);
   expect(box.textContent).toContain("[▭ ");
 });
+
+it("접속이 끊긴 방에는 대화방의 입장·퇴장 줄이 나오지 않는다", async () => {
+  const api = new MockApiClient({ delayMs: 0, random: () => 0 });
+  const created = api.createSession.bind(api);
+  vi.spyOn(api, "createSession").mockImplementation(async (r) => {
+    const s = await created(r);
+    return { ...s, state: { ...s.state, connected: true, screen: "room_vhs" } };
+  });
+  vi.spyOn(api, "events").mockImplementation(async function* () {
+    yield { type: "system", text: "접속을 종료합니다." };
+    yield { type: "npc_leave", handle: "새벽세시" };
+  } as never);
+  render(
+    <GameProvider api={api}>
+      <RoomVhs />
+    </GameProvider>,
+  );
+  expect(await screen.findByText("접속을 종료합니다.")).toBeTruthy();
+  expect(document.body.textContent).not.toContain("퇴장");
+});
