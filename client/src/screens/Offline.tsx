@@ -4,11 +4,12 @@ import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, us
 import { ScrollPane } from "../fx/Monitor";
 import { PcbangWalk } from "../fx/PcbangWalk";
 import { nightEnd, NIGHT_ENDS } from "../scenes/nightEnd";
-import { notebook, NOTEBOOKS } from "../scenes/notebook";
+import { hallway } from "../scenes/hallway";
+import { notebook, NOTEBOOKS, RULE_NOTE } from "../scenes/notebook";
 import { LAPTOP_SHOTS, pcbang, SHOTS } from "../scenes/pcbang";
 import { SceneCanvas } from "../scenes/SceneCanvas";
 import { useGame } from "../game/GameProvider";
-import { PHONE_STILL, RULE_NOTE_STILL, STILL_ZOOM, TURN_STILL } from "../game/stills";
+import { HALLWAY, PHONE_STILL, RULE_NOTE_STILL, STILL_ZOOM, TURN_STILL } from "../game/stills";
 import type { Stage } from "../game/state";
 import { Line } from "./ChatRoom";
 import { Letter } from "./Letter";
@@ -163,6 +164,8 @@ function PcbangShot({ id, lights, turn, fallback }: { id: string; lights: Stage[
       off: () => {
         const l = now.current;
         if (laptop === "midnight") return 5;
+        // 카운터에는 비상등 하나가 남는다. 전화를 거는 동안 화면이 비지 않게
+        if (l.lights && shotId.current === PHONE_STILL) return 4;
         if (!l.lights) return 0;
         const sec = (performance.now() - l.lightsAt) / 1000;
         return l.lights.oneByOne ? Math.min(5, Math.floor((sec / Math.max(1, l.lights.overSec)) * 5)) : 5;
@@ -187,10 +190,20 @@ function NotebookShot({ id, corner, fallback }: { id: string; corner: boolean; f
   return <SceneCanvas def={def} className="room-scene" label="수첩" fallback={fallback} />;
 }
 
+function HallwayShot({ fallback }: { fallback: ReactNode }) {
+  const def = useMemo(hallway, []);
+  return <SceneCanvas def={def} className="room-scene" label="현관" fallback={fallback} />;
+}
+/** 책상 위에 편 것: 은하수의 수첩이거나 내 규칙 노트 */
+const isBook = (id: string) => id in NOTEBOOKS || id === RULE_NOTE;
+/** 3D로 찍는 정지 화면인가. 아니면 그림 파일 */
+export const isShot = (id: string) => id in SHOTS || id in NIGHT_ENDS || isBook(id) || id === HALLWAY;
+
 /** 이름으로 부르는 3D 컷: PC방 자리나 내 방 */
 export function SceneShot({ id, fallback }: { id: string; fallback: ReactNode }) {
   if (SHOTS[id]) return <PcbangShot id={id} lights={null} turn={null} fallback={fallback} />;
-  if (NOTEBOOKS[id]) return <NotebookShot key={id} id={id} corner={false} fallback={fallback} />;
+  if (id === HALLWAY) return <HallwayShot fallback={fallback} />;
+  if (isBook(id)) return <NotebookShot key={id} id={id} corner={false} fallback={fallback} />;
   return NIGHT_ENDS[id] ? <NightEndShot key={id} id={id} fallback={fallback} /> : null;
 }
 
@@ -199,15 +212,15 @@ export function Still({ id, lights = null, turn = null, corner = false, children
   const style = stillDimStyle(lights);
   const [flat, setFlat] = useState(false);
   const flatten = useCallback(() => setFlat(true), []);
-  if ((SHOTS[id] || NIGHT_ENDS[id] || NOTEBOOKS[id]) && !flat)
+  if (isShot(id) && !flat)
     return (
-      <div className="of-still shot" aria-label="정지 화면">
-        {NOTEBOOKS[id] ? <NotebookShot id={id} corner={corner} fallback={<Flat onMount={flatten} />} /> : SHOTS[id] ? <PcbangShot id={id} lights={lights} turn={turn} fallback={<Flat onMount={flatten} />} /> : <NightEndShot id={id} fallback={<Flat onMount={flatten} />} />}
+      <div className="of-still shot" aria-label="정지 화면" data-still={id}>
+        {id === HALLWAY ? <HallwayShot fallback={<Flat onMount={flatten} />} /> : isBook(id) ? <NotebookShot id={id} corner={corner} fallback={<Flat onMount={flatten} />} /> : SHOTS[id] ? <PcbangShot id={id} lights={lights} turn={turn} fallback={<Flat onMount={flatten} />} /> : <NightEndShot id={id} fallback={<Flat onMount={flatten} />} />}
         <span className="of-still-osd">▶ PLAY</span>
       </div>
     );
   return (
-    <div className="of-still" aria-label="정지 화면">
+    <div className="of-still" aria-label="정지 화면" data-still={id}>
       {missing ? (
         <img src="/assets/vhs/noise_03.png" alt="" style={style} />
       ) : (

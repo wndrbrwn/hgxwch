@@ -1,8 +1,8 @@
 // 책상 위에 편 은하수의 수첩. 모니터 빛을 받는다. 글씨는 scripts/gen_notebook.mjs가 구운 것이다.
-import { MeshBuilder, type Atlas, type Camera, type Light, type Tile } from "../room3d/engine";
+import { MeshBuilder, rng, type Atlas, type Camera, type Light, type Paint, type Tile } from "../room3d/engine";
 import { INK_NIGHT } from "../room3d/ink";
 import { aged, fabric, plastic, wood } from "../room3d/materials";
-import { grain } from "./paint";
+import { grain, text } from "./paint";
 import { tube } from "./people";
 import { ashtray, keyboard, mouse, type PropTiles } from "./props";
 import { sceneImage, type SceneDef } from "./SceneCanvas";
@@ -11,6 +11,36 @@ const DIR = "/assets/hand";
 /** 정지 화면 id → 오른쪽 쪽 그림. reply는 엔딩 D 뒤에만 */
 export const NOTEBOOKS: Readonly<Record<string, string>> = { notebook_page: `${DIR}/notebook_four.png`, notebook_reply: `${DIR}/notebook_reply.png` };
 const LEFT = `${DIR}/notebook_left.png`;
+/** 내 규칙 노트. 모눈종이에 번호와 줄 그은 자국뿐이라 무엇을 적었는지는 읽을 수 없다 */
+export const RULE_NOTE = "rule_note_desk";
+const rules = (from: number): Paint => (c, w, h) => {
+  grain("#eadfb6", 0.04, from)(c, w, h);
+  c.fillStyle = "#cdbf8e";
+  for (let k = 0; k < h; k += 26) c.fillRect(0, k, w, 1);
+  for (let k = 0; k < w; k += 26) c.fillRect(k, 0, 1, h);
+  const r = rng(from * 31);
+  for (let i = 0; i < 6; i++) {
+    const y = 48 + i * 98;
+    c.strokeStyle = "#22304a";
+    text(c, `${from + i}.`, 30, y - 14, "#22304a", 32);
+    for (let l = 0; l < 2; l++) {
+      c.lineWidth = 3;
+      c.beginPath();
+      c.moveTo(100, y + l * 34);
+      const end = 260 + r() * 190;
+      for (let x = 100; x < end; x += 9) c.lineTo(x, y + l * 34 + (r() - 0.5) * 13);
+      c.stroke();
+    }
+    if (r() < 0.45) {
+      c.strokeStyle = "#a8281c";
+      c.lineWidth = 4;
+      c.beginPath();
+      c.moveTo(94, y + 6);
+      c.lineTo(440, y + 12 + r() * 18);
+      c.stroke();
+    }
+  }
+};
 
 const FAR_VIEW: Camera = { pos: [0.045, 1.08, -0.2], yaw: 0, pitch: -1.06, fov: 0.62 };
 /** 모서리를 들여다볼 때 (왼쪽 쪽 아래) */
@@ -18,21 +48,22 @@ const CORNER_VIEW: Camera = { pos: [-0.12, 0.86, -0.27], yaw: 0.04, pitch: -1.2,
 
 export function notebook(id: string, corner: () => boolean): SceneDef {
   const T: Record<string, Tile> = {};
+  const mine = id === RULE_NOTE;
   const right = NOTEBOOKS[id] ?? NOTEBOOKS.notebook_page!;
   return {
-    images: [LEFT, right],
+    images: mine ? [] : [LEFT, right],
     prepaint(a: Atlas) {
       const page = (src: string) => a.add(512, 640, (c, w, h) => {
         grain("#e6dfc6", 0.04, 5)(c, w, h);
         const img = sceneImage(src);
         if (img) c.drawImage(img, 0, 0, w, h);
       });
-      T.left = page(LEFT);
-      T.right = page(right);
+      T.left = mine ? a.add(512, 640, rules(1)) : page(LEFT);
+      T.right = mine ? a.add(512, 640, rules(7)) : page(right);
       T.wood = a.add(256, 256, aged(wood([132, 106, 74], 46), 8, 0.8));
       T.plastic = a.add(128, 128, aged(plastic([186, 176, 148], 47, 0.8), 4, 0.6));
       T.cloth = a.add(64, 64, fabric([42, 58, 92], 72, 0.8));
-      T.sleeve = a.add(64, 64, fabric([92, 90, 102], 73, 0.8));
+      T.sleeve = a.add(64, 64, fabric(mine ? [78, 60, 52] : [92, 90, 102], 73, 0.8)); // 내 손이면 내 잠바 소매
       T.dark = a.add(16, 16, grain("#17171a", 0.3, 48));
       T.metal = a.add(16, 16, grain("#8c8f92", 0.12, 70));
       T.white = a.add(16, 16, grain("#e6e0cf", 0.05, 63));

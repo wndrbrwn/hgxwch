@@ -1,9 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { NIGHT_ENDS } from "../scenes/nightEnd";
-import { NOTEBOOKS } from "../scenes/notebook";
-import { SHOTS } from "../scenes/pcbang";
+import { isShot } from "./Offline";
 import { Finale, FINALE_SHOTS, finaleLines, lineMs, shotFor } from "./Finale";
 
 afterEach(() => {
@@ -30,7 +28,7 @@ it("컷 수는 content의 엔딩 장면 줄 수와 같고, 컷은 모두 있다"
   for (const [id, shots] of Object.entries(FINALE_SHOTS)) {
     const block = new RegExp(`- id: ${id}\\n[\\s\\S]*?      scene:\\n([\\s\\S]*?)      epilogue_2007`).exec(yaml)![1]!;
     expect([id, block.split("\n").filter((l) => l.startsWith("        - ")).length]).toEqual([id, shots.length]);
-    for (const s of shots) expect(s === "dark" || s === "tape" || s in SHOTS || s in NIGHT_ENDS || s in NOTEBOOKS, s).toBe(true);
+    for (const s of shots) expect(s === "dark" || s === "tape" || isShot(s), s).toBe(true);
   }
   // 은하수가 "응."이라고만 하고 나가는 두 줄이 앞에 붙은 B
   expect(shotFor("B", 0, 9)).toBe("eunhasu_hands");
