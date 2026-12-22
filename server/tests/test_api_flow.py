@@ -344,3 +344,22 @@ def test_talking_to_pcbang_counter_runs_counter_event(client):
     lines = [e.get("line") for e in res.json()["events"] if e.get("step") == "chat"]
     assert lines == ["전화? 저기 카운터 거 써. 시내만 돼."]
     assert "counter_phone" in s.areas
+
+
+def test_message_judged_at_current_clock(client):
+    """이벤트 스트림을 안 열어 둬도 메시지를 보낼 때 게임 시계가 지금 시각으로 흐른다."""
+    base, h = _start(client)
+    _play_in(client, base, h)
+    for screen in ("club", "chat_room"):
+        client.post(f"{base}/actions", headers=h, json={"type": "move", "screen": screen})
+    s = _session(client, base, h)
+    client.app.state.dialogue = NpcDialogue(
+        client.app.state.content, FakeProvider(["네."] * 5), RuleValidator()
+    )
+    client.app.state.clock_scale = 1.0
+    s.last_wall -= 600  # 실제 10분 전에 마지막으로 시계를 맞췄다
+    before = s.clock.now
+    client.post(
+        f"{base}/messages", headers=h, json={"channel": "room", "text": "안녕", "client_msg_id": "t1"}
+    )
+    assert s.clock.now - before >= timedelta(minutes=9)
