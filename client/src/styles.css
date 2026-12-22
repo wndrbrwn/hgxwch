@@ -176,15 +176,73 @@ body,
   margin-bottom: 4px;
 }
 .hp-title {
-  background: #c0c0c0;
-  color: #000;
+  display: flex;
+  justify-content: space-between;
+  background: #000080;
+  color: #fff;
   padding: 0 4px;
 }
+.hp-tools,
+.hp-status {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  background: #c0c0c0;
+  color: #000;
+  padding: 2px 4px;
+}
+.hp-tools button {
+  background: #c0c0c0;
+  color: #000;
+  border: 2px outset #e0e0e0;
+  font: inherit;
+  line-height: 18px;
+  padding: 0 6px;
+  cursor: pointer;
+}
+.hp-tools button:active {
+  border-style: inset;
+}
+.hp-addr {
+  flex: 1;
+  background: #fff;
+  border: 2px inset #e0e0e0;
+  padding: 0 4px;
+  line-height: 18px;
+}
+.hp-status span {
+  border: 1px inset #e0e0e0;
+  padding: 0 6px;
+}
+.hp-status span:first-child {
+  flex: 1;
+}
+/* 은하수가 고른 바탕: 별이 드문 밤하늘 타일 */
 .hp-body {
-  background: #000;
+  background: #04040c url("/assets/homepage/stars.svg") 0 0 repeat local;
   color: #c0c0c0;
-  min-height: 300px;
-  padding: 6px;
+  height: 268px;
+  overflow-y: auto;
+  scrollbar-width: none;
+  padding: 8px 14px;
+}
+/* 서버가 준 HTML의 줄바꿈은 글이 아니다 (바깥 통신 화면은 pre-wrap) */
+.hp-body {
+  white-space: normal;
+}
+.hp-body p {
+  margin: 10px 0;
+}
+/* 소리 재생기 파형: 304x56을 2배로 */
+.vm-wave {
+  display: block;
+  width: 608px;
+  height: 112px;
+  margin: 4px 0;
+  border: 2px inset #808080;
+  image-rendering: pixelated;
+  cursor: ew-resize;
+  touch-action: none;
 }
 .hp-body table {
   border-collapse: collapse;
@@ -472,6 +530,11 @@ body,
 .term .lt-paper .dim,
 .term .lt-paper .sys {
   color: #7a2a1c;
+}
+/* 자료실 글 파일 */
+.doc {
+  margin: 6px 0;
+  padding: 20px 34px;
 }
 /* 규칙 노트: 모눈 연습장과 옆 칸 */
 .lt-play > .rn-cols {

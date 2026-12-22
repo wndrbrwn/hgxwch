@@ -48,6 +48,7 @@ it("자료실 런던.wav는 음성사서함 안내로 보이고 재생하면 테
       fireEvent.submit(input.closest("form")!);
     });
   };
+  await screen.findByText(/런던\.wav/);
   await type("1");
   expect(container.textContent).toContain("저장된 메시지 1건");
   expect(container.textContent).toContain("3번 : 거꾸로");

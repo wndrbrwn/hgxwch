@@ -36,6 +36,7 @@ it("파일 대상 id는 content/acts의 player_action target과 같다", () => {
 it("파일을 고르면 명령 목록이 나온다", async () => {
   const api = new MockApiClient({ delayMs: 0, random: () => 0 });
   render(<GameProvider api={api}><Archive /></GameProvider>);
+  await screen.findByText(/런던\.wav/);
   await act(async () => {
     const input = screen.getByLabelText("입력");
     fireEvent.change(input, { target: { value: "1" } });
@@ -50,12 +51,14 @@ describe("사진.jpg 보기·확대", () => {
     const create = api.createSession.bind(api);
     vi.spyOn(api, "createSession").mockImplementation(async (req) => {
       const res = await create(req);
-      (api as unknown as { state: SessionState }).state.unlocked_areas.push(...unlocked);
-      return { ...res, state: { ...res.state, unlocked_areas: [...res.state.unlocked_areas, ...unlocked] } };
+      const unlocked_areas = ["wav_london", ...unlocked];
+      (api as unknown as { state: SessionState }).state.unlocked_areas = unlocked_areas;
+      return { ...res, state: { ...res.state, unlocked_areas } };
     });
     render(<GameProvider api={api} timing={{ modemMs: 0, typeCps: 0, fx: 0 }}><Archive /></GameProvider>);
     return async (t: string) => {
       const input = await screen.findByLabelText("입력");
+      await screen.findAllByText(/런던\.wav|사진\.jpg/);
       await act(async () => {
         fireEvent.change(input, { target: { value: t } });
         fireEvent.submit(input.closest("form")!);
@@ -77,16 +80,15 @@ describe("사진.jpg 보기·확대", () => {
     expect(img()).toBeNull();
   });
 
-  it("2막 4컷만 열렸으면 그 사진, 아무것도 안 열렸으면 그림 없음", async () => {
+  it("2막 4컷만 열렸으면 그 사진, 아직 올리지 않았으면 목록에 없다", async () => {
     const type = setup(["photo_a2"]);
     await type("2");
     await type("2");
     await waitFor(() => expect(img()?.getAttribute("src")).toBe("/assets/photos/photo_a2.png"));
     cleanup();
-    const type2 = setup([]);
-    await type2("2");
-    await type2("1");
-    expect(img()).toBeNull();
+    setup([]);
+    await screen.findByText(/런던\.wav/);
+    expect(document.body.textContent).not.toContain("사진.jpg");
   });
 });
 
@@ -138,4 +140,20 @@ describe("파일 화면에 보이는 줄", () => {
     expect(isFileLine({ kind: "system", text: "*** 0000님이 퇴장하셨습니다 ***" })).toBe(false);
     expect(isFileLine({ kind: "npc", id: "m", handle: "은하수", text: "응", done: true } as never)).toBe(false);
   });
+});
+
+it("올리지 않은 파일은 보이지 않고, 글 파일은 처음부터 읽을 수 있다 (서버에 묻지 않는다)", async () => {
+  expect(visibleFiles(1, [])).toEqual([]);
+  expect(visibleFiles(2, ["wav_london"]).map((f) => f.id)).toEqual(["wav_london"]);
+  const api = new MockApiClient({ delayMs: 0, random: () => 0 });
+  const create = api.createSession.bind(api);
+  vi.spyOn(api, "createSession").mockImplementation(async (req) => {
+    const res = await create(req);
+    return { ...res, state: { ...res.state, unlocked_areas: [] } };
+  });
+  const sent = vi.spyOn(api, "action");
+  render(<GameProvider api={api}><Archive /></GameProvider>);
+  fireEvent.click(await screen.findByText(/컵라면_비교\.txt/));
+  expect(screen.getByRole("document").textContent).toContain("물이 미지근하오");
+  expect(sent).not.toHaveBeenCalled();
 });

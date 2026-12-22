@@ -1,7 +1,8 @@
 // 은하수 홈페이지 렌더러. 서버가 준 HTML 조각을 허용 목록으로 걸러 은빛 프레임 안에 그린다.
 // 링크는 번호로도 고를 수 있다. 0 또는 /나가기로 메인 메뉴로 돌아간다.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError } from "../api/client";
+import { usePageKeys } from "../fx/Monitor";
 import { useGame } from "../game/GameProvider";
 import { renderHomepage } from "../homepage/render";
 import { Pick } from "./Pick";
@@ -29,11 +30,15 @@ export function Homepage() {
     setHistory((h) => h.slice(0, -1));
     setPageRaw(prev);
   };
+  // 글이 길면 PgUp·PgDn으로 넘긴다. 쪽을 옮기면 맨 위부터
+  const body = useRef<HTMLDivElement>(null);
+  usePageKeys(body);
   const [view, setView] = useState<View>({ kind: "loading" });
 
   useEffect(() => {
     let live = true;
     setView({ kind: "loading" });
+    if (body.current) body.current.scrollTop = 0;
     getHomepage(page)
       .then((p) => live && setView({ kind: "page", html: p.html }))
       .catch((err: unknown) => {
@@ -56,9 +61,25 @@ export function Homepage() {
   return (
     <div className="hp-frame">
       <div className="hp-title">
-        <span className="hp-spark">✦</span> ~galaxy 홈페이지 <span className="hp-spark">✦</span>
+        <span>
+          <span className="hp-spark">✦</span> ~galaxy 홈페이지 - 누리 탐색기
+        </span>
+        <span aria-hidden="true">_ □ ×</span>
       </div>
-      <div className="hp-body">
+      {/* 1999년 탐색기 창. 뒤로 단추는 되고, 나머지는 그 시절처럼 눌러 봐야 별일 없다 */}
+      <div className="hp-tools">
+        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={back}>
+          ← 이전
+        </button>
+        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => setReload((n) => n + 1)}>
+          새로 고침
+        </button>
+        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => setPage("hp_index")}>
+          처음
+        </button>
+        <span className="hp-addr">{`주소  GO HOME ~galaxy/${page.replace(/^hp_/, "")}`}</span>
+      </div>
+      <div className="hp-body" ref={body}>
         {view.kind === "loading" && <div className="dim">불러오는 중...</div>}
         {view.kind === "locked" && (
           <div className="sys">
@@ -69,6 +90,11 @@ export function Homepage() {
         )}
         {view.kind === "error" && <div className="sys">{view.text}</div>}
         {rendered?.nodes}
+      </div>
+      <div className="hp-status" aria-hidden="true">
+        <span>{view.kind === "loading" ? "연결하는 중..." : view.kind === "error" ? "오류" : "완료"}</span>
+        <span>{`${history.length + 1}번째 쪽`}</span>
+        <span>28.8K</span>
       </div>
       <div className="dim">
         {"번호 : 링크 이동 / "}

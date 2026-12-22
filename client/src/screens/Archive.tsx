@@ -3,8 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import { playSfx } from "../fx/sound";
 import type { GameAction } from "../api/types";
-import { downloadState, listMark, progressLine, startDownload, syncDownloadSession } from "../game/downloads";
+import { BYTES_PER_SEC, downloadState, FILE_BYTES, listMark, progressLine, startDownload, syncDownloadSession } from "../game/downloads";
 import { useGame } from "../game/GameProvider";
+import { TEXT_FILES, type TextFile } from "../game/textFiles";
+import { HR } from "./hr";
+import { padCells } from "./Menu";
 import { Pick } from "./Pick";
 import { Prompt } from "./Prompt";
 import { openPhoto, Photo, type PhotoView } from "./Photo";
@@ -54,10 +57,25 @@ export const FILES: { id: string; name: string; fromAct?: number; voicemail?: bo
   { id: "mod222", name: "222.MOD", fromAct: 3, verbs: { "1": { action: "preview", label: "미리듣기" }, "2": { action: "download", label: "다운로드" } } },
 ];
 
+const KIND: Readonly<Record<string, string>> = { wav_london: "소리", photo_a3: "그림", vhs_room: "동영상", mod222: "음악" };
+/** 목록 한 줄: 이름 40칸, 종류 12칸, 크기 10칸, 받는 데 걸리는 시간 */
+export const fileRow = (name: string, kind: string, size: string, time: string) => ` ${padCells(name, 40)}${padCells(kind, 12)}${size.padStart(8)}  ${time}`;
+const sizeText = (id: string) => `${Math.round((FILE_BYTES[id] ?? 0) / 1024).toLocaleString("en-US")}K`;
+const eta = (id: string) => {
+  const s = Math.ceil((FILE_BYTES[id] ?? 0) / BYTES_PER_SEC);
+  return s < 60 ? `${s}초` : `${Math.round(s / 60)}분`;
+};
+
 /** 지금 막에서 보이는 파일 목록 */
-export function visibleFiles(act: number) {
-  return FILES.filter((f) => (f.fromAct ?? 0) <= act);
+export function visibleFiles(act: number, areas?: readonly string[]) {
+  return FILES.filter((f) => (f.fromAct ?? 0) <= act && (!areas || (POSTED[f.id]?.some((a) => areas.includes(a)) ?? true)));
 }
+/** 회원이 올린 뒤에야 목록에 생기는 파일 → 그때 열리는 영역 (content/acts unlock_area). 올리기 전에는 보이지 않는다 */
+export const POSTED: Readonly<Record<string, readonly string[]>> = {
+  wav_london: ["wav_london"],
+  photo_a3: ["photo_a2", "photo_a3"],
+  vhs_room: ["homepage_galaxy"],
+};
 
 export function toMedia(files: typeof FILES, fileNo: string, cmd: string): GameAction | null {
   const f = files[Number(fileNo) - 1];
@@ -82,11 +100,14 @@ export function Archive() {
   const [photo, setPhoto] = useState<{ id: string; view: PhotoView } | null>(null);
   // 서버 로그는 3막부터 (shared ViewServerLogsAction). 파일 번호 다음 번호로 둔다.
   const actNo = state.session?.act ?? 0;
-  const files = visibleFiles(actNo);
+  const files = visibleFiles(actNo, state.session?.unlocked_areas ?? []);
   const logNo = actNo >= 3 ? String(files.length + 1) : null;
   // 새벽세시 자료실: 주소를 알게 된 뒤에만 (서버 unlocked_areas). 서버 로그 다음 번호
   const [dawn, setDawn] = useState(false);
   const dawnNo = state.session?.unlocked_areas.includes(DAWN_AREA) ? String(files.length + (logNo ? 2 : 1)) : null;
+  // 글 파일은 그 뒤 번호. 서버에 묻지 않는다
+  const firstText = files.length + (logNo ? 1 : 0) + (dawnNo ? 1 : 0) + 1;
+  const [doc, setDoc] = useState<TextFile | null>(null);
   const f = sel ? files[Number(sel) - 1] : null;
   // 파일을 연 뒤에 들어온 줄만 보여 준다. 그 전 로그와 대화방 소식(입장·퇴장, 방 대사)은 이 화면 것이 아니다
   const [before, setBefore] = useState<ReadonlySet<object>>(() => new Set());
@@ -110,11 +131,15 @@ export function Archive() {
       setPhoto(null);
       stopClip.current?.(0.5);
       stopClip.current = null;
+      if (doc) return setDoc(null);
       if (sel) return setSel(null);
       return void move("club");
     }
     if (!sel && t === logNo) return setLogs(true);
     if (!sel && t === dawnNo) return setDawn(true);
+    if (doc) return;
+    const picked = !sel ? TEXT_FILES[Number(t) - firstText] : undefined;
+    if (picked) return setDoc(picked);
     if (!sel) {
       if (!files[Number(t) - 1]) return;
       setBefore(new Set(state.log));
@@ -148,12 +173,17 @@ export function Archive() {
   if (dawn) return <DawnArchive onExit={() => setDawn(false)} />;
   return (
     <div>
-      <div className="hi">자료실</div>
-      {!f
+      <div className="hi">{f ? "자료실" : "자료실 ─ 별빛통신 공유 파일"}</div>
+      {doc && <div className="dim">{`${doc.name}  올린이 ${doc.by}`}</div>}
+      {doc ? null : !f
         ? [
-            ...files.map((x, i) => row(String(i + 1), `${i + 1}. ${x.name}${listMark(downloadState(x.id))}`)),
-            logNo && row(logNo, `${logNo}. 누리넷 서버 로그`),
-            dawnNo && row(dawnNo, `${dawnNo}. 새벽세시 자료실`),
+            <div key="head" className="dim">{fileRow("번호 파일", "종류", "크기", "받기")}</div>,
+            <div key="hr">{HR}</div>,
+            ...files.map((x, i) => row(String(i + 1), fileRow(`${i + 1}. ${x.name}${listMark(downloadState(x.id))}`, KIND[x.id] ?? "", sizeText(x.id), eta(x.id)))),
+            logNo && row(logNo, fileRow(`${logNo}. 누리넷 서버 로그`, "보기 전용", "", "")),
+            dawnNo && row(dawnNo, fileRow(`${dawnNo}. 새벽세시 자료실`, "비밀번호", "", "")),
+            ...TEXT_FILES.map((x, i) => row(String(firstText + i), fileRow(`${firstText + i}. ${x.name}`, "글", "1K", x.by))),
+            <div key="hr2">{HR}</div>,
           ]
         : [
             <div key="n">{f.name}</div>,
@@ -168,6 +198,13 @@ export function Archive() {
               : []),
             ...Object.entries(f.verbs).map(([k, v]) => row(k, f.voicemail ? `${k}번 : ${v.label}` : `${k}. ${v.label}`)),
           ]}
+      {doc && (
+        <div className="lt-paper doc" role="document" aria-label={doc.name}>
+          {doc.lines.map((l, i) => (
+            <div key={i}>{l || " "}</div>
+          ))}
+        </div>
+      )}
       {f && dl && (
         <div>
           <div className="dim">{`ZMODEM 받는 중 : ${f.name}`}</div>
@@ -176,7 +213,15 @@ export function Archive() {
         </div>
       )}
       {f && photo && <Photo key={`${photo.id}-${photo.view}`} id={photo.id} view={photo.view} />}
-      {f?.voicemail && tape && <VoicemailTape mode={tape.mode} run={tape.run} fx={timing.fx} />}
+      {f?.voicemail && (
+        <VoicemailTape
+          mode={tape?.mode ?? null}
+          run={tape?.run ?? 0}
+          fx={timing.fx}
+          // 손으로 끝까지 되감아 들은 것도 거꾸로 재생이다. 무엇을 알게 되는지는 서버가 정한다
+          onRewound={() => void act({ type: "media", action: "reverse_play", target: f.id })}
+        />
+      )}
       {f && fileLines.map((l, i) => <div key={i}>{"text" in l ? l.text : ""}</div>)}
       <div className="dim">
         <Pick input="0" onPick={submit}>

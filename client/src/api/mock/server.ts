@@ -69,7 +69,7 @@ export class MockApiClient implements ApiClient {
       clues: [],
       letters: ["v1"],
       rule_notes: [],
-      unlocked_areas: [],
+      unlocked_areas: ["wav_london", "photo_a2", "homepage_galaxy"],
     };
     return { session_id: "mock-session", token: "mock-token", state: structuredClone(this.state) };
   }
