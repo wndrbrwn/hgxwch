@@ -51,6 +51,21 @@ describe("applyPatch", () => {
 describe("reduce", () => {
   const withSession: GameState = reduce(initialGameState, { type: "session", session: base });
 
+  it("방 영상에서 테이프를 튼 뒤 다시 읽은 상태가 서버 화면(대화방)이어도 방 영상에 남는다", () => {
+    const vhs = reduce(withSession, { type: "sse", event: { type: "event", event_id: "ev", step: "screen", name: "room_vhs" } as never });
+    expect(vhs.session?.screen).toBe("room_vhs");
+    const kept = reduce(vhs, { type: "session", session: { ...base, game_clock: "1999-12-29T04:00:00" }, keepScreen: true });
+    expect(kept.session?.screen).toBe("room_vhs");
+    expect(kept.session?.game_clock).toBe("1999-12-29T04:00:00");
+    // 이동은 서버 화면을 따른다
+    expect(reduce(vhs, { type: "session", session: base }).session?.screen).toBe("chat_room");
+  });
+
+  it("연출 화면이 아니면 다시 읽은 상태의 화면을 따른다", () => {
+    const s = reduce(withSession, { type: "session", session: { ...base, screen: "main_menu" }, keepScreen: true });
+    expect(s.session?.screen).toBe("main_menu");
+  });
+
   it("npc_message 조각을 message_id로 이어 붙인다", () => {
     let s = reduce(withSession, { type: "sse", event: { type: "npc_typing", handle: "0000", typing: true } });
     expect(s.typing).toEqual(["0000"]);

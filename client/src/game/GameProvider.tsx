@@ -126,7 +126,8 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
         const changed = res.accepted || action.type === "accuse";
         const patched = res.events.some((e) => e.type === "state_patch");
         if (changed && (!patched || action.type === "move")) {
-          dispatch({ type: "session", session: await api.getState() });
+          // 이동이 아닌 행동은 화면을 바꾸지 않는다. 방 영상·오프라인 화면은 서버 세션에 없는 화면이라 그대로 둔다
+          dispatch({ type: "session", session: await api.getState(), keepScreen: action.type !== "move" });
         }
         return res;
       } catch (err) {
@@ -157,7 +158,7 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
 
   const refresh = useCallback(async () => {
     try {
-      dispatch({ type: "session", session: await api.getState() });
+      dispatch({ type: "session", session: await api.getState(), keepScreen: true });
     } catch (err) {
       console.error(err);
     }

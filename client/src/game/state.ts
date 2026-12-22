@@ -96,7 +96,8 @@ export interface SfxCue {
 }
 
 export type GameMsg =
-  | { type: "session"; session: SessionState }
+  /** keepScreen: 행동 뒤에 다시 읽은 상태. 클라이언트만 아는 연출 화면(방 영상·오프라인)에 있으면 화면은 그대로 둔다 */
+  | { type: "session"; session: SessionState; keepScreen?: boolean }
   | { type: "sse"; event: SseEvent }
   | { type: "me"; text: string; to?: string }
   | { type: "system"; text: string }
@@ -140,6 +141,12 @@ const STORY_SCREENS: Record<string, Screen> = {
   room_vhs: "room_vhs",
 };
 
+/**
+ * 서버 screen 이벤트로 클라이언트가 스스로 넘어가는 연출 화면. 서버 세션의 screen은 그대로(대화방 등)라서,
+ * 이 화면에서 한 행동(테이프 재생, 확대) 뒤에 상태를 다시 읽어도 화면을 되돌리지 않는다.
+ */
+export const LOCAL_SCREENS: ReadonlySet<Screen> = new Set<Screen>(["room_vhs", "offline"]);
+
 /** null을 "비움"으로 받는 필드. 나머지 필드의 null은 "바뀌지 않음"으로 본다. */
 const NULLABLE = new Set<keyof SessionStatePatch>(["room", "handle", "countdown_seconds", "ending", "scene"]);
 
@@ -164,8 +171,13 @@ const pushLog = (log: LogLine[], line: LogLine) =>
 
 export function reduce(state: GameState, msg: GameMsg): GameState {
   switch (msg.type) {
-    case "session":
+    case "session": {
+      const here = state.session?.screen;
+      if (msg.keepScreen && here && LOCAL_SCREENS.has(here) && msg.session.screen !== here) {
+        return { ...state, session: { ...msg.session, screen: here } };
+      }
       return { ...state, session: msg.session };
+    }
     case "night": {
       let log: LogLine[] = [];
       for (const text of msg.monologue) log = pushLog(log, { kind: "aside", text });
