@@ -724,11 +724,15 @@ class NpcDialogue:
         speaker: str,
     ) -> AsyncIterator[SseEvent]:
         yield NpcTypingEvent(handle=npc.handle, typing=True)
+        place = session.place
         began = self._clock()
         with self._warmer.paused() if self._warmer else nullcontext():
             body, _ = await self.generate(session, npc, text, channel=channel, speaker=speaker)
         took = self._clock() - began
         self._pace = took if self._pace is None else 0.6 * self._pace + 0.4 * took
+        if session.place != place:  # 그 사이 밤이나 장소가 바뀌었다. 지난 자리의 대답을 새 자리에 찍지 않는다
+            yield NpcTypingEvent(handle=npc.handle, typing=False)
+            return
         lines = self._human.shape(session, npc, body) if self._human else split_sentences(body) or [body]
         async for ev in self._emit(session, npc, channel, to, lines, human=False, typing_on=False):
             yield ev
@@ -749,6 +753,7 @@ class NpcDialogue:
             yield NpcTypingEvent(handle=npc.handle, typing=True)
         message_id = uuid.uuid4().hex[:12]
         date = session.npc_stamps.get(npc.id)
+        place = session.place
         for i, line in enumerate(lines):
             if self._human:
                 wait = self._human.typing_seconds(npc, line)
@@ -756,6 +761,8 @@ class NpcDialogue:
                 wait = len(line) / self._cps if self._cps > 0 else 0.0
             if wait > 0:
                 await self._sleep(wait)
+            if session.place != place:
+                break
             yield NpcMessageEvent(
                 handle=npc.handle,
                 channel=channel,
