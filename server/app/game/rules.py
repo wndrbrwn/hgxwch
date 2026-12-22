@@ -12,6 +12,8 @@
 
 from __future__ import annotations
 
+import re
+import unicodedata
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -151,7 +153,9 @@ class RuleState:
 
 
 def _squash(text: str) -> str:
-    return "".join(text.split())
+    """공백·문장부호·기호를 뺀 꼴 ('김.철.수', 전각 글자도 본명으로 본다)."""
+    folded = "".join(c if "\u3130" <= c <= "\u318f" else unicodedata.normalize("NFKC", c) for c in text)
+    return re.sub(r"[\W_]+", "", folded).casefold()
 
 
 def name_forms(real_name: str) -> tuple[str, ...]:

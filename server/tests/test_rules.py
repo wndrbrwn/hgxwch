@@ -131,6 +131,18 @@ def test_name_forms():
     assert name_forms("이강") == ("이강",)
 
 
+@pytest.mark.parametrize("text", ["김.철.수예요", "철-수", "김\u200b철수", "ｋｉｍ"])
+def test_r4_sees_through_symbols_and_full_width(engine, text):
+    real = "kim" if text == "ｋｉｍ" else "김철수"
+    hit = engine.check(RuleState(), PlayerMessage("room", text), letters=["v1"], real_name=real)
+    assert "r4" in hit
+
+
+def test_r4_not_hit_by_unrelated_text(engine):
+    hit = engine.check(RuleState(), PlayerMessage("room", "철이 수상해"), letters=["v1"], real_name="김철수")
+    assert "r4" not in hit
+
+
 def test_one_action_raises_penalty_once(engine):
     state = RuleState()
     kw = {"letters": ["v1"], "real_name": "김철수", "night": "n1"}
