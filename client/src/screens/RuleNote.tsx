@@ -6,6 +6,7 @@ import type { LetterView } from "../api/types";
 import { useGame } from "../game/GameProvider";
 import { Pick } from "./Pick";
 import { Prompt } from "./Prompt";
+import { ScrollPane } from "../fx/Monitor";
 import { EXIT_FAILED, EXIT_HINT, EXIT_INPUTS } from "./Letter";
 import { applyNoteCommand, diffLetters, parseAccuse, STATUS_LABEL } from "./ruleNote";
 
@@ -62,7 +63,7 @@ export function RuleNote({ onExit }: { onExit?: () => void } = {}) {
   };
 
   return (
-    <div>
+    <div className="lt-play">
       <div className="hi">[규칙 노트]</div>
       <div className="dim">
         <Pick input="0" onPick={submit}>
@@ -70,32 +71,35 @@ export function RuleNote({ onExit }: { onExit?: () => void } = {}) {
         </Pick>
       </div>
       <div>{HR}</div>
-      {rules.length === 0 && <div className="dim">받은 편지가 없습니다.</div>}
-      {rules.map((r) => {
-        const n = notes.find((x) => x.rule_no === r.no);
-        const guess = n?.author_guess ? (n.author_guess === "none" ? "없음" : n.author_guess) : "-";
-        return (
-          <div key={r.no} className={r.struck ? "struck" : undefined}>
-            {`${r.no}. ${r.text} [${STATUS_LABEL[n?.status ?? "unknown"]}] 작성자:${guess}${n?.accused ? " (지목함)" : ""}${n?.memo ? ` / ${n.memo}` : ""}`}
+      {/* 머리줄과 아래 안내는 고정, 규칙·알게 된 것·결과 줄만 스크롤 (규칙이 늘어도 머리줄이 밀려 올라가지 않게) */}
+      <ScrollPane className="lt-body">
+        {rules.length === 0 && <div className="dim">받은 편지가 없습니다.</div>}
+        {rules.map((r) => {
+          const n = notes.find((x) => x.rule_no === r.no);
+          const guess = n?.author_guess ? (n.author_guess === "none" ? "없음" : n.author_guess) : "-";
+          return (
+            <div key={r.no} className={r.struck ? "struck" : undefined}>
+              {`${r.no}. ${r.text} [${STATUS_LABEL[n?.status ?? "unknown"]}] 작성자:${guess}${n?.accused ? " (지목함)" : ""}${n?.memo ? ` / ${n.memo}` : ""}`}
+            </div>
+          );
+        })}
+        <div>{HR}</div>
+        {showClues && (
+          <div role="list" aria-label="알게 된 것">
+            <div className="dim">──── 알게 된 것 ────</div>
+            {clues.length === 0 && <div className="dim">아직 없습니다.</div>}
+            {clues.map((c) => (
+              <div key={c.id} role="listitem">{`· ${c.name}${c.description ? ` : ${c.description}` : ""}`}</div>
+            ))}
+            <div>{HR}</div>
           </div>
-        );
-      })}
-      <div>{HR}</div>
-      {showClues && (
-        <div role="list" aria-label="알게 된 것">
-          <div className="dim">──── 알게 된 것 ────</div>
-          {clues.length === 0 && <div className="dim">아직 없습니다.</div>}
-          {clues.map((c) => (
-            <div key={c.id} role="listitem">{`· ${c.name}${c.description ? ` : ${c.description}` : ""}`}</div>
-          ))}
-          <div>{HR}</div>
-        </div>
-      )}
-      {msg.map((m, i) => (
-        <div key={i} className="sys">
-          {m}
-        </div>
-      ))}
+        )}
+        {msg.map((m, i) => (
+          <div key={i} className="sys">
+            {m}
+          </div>
+        ))}
+      </ScrollPane>
       <div className="dim">
         {"번호 진짜|가짜|모름 · 번호 작성자 대화명|없음 · 번호 메모 글 · /비교 · "}
         <Pick input="/단서" onPick={submit}>

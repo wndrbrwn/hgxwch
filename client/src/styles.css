@@ -335,6 +335,7 @@ body,
 }
 [data-screen="offline"],
 [data-screen="letter"],
+[data-screen="rule_note"],
 [data-screen="chat_room"] {
   height: 100%;
 }
