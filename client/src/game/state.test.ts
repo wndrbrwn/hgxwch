@@ -1,5 +1,5 @@
 import type { SessionState } from "../api/types";
-import { applyPatch, initialGameState, reduce, type GameState } from "./state";
+import { applyPatch, forceClock, initialGameState, reduce, type GameState } from "./state";
 
 const base: SessionState = {
   session_id: "s",
@@ -276,5 +276,25 @@ describe("막 전환 테이프 라벨", () => {
     s = reduce(s, { type: "night", session: { ...base, act: 2 }, monologue: [] });
     expect(s.actSeen).toBe(1);
     expect(s.session?.act).toBe(2);
+  });
+});
+
+describe("forceClock", () => {
+  it("이른 시각으로 고정하면 다음 날로 넘긴다 (1999년 마지막 날 → 2000년)", () => {
+    expect(forceClock("1999-12-27T23:20:00", "00:00")).toBe("1999-12-28T00:00:00");
+    expect(forceClock("1999-12-31T23:59:00", "00:00")).toBe("2000-01-01T00:00:00");
+    expect(forceClock("1999-12-28T01:10:00", "02:22")).toBe("1999-12-28T02:22:00");
+  });
+  it("읽을 수 없으면 null", () => {
+    expect(forceClock(null, "00:00")).toBeNull();
+    expect(forceClock("1999-12-28T01:10:00", "새벽")).toBeNull();
+  });
+  it("시각 고정 단계 뒤에 온 쪽지는 고정된 시각으로 찍힌다", () => {
+    const ev = (step: Record<string, unknown>) => ({ type: "sse", event: { type: "event", event_id: "ev", ...step } }) as unknown as Parameters<typeof reduce>[1];
+    let s = reduce(initialGameState, { type: "session", session: { ...base, game_clock: "1999-12-27T23:20:00" } });
+    s = reduce(s, ev({ step: "clock", mode: "force", time: "00:00" }));
+    s = reduce(s, ev({ step: "system_msg", text: "쪽지가 도착했습니다. (보낸 사람: HGXWCH)" }));
+    expect(s.session?.game_clock).toBe("1999-12-28T00:00:00");
+    expect(s.notes[0]?.at).toBe("00:00");
   });
 });

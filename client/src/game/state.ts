@@ -92,6 +92,21 @@ export interface NoteItem {
   letter?: string;
 }
 
+/**
+ * 게임 시계를 HH:MM으로 고정한다. 서버는 시계를 과거로 돌리지 않으므로 더 이른 시각이면 다음 날이다 (23:20 → 00:00).
+ * 시계나 시각을 읽을 수 없으면 null
+ */
+export function forceClock(clock: string | null | undefined, hhmm: string): string | null {
+  const m = clock ? /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)/.exec(clock) : null;
+  const t = /^(\d\d?):(\d\d)$/.exec(hhmm.trim());
+  if (!m || !t) return null;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const cur = Number(m[4]) * 60 + Number(m[5]);
+  const next = Number(t[1]) * 60 + Number(t[2]);
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + (next < cur ? 1 : 0)));
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}T${pad(Number(t[1]))}:${t[2]}:00`;
+}
+
 /** 서버 알림 "쪽지가 도착했습니다. (보낸 사람: 별사탕)". 보낸 사람이 비어 있을 수도 있다 (4막) */
 const NOTE_ARRIVED = /^쪽지가 도착했습니다\. \(보낸 사람: ?(.*)\)$/;
 
@@ -438,9 +453,13 @@ function reduceStory(state: GameState, e: StoryEvent): GameState {
       };
     case "room_vhs_focus":
       return { ...state, stage: { ...state.stage, focus: { target: e.target, n: (state.stage.focus?.n ?? 0) + 1 } } };
-    case "clock":
-      // 시계 값은 서버 state_patch(game_clock)가 기준이다
-      return state;
+    case "clock": {
+      // 시계 값은 서버 state_patch(game_clock)가 기준이다. 다만 force(시각 고정)는 같은 이벤트의 다음 단계(쪽지 받은 시각 등)보다
+      // 먼저 오므로 바로 맞춰 둔다. 뒤에 오는 state_patch가 같은 값으로 덮는다
+      const ses = state.session;
+      const to = e.mode === "force" && e.time ? forceClock(ses?.game_clock, e.time) : null;
+      return ses && to ? { ...state, session: { ...ses, game_clock: to } } : state;
+    }
     default:
       return state;
   }
