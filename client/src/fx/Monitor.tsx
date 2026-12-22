@@ -6,6 +6,7 @@ import type { Screen } from "../api/types";
 import { CrtOverlay } from "./CrtOverlay";
 import { barrelMap, displacementScale, fitScale, monitorParams, SCREEN_H, SCREEN_W } from "./crt";
 import { triggerBack, useBackAvailable } from "../game/back";
+import { barCountdown } from "../game/y2k";
 
 /** 위 메뉴 막대의 화면 이름. 없으면 막대를 숨긴다 (VHS·오프라인·엔딩은 통신 화면이 아니다). */
 export const BAR_TITLES: Partial<Record<Screen, string>> = {
@@ -95,6 +96,7 @@ export function Monitor(props: { screen?: Screen | null; clock?: string | null; 
               <span aria-hidden="true">{`누리넷 │ ${title}`}</span>
               <span className="bar-right">
                 <BackButton />
+                {barCountdown(props.clock) && <span aria-hidden="true">{barCountdown(props.clock)}</span>}
                 <span aria-hidden="true">{barClock(props.clock)}</span>
               </span>
             </div>
