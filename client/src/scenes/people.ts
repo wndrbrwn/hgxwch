@@ -1,0 +1,315 @@
+// 앉아 있는 사람들. 몸은 단면을 이어 깎고 팔다리는 가는 통이다. 회원마다 체형·자세·머리·소지품이 다르다.
+// (act4.yaml offline_cast). 얼굴에는 아무것도 그리지 않는다. 뒤에서 봤을 때 누군지 알아볼 수 있어야 한다.
+// 자리 좌표: 의자 가운데가 원점, -z가 모니터 쪽, 키보드는 y 0.76, z -0.55.
+import { MeshBuilder, rng, type Atlas, type FaceOpts, type Paint, type Tile, type V3 } from "../room3d/engine";
+import { grain, layers, text } from "./paint";
+
+// ---------------------------------------------------------------- 깎기
+
+/** 단면 하나: 높이, 가로·세로 반지름, 가운데 */
+export type Ring = readonly [y: number, rx: number, rz: number, cz?: number, cx?: number];
+
+/** 단면을 아래에서 위로 이어 붙인다 */
+export function loft(b: MeshBuilder, rings: readonly Ring[], tile: Tile, o: FaceOpts = {}, n = 10): void {
+  const p = ([y, rx, rz, cz = 0, cx = 0]: Ring, i: number): V3 => {
+    const a = (i / n) * Math.PI * 2;
+    return [cx + Math.cos(a) * rx, y, cz + Math.sin(a) * rz];
+  };
+  for (let k = 0; k + 1 < rings.length; k++)
+    for (let i = 0; i < n; i++) b.quad(p(rings[k + 1]!, i + 1), p(rings[k + 1]!, i), p(rings[k]!, i), p(rings[k]!, i + 1), tile, { cell: 9, ...o });
+  const top = rings[rings.length - 1]!;
+  const c: V3 = [top[4] ?? 0, top[0], top[3] ?? 0];
+  for (let i = 0; i < n; i++) b.quad(c, c, p(top, i + 1), p(top, i), tile, { cell: 9, ...o });
+}
+
+/** 두 점을 잇는 가는 통 (팔, 다리, 끈) */
+export function tube(b: MeshBuilder, from: V3, to: V3, r0: number, r1: number, tile: Tile, o: FaceOpts = {}, n = 6): void {
+  const d = [to[0] - from[0], to[1] - from[1], to[2] - from[2]] as const;
+  const l = Math.hypot(...d) || 1;
+  const a = [d[0] / l, d[1] / l, d[2] / l] as const;
+  const h: V3 = Math.abs(a[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
+  const cross = (p: V3, q: V3): [number, number, number] => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
+  const u0 = cross(a, h);
+  const ul = Math.hypot(...u0);
+  const u: V3 = [u0[0] / ul, u0[1] / ul, u0[2] / ul];
+  const v = cross(u, a); // u × v = -a 가 되어 면이 바깥을 본다
+  const p = (c: V3, r: number, i: number): V3 => {
+    const s = (i / n) * Math.PI * 2;
+    const [x, y] = [Math.cos(s) * r, Math.sin(s) * r];
+    return [c[0] + u[0] * x + v[0] * y, c[1] + u[1] * x + v[1] * y, c[2] + u[2] * x + v[2] * y];
+  };
+  for (let i = 0; i < n; i++) b.quad(p(to, r1, i + 1), p(to, r1, i), p(from, r0, i), p(from, r0, i + 1), tile, { cell: 9, ...o });
+}
+
+// ---------------------------------------------------------------- 누구인가
+
+export type Hair = "tuft" | "mop" | "pigtails" | "cap" | "long" | "wet" | "short" | "ponytail" | "bleach" | "beanie" | "headset";
+export interface Look {
+  /** 어깨 반폭, 허리 반폭 (m) */
+  shoulder: number;
+  waist: number;
+  /** 앉은키: 어깨 높이 (m) */
+  tall: number;
+  /** 앞으로 숙인 정도. 음수면 뒤로 기댄다 (m) */
+  lean: number;
+  /** 고개를 숙이거나 기울인 정도 */
+  nod: number;
+  tilt: number;
+  hair: Hair;
+  coat: string;
+  pants: string;
+  hairColor: string;
+  /** 두 손: 자판 위 / 무릎 / 한 손은 귀 / 그냥 늘어뜨림 */
+  hands: "keys" | "lap" | "ear" | "down";
+  extra?: "bank" | "scarf" | "padding" | "guard" | "cardigan";
+}
+
+export const MEMBERS: Readonly<Record<"sysop" | "britpop" | "byeolsatang" | "dawn3am" | "eunhasu" | "seat23", Look>> = {
+  // 0000: 마르고 굽은 등, 은행 점퍼, 뻗친 머리와 안경다리
+  sysop: { shoulder: 0.155, waist: 0.1, tall: 0.96, lean: 0.17, nod: 0.3, tilt: 0, hair: "tuft", coat: "#22407c", pants: "#2c2c30", hairColor: "#17120e", hands: "keys", extra: "bank" },
+  // 브릿팝: 긴 목도리, 덮은 머리, 뒤로 늘어져 한쪽 귀에 이어폰
+  britpop: { shoulder: 0.17, waist: 0.115, tall: 0.94, lean: -0.1, nod: -0.08, tilt: 0.16, hair: "mop", coat: "#8a6b42", pants: "#34405a", hairColor: "#4a2c18", hands: "ear", extra: "scarf" },
+  // 별사탕: 작은 키, 은빛 패딩, 양 갈래와 별 머리핀
+  byeolsatang: { shoulder: 0.15, waist: 0.12, tall: 0.86, lean: 0.06, nod: 0.05, tilt: -0.14, hair: "pigtails", coat: "#c9ced9", pants: "#6a86b8", hairColor: "#3a1d14", hands: "keys", extra: "padding" },
+  // 새벽세시: 크고 뻣뻣하다. 근무 모자, 등에 반사 띠
+  dawn3am: { shoulder: 0.195, waist: 0.125, tall: 1.03, lean: 0.02, nod: 0.16, tilt: 0, hair: "cap", coat: "#33463c", pants: "#23262c", hairColor: "#111111", hands: "lap", extra: "guard" },
+  // 은하수: 자세가 반듯하다. 허리까지 내려오는 곧은 머리
+  eunhasu: { shoulder: 0.142, waist: 0.092, tall: 0.94, lean: 0.03, nod: 0.12, tilt: 0, hair: "long", coat: "#5c5a66", pants: "#1d1c22", hairColor: "#0a0809", hands: "keys", extra: "cardigan" },
+  // 23번: 목이 조금 길고, 팔을 자판에 올리지 않는다
+  seat23: { shoulder: 0.148, waist: 0.088, tall: 0.99, lean: -0.01, nod: 0, tilt: 0, hair: "wet", coat: "#17171b", pants: "#131316", hairColor: "#070707", hands: "down" },
+};
+
+const pick = <T,>(r: () => number, xs: readonly T[]): T => xs[Math.floor(r() * xs.length)]!;
+
+/** 모르는 손님. 같은 씨앗이면 늘 같은 사람 */
+export function stranger(seed: number): Look {
+  const r = rng(seed * 7919 + 13);
+  const hair = pick<Hair>(r, ["short", "ponytail", "bleach", "beanie", "headset", "short"]);
+  return {
+    shoulder: 0.145 + r() * 0.04, waist: 0.095 + r() * 0.03, tall: 0.9 + r() * 0.1, lean: -0.08 + r() * 0.22, nod: r() * 0.25, tilt: (r() - 0.5) * 0.2, hair,
+    coat: pick(r, ["#6b2f2f", "#2f5a45", "#7a6a38", "#43435c", "#8a8578", "#2a2a2e", "#5a3f66"]), pants: pick(r, ["#2f3d5c", "#26262a", "#5a5140"]),
+    hairColor: hair === "bleach" ? "#b98a3c" : pick(r, ["#14100d", "#241812", "#0d0d0e"]), hands: r() < 0.8 ? "keys" : "lap",
+  };
+}
+
+// ---------------------------------------------------------------- 텍스처
+
+export interface Skin {
+  coat: Tile;
+  pants: Tile;
+  hair: Tile;
+  skin: Tile;
+  dark: Tile;
+  accent: Tile;
+  back: Tile | null;
+}
+
+const cloth = (color: string, seed: number, look: Look): Paint =>
+  look.extra === "padding"
+    ? (c, w, h) => {
+        // 누빈 은빛 패딩
+        grain(color, 0.08, seed)(c, w, h);
+        for (let y = 0; y < h; y += 8) {
+          c.fillStyle = "#f4f7ff";
+          c.fillRect(0, y + 1, w, 1);
+          c.fillStyle = "#7f8696";
+          c.fillRect(0, y + 7, w, 1);
+        }
+      }
+    : (c, w, h) => {
+        grain(color, 0.16, seed)(c, w, h);
+        c.fillStyle = "rgba(0,0,0,.2)";
+        c.fillRect(Math.floor(w * 0.45), 0, 1, h); // 솔기와 구김
+        c.fillRect(3, Math.floor(h * 0.6), w - 7, 1);
+      };
+
+export function paintPerson(a: Atlas, look: Look, seed: number): Skin {
+  const accent: Paint =
+    look.extra === "scarf"
+      ? (c, w, h) => {
+          grain("#96302a", 0.1, seed)(c, w, h);
+          c.fillStyle = "#e6d8b0";
+          c.fillRect(0, 3, w, 1);
+          c.fillRect(0, 10, w, 1);
+          c.fillStyle = "#1f2f4a";
+          c.fillRect(4, 0, 2, h);
+          c.fillRect(12, 0, 2, h);
+        }
+      : grain(look.extra === "padding" ? "#ff7fb0" : look.extra === "guard" ? "#d8d24a" : look.hair === "beanie" ? "#7a2f2a" : "#c8c4b8", 0.08, seed);
+  const back: Paint | null =
+    look.extra === "bank"
+      ? (c, w, h) => {
+          grain(look.coat, 0.12, seed)(c, w, h);
+          text(c, "새한은행", 0, 2, "#e8e4d0", 16);
+          c.fillStyle = "#d8b13c";
+          c.fillRect(6, 20, w - 12, 2);
+        }
+      : look.extra === "guard"
+        ? layers(grain("#2a3a32", 0.12, seed), (c, w, h) => {
+            c.fillStyle = "#e6e27a";
+            c.fillRect(0, h - 8, w, 5);
+            text(c, "경비", 16, 2, "#d8d8c8", 16);
+          })
+        : null;
+  return {
+    coat: a.add(16, 32, cloth(look.coat, seed, look)),
+    pants: a.add(8, 16, grain(look.pants, 0.18, seed + 1)),
+    // 결이 보이는 머리카락
+    hair: a.add(16, 32, (c, w, h) => {
+      grain(look.hairColor, 0.3, seed + 2)(c, w, h);
+      const r = rng(seed + 3);
+      for (let x = 0; x < w; x += 2) {
+        c.fillStyle = r() < 0.5 ? "rgba(255,240,220,.10)" : "rgba(0,0,0,.3)";
+        c.fillRect(x, 0, 1, h);
+      }
+    }),
+    skin: a.add(8, 8, grain("#b88a6a", 0.08, seed + 4)),
+    dark: a.add(8, 8, grain("#17171a", 0.25, seed + 5)),
+    accent: a.add(16, 16, accent),
+    back: back && a.add(64, 24, back),
+  };
+}
+
+// ---------------------------------------------------------------- 몸
+
+/** 어깨 가운데의 z (숙인 만큼 앞으로) */
+const shoulderZ = (l: Look) => 0.05 - l.lean;
+
+/** 머리가 놓이는 자리 (목 아래) */
+export const neckAt = (l: Look): V3 => [0, l.tall + 0.03, shoulderZ(l) - 0.02 - Math.max(0, l.nod) * 0.08];
+
+export function buildBody(b: MeshBuilder, l: Look, t: Skin): void {
+  const sz = shoulderZ(l);
+  const at = (k: number) => 0.06 + (sz - 0.06) * k; // 허리에서 어깨로 가며 숙는다
+  const H = l.tall;
+  const y = (k: number) => 0.46 + (H - 0.46) * k;
+  const puff = l.extra === "padding" ? 1.18 : 1;
+  const w = l.waist * puff;
+  const s = l.shoulder;
+  // 엉덩이 → 허리 → 가슴 → 어깨 → 목
+  loft(b, [
+    [0.44, w * 1.2, 0.105, 0.05], [y(0.2), w * 1.04, 0.085 * puff, at(0.2)], [y(0.5), (w + s * 0.75) / 2, 0.09 * puff, at(0.5) + Math.max(0, l.lean) * 0.18],
+    [y(0.8), s * 0.86, 0.092 * puff, at(0.8) + Math.max(0, l.lean) * 0.12], [y(0.94), s * 0.8, 0.07, at(0.95)], [H + 0.015, 0.05, 0.045, sz],
+  ], t.coat, {}, 10);
+  // 목
+  loft(b, [[H - 0.01, 0.036, 0.038, sz], [H + (l.hair === "wet" ? 0.1 : 0.07), 0.034, 0.036, neckAt(l)[2]]], t.skin, {}, 7);
+  // 다리: 의자에서 앞으로, 무릎에서 아래로
+  const knee = 0.44 + (H - 0.94) * 0.3;
+  for (const x of [-1, 1]) {
+    tube(b, [x * 0.065, 0.47, 0.03], [x * 0.1, knee + 0.03, -0.4], 0.062, 0.048, t.pants);
+    tube(b, [x * 0.1, knee + 0.04, -0.4], [x * 0.105, 0.06, -0.36], 0.046, 0.034, t.pants);
+    b.box([x * 0.105 - 0.038, 0, -0.5], [x * 0.105 + 0.038, 0.065, -0.31], t.dark);
+  }
+  // 팔
+  const arm = 0.036 * puff;
+  for (const x of [-1, 1]) {
+    const sh: V3 = [x * (s - 0.012), y(0.9), at(0.92)];
+    let el: V3;
+    let hand: V3;
+    if (l.hands === "ear" && x === 1) {
+      el = [x * (s + 0.1), y(0.72), sz - 0.13];
+      hand = [0.1, H + 0.12, sz - 0.05];
+    } else if (l.hands === "lap" || l.hands === "ear") {
+      el = [x * (s + 0.035), y(0.42), sz + 0.0];
+      hand = [x * 0.07, 0.58, -0.24];
+    } else if (l.hands === "down") {
+      el = [x * (s + 0.012), y(0.4), sz + 0.01];
+      hand = [x * (s + 0.02), 0.4, sz + 0.0];
+    } else {
+      el = [x * (s + 0.045), y(0.46), sz - 0.03];
+      hand = [x * 0.1, 0.8, -0.5];
+    }
+    tube(b, sh, el, arm * 1.2, arm, t.coat);
+    tube(b, el, hand, arm, arm * 0.72, t.coat);
+    const dir = [hand[0] - el[0], hand[1] - el[1], hand[2] - el[2]] as const;
+    const dl = Math.hypot(...dir) || 1;
+    tube(b, hand, [hand[0] + (dir[0] / dl) * 0.075, hand[1] + (dir[1] / dl) * 0.075, hand[2] + (dir[2] / dl) * 0.075], 0.021, 0.014, t.skin, {}, 5);
+  }
+  if (t.back) {
+    // 등판 글자 (점퍼 상호, 반사 띠). 등의 굽은 선을 따라 조금 띄운다
+    const [y0, y1] = [y(0.52), y(0.82)];
+    const [z0, z1] = [at(0.5) + 0.1 + Math.max(0, l.lean) * 0.18, at(0.8) + 0.1 + Math.max(0, l.lean) * 0.12];
+    b.quad([-s * 0.62, y1, z1], [s * 0.62, y1, z1], [s * 0.62, y0, z0], [-s * 0.62, y0, z0], t.back, { cell: 1 });
+  }
+  if (l.extra === "scarf") {
+    loft(b, [[H - 0.015, 0.088, 0.085, sz], [H + 0.03, 0.094, 0.09, sz], [H + 0.075, 0.07, 0.07, sz]], t.accent, {}, 9);
+    b.box([0.02, y(0.42), at(0.7) + 0.085], [0.09, H + 0.02, at(0.7) + 0.105], t.accent); // 등 뒤로 넘긴 끝
+  }
+  if (l.extra === "cardigan") loft(b, [[H - 0.005, 0.07, 0.066, sz], [H + 0.03, 0.05, 0.05, sz]], t.dark, {}, 8);
+  if (l.extra === "padding") loft(b, [[H - 0.005, 0.088, 0.08, sz], [H + 0.045, 0.082, 0.075, sz]], t.coat, {}, 9); // 세운 깃
+  if (l.extra === "guard") for (const x of [-1, 1]) b.box([x * s * 0.62 - 0.035, y(0.95), sz - 0.03], [x * s * 0.62 + 0.035, y(0.95) + 0.012, sz + 0.035], t.accent); // 견장
+}
+
+/** 머리. 원점은 목 아래(neckAt), -z가 앞 */
+export function buildHead(l: Look, t: Skin): MeshBuilder {
+  const b = new MeshBuilder();
+  const lift = l.hair === "wet" ? 0.03 : 0;
+  const y = (v: number) => v + lift;
+  // 턱에서 정수리까지
+  loft(b, [
+    [y(0.03), 0.03, 0.036, -0.03], [y(0.06), 0.052, 0.062, -0.02], [y(0.12), 0.07, 0.083, -0.008], [y(0.18), 0.074, 0.09, 0], [y(0.235), 0.06, 0.074, 0.004], [y(0.262), 0.024, 0.03, 0.006],
+  ], t.skin, {}, 10);
+  for (const x of [-1, 1]) b.box([x * 0.077 - 0.007, y(0.115), -0.008], [x * 0.077 + 0.007, y(0.162), 0.02], t.skin);
+  // 뒤통수를 덮는 머리: 앞(-z)은 비워 둔다
+  const cap = (grow: number, low: number, tile = t.hair) =>
+    loft(b, [[y(low), 0.05 * grow, 0.045, 0.038], [y(low + 0.045), 0.074 * grow, 0.07, 0.028], [y(0.17), 0.08 * grow, 0.086 * grow, 0.018], [y(0.225), 0.075 * grow, 0.086 * grow, 0.006], [y(0.264), 0.052 * grow, 0.06 * grow, 0.004], [y(0.285), 0.018, 0.02, 0.006]], tile, {}, 10);
+  switch (l.hair) {
+    case "tuft":
+      cap(1.02, 0.075);
+      tube(b, [0.01, y(0.27), 0.03], [0.035, y(0.335), 0.065], 0.014, 0.002, t.hair, {}, 4);
+      tube(b, [-0.02, y(0.27), 0.03], [-0.035, y(0.318), 0.075], 0.012, 0.002, t.hair, {}, 4);
+      for (const x of [-1, 1]) tube(b, [x * 0.081, y(0.15), 0.012], [x * 0.078, y(0.155), -0.088], 0.004, 0.004, t.dark, {}, 4); // 안경다리
+      break;
+    case "mop":
+      // 귀를 덮는 바가지 머리
+      loft(b, [[y(0.075), 0.078, 0.066, 0.03], [y(0.1), 0.094, 0.092, 0.012], [y(0.17), 0.098, 0.106, 0], [y(0.23), 0.085, 0.096, 0], [y(0.278), 0.048, 0.056, 0], [y(0.293), 0.012, 0.014, 0]], t.hair, {}, 11);
+      tube(b, [-0.099, y(0.125), -0.01], [-0.09, -0.1, 0.055], 0.004, 0.004, t.dark, {}, 4); // 이어폰 줄
+      b.box([-0.108, y(0.115), -0.022], [-0.094, y(0.14), 0.004], t.dark);
+      break;
+    case "pigtails":
+      cap(1.06, 0.085);
+      for (const x of [-1, 1]) {
+        b.box([x * 0.092 - 0.017, y(0.165), 0.012], [x * 0.092 + 0.017, y(0.2), 0.046], t.accent); // 방울
+        tube(b, [x * 0.1, y(0.18), 0.03], [x * 0.165, y(0.12), 0.05], 0.022, 0.034, t.hair);
+        tube(b, [x * 0.165, y(0.125), 0.05], [x * 0.158, y(-0.03), 0.055], 0.034, 0.006, t.hair);
+      }
+      b.box([-0.072, y(0.226), 0.05], [-0.034, y(0.244), 0.083], t.accent); // 별 머리핀
+      break;
+    case "cap": {
+      cap(0.98, 0.1);
+      loft(b, [[y(0.2), 0.088, 0.1, 0], [y(0.25), 0.09, 0.102, 0], [y(0.276), 0.108, 0.115, -0.006], [y(0.302), 0.09, 0.096, -0.004]], t.coat, {}, 11); // 근무 모자
+      loft(b, [[y(0.198), 0.0905, 0.1025, 0], [y(0.222), 0.0915, 0.1035, 0]], t.accent, {}, 11);
+      b.box([-0.06, y(0.2), -0.155], [0.06, y(0.21), -0.085], t.dark);
+      break;
+    }
+    case "long":
+      cap(1.05, 0.09);
+      // 등을 덮고 허리까지. 끝이 자로 자른 듯하다
+      loft(b, [[-0.43, 0.082, 0.012, 0.142], [-0.2, 0.095, 0.02, 0.135], [y(0.0), 0.094, 0.036, 0.095], [y(0.1), 0.086, 0.05, 0.05], [y(0.2), 0.078, 0.06, 0.03]], t.hair, {}, 10);
+      break;
+    case "wet":
+      // 젖은 것처럼 두피에 붙고 목덜미로 몇 가닥 내려온다
+      cap(0.97, 0.06);
+      for (const [x, d] of [[-0.03, 0.07], [-0.008, 0.1], [0.02, 0.06], [0.036, 0.085]] as const) tube(b, [x, y(0.08), 0.068], [x * 1.05, y(0.08) - d, 0.058], 0.009, 0.002, t.hair, {}, 4);
+      break;
+    case "ponytail":
+      cap(1.03, 0.085);
+      b.box([-0.014, y(0.18), 0.096], [0.014, y(0.208), 0.118], t.accent);
+      tube(b, [0, y(0.195), 0.11], [0, y(0.13), 0.155], 0.022, 0.03, t.hair);
+      tube(b, [0, y(0.135), 0.155], [0.01, y(-0.05), 0.14], 0.03, 0.006, t.hair);
+      break;
+    case "beanie":
+      cap(0.98, 0.075);
+      loft(b, [[y(0.165), 0.088, 0.1, 0.003], [y(0.24), 0.084, 0.096, 0.004], [y(0.288), 0.05, 0.058, 0.01], [y(0.308), 0.012, 0.014, 0.014]], t.accent, {}, 10);
+      break;
+    case "headset":
+      cap(1.02, 0.08);
+      for (const x of [-1, 1]) b.box([x * 0.093 - 0.014, y(0.105), -0.03], [x * 0.093 + 0.014, y(0.175), 0.036], t.dark);
+      for (const x of [-1, 1]) tube(b, [x * 0.094, y(0.17), 0.003], [x * 0.052, y(0.288), 0.003], 0.007, 0.007, t.dark, {}, 4);
+      tube(b, [-0.055, y(0.288), 0.003], [0.055, y(0.288), 0.003], 0.007, 0.007, t.dark, {}, 4);
+      break;
+    default:
+      cap(1.02, 0.08);
+  }
+  return b;
+}
