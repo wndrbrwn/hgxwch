@@ -42,11 +42,13 @@ export function SceneCanvas(props: { def: SceneDef; className?: string; label: s
       let prev = 0;
       const loop = (now: number) => {
         raf = requestAnimationFrame(loop);
-        const n = Math.floor(((now - t0) / 1000) * SCENE_FPS);
+        // CPU로 그리는 기계에서는 장 수를 줄여 글자 입력과 서버 이벤트가 밀리지 않게 한다
+        const fps = eng.light ? SCENE_FPS / 5 : SCENE_FPS;
+        const n = Math.floor(((now - t0) / 1000) * fps);
         if (n === last || document.hidden) return;
         last = n;
         size();
-        const t = n / SCENE_FPS;
+        const t = n / fps;
         const f = frame(t, Math.min(0.2, t - prev));
         prev = t;
         eng.draw(f.scene, f.items);

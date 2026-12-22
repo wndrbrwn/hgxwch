@@ -552,6 +552,13 @@ export function innerSize(cssW: number, cssH: number, lines = LINES): [number, n
   return [Math.max(240, Math.min(Math.round(h * 2.4), Math.round((cssW / cssH) * h))), h];
 }
 
+/** 그래픽 장치 없이 CPU로 그리는 브라우저인가. 처음부터 가볍게 그린다 */
+function software(gl: WebGL2RenderingContext): boolean {
+  const info = gl.getExtension("WEBGL_debug_renderer_info");
+  const name = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : "";
+  return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
+}
+
 /** WebGL2를 못 쓰면 null. 그러면 부르는 쪽은 장면 없이 간다 */
 export function createEngine(canvas: HTMLCanvasElement, atlas: Atlas): Engine | null {
   const gl = canvas.getContext?.("webgl2", { alpha: false, antialias: false, depth: false, preserveDrawingBuffer: false });
@@ -619,7 +626,7 @@ export function createEngine(canvas: HTMLCanvasElement, atlas: Atlas): Engine | 
   }
   let W = 0;
   let H = 0;
-  let lines = LINES;
+  let lines = software(gl) ? LINES_LOW : LINES;
   let css: [number, number] = [0, 0];
   let ms: { fb: WebGLFramebuffer; color: WebGLRenderbuffer; geo: WebGLRenderbuffer; depth: WebGLRenderbuffer } | null = null;
   let flat: Target | null = null;
@@ -813,7 +820,7 @@ export function createEngine(canvas: HTMLCanvasElement, atlas: Atlas): Engine | 
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.activeTexture(gl.TEXTURE0);
       // 가끔 한 점을 읽어 정말 다 그려질 때까지 걸린 시간을 잰다. 느린 기계면 한 단계씩 가볍게
-      if (++frames % 12 === 0 && lines !== LINES_LOW) {
+      if (++frames % (frames < 12 ? 3 : 24) === 0 && lines !== LINES_LOW) {
         gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, probe);
         slow = performance.now() - t0 > 40 ? slow + 1 : 0;
         if (slow >= 2) lines = LINES_LOW;
