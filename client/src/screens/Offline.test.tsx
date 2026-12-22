@@ -90,6 +90,7 @@ describe("자정 선택", () => {
     const { choose, type } = await setup([{ id: "mc_send", label: "편지를 보낸다" }, { id: "mc_keep", label: "보내지 않는다" }]);
     await screen.findByText("1. 편지를 보낸다");
     expect(screen.queryByText(/카운터 전화/)).toBeNull();
+    expect(screen.queryByText("/규칙 : 규칙 노트")).toBeNull(); // 고르는 동안에는 펼 수 없는 것을 보이지 않는다
     await type("7");
     expect(choose).not.toHaveBeenCalled();
     await type("2");

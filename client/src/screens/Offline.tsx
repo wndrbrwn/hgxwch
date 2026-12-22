@@ -364,6 +364,7 @@ export function Offline() {
   const talkCounter = () => void act({ type: "command", command: TALK_COMMAND, target: "counter" });
   // 걷다가 펴면 걷기는 거기서 끝난다 (덮은 뒤 입구부터 다시 걷지 않게)
   const open = (o: "rule_note" | "letter") => {
+    if (stage.choice) return;
     setWalkLogAt(null);
     setOverlay(o);
   };
@@ -445,23 +446,26 @@ export function Offline() {
           )}
         </div>
       </div>
-      <div className="dim">
-        <Pick input="/규칙" onPick={submit}>
-          /규칙 : 규칙 노트
-        </Pick>
-        {"   "}
-        <Pick input="/편지" onPick={submit}>
-          /편지 : 편지함
-        </Pick>
-        {s?.scene === "sc_pcbang" && !leaving && (
-          <>
-            {"   "}
-            <Pick input="/카운터" onPick={submit}>
-              /카운터 : 카운터에 말 걸기
-            </Pick>
-          </>
-        )}
-      </div>
+      {/* 자정 선택 중에는 노트와 편지함을 펼 수 없다 */}
+      {!stage.choice && (
+        <div className="dim">
+          <Pick input="/규칙" onPick={submit}>
+            /규칙 : 규칙 노트
+          </Pick>
+          {"   "}
+          <Pick input="/편지" onPick={submit}>
+            /편지 : 편지함
+          </Pick>
+          {s?.scene === "sc_pcbang" && !leaving && (
+            <>
+              {"   "}
+              <Pick input="/카운터" onPick={submit}>
+                /카운터 : 카운터에 말 걸기
+              </Pick>
+            </>
+          )}
+        </div>
+      )}
       <div>{"─".repeat(60)}</div>
       {/* 그림은 위에 두고 로그 칸만 스크롤한다 (새 줄이 오면 맨 아래로) */}
       <ScrollPane role="log" className="of-log">
