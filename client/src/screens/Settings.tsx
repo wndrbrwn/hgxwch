@@ -27,6 +27,7 @@ export function Settings({ onClose }: { onClose(): void }) {
         label="선택 > "
         maxLength={10}
         onSubmit={submit}
+        onBack={() => submit("0")}
       />
     </div>
   );

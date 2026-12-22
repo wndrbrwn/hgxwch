@@ -77,8 +77,10 @@ export function LetterBody({ letter, cps }: { letter: LetterView; cps: number })
   );
 }
 
-export function Letter() {
-  const { state, move, getLetter, timing } = useGame();
+/** onExit이 있으면 나갈 때 대화방으로 옮기지 않고 그것을 부른다 (4막 PC방에서 겹쳐 열 때) */
+export function Letter({ onExit }: { onExit?: () => void } = {}) {
+  const { state, move, getLetter, timing, act } = useGame();
+  const [info, setInfo] = useState<string | null>(null);
   const versions = state.session?.letters ?? [];
   const [sel, setSel] = useState(Math.max(0, versions.length - 1));
   const [letter, setLetter] = useState<LetterView | null>(null);
@@ -103,11 +105,22 @@ export function Letter() {
   }, [getLetter, version]);
 
   const submit = (t: string) => {
-    if (EXIT_INPUTS.has(t)) return void move("chat_room").then((ok) => setExitErr(!ok));
+    if (EXIT_INPUTS.has(t)) return onExit ? onExit() : void move("chat_room").then((ok) => setExitErr(!ok));
+    if (t === "/정보" || t === "정보") return void senderInfo();
     const n = Number(t);
-    if (Number.isInteger(n) && n >= 1 && n <= versions.length) setSel(n - 1);
+    if (Number.isInteger(n) && n >= 1 && n <= versions.length) {
+      setSel(n - 1);
+      setInfo(null);
+    }
   };
   const from = letter ? letter.from_handle || "(알 수 없음)" : "";
+  // 보낸 사람 정보: 서버가 이벤트로 답하면 그 문구, 아니면 대화명만
+  const senderInfo = async () => {
+    if (!version) return;
+    const res = await act({ type: "command", command: "/정보", target: `${version}_sender` });
+    const said = (res?.events ?? []).flatMap((e) => ("step" in e && e.step === "system_msg" ? [e.text] : []));
+    setInfo(said.length ? said.join(" ") : `대화명 : ${from}`);
+  };
   return (
     <div>
       <div className="hi">
@@ -123,9 +136,16 @@ export function Letter() {
       {err && <div className="sys">{err}</div>}
       {letter && <LetterBody key={letter.version} letter={letter} cps={timing.typeCps * 4} />}
       <div>{HR}</div>
-      <div className="dim">{`${versions.length > 1 ? `1~${versions.length} : 편지 고르기   ` : ""}0 또는 /q : 대화방`}</div>
+      {info && <div className="sys">{info}</div>}
+      <div className="dim">
+        {versions.length > 1 ? `1~${versions.length} : 편지 고르기   ` : ""}
+        <Pick input="/정보" onPick={submit}>
+          /정보 : 보낸 사람
+        </Pick>
+        {"   0 또는 /q : 대화방"}
+      </div>
       {exitErr && <div className="sys">{EXIT_FAILED}</div>}
-      <Prompt onSubmit={submit} />
+      <Prompt onSubmit={submit} onBack={() => submit("0")} />
     </div>
   );
 }

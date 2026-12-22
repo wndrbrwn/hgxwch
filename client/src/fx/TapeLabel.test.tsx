@@ -1,0 +1,22 @@
+import { render, screen } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { ACT_TITLES, TapeLabel, tapeLabelText } from "./TapeLabel";
+
+describe("막 전환 테이프 라벨", () => {
+  it("막 제목은 content/acts의 title과 같다", () => {
+    for (const [act, title] of Object.entries(ACT_TITLES)) {
+      const yaml = readFileSync(join(__dirname, `../../../content/acts/act${act}.yaml`), "utf8");
+      expect(yaml).toMatch(new RegExp(`^title: ${title}$`, "m"));
+    }
+  });
+
+  it("'1막 – 평범한 밤' 형식이고, 없는 막은 그리지 않는다", () => {
+    expect(tapeLabelText(1)).toBe("1막 – 평범한 밤");
+    expect(tapeLabelText(9)).toBeNull();
+    const { container } = render(<TapeLabel act={9} />);
+    expect(container.textContent).toBe("");
+    render(<TapeLabel act={2} />);
+    expect(screen.getByRole("img", { name: "테이프 라벨 2막 – 사람이 쓴 규칙" })).toBeTruthy();
+  });
+});

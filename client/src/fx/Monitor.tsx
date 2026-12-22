@@ -5,6 +5,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } f
 import type { Screen } from "../api/types";
 import { CrtOverlay } from "./CrtOverlay";
 import { barrelMap, displacementScale, fitScale, monitorParams, SCREEN_H, SCREEN_W } from "./crt";
+import { triggerBack, useBackAvailable } from "../game/back";
 
 /** 위 메뉴 막대의 화면 이름. 없으면 막대를 숨긴다 (VHS·오프라인·엔딩은 통신 화면이 아니다). */
 export const BAR_TITLES: Partial<Record<Screen, string>> = {
@@ -90,9 +91,12 @@ export function Monitor(props: { screen?: Screen | null; clock?: string | null; 
       <div className="bezel" style={{ transform: `scale(${scale})` }}>
         <div className="screen" style={curved ? { filter: `url(#${fid})` } : undefined}>
           {title !== undefined && (
-            <div className="bar" aria-hidden="true">
-              <span>{`누리넷 │ ${title}`}</span>
-              <span>{barClock(props.clock)}</span>
+            <div className="bar">
+              <span aria-hidden="true">{`누리넷 │ ${title}`}</span>
+              <span className="bar-right">
+                <BackButton />
+                <span aria-hidden="true">{barClock(props.clock)}</span>
+              </span>
             </div>
           )}
           <main ref={term} className={`term${title !== undefined ? " with-bar" : ""}`}>
@@ -128,5 +132,23 @@ export function Monitor(props: { screen?: Screen | null; clock?: string | null; 
         </svg>
       )}
     </div>
+  );
+}
+
+/** 상태 막대의 [뒤로] 버튼. 지금 화면에 뒤로 갈 곳이 있을 때만 보인다 (Esc와 같다). */
+function BackButton() {
+  const available = useBackAvailable();
+  if (!available) return null;
+  return (
+    <button
+      type="button"
+      className="bar-back"
+      aria-label="뒤로"
+      // 누르는 순간 입력줄에서 포커스를 뺏지 않는다
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={() => triggerBack()}
+    >
+      ◀ 뒤로 Esc
+    </button>
   );
 }

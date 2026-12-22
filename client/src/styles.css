@@ -65,6 +65,24 @@ body,
   font: 16px/20px "NeoDunggeunmo", "GulimChe", monospace;
   white-space: pre;
 }
+.bar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+/* 윈도우98식 회색 버튼. 둥근 모서리·그림자 없이 테두리만 */
+.bar-back {
+  height: 18px;
+  padding: 0 4px;
+  background: #c0c0c0;
+  color: #000;
+  border: 2px outset #e0e0e0;
+  font: 14px/14px "NeoDunggeunmo", "GulimChe", monospace;
+  cursor: pointer;
+}
+.bar-back:active {
+  border-style: inset;
+}
 .term {
   box-sizing: border-box;
   height: 480px;
@@ -166,11 +184,50 @@ body,
 }
 .hp-marquee {
   overflow: hidden;
+  white-space: nowrap;
+}
+.hp-marquee-text {
+  display: inline-block;
+  padding-left: 100%;
+  animation: hp-marquee 12s steps(48) infinite;
+}
+@keyframes hp-marquee {
+  to {
+    transform: translateX(-100%);
+  }
 }
 @keyframes hp-blink {
   50% {
     visibility: hidden;
   }
+}
+.hp-body img {
+  image-rendering: pixelated;
+  vertical-align: middle;
+}
+/* 깨진 배경음 플레이어: 윈도우98식 회색 막대 */
+.hp-bgm {
+  display: inline-block;
+  background: #c0c0c0;
+  color: #000;
+  border: 2px outset #e0e0e0;
+  padding: 1px 4px;
+  font-size: 0.85em;
+}
+.hp-bgm-btn {
+  background: #c0c0c0;
+  color: #000;
+  border: 2px outset #e0e0e0;
+  font: inherit;
+  padding: 0 4px;
+  margin-left: 2px;
+  cursor: pointer;
+}
+.hp-bgm-btn:active {
+  border-style: inset;
+}
+.hp-bgm-state {
+  margin-left: 6px;
 }
 .hp-size-5 {
   font-size: 1.5em;
@@ -181,8 +238,12 @@ body,
 }
 @media (prefers-reduced-motion: reduce) {
   .hp-blink,
-  .hp-spark {
+  .hp-spark,
+  .hp-marquee-text {
     animation: none;
+  }
+  .hp-marquee-text {
+    padding-left: 0;
   }
 }
 
@@ -237,6 +298,11 @@ body,
   width: 100%;
   height: 100%;
 }
+.vhs-frame .room-scene {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
 .vhs-osd {
   position: absolute;
   left: 12px;
@@ -255,4 +321,106 @@ body,
 .pick:hover * {
   background: #a8a8a8;
   color: var(--blue);
+}
+
+/* 화면마다 입력줄 위에 두는 뒤로 버튼. 윈도우98식 회색, 둥근 모서리·그림자 없음 */
+.back-row {
+  margin: 4px 0 2px;
+}
+.back-btn {
+  background: #c0c0c0;
+  color: #000;
+  border: 2px outset #e0e0e0;
+  font: inherit;
+  padding: 0 8px;
+  cursor: pointer;
+}
+.back-btn:active {
+  border-style: inset;
+}
+
+/* 쪽지와 끼워 넣은 글 (note_from, text_insert) */
+.note {
+  color: #ffff80;
+}
+/* 귓속말: 보낸 것과 받은 것 모두 (16색 팔레트의 밝은 자홍) */
+.whisper {
+  color: #ff55ff;
+}
+.insert {
+  color: #e8e0c8;
+  padding-left: 2ch;
+}
+/* 오프라인 VHS 정지 화면: 테두리만, 둥근 모서리·그림자 없음 */
+.of-still {
+  position: relative;
+  width: 320px;
+  height: 240px;
+  border: 1px solid #555;
+  margin: 4px 0;
+  background: #000;
+}
+.of-still img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: pixelated;
+}
+.of-still-osd {
+  position: absolute;
+  top: 6px;
+  left: 8px;
+  color: #e8e8e8;
+}
+.of-list {
+  margin: 4px 0;
+  padding: 2px 8px;
+  border: 1px solid #808080;
+  background: #000;
+  color: #c0c0c0;
+}
+.rv-cassette {
+  text-align: right;
+  color: #a0a0a0;
+}
+
+/* 막 전환 테이프 라벨: 검은 테이프 몸통, 누런 종이 라벨, 홀로그램 스티커 (둥근 모서리·그림자 없음) */
+.tape {
+  display: inline-block;
+  background: #101010;
+  border: 2px solid #808080;
+  padding: 0.6em 1.2em;
+  margin: 0.5em 0;
+}
+.tape-label {
+  position: relative;
+  background: #eee6cc;
+  color: #202040;
+  padding: 0.4em 4ch 0.4em 1.5ch;
+  min-width: 30ch;
+}
+.tape-hand {
+  display: inline-block;
+  font-style: italic;
+  transform: rotate(-2deg);
+  letter-spacing: 0.05em;
+}
+.tape-holo {
+  position: absolute;
+  right: 1ch;
+  top: 0.3em;
+  width: 2.5ch;
+  height: 1.2em;
+  display: flex;
+  flex-direction: column;
+}
+/* 홀로그램은 색 띠 네 줄로 (그라데이션 없이) */
+.tape-holo > span {
+  flex: 1;
+}
+.tape-window {
+  color: #808080;
+  text-align: center;
+  margin-top: 0.4em;
+  white-space: pre;
 }

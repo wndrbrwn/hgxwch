@@ -1,5 +1,5 @@
 import { createContext, useState, useCallback, useContext, useEffect, useMemo, useReducer, useRef, type ReactNode } from "react";
-import type { ApiClient } from "../api/client";
+import { ApiError, type ApiClient } from "../api/client";
 import type { ActionResult, ChoiceRequest, GameAction, BbsSearchResponse, HomepagePage, LetterView, Screen, SseEvent } from "../api/types";
 import { loadSettings, saveSettings, fxIntensity, type Settings } from "./settings";
 import { initialGameState, reduce, type GameState } from "./state";
@@ -23,7 +23,12 @@ interface GameApi {
   /** 자정 선택. 성공하면 엔딩 화면으로 넘어가고 2007 에필로그가 이어진다. 실패하면 false. */
   choose(req: ChoiceRequest): Promise<boolean>;
   act(action: GameAction): Promise<ActionResult | null>;
-  say(text: string): Promise<void>;
+  /** channel: 기본은 대화방. 4막 PC방(오프라인 장면)에서는 "offline" */
+  say(text: string, channel?: "room" | "offline"): Promise<void>;
+  /** 서버 상태를 다시 읽는다 (단서 목록처럼 patch로 오지 않는 것). 실패하면 그대로 둔다 */
+  refresh(): Promise<void>;
+  /** 귓속말 (/w 대화명 말). 규칙 판정은 서버가 한다 */
+  whisper(to: string, text: string): Promise<void>;
   /** 입력창 흔적을 보낸다. 화면에 아무것도 남기지 않고, 실패해도 조용히 넘어간다. */
   trace(t: Extract<GameAction, { type: "input_trace" }>): void;
   /** 받은 편지 본문 읽기 (화면 전용 조회) */
@@ -34,6 +39,13 @@ interface GameApi {
   searchBbs(q: string, page: number): Promise<BbsSearchResponse>;
   /** 소리 재생기가 효과음 큐를 비운다 */
   clearSfx(): void;
+  /** 막 전환 테이프 라벨을 보여 줬다고 적는다 */
+  markActSeen(act: number): void;
+  /**
+   * 접속 종료, 다음 밤으로. 서버가 종료를 가로막으면(quit_interrupted) 그대로 머물고 연출은 이벤트 스트림으로 온다.
+   * 넘어갔으면 "next", 가로막혔으면 "held", 더 넘어갈 밤이 없거나 실패하면 "no".
+   */
+  advance(): Promise<"next" | "held" | "no">;
 }
 
 const Ctx = createContext<GameApi | null>(null);
@@ -105,8 +117,10 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
         feed(res.events);
         // 서버가 상태 변화를 patch로 알리지 않은 행동(가입, 접속)은 상태를 다시 읽어 맞춘다.
         // 지목은 인정되지 않아도(accepted=false) 서버가 "한 번 썼다"고 기록하므로 항상 다시 읽는다.
+        // 화면 이동은 서버가 인원(room)만 patch로 보낼 수 있어서 늘 다시 읽는다 (screen이 빠진 patch).
         const changed = res.accepted || action.type === "accuse";
-        if (changed && !res.events.some((e) => e.type === "state_patch")) {
+        const patched = res.events.some((e) => e.type === "state_patch");
+        if (changed && (!patched || action.type === "move")) {
           dispatch({ type: "session", session: await api.getState() });
         }
         return res;
@@ -122,10 +136,33 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
   const move = useCallback(async (screen: Screen) => (await act({ type: "move", screen }))?.accepted ?? false, [act]);
 
   const say = useCallback(
-    async (text: string) => {
+    async (text: string, channel: "room" | "offline" = "room") => {
       dispatch({ type: "me", text });
       try {
-        for await (const e of api.sendMessage({ channel: "room", text, client_msg_id: newMsgId() })) {
+        for await (const e of api.sendMessage({ channel, text, client_msg_id: newMsgId() })) {
+          dispatch({ type: "sse", event: e });
+        }
+      } catch (err) {
+        console.error(err);
+        dispatch({ type: "system", text: CONN_ERROR });
+      }
+    },
+    [api],
+  );
+
+  const refresh = useCallback(async () => {
+    try {
+      dispatch({ type: "session", session: await api.getState() });
+    } catch (err) {
+      console.error(err);
+    }
+  }, [api]);
+
+  const whisper = useCallback(
+    async (to: string, text: string) => {
+      dispatch({ type: "me", text, to });
+      try {
+        for await (const e of api.sendMessage({ channel: "whisper", to, text, client_msg_id: newMsgId() })) {
           dispatch({ type: "sse", event: e });
         }
       } catch (err) {
@@ -165,10 +202,27 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
   const searchBbs = useCallback((q: string, page: number) => api.searchBbs(q, page), [api]);
 
   const clearSfx = useCallback(() => dispatch({ type: "sfx_clear" }), []);
+  const markActSeen = useCallback((n: number) => dispatch({ type: "act_seen", act: n }), []);
+
+  const advance = useCallback(async (): Promise<"next" | "held" | "no"> => {
+    try {
+      const res = await api.advance();
+      dispatch({ type: "night", session: res.state, monologue: res.monologue });
+      return "next";
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409) {
+        if (err.body?.code === "quit_interrupted") return "held";
+        return "no"; // last_night, game_over: 끊을 수 없다. 아무 말도 하지 않는다
+      }
+      console.error(err);
+      dispatch({ type: "system", text: CONN_ERROR });
+      return "no";
+    }
+  }, [api]);
 
   const value = useMemo(
-    () => ({ state, timing, settings, setSettings, move, choose, act, say, trace, getLetter, getHomepage, searchBbs, clearSfx }),
-    [state, timing, settings, setSettings, move, choose, act, say, trace, getLetter, getHomepage, searchBbs, clearSfx],
+    () => ({ state, timing, settings, setSettings, move, choose, act, say, whisper, refresh, trace, getLetter, getHomepage, searchBbs, clearSfx, markActSeen, advance }),
+    [state, timing, settings, setSettings, move, choose, act, say, whisper, refresh, trace, getLetter, getHomepage, searchBbs, clearSfx, markActSeen, advance],
   );
   return <Ctx.Provider value={value}>{props.children}</Ctx.Provider>;
 }

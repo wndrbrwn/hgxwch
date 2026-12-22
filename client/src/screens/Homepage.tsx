@@ -11,8 +11,24 @@ type View = { kind: "loading" } | { kind: "locked"; page: string; note?: string 
 
 export function Homepage() {
   const { move, act, getHomepage } = useGame();
-  const [page, setPage] = useState("hp_index");
+  const [page, setPageRaw] = useState("hp_index");
   const [reload, setReload] = useState(0);
+  // 지나온 페이지. 뒤로는 이전 페이지로, 처음 페이지에서는 홈페이지를 나간다
+  const [history, setHistory] = useState<string[]>([]);
+  const setPage = useCallback(
+    (next: string) => {
+      if (next === page) return setReload((n) => n + 1);
+      setHistory((h) => [...h, page]);
+      setPageRaw(next);
+    },
+    [page],
+  );
+  const back = () => {
+    const prev = history[history.length - 1];
+    if (prev === undefined) return void move("main_menu");
+    setHistory((h) => h.slice(0, -1));
+    setPageRaw(prev);
+  };
   const [view, setView] = useState<View>({ kind: "loading" });
 
   useEffect(() => {
@@ -34,7 +50,7 @@ export function Homepage() {
     };
   }, [page, reload, getHomepage]);
 
-  const go = useCallback((target: string) => setPage(target), []);
+  const go = useCallback((target: string) => setPage(target), [setPage]);
   const rendered = useMemo(() => (view.kind === "page" ? renderHomepage(view.html, go) : null), [view, go]);
 
   return (
@@ -61,6 +77,7 @@ export function Homepage() {
         </Pick>
       </div>
       <Prompt
+        onBack={back}
         onSubmit={(t) => {
           if (t === "0" || t === "/나가기") return void move("main_menu");
           if (view.kind === "locked") {

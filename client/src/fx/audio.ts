@@ -1,22 +1,31 @@
 // 소리 재생기. 층(layer)별 음량을 두고, 효과음·음악은 층을 거쳐서만 나간다 (fx/sound.ts).
 // 규칙: 소리는 커지지 않고 사라진다. 내리는 건 바로, 되돌리는 건 천천히. 음량은 상한을 넘지 않는다.
 // music은 222.MOD. all·all_but_X에 함께 묶여 무서운 순간엔 같이 사라진다.
-export const LAYERS = ["fluorescent", "modem_hiss", "keyboard", "room", "music"] as const;
+// voice는 연출 목소리(play_audio, 예: 거꾸로 튼 런던.wav 속 목소리). 다른 소리가 다 빠진 뒤에 들려야 하므로
+// all·all_but_X에 묶이지 않고, 이름으로 부를 때만 줄어든다.
+// keyboard_others는 다른 사람들의 타자 소리 (대화방에서 누가 입력 중일 때, PC방의 키보드들).
+export const LAYERS = ["fluorescent", "modem_hiss", "keyboard", "keyboard_others", "room", "music", "voice"] as const;
 export type Layer = (typeof LAYERS)[number];
+const AMBIENT: readonly Layer[] = LAYERS.filter((l) => l !== "voice");
 
 export const MAX_GAIN = 0.5; // 층 하나의 음량 상한
 export const MIN_RESTORE_SEC = 3; // 줄인 소리를 되돌리는 최소 시간
 export const ONE_BY_ONE_STEP_SEC = 2; // one_by_one일 때 층 사이 간격
 
+/** 콘텐츠가 쓰는 다른 이름 → 층 (mod = 222.MOD, PC방의 keyboards·fans). game_sfx·voices는 아직 소리가 없다 */
+export const LAYER_ALIASES: Readonly<Record<string, Layer>> = { mod: "music", keyboards: "keyboard_others", fans: "room" };
+const canon = (n: string) => LAYER_ALIASES[n] ?? n;
+
 /** duck 대상 이름 → 실제 층. all_but_X는 X만 남기고 모두. 모르는 이름은 건너뛴다. */
 export function resolveLayers(names: readonly string[]): Layer[] {
   const out = new Set<Layer>();
-  for (const n of names) {
+  for (const raw of names) {
+    const n = raw.startsWith("all_but_") ? `all_but_${canon(raw.slice(8))}` : canon(raw);
     if (n.startsWith("all_but_")) {
       const keep = n.slice(8);
-      for (const l of LAYERS) if (l !== keep) out.add(l);
+      for (const l of AMBIENT) if (l !== keep) out.add(l);
     } else if (n === "all") {
-      for (const l of LAYERS) out.add(l);
+      for (const l of AMBIENT) out.add(l);
     } else if ((LAYERS as readonly string[]).includes(n)) {
       out.add(n as Layer);
     }

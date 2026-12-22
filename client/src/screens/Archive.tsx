@@ -1,19 +1,24 @@
 // 자료실. 파일을 고르면 종류에 맞는 명령(재생·거꾸로·확대·미리듣기)을 MediaAction으로 보낸다.
 // 돌아온 글줄만 보여 준다. 소리·그림 에셋은 사람이 만든 것만 쓴다 (여기서는 글과 잡음 줄뿐).
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { playSfx } from "../fx/sound";
 import type { GameAction } from "../api/types";
 import { useGame } from "../game/GameProvider";
 import { Pick } from "./Pick";
 import { Prompt } from "./Prompt";
 import { ServerLog } from "./ServerLog";
+import { VoicemailTape } from "./VoicemailTape";
+import { DAWN_AREA, DawnArchive } from "./DawnArchive";
 
 type Verb = "play" | "reverse_play" | "zoom" | "preview" | "play_video";
 type Cmd = { action: Verb; region?: string; label: string };
 // 대상 id와 region은 content/acts의 player_action 조건(target, region)을 그대로 따른다.
-export const FILES: { id: string; name: string; fromAct?: number; verbs: Record<string, Cmd> }[] = [
+export const FILES: { id: string; name: string; fromAct?: number; voicemail?: boolean; verbs: Record<string, Cmd> }[] = [
   {
+    // 브릿팝이 삐삐 음성사서함에서 받아 올린 메시지 (act2 ev_london_wav). 사서함 안내처럼 보여 준다
     id: "wav_london",
     name: "런던.wav",
+    voicemail: true,
     verbs: { "1": { action: "preview", label: "미리듣기" }, "2": { action: "play", label: "재생" }, "3": { action: "reverse_play", label: "거꾸로" } },
   },
   {
@@ -39,23 +44,44 @@ export function toMedia(files: typeof FILES, fileNo: string, cmd: string): GameA
 }
 
 export function Archive() {
-  const { state, act, move } = useGame();
+  const { state, act, move, timing } = useGame();
   const [sel, setSel] = useState<string | null>(null);
+  const [tape, setTape] = useState<{ mode: "play" | "reverse_play"; run: number } | null>(null);
+  // 지금 울리는 사서함 메시지. 다시 누르거나 나가면 천천히 끈다
+  const stopClip = useRef<((fadeSec?: number) => void) | null>(null);
+  const clip = (opts: { reverse?: boolean; duration?: number }) => {
+    stopClip.current?.(0.3);
+    stopClip.current = playSfx("london", opts);
+  };
+  useEffect(() => () => stopClip.current?.(0.5), []);
   const [logs, setLogs] = useState(false);
   // 서버 로그는 3막부터 (shared ViewServerLogsAction). 파일 번호 다음 번호로 둔다.
   const actNo = state.session?.act ?? 0;
   const files = visibleFiles(actNo);
   const logNo = actNo >= 3 ? String(files.length + 1) : null;
+  // 새벽세시 자료실: 주소를 알게 된 뒤에만 (서버 unlocked_areas). 서버 로그 다음 번호
+  const [dawn, setDawn] = useState(false);
+  const dawnNo = state.session?.unlocked_areas.includes(DAWN_AREA) ? String(files.length + (logNo ? 2 : 1)) : null;
   const f = sel ? files[Number(sel) - 1] : null;
   const submit = (t: string) => {
     if (t === "0" || t === "/나가기") {
+      setTape(null);
+      stopClip.current?.(0.5);
+      stopClip.current = null;
       if (sel) return setSel(null);
       return void move("club");
     }
     if (!sel && t === logNo) return setLogs(true);
+    if (!sel && t === dawnNo) return setDawn(true);
     if (!sel) return void (files[Number(t) - 1] && setSel(t));
     const a = toMedia(files, sel, t);
-    if (a) void act(a);
+    if (!a) return;
+    const verb = files[Number(sel) - 1]?.verbs[t]?.action;
+    if (f?.voicemail && (verb === "play" || verb === "reverse_play")) {
+      setTape((p) => ({ mode: verb, run: (p?.run ?? 0) + 1 }));
+      clip({ reverse: verb === "reverse_play" });
+    } else if (f?.voicemail && verb === "preview") clip({ duration: 3 });
+    void act(a);
   };
   const row = (input: string, text: string) => (
     <Pick key={input} block input={input} onPick={submit}>
@@ -63,6 +89,7 @@ export function Archive() {
     </Pick>
   );
   if (logs) return <ServerLog onExit={() => setLogs(false)} />;
+  if (dawn) return <DawnArchive onExit={() => setDawn(false)} />;
   return (
     <div>
       <div className="hi">자료실</div>
@@ -70,18 +97,29 @@ export function Archive() {
         ? [
             ...files.map((x, i) => row(String(i + 1), `${i + 1}. ${x.name}`)),
             logNo && row(logNo, `${logNo}. 누리넷 서버 로그`),
+            dawnNo && row(dawnNo, `${dawnNo}. 새벽세시 자료실`),
           ]
         : [
             <div key="n">{f.name}</div>,
-            ...Object.entries(f.verbs).map(([k, v]) => row(k, `${k}. ${v.label}`)),
+            ...(f.voicemail
+              ? [
+                  <div key="vm" className="vm-head">
+                    [ 음성사서함 ] 저장된 메시지 1건
+                    <br />
+                    원하시는 번호를 누르세요.
+                  </div>,
+                ]
+              : []),
+            ...Object.entries(f.verbs).map(([k, v]) => row(k, f.voicemail ? `${k}번 : ${v.label}` : `${k}. ${v.label}`)),
           ]}
+      {f?.voicemail && tape && <VoicemailTape mode={tape.mode} run={tape.run} fx={timing.fx} />}
       {f && state.log.slice(-6).map((l, i) => <div key={i}>{"text" in l ? l.text : ""}</div>)}
       <div className="dim">
         <Pick input="0" onPick={submit}>
           0 또는 /나가기 : 이전 화면
         </Pick>
       </div>
-      <Prompt onSubmit={submit} />
+      <Prompt onSubmit={submit} onBack={() => submit("0")} />
     </div>
   );
 }

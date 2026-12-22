@@ -1,4 +1,5 @@
-// 박스 문자 메뉴와 번호 입력.
+// 박스 문자 메뉴와 번호 입력. 메뉴 입력줄에서는 통신식 GO 명령도 받는다 (GO HOME → 주소 → 개인 홈페이지).
+import { useState } from "react";
 import type { Screen } from "../api/types";
 import { useGame } from "../game/GameProvider";
 import { Pick } from "./Pick";
@@ -56,9 +57,30 @@ export function BoxMenu(props: { title: string; rows: { input: string; text: str
   );
 }
 
+/** 개인 홈페이지 주소 → 열려 있어야 하는 영역. 주소를 아는지는 서버가 준 unlocked_areas로 본다 (서버도 다시 막는다) */
+export const HOME_ADDRESSES: Record<string, string> = { "~galaxy": "homepage_galaxy", galaxy: "homepage_galaxy" };
+
+/** "go home", "GO HOME ~galaxy" → { address } (주소가 없으면 ""). GO 명령이 아니면 null */
+export function parseGo(t: string): { address: string } | null {
+  const m = /^go\s+home(?:\s+(\S+))?$/i.exec(t.trim());
+  return m ? { address: (m[1] ?? "").toLowerCase() } : null;
+}
+
 export function Menu(props: { title: string; items: MenuItem[]; header?: string[] }) {
-  const { move } = useGame();
+  const { move, state } = useGame();
+  const [asking, setAsking] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const goHome = (address: string) => {
+    setAsking(false);
+    const area = HOME_ADDRESSES[address];
+    if (area && state.session?.unlocked_areas.includes(area)) return void move("homepage");
+    setNote("없는 주소입니다.");
+  };
   const choose = (t: string) => {
+    setNote(null);
+    if (asking) return goHome(t.trim().toLowerCase());
+    const go = parseGo(t);
+    if (go) return go.address ? goHome(go.address) : setAsking(true);
     const hit = props.items.find((i) => i.key === t);
     if (hit?.run) hit.run();
     else if (hit?.to) void move(hit.to);
@@ -71,11 +93,15 @@ export function Menu(props: { title: string; items: MenuItem[]; header?: string[
         </div>
       ))}
       <BoxMenu title={props.title} rows={props.items.map((i) => ({ input: i.key, text: `${i.key}. ${i.label}` }))} onPick={choose} />
-      <div> </div>
+      <div className="dim">GO HOME : 개인 홈페이지</div>
+      {note && <div className="sys">{note}</div>}
       <Prompt
-        label="선택 > "
-        maxLength={10}
+        key={asking ? "addr" : "menu"}
+        label={asking ? "주소 > " : "선택 > "}
+        maxLength={24}
         onSubmit={choose}
+        // 뒤로는 화면 이동인 0번만. 메인 메뉴의 "0. 접속 종료"처럼 밤을 끝내는 일은 Esc로 하지 않는다
+        onBack={asking ? () => setAsking(false) : props.items.some((i) => i.key === "0" && i.to) ? () => choose("0") : undefined}
       />
     </div>
   );

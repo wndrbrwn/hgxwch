@@ -35,7 +35,7 @@ secrets:
   - { id: s_dawn3am_plea_line, fact: f_plea, reveal_when: { any: [ { clue: c_old_log_1 }, { clue: c_log_plea } ] } }
   - { id: s_dawn3am_plea_reactions, fact: f_plea_reactions, reveal_when: { clue: c_log_plea } }
   - { id: s_dawn_r6, rule_author: r6, reveal_when: { any: [ { clue: c_tell_precision }, { all: [ { act_gte: 3 }, { trust_gte: 60 } ] } ] } }
-  - { id: s_dawn_logs, fact: f_logs_deleted, text: "1997년 로그 사본을 갖고 있다", reveal_when: { all: [ { act_gte: 3 }, { any: [ { trust_gte: 55 }, { flag: disk_972221_found } ] } ] } }
+  - { id: s_dawn_logs, fact: f_logs_deleted, text: "1997년 로그 사본을 갖고 있다", reveal_when: { all: [ { act_gte: 3 }, { any: [ { trust_gte: 55 }, { flag: disk_971221_found } ] } ] } }
   - { id: s_dawn_deleted, fact: f_dawn_deleted_1997, reveal_when: { all: [ { act_gte: 4 }, { flag: confront_started } ] } }
 never_say: [f_sister, f_notebook, f_tutor, real_names.*]
 trust_initial: 20

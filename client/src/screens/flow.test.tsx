@@ -49,6 +49,20 @@ describe("화면 전환 (mock)", () => {
     await waitFor(() => expect(screen.getByText("[0000] 공지 정리 중임. 나중에.")).toBeTruthy());
   });
 
+  it("/w 대화명 말은 귓속말로 보내고, 그 사람의 귓속말 답이 따로 찍힌다", async () => {
+    const s = setup();
+    await toChatRoom(s);
+    const sent = vi.spyOn(s.api, "sendMessage");
+    await s.type("/w 별사탕 안녕하세요");
+    expect(screen.getByText("[별사탕님께 귓속말] 안녕하세요")).toBeTruthy();
+    expect(sent.mock.calls[0]![0]).toMatchObject({ channel: "whisper", to: "별사탕", text: "안녕하세요" });
+    await waitFor(() => expect(screen.getByText(/^\[별사탕님의 귓속말\] /)).toBeTruthy());
+    // 대화명만 치면 쓰는 법을 알려 주고 보내지 않는다
+    await s.type("/w 별사탕");
+    expect(screen.getByText("귓속말 : /w 대화명 할 말")).toBeTruthy();
+    expect(sent).toHaveBeenCalledTimes(1);
+  });
+
   it("메뉴 줄과 대화방 명령을 눌러서도 오간다 (입력창 포커스는 그대로)", async () => {
     const s = setup();
     await waitFor(() => expect(s.current()).toBe("member_check"));

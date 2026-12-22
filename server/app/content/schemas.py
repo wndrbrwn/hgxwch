@@ -258,6 +258,9 @@ class Secret(Strict):
     rule_author: RuleId | None = None
     text: str | None = None
     reveal_when: Condition
+    # 비밀이 열리기 전에는 대사에 나오면 안 되는 핵심 낱말 (예: '해고'). 사실 문장과 겹침 검사로는
+    # 한 낱말 누설을 못 잡아서 둔다. 열리면 풀린다
+    leak_terms: list[str] = []
 
     @model_validator(mode="after")
     def _has_content(self) -> Secret:

@@ -1,10 +1,18 @@
-import { render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { renderHomepage } from "./render";
+
+const sound = vi.hoisted(() => ({ playBgm: vi.fn<() => ((fadeSec?: number) => void) | null>(() => null) }));
+vi.mock("../fx/sound", () => sound);
+
+afterEach(() => {
+  cleanup();
+  sound.playBgm.mockReset();
+});
 
 const show = (html: string, onLink: (p: string) => void = () => {}) => {
   const r = renderHomepage(html, onLink);
-  const { container } = render(<div>{r.nodes}</div>);
-  return { container, links: r.links };
+  const { container, unmount } = render(<div>{r.nodes}</div>);
+  return { container, unmount, links: r.links };
 };
 
 describe("홈페이지 렌더러", () => {
@@ -24,5 +32,52 @@ describe("홈페이지 렌더러", () => {
     expect(container.textContent).toContain("영상[2]");
     (container.querySelectorAll("a")[1] as HTMLElement).click();
     expect(seen).toEqual(["hp_video"]);
+  });
+
+  it("배경음은 저절로 울리지 않고, 바깥 주소는 이름을 버린다", () => {
+    const { container } = show(`<bgsound src="http://evil/x.mp3" loop="-1"><bgsound src="love.mid">`);
+    expect(container.querySelector("audio, embed, object")).toBeNull();
+    expect(container.textContent).toContain("bgm.mid");
+    expect(container.textContent).toContain("love.mid");
+    expect(sound.playBgm).not.toHaveBeenCalled();
+  });
+
+  it("▶를 누르면 작게 틀고 시간이 가며, ■와 페이지 떠남에 끈다", () => {
+    vi.useFakeTimers();
+    const stop = vi.fn();
+    sound.playBgm.mockReturnValue(stop);
+    const { container, unmount } = show(`<bgsound src="bgm.mid">`);
+    fireEvent.click(screen.getByLabelText("재생"));
+    fireEvent.click(screen.getByLabelText("재생")); // 두 번 눌러도 한 번만 튼다
+    expect(sound.playBgm).toHaveBeenCalledTimes(1);
+    act(() => void vi.advanceTimersByTime(3000));
+    expect(container.textContent).toContain("00:03");
+    fireEvent.click(screen.getByLabelText("정지"));
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect(container.textContent).toContain("00:00");
+    fireEvent.click(screen.getByLabelText("재생"));
+    unmount();
+    expect(stop).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
+  });
+
+  it("소리가 꺼져 있으면 파일을 못 찾은 척한다", () => {
+    sound.playBgm.mockReturnValue(null);
+    const { container } = show(`<bgsound src="love.mid">`);
+    fireEvent.click(screen.getByLabelText("재생"));
+    expect(container.textContent).toContain("love.mid 파일을 찾을 수 없습니다.");
+  });
+
+  it("marquee는 한 칸씩 흐르는 글씨로 그린다", () => {
+    const { container } = show(`<marquee>어서 오세요</marquee>`);
+    expect(container.querySelector(".hp-marquee .hp-marquee-text")?.textContent).toBe("어서 오세요");
+  });
+
+  it("반짝이 별 GIF는 허용된 자산 경로로만 그린다", () => {
+    const { container } = show(`<img src="/assets/homepage/star.gif" alt="*"><img src="/assets/../x.gif">`);
+    const imgs = container.querySelectorAll("img");
+    expect(imgs).toHaveLength(1);
+    expect(imgs[0]?.getAttribute("src")).toBe("/assets/homepage/star.gif");
+    expect(imgs[0]?.getAttribute("alt")).toBe("*");
   });
 });

@@ -311,3 +311,13 @@ def test_clean_drops_own_handle_glued_to_an_ending(raw, want):
     from app.ai.dialogue import _clean
 
     assert _clean(raw, "출근중") == want
+
+
+def test_stamped_npc_messages_carry_the_frozen_date(content, session):
+    """set_npc_mode timestamp가 걸린 NPC의 말은 '97/12/21 HH:MM'처럼 그 날짜에 지금 시각이 찍힌다."""
+    d, _ = make(content, "허허.")
+    plain = [e for e in collect(d.reply(session, "whisper", "시험맨", "안녕")) if e.type == "npc_message"]
+    assert all(m.stamp is None for m in plain)
+    session.npc_stamps["npc_a"] = "97/12/21"
+    msgs = [e for e in collect(d.reply(session, "whisper", "시험맨", "안녕")) if e.type == "npc_message"]
+    assert msgs and all(m.stamp == f"97/12/21 {session.clock.now:%H:%M}" for m in msgs)

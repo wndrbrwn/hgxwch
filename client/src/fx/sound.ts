@@ -1,6 +1,7 @@
 // 소리 연결부. 브라우저 자동재생 제한 때문에 첫 클릭·키 입력 전에는 AudioContext를 만들지 않는다.
 // 효과음과 222.MOD는 모두 AudioEngine의 층을 거쳐 나간다 (층 음량 상한, audio_duck이 그대로 걸린다).
 import { AudioEngine, type Layer } from "./audio";
+import { BGM_BEAT_SEC, BGM_LOOP_SEC, BGM_VOICE_GAIN, bgmNotes, midiHz } from "./bgm";
 
 export const ASSET_BASE = "/assets";
 
@@ -9,7 +10,64 @@ export const SFX: Readonly<Record<string, { file: string; layer: Layer; gain: nu
   modem_connect: { file: "sfx/modem_connect.wav", layer: "modem_hiss", gain: 0.8 },
   phone_ring: { file: "sfx/phone_ring.wav", layer: "room", gain: 0.6 },
   keyboard_typing: { file: "sfx/keyboard_typing.wav", layer: "keyboard", gain: 0.5 },
+  // 다른 사람들의 타자 소리. 같은 녹음을 더 작게, 다른 층으로
+  keyboard_others: { file: "sfx/keyboard_typing.wav", layer: "keyboard_others", gain: 0.25 },
+  // 런던.wav: 삐삐 음성사서함 메시지 (자료실 wav_london). scripts/gen_london.mjs로 만든다
+  london: { file: "sfx/london.wav", layer: "room", gain: 0.8 },
+  // 런던.wav를 거꾸로 틀 때 서버 play_audio(act2 ev_london_reversed)로 얹는 작은 목소리.
+  // 파일은 사람이 나중에 녹음한다 (AI_TELLS.md). 없으면 소리 없이 넘어가고 거꾸로 튼 잡음만 남는다
+  london_reversed: { file: "sfx/london_reversed.wav", layer: "voice", gain: 0.5 },
+  // 1막 엄마 노크 (act1 ev_mom_voice). scripts/gen_knock.mjs로 만든다
+  door_knock_soft: { file: "sfx/door_knock_soft.wav", layer: "room", gain: 0.6 },
 };
+/**
+ * 늘 깔려 있는 방 소리. 무서운 순간엔 audio_duck이 층째로 하나씩 끈다 (형광등 → 모뎀 잡음 → ...).
+ * connectedOnly는 접속 중일 때만 (전화선 잡음).
+ */
+export const AMBIENCE: readonly { file: string; layer: Layer; gain: number; connectedOnly?: boolean; pcbangOnly?: boolean }[] = [
+  { file: "sfx/fluorescent_hum.wav", layer: "fluorescent", gain: 0.35 },
+  { file: "sfx/room_tone.wav", layer: "room", gain: 0.4 },
+  // PC방(4막 sc_pcbang)의 키보드들. pcbangOnly
+  { file: "sfx/keyboard_typing.wav", layer: "keyboard_others", gain: 0.2, pcbangOnly: true },
+  // scripts/gen_modem_hiss.mjs로 만든다
+  { file: "sfx/modem_hiss.wav", layer: "modem_hiss", gain: 0.3, connectedOnly: true },
+];
+
+/** 파일 하나를 계속 반복한다. 돌려준 함수로 천천히 끈다. 소리가 꺼져 있으면 null */
+export function playLoop(file: string, layer: Layer, gain: number): Stop | null {
+  const c = ctx;
+  const e = engine;
+  if (!c || !e) return null;
+  let stopped = false;
+  let src: AudioBufferSourceNode | null = null;
+  const g = c.createGain();
+  g.gain.value = 0;
+  g.connect(e.node(layer) as AudioNode);
+  void load(file).then((buf) => {
+    if (!buf || stopped) return;
+    src = c.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    src.connect(g);
+    src.start();
+    // 들어올 때도 천천히 (튀지 않게)
+    g.gain.setValueAtTime(0, c.currentTime);
+    g.gain.linearRampToValueAtTime(gain, c.currentTime + 2);
+  });
+  return (fadeSec = 1) => {
+    stopped = true;
+    const t = c.currentTime;
+    g.gain.cancelScheduledValues(t);
+    g.gain.setValueAtTime(g.gain.value, t);
+    g.gain.linearRampToValueAtTime(0, t + fadeSec);
+    src?.stop(t + fadeSec);
+  };
+}
+
+/** play_audio 자산 중 222.MOD 재생기로 트는 것 */
+export const MOD_ASSETS: ReadonlySet<string> = new Set(["mod222_preview", "mod222_full"]);
+/** play_audio quiet일 때 곱하는 음량 */
+export const QUIET_GAIN = 0.4;
 export const MOD_FILE = "music/222.MOD";
 export const MOD_GAIN = 0.7;
 /** 키 한 번에 키보드 녹음에서 잘라 쓰는 길이(초) */
@@ -80,8 +138,23 @@ function load(file: string): Promise<AudioBuffer | null> {
   return p;
 }
 
+const reversedCache = new Map<string, AudioBuffer>();
+/** 거꾸로 뒤집은 버퍼. 파일마다 한 번만 만든다. */
+function reversed(c: AudioContext, file: string, buf: AudioBuffer): AudioBuffer {
+  let r = reversedCache.get(file);
+  if (!r) {
+    r = c.createBuffer(buf.numberOfChannels, buf.length, buf.sampleRate);
+    for (let ch = 0; ch < buf.numberOfChannels; ch++) r.getChannelData(ch).set(reverseSamples(buf.getChannelData(ch)));
+    reversedCache.set(file, r);
+  }
+  return r;
+}
+
+/** 샘플 순서를 뒤집은 새 배열 (원본은 그대로) */
+export const reverseSamples = (data: Float32Array): Float32Array => Float32Array.from(data).reverse();
+
 /** 효과음을 튼다. 소리가 아직 꺼져 있거나 모르는 이름이면 null. 돌려준 함수로 천천히 끈다. */
-export function playSfx(name: string, opts: { offset?: number; duration?: number } = {}): Stop | null {
+export function playSfx(name: string, opts: { offset?: number; duration?: number; reverse?: boolean; gain?: number } = {}): Stop | null {
   const spec = SFX[name];
   const c = ctx;
   const e = engine;
@@ -92,9 +165,9 @@ export function playSfx(name: string, opts: { offset?: number; duration?: number
   void load(spec.file).then((buf) => {
     if (!buf || stopped) return;
     g = c.createGain();
-    g.gain.value = spec.gain;
+    g.gain.value = spec.gain * Math.min(1, Math.max(0, opts.gain ?? 1));
     src = c.createBufferSource();
-    src.buffer = buf;
+    src.buffer = opts.reverse ? reversed(c, spec.file, buf) : buf;
     src.connect(g);
     g.connect(e.node(spec.layer) as AudioNode);
     src.start(0, opts.offset ?? 0, opts.duration);
@@ -124,8 +197,67 @@ export function keyClick(): void {
   playSfx("keyboard_typing", { offset: clickOffset(buf.duration, Math.random()), duration: KEY_CLICK_SEC });
 }
 
+/** 홈페이지 배경음(bgm.ts)을 반복 재생한다. 사각파·삼각파 음색, music 층을 거친다. 돌려준 함수로 천천히 끈다. */
+export function playBgm(): Stop | null {
+  const c = ctx;
+  const e = engine;
+  if (!c || !e) return null;
+  const out = c.createGain();
+  out.gain.value = 1;
+  out.connect(e.node("music") as AudioNode);
+  const notes = bgmNotes();
+  const oscs = new Set<OscillatorNode>();
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let stopped = false;
+  const loop = (t0: number) => {
+    if (stopped) return;
+    for (const n of notes) {
+      const start = t0 + n.beat * BGM_BEAT_SEC;
+      const end = start + n.len * BGM_BEAT_SEC * 0.9;
+      const o = c.createOscillator();
+      o.type = n.voice === "lead" ? "square" : "triangle";
+      o.frequency.value = midiHz(n.midi);
+      const g = c.createGain();
+      // 딸깍 소리가 나지 않게 짧게 올리고 내린다
+      g.gain.setValueAtTime(0, start);
+      g.gain.linearRampToValueAtTime(BGM_VOICE_GAIN[n.voice], start + 0.01);
+      g.gain.setValueAtTime(BGM_VOICE_GAIN[n.voice], end - 0.03);
+      g.gain.linearRampToValueAtTime(0, end);
+      o.connect(g);
+      g.connect(out);
+      o.onended = () => oscs.delete(o);
+      oscs.add(o);
+      o.start(start);
+      o.stop(end);
+    }
+    // 다음 바퀴는 이번 바퀴가 끝나기 조금 전에 미리 깔아 둔다
+    timer = setTimeout(() => loop(t0 + BGM_LOOP_SEC), Math.max(0, (t0 + BGM_LOOP_SEC - c.currentTime - 1) * 1000));
+  };
+  loop(c.currentTime + 0.05);
+  return (fadeSec = 0.5) => {
+    stopped = true;
+    if (timer) clearTimeout(timer);
+    const t = c.currentTime;
+    out.gain.cancelScheduledValues(t);
+    out.gain.setValueAtTime(out.gain.value, t);
+    out.gain.linearRampToValueAtTime(0, t + fadeSec);
+    for (const o of oscs) o.stop(t + fadeSec);
+  };
+}
+
+/** 다른 사람 키 한 번 (대화방에서 누가 입력 중일 때). 녹음이 아직 안 불러졌으면 조용히 넘긴다 */
+export function othersClick(): void {
+  const file = SFX.keyboard_others!.file;
+  const buf = decoded.get(file);
+  if (!buf) {
+    if (ctx) void load(file);
+    return;
+  }
+  playSfx("keyboard_others", { offset: clickOffset(buf.duration, Math.random()), duration: KEY_CLICK_SEC });
+}
+
 /** 222.MOD를 반복 재생한다. 재생기(libopenmpt)는 처음 부를 때만 불러온다. 돌려준 함수로 천천히 끈다. */
-export function playMod(): Stop | null {
+export function playMod(opts: { gain?: number } = {}): Stop | null {
   const c = ctx;
   const e = engine;
   if (!c || !e) return null;
@@ -137,7 +269,7 @@ export function playMod(): Stop | null {
       const p = new ChiptuneJsPlayer({ context: c, repeatCount: -1 });
       p.onInitialized(() => {
         if (stopped) return;
-        p.gain.gain.value = MOD_GAIN;
+        p.gain.gain.value = MOD_GAIN * Math.min(1, Math.max(0, opts.gain ?? 1));
         p.gain.connect(e.node("music") as AudioNode);
         p.load(`${ASSET_BASE}/${MOD_FILE}`);
         player = p;

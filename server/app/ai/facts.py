@@ -64,6 +64,8 @@ def assemble(content: ContentBundle, npc: Character, ctx: CondContext) -> Public
     lies = [lie.claim for lie in npc.lies if lie.about not in open_facts]
     withheld = (secret_facts - open_facts) | never
     withheld_texts = tuple(text_of[f] for f in sorted(withheld) if f in text_of)
+    # 사실 id 없이 문장으로만 적은 비밀도 열리기 전엔 새면 안 된다
+    withheld_texts += tuple(s.text for s in npc.secrets if s.text and not s.fact and s.id not in open_ids)
     terms = content.leak_terms.terms
     withheld_terms = tuple(t for f in sorted(withheld) for t in terms.get(f, []))
     unknown_terms = tuple(

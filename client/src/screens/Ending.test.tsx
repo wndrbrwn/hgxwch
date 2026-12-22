@@ -50,3 +50,30 @@ it("서버 에필로그가 같은 공지를 보냈으면 두 번 찍지 않는�
   await screen.findByText(`*** ${NOTICE} ***`);
   expect(screen.getAllByText(new RegExp(NOTICE))).toHaveLength(1);
 });
+
+it("에필로그가 조용해지면 아무 키로 크레딧, 크레딧은 NO CARRIER로 끝나고 AI라는 말이 없다", async () => {
+  const { fireEvent } = await import("@testing-library/react");
+  const { CREDIT_LINES } = await import("./Credits");
+  show({ ending: "A" });
+  await screen.findByText("[ 아무 키나 누르십시오 ]");
+  fireEvent.keyDown(window, { key: "a" });
+  const credits = await screen.findByLabelText("크레딧");
+  expect(credits.textContent).toContain("HGXWCH");
+  expect(credits.textContent?.trim().endsWith("NO CARRIER")).toBe(true);
+  expect(CREDIT_LINES.join("\n")).not.toMatch(/AI|LLM|챗봇|인공지능/);
+});
+
+it("효과가 켜져 있으면 크레딧 줄이 하나씩 늘어난다", async () => {
+  vi.useFakeTimers();
+  const { act, render: r } = await import("@testing-library/react");
+  const { Credits, CREDIT_LINES, CREDIT_STEP_MS } = await import("./Credits");
+  const { container } = r(<Credits fx={1} />);
+  expect(container.querySelectorAll(".credits > div")).toHaveLength(0);
+  const step = () => act(() => void vi.advanceTimersByTime(CREDIT_STEP_MS));
+  step();
+  step();
+  expect(container.querySelectorAll(".credits > div")).toHaveLength(2);
+  for (let i = 0; i < CREDIT_LINES.length; i++) step();
+  expect(container.querySelectorAll(".credits > div")).toHaveLength(CREDIT_LINES.length);
+  vi.useRealTimers();
+});

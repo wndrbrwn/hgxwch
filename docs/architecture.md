@@ -100,6 +100,12 @@ Session
 
 스트리밍과 검증을 함께 쓰기 위해 **문장 단위 버퍼링**: 한 문장씩 검증 후 흘려보낸다.
 
+누설 검사 세부 (현재 구현):
+- 숨긴 사실(열리지 않은 비밀의 사실·문장, `never_say` 사실)과 6글자 이상 이어서 같거나, 공개 사실에 없는 낱말 3개 이상 겹치면 누설.
+- 떠보기: 플레이어 말에 숨긴 사실의 한글 낱말(앞 세 글자)이 있고 대답이 그걸 되받으면 누설 (`leak_probe`).
+- 비밀별 `leak_terms`(예: 출근중 `해고`)는 열리기 전엔 한 낱말도 금지. 본명은 전체 이름과, 상우·미경은 이름만으로도 금지.
+- 거절 사유는 원문 없이 `reply rejected npc=… reason=…`로 로그에 남긴다.
+
 ### 5.3 규칙 위반 판정
 - 규칙 12개 전부 **코드로 판정**한다 (`content/rules/rules.yaml`의 `detection`). 행동, 게임 시각, 대상, 문자열, 상태로 판단.
 - LLM은 판정에 쓰지 않는다. 예외적으로 9번은 "NPC 발화의 주제가 1997년인가"가 필요한데, NPC 발화 의도는 서버가 생성 단계에서 이미 알고 있으므로(오케스트레이터가 topic을 지정) 코드로 처리한다.
@@ -194,6 +200,10 @@ NPC 대사가 "AI 게임" 티를 내지 않도록 생성 앞뒤에 붙는 층. �
 | GET | `/api/sessions/{id}/homepage/{page}` | 홈페이지 페이지 |
 | POST | `/api/sessions/{id}/advance` | 접속 종료, 다음 밤으로 |
 | POST | `/api/sessions/{id}/choices` | 막 결정·엔딩 선택 |
+
+- `messages`의 `channel: offline`은 4막 PC방(화면 `offline`, 장면 `sc_pcbang`)에서만 받는다. 그 자리 사람들(`offline_cast`, 은하수는 `ev_eunhasu` 뒤)이 대답한다.
+- `actions`의 `command`: `/정보` + `target: <편지 버전>_sender`는 보낸 사람 조회(4막 v4), `/말걸기` + `target`은 그 자리 사람에게 말 걸기(`player_talks_to`, 4막 카운터).
+- `media` `zoom`: `target`은 정지 화면 id, `region`은 부위 (4막 `notebook_page` `corner`).
 
 ### SSE 이벤트 타입
 ```

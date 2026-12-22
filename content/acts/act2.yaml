@@ -124,11 +124,19 @@ clues:
 
 homepage:
   id: homepage_galaxy
+  # 페이지 본문은 content/homepage/<id>.html (렌더러 허용 목록 안의 1999년식 HTML). 비밀글(posts)은 서버가 덧붙인다
   pages:
     - { id: hp_index, notes: "검은 배경에 은빛 별 GIF 몇 개. 장식이 거의 없다. 최근 업데이트 12/21" }
     - { id: hp_profile, notes: "직업: 교정. 좋아하는 것: 정확한 문장. 싫어하는 것: 대답 없는 것" }
     - { id: hp_video, notes: "동생 방 (vhs_room)" }
     - { id: hp_guestbook, notes: "회원들 글 30여 개. 은하수가 남의 방명록 오타를 고쳐 단 답글들" }
+    - { id: hp_guestbook_2, notes: "방명록 이전 쪽" }
+    - { id: hp_diary, notes: "짧은 일기 몇 줄. 감정 없이 사실만" }
+    - { id: hp_photo, notes: "사진 없음 (스캐너가 없다)" }
+    - { id: hp_links, notes: "동호회 링크와 ??? (비밀 게시판)" }
+    - { id: hp_notice, notes: "방명록 맞춤법 공지" }
+    - { id: hp_board, notes: "자주 틀리는 말 모음" }
+    - { id: hp_counter, notes: "방문자 카운터" }
     - { id: hp_secret, password: "1004", posts: [ { id: hp_secret_9801, date: "1998-01-25", text: "일곱 집을 찾아갔다. 전부 모른다고 했다." } ] }
 
 bbs_posts:

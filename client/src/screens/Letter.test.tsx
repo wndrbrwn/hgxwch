@@ -77,6 +77,17 @@ describe("편지 뷰어", () => {
     expect(screen.getByText(/보낸이 HGXWCH/)).toBeTruthy();
     // 편지가 길어도 나가는 법은 제목 바로 아래에 보인다
     expect(screen.getByText(EXIT_HINT)).toBeTruthy();
+    // /정보: 보낸 사람. 서버가 답하면 그 문구 (4막 v4: 탈퇴한 사용자), 아니면 대화명만
+    const info = vi.spyOn(api, "action").mockResolvedValueOnce({
+      accepted: true,
+      events: [{ type: "event", event_id: "ev_v4_sender", step: "system_msg", text: "탈퇴한 사용자입니다. (탈퇴일 1997.12.21)" }],
+    });
+    fireEvent.click(screen.getByText("/정보 : 보낸 사람"));
+    await waitFor(() => expect(screen.getByText("탈퇴한 사용자입니다. (탈퇴일 1997.12.21)")).toBeTruthy());
+    expect(info).toHaveBeenCalledWith({ type: "command", command: "/정보", target: "v1_sender" });
+    info.mockRestore();
+    await type("/정보");
+    await waitFor(() => expect(screen.getByText("대화명 : HGXWCH")).toBeTruthy());
     // 서버가 이동을 거절하면 화면에 알린다 (조용히 멈추지 않는다)
     const move = vi.spyOn(api, "action").mockRejectedValueOnce(new Error("409"));
     await type("/q");

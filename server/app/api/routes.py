@@ -52,13 +52,14 @@ from app.api.models import (
     StoryClueStep,
     ViewServerLogsAction,
 )
-from app.game import GameError, GameSession, tells
+from app.game import GameError, GameSession, room_tape, tells
 from app.game.anomalies import PLACEHOLDER as NEIGHBORHOOD
 from app.game.anomalies import AnomalyScheduler
 from app.game.archive import list_logs, open_log
 from app.game.director import StoryDirector
 from app.game.endings import EndingJudge
 from app.game.events import EventRunner
+from app.game.homepage import read_page
 from app.game.letters import build_letter
 from app.game.live import LiveRules
 from app.game.server_logs import view_server_logs
@@ -104,6 +105,9 @@ def _find(request: Request, session_id: str, token: str) -> GameSession:
         status = 401 if e.code == "invalid_token" else 404
         raise HTTPException(status_code=status, detail=e.code) from e
     return session
+
+
+TALK_COMMAND = "/말걸기"
 
 
 def _endings(request: Request) -> EndingJudge:
@@ -156,6 +160,8 @@ def _story_tick(request: Request, s: GameSession) -> list[SseEvent]:
         runner = request.app.state.events
         for event_id in d.safety_events(s):
             out += runner.fire(s, event_id)
+        # 막의 중간 밤(예: 3막 n3)도 04:00이면 그 밤의 끝 이벤트로 방(VHS) 화면에 넘긴다
+        out += runner.night_end(s)
     return out
 
 
@@ -186,12 +192,14 @@ def _anomalies(request: Request, s: GameSession) -> AnomalyView:
 def _state(request: Request, s: GameSession) -> SessionState:
     state = s.to_state()
     state.anomalies = _anomalies(request, s)
-    clues = {c.id: c for a in request.app.state.content.acts.values() for c in a.clues}
-    tell_names = {t.id: t.name for t in request.app.state.content.common.tell_clues}
+    content = request.app.state.content
+    clues = {c.id: c for a in content.acts.values() for c in a.clues}
+    clues |= {c.id: c for c in content.common.reaction_clues}  # 규칙을 어겼을 때의 반응 단서
+    tell_names = {t.id: t.name for t in content.common.tell_clues}
     state.clues = [
         ClueView(id=i, name=clues[i].name, description=clues[i].description)
         if i in clues
-        else ClueView(id=i, name=tell_names[i], description="")
+        else ClueView(id=i, name=tell_names.get(i, i), description="")
         for i in sorted(s.clues)
     ]
     return state
@@ -240,7 +248,9 @@ def send_message(
     """대화방/귓속말/오프라인 메시지 전송. 응답은 이 메시지에 대한 반응 SSE 스트림."""
     app_state = request.app.state
     session = _find(request, session_id, token)
-    if not session.connected or session.screen not in ("chat_room", "club"):
+    # 4막 PC방(오프라인 장면)에서는 같은 자리 사람들에게 오프라인 채널로 말한다
+    offline_ok = body.channel == "offline" and session.screen == "offline" and session.scene == "sc_pcbang"
+    if not session.connected or (session.screen not in ("chat_room", "club") and not offline_ok):
         raise HTTPException(status_code=409, detail="not_in_chat")
     if body.channel == "whisper" and not body.to:
         raise HTTPException(status_code=422, detail="whisper_requires_to")
@@ -332,14 +342,18 @@ def do_action(
             result = _endings(request).accuse(s, body.rule_no, body.accused_handle)
             return ActionResult(accepted=result.verdict == "acknowledged")
         elif isinstance(body, MediaAction):
+            views = s.counters.get(room_tape.VIEWS, 0)
             events = request.app.state.events.act_on(
                 s, "player_action", action=body.action, target=body.target, region=body.region
             )
+            if body.action == "play_video" and body.target == "vhs_room":
+                room_tape.count_view(s, views)
+                events = [*events, room_tape.tape_step(s, events)]
             return ActionResult(accepted=True, events=events)
         elif isinstance(body, CommandAction):
-            events = request.app.state.events.act_on(
-                s, "player_command", command=body.command, target=body.target
-            )
+            # "/말걸기 대상"은 그 자리 사람에게 말을 거는 행동 (4막 PC방 카운터: player_talks_to)
+            on = "player_talks_to" if body.command == TALK_COMMAND else "player_command"
+            events = request.app.state.events.act_on(s, on, command=body.command, target=body.target)
             return ActionResult(accepted=True, events=events)
         elif isinstance(body, ChangeHandleAction):
             if not s.connected:
@@ -416,9 +430,17 @@ def search_bbs(
 
 
 @router.get("/sessions/{session_id}/homepage/{page}", response_model=HomepagePage, tags=["play"])
-def get_homepage(session_id: SessionId, token: Token, page: Annotated[str, Path()]) -> HomepagePage:
+def get_homepage(
+    request: Request, session_id: SessionId, token: Token, page: Annotated[str, Path()]
+) -> HomepagePage:
     """홈페이지 페이지. 잠긴 페이지는 403."""
-    _not_implemented()
+    # 없거나 아직 주소를 모르는(영역이 안 열린) 페이지는 404
+    s = _find(request, session_id, token)
+    try:
+        html = read_page(request.app.state.content, s, page)
+    except GameError as e:
+        raise HTTPException(status_code=403 if e.code == "locked" else 404, detail=e.code) from e
+    return HomepagePage(page=page, html=html)
 
 
 @router.post("/sessions/{session_id}/advance", response_model=AdvanceResponse, tags=["session"])
@@ -452,5 +474,5 @@ def make_choice(request: Request, session_id: SessionId, token: Token, body: Cho
         raise HTTPException(status_code=409, detail=e.code) from e
     s.screen = "ending"
     return ChoiceResponse(
-        ending=ending, epilogue=_endings(request).epilogue(ending), state=_state(request, s)
+        ending=ending, epilogue=_endings(request).epilogue(ending, s), state=_state(request, s)
     )

@@ -4,10 +4,14 @@ import type { Screen, SessionState, SessionStatePatch, SseEvent } from "../api/t
 
 export type LogLine =
   | { kind: "system"; text: string }
-  | { kind: "npc"; id: string; handle: string; text: string; done: boolean; stamp?: string | null }
-  | { kind: "me"; handle: string; text: string }
+  | { kind: "npc"; id: string; handle: string; text: string; done: boolean; stamp?: string | null; whisper?: boolean }
+  | { kind: "me"; handle: string; text: string; to?: string }
   /** 독백, 방 밖 목소리처럼 대화가 아닌 연출 줄 */
-  | { kind: "aside"; text: string };
+  | { kind: "aside"; text: string }
+  /** 쪽지 본문 (note_from). 보낸 사람 대화명은 서버가 채운다 */
+  | { kind: "note"; handle: string; text: string }
+  /** 화면에 끼워 넣는 글 (text_insert, 예: 수첩 한 줄) */
+  | { kind: "insert"; text: string };
 
 export interface Stage {
   /** 형광등이 하나씩(또는 한꺼번에) 꺼진다. n은 새 이벤트마다 올라 같은 연출도 다시 시작한다. */
@@ -18,9 +22,29 @@ export interface Stage {
   turn: { target: string; sec: number } | null;
   /** 지금 보이는 선택지 (서버가 보낸 것만). 고르면 비운다. */
   choice: { id: string; label: string }[] | null;
+  /** 동생 방 영상 한 번 재생. 길이·카메라는 서버가 정한다. n은 재생마다 올라 같은 값이어도 다시 튼다. */
+  roomTape: { durationSec: number; camera: "center" | "toward_door" | "at_door"; doorLight: boolean; n: number } | null;
+  /** 오프라인 장면의 VHS 정지 화면 id (vhs_still) */
+  still: { id: string; n: number } | null;
+  /** 이름 목록이 한 줄씩 드러난다 (list_reveal, 예: 트래커 샘플 이름 칸) */
+  list: { title: string; names: string[]; n: number } | null;
+  /** 입력창에 글자가 스스로 쳐진다 (input_prefill). 보내지는 않는다 */
+  prefill: { text: string; slow: boolean; n: number } | null;
+  /** 방 VHS 화면에서 잠깐 초점이 잡히는 소품 (room_vhs_focus). 다음에 방 영상을 볼 때 한 번 */
+  focus: { target: string; n: number } | null;
 }
 
-export const initialStage: Stage = { lights: null, laptop: { on: false, clock: null, shift: null }, turn: null, choice: null };
+export const initialStage: Stage = {
+  lights: null,
+  laptop: { on: false, clock: null, shift: null },
+  turn: null,
+  choice: null,
+  roomTape: null,
+  still: null,
+  list: null,
+  prefill: null,
+  focus: null,
+};
 
 export interface GameState {
   session: SessionState | null;
@@ -35,21 +59,34 @@ export interface GameState {
   fx: { to: string; sec: number } | null;
   /** 줄여 둔 소리 층. 연출 엔진이 읽는다. */
   duck: { layers: string[]; sec: number; hold: boolean; oneByOne: boolean } | null;
-  /** 소리 재생기가 읽을 효과음 이름. 재생기가 비운다. */
-  sfx: string[];
+  /** 소리 재생기가 읽을 효과음 (sfx·play_audio step). 재생기가 비운다. */
+  sfx: SfxCue[];
   /** 오프라인 장면 연출 상태 (4막). 화면이 읽고 CSS 단계로 그린다. */
   stage: Stage;
   /** 이벤트로 얻은 단서 id (화면에는 내지 않는다) */
   clues: string[];
+  /** 막 전환 테이프 라벨을 이미 보여 준 막 (모뎀 화면이 새 막에서 한 번만 보인다) */
+  actSeen: number | null;
+}
+
+/** 효과음 한 번. sec는 앞에서부터 그만큼만, quiet는 작게 */
+export interface SfxCue {
+  name: string;
+  sec?: number;
+  quiet?: boolean;
 }
 
 export type GameMsg =
   | { type: "session"; session: SessionState }
   | { type: "sse"; event: SseEvent }
-  | { type: "me"; text: string }
+  | { type: "me"; text: string; to?: string }
   | { type: "system"; text: string }
   /** 재생기가 효과음 큐를 가져간 뒤 비운다 */
   | { type: "sfx_clear" }
+  /** 다음 밤으로 넘어갔다. 지난 밤의 대화·연출을 걷고 밤 끝 독백만 남긴다. */
+  | { type: "night"; session: SessionState; monologue: string[] }
+  /** 막 전환 테이프 라벨을 보여 줬다 */
+  | { type: "act_seen"; act: number }
   /** 선택을 보냈다. 선택지를 걷고 서버가 준 세션 상태로 맞춘다. */
   | { type: "chose"; session: SessionState };
 
@@ -64,6 +101,7 @@ export const initialGameState: GameState = {
   sfx: [],
   stage: initialStage,
   clues: [],
+  actSeen: null,
 };
 
 /** 이벤트 screen step 이름 → 클라이언트 화면. 모르는 이름은 건너뛴다. */
@@ -72,6 +110,8 @@ const STORY_SCREENS: Record<string, Screen> = {
   laptop: "offline",
   y2k_member_check: "member_check",
   reconnect: "modem",
+  // 4막 PC방: 0000의 노트북 트래커 화면 (샘플 이름 칸은 list_reveal로 드러난다)
+  tracker_view: "offline",
   room_vhs: "room_vhs",
 };
 
@@ -97,9 +137,18 @@ export function reduce(state: GameState, msg: GameMsg): GameState {
   switch (msg.type) {
     case "session":
       return { ...state, session: msg.session };
+    case "night": {
+      let log: LogLine[] = [];
+      for (const text of msg.monologue) log = pushLog(log, { kind: "aside", text });
+      return { ...initialGameState, session: msg.session, log, clues: state.clues, actSeen: state.actSeen };
+    }
+    case "act_seen": {
+      return { ...state, actSeen: msg.act };
+    }
     case "me": {
       const handle = state.session?.handle ?? "";
-      return { ...state, log: pushLog(state.log, { kind: "me", handle, text: msg.text }) };
+      const line: LogLine = msg.to ? { kind: "me", handle, text: msg.text, to: msg.to } : { kind: "me", handle, text: msg.text };
+      return { ...state, log: pushLog(state.log, line) };
     }
     case "system":
       return { ...state, log: pushLog(state.log, { kind: "system", text: msg.text }) };
@@ -144,6 +193,7 @@ function reduceEvent(state: GameState, e: SseEvent): GameState {
           text: e.chunk,
           done: e.done,
           stamp: e.stamp ?? null,
+          ...(e.channel === "whisper" ? { whisper: true } : {}),
         };
         return { ...state, typing, log: pushLog(state.log, line) };
       }
@@ -233,13 +283,20 @@ function reduceStory(state: GameState, e: StoryEvent): GameState {
       return { ...state, log: pushLog(state.log, { kind: "me", handle, text: e.text }) };
     }
     case "sfx":
-      return { ...state, sfx: [...state.sfx, e.name] };
+      return { ...state, sfx: [...state.sfx, { name: e.name }] };
+    case "play_audio": {
+      // 자산 이름을 효과음 이름으로 그대로 쓴다. 재생기가 모르는 이름이면 소리 없이 넘어간다
+      const cue: SfxCue = { name: e.asset };
+      if (e.sec != null) cue.sec = e.sec;
+      if (e.quiet) cue.quiet = true;
+      return { ...state, sfx: [...state.sfx, cue] };
+    }
     case "clue":
       return state.clues.includes(e.clue_id) ? state : { ...state, clues: [...state.clues, e.clue_id] };
     case "screen": {
       const screen = STORY_SCREENS[e.name];
       if (!screen || !state.session) return state;
-      const stage = e.name === "laptop" ? { ...state.stage, laptop: { ...state.stage.laptop, on: true } } : state.stage;
+      const stage = e.name === "laptop" || e.name === "tracker_view" ? { ...state.stage, laptop: { ...state.stage.laptop, on: true } } : state.stage;
       return { ...state, stage, session: { ...state.session, screen } };
     }
     case "letter": {
@@ -265,6 +322,29 @@ function reduceStory(state: GameState, e: StoryEvent): GameState {
       return { ...state, log: pushLog(state.log, { kind: "system", text: e.text }) };
     case "slow_turn":
       return { ...state, stage: { ...state.stage, turn: { target: e.target, sec: Math.max(3, e.duration_sec) } } };
+    case "room_vhs_play":
+      return {
+        ...state,
+        stage: {
+          ...state.stage,
+          roomTape: { durationSec: e.duration_sec, camera: e.camera, doorLight: !!e.door_light, n: (state.stage.roomTape?.n ?? 0) + 1 },
+        },
+      };
+    case "note_from":
+      return { ...state, log: pushLog(state.log, { kind: "note", handle: e.handle, text: e.text }) };
+    case "text_insert":
+      return { ...state, log: pushLog(state.log, { kind: "insert", text: e.text }) };
+    case "vhs_still":
+      return { ...state, stage: { ...state.stage, still: { id: e.still, n: (state.stage.still?.n ?? 0) + 1 } } };
+    case "list_reveal":
+      return { ...state, stage: { ...state.stage, list: { title: e.title, names: e.names, n: (state.stage.list?.n ?? 0) + 1 } } };
+    case "input_prefill":
+      return {
+        ...state,
+        stage: { ...state.stage, prefill: { text: e.text, slow: (e.typing ?? "slow") === "slow", n: (state.stage.prefill?.n ?? 0) + 1 } },
+      };
+    case "room_vhs_focus":
+      return { ...state, stage: { ...state.stage, focus: { target: e.target, n: (state.stage.focus?.n ?? 0) + 1 } } };
     case "clock":
       // 시계 값은 서버 state_patch(game_clock)가 기준이다
       return state;

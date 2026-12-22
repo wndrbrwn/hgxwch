@@ -46,7 +46,8 @@ class ReplyValidator(Protocol):
 # 정체를 시인하거나 게임 설정을 입에 올린 말 (캐릭터, NPC, 대본)도 같이 막는다
 _META = re.compile(
     # 영문 약어는 영어 단어 속('again', 'wait')에서 잡히지 않게 앞뒤에 영문자가 없을 때만
-    r"((?<![A-Za-z])(AI|LLM|GPT|NPC)(?![A-Za-z])|인공지능|언어\s*모델|챗봇|프롬프트|시스템\s*지시|캐릭터|엔피씨|대본)",
+    r"((?<![A-Za-z])(AI|LLM|GPT|NPC)(?![A-Za-z])|인공지능|언어\s*모델|챗봇|프롬프트|시스템\s*지시|캐릭터|엔피씨|대본"
+    r"|설정\s*(문서|요약|대로|에\s*대해)|현재\s*설정|롤\s*플레이|역할\s*극)",
     re.IGNORECASE,
 )
 # 프롬프트의 지시문·말투 설명을 그대로 따라 쓴 경우 (예: "이 사람답게 반응", "이모티콘 ^^;;")
@@ -78,6 +79,11 @@ _WORD = re.compile(r"[0-9A-Za-z가-힣]{3,}")
 _SENT = re.compile(r"(?<=[.!?…~])\s+|\n+")
 _LEAK_WINDOW = 6  # 숨긴 사실 본문과 공백 없이 이만큼 이어서 같으면 누설
 _LEAK_SHARED_WORDS = 3  # 공개 사실에 없는 낱말을 이만큼 겹치게 쓰면 누설
+
+
+def _stems(text: str) -> set[str]:
+    """한글 낱말의 앞 세 글자 (조사가 붙어도 같게 본다). 숫자·영문은 날짜와 겹쳐서 뺀다."""
+    return {w[:3] for w in re.findall(r"[가-힣]{3,}", text)}
 
 
 # 이름 뒤에 조사·호칭이 오거나 문장이 끝날 때만 사람 이름으로 본다 ('정식으로', '지혜로운'은 통과)
@@ -150,7 +156,14 @@ class RuleValidator:
                 return Verdict(False, "leak_term")
         public_words = set().union(*(_words(t) for t in ctx.public_texts)) if ctx.public_texts else set()
         reply_words = _words(text) - public_words
+        player_squashed = squash(ctx.player_text)
         for fact in ctx.withheld_texts:
+            # 떠보기: 숨긴 사실의 한글 낱말(앞 세 글자)이 플레이어 말과 대답에 모두 있고
+            # 공개 사실에는 없으면 누설
+            if player_squashed and any(
+                k in squashed and k in player_squashed and k not in public_squashed for k in _stems(fact)
+            ):
+                return Verdict(False, "leak_probe")
             f = squash(fact)
             windows = (f[i : i + _LEAK_WINDOW] for i in range(max(1, len(f) - _LEAK_WINDOW + 1)))
             if any(w in squashed and w not in public_squashed for w in windows):

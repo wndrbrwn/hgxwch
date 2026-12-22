@@ -37,10 +37,11 @@ export const MOCK_LETTERS: Record<string, LetterView> = {
 
 // 홈페이지 임시 페이지 (mock 전용). 실제 내용은 서버와 content가 정한다.
 export const MOCK_HOMEPAGE: Record<string, string> = {
-  hp_index: "<center><font color=\"#c0c0c0\" size=\"5\">~galaxy</font><br>최근 업데이트 12/21<hr></center><p><a href=\"hp:hp_profile\">프로필</a> <a href=\"hp:hp_video\">영상</a> <a href=\"hp:hp_guestbook\">방명록</a> <a href=\"hp:hp_diary\">일기</a></p><p><a href=\"hp:hp_photo\">사진</a> <a href=\"hp:hp_links\">링크</a> <a href=\"hp:hp_notice\">공지</a> <a href=\"hp:hp_board\">글모음</a> <a href=\"hp:hp_counter\">방문자</a></p>",
+  hp_index: "<center><img src=\"/assets/homepage/star.gif\" alt=\"*\"> <font color=\"#c0c0c0\" size=\"5\">~galaxy</font> <img src=\"/assets/homepage/star.gif\" alt=\"*\"><br>최근 업데이트 12/21<br><bgsound src=\"bgm.mid\" loop=\"-1\"><hr></center><p><a href=\"hp:hp_profile\">프로필</a> <a href=\"hp:hp_video\">영상</a> <a href=\"hp:hp_guestbook\">방명록</a> <a href=\"hp:hp_diary\">일기</a></p><p><a href=\"hp:hp_photo\">사진</a> <a href=\"hp:hp_links\">링크</a> <a href=\"hp:hp_notice\">공지</a> <a href=\"hp:hp_board\">글모음</a> <a href=\"hp:hp_counter\">방문자</a></p><center><img src=\"/assets/homepage/star.gif\" alt=\"*\"></center>",
   hp_profile: "<p>직업: 교정<br>좋아하는 것: 정확한 문장<br>싫어하는 것: 대답 없는 것</p><a href=\"hp:hp_index\">처음으로</a>",
   hp_video: "<p>동생 방</p><p>(영상은 준비 중입니다)</p><a href=\"hp:hp_index\">처음으로</a>",
-  hp_guestbook: "<table border=\"1\"><tr><td>별사탕</td><td>왔다 갑니당~</td></tr><tr><td>은하수</td><td>-&gt; \"갑니당\"이 아니라 \"갑니다\". 반갑습니다.</td></tr></table><a href=\"hp:hp_index\">처음으로</a>",
+  hp_guestbook: "<a href=\"hp:hp_index\">처음으로</a> <a href=\"hp:hp_guestbook_2\">이전 글</a><center>방명록 (1/2)</center><table border=\"1\" width=\"100%\"><tr><th>이름</th><th>날짜</th><th>글</th></tr><tr><td>별사탕</td><td>12/26</td><td>왔다 갑니당~ 홈피 이뿌당</td></tr><tr><td>은하수</td><td>12/26</td><td>-&gt; \"갑니당\"이 아니라 \"갑니다\". \"이뿌당\"은 \"예쁘다\". 고맙습니다.</td></tr><tr><td>출근중</td><td>12/24</td><td>방명록이 깔끔하오. 필히 자주 들르겠소.</td></tr><tr><td>은하수</td><td>12/24</td><td>-&gt; \"필히\"는 맞습니다. 들러 주세요.</td></tr><tr><td>브릿팝</td><td>12/22</td><td>bgm 안 나와요</td></tr><tr><td>은하수</td><td>12/22</td><td>-&gt; 압니다.</td></tr></table>",
+  hp_guestbook_2: "<a href=\"hp:hp_index\">처음으로</a> <a href=\"hp:hp_guestbook\">최근 글</a><center>방명록 (2/2)</center><table border=\"1\" width=\"100%\"><tr><th>이름</th><th>날짜</th><th>글</th></tr><tr><td>파란하늘</td><td>12/09</td><td>방명록 1등은 아니지만 왔다 갑니다 ^^;</td></tr><tr><td>은하수</td><td>12/09</td><td>-&gt; 틀린 곳이 없습니다.</td></tr><tr><td>별사탕</td><td>12/15</td><td>언니 번개 나오실꺼죠?</td></tr><tr><td>은하수</td><td>12/15</td><td>-&gt; \"나오실꺼죠\"가 아니라 \"나오실 거죠\".</td></tr></table>",
   hp_diary: "<p>12/20 맑음. 글을 고쳤다.</p><a href=\"hp:hp_index\">처음으로</a>",
   hp_photo: "<p>사진 없음</p><a href=\"hp:hp_index\">처음으로</a>",
   hp_links: "<a href=\"hp:hp_index\">처음으로</a><p><a href=\"hp:hp_notice\">공지</a> <a href=\"hp:hp_board\">글모음</a> <a href=\"hp:hp_secret\">???</a></p>",
@@ -54,6 +55,18 @@ export const MOCK_HOMEPAGE: Record<string, string> = {
 export const MOCK_POSTS: readonly PostView[] = [
   { id: "mock_p1", board: "자유게시판", handle: "별사탕", date: "1999-12-26 22:10", title: "다들 크리스마스 잘 보냈어용?", body: "전 집에만 있었어용ㅠ" },
   { id: "mock_p2", board: "자유게시판", handle: "0000", date: "1999-12-27 01:05", title: "Y2K 대비 정리", body: "정리 중임. 나중에." },
+];
+
+// 새벽세시 자료실 파일 목록 (날짜순, 일상 로그 log_f_ 섞임). 실제 목록은 서버가 content에서 만든다
+export const MOCK_LOG_IDS: readonly string[] = [
+  "log_971118",
+  "log_971219_notice",
+  "log_971220",
+  "log_971221_0115",
+  "log_971221_0222",
+  "log_f_980305",
+  "log_991222_v0",
+  "log_991223_0412",
 ];
 
 /** 서버 로그 달 목록 (mock 전용 임시 숫자). act3.yaml server_gap대로 1997년 12월은 넣지 않는다. */

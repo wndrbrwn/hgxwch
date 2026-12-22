@@ -32,5 +32,7 @@ export default defineConfig({
     globals: true,
     passWithNoTests: true,
     exclude: ["e2e/**", "node_modules/**", "dist/**"],
+    // 전체 실행 때 jsdom 파일이 동시에 돌면 waitFor 기본 1초를 넘기는 일이 있어 한도를 늘린다
+    setupFiles: ["src/test.setup.ts"],
   },
 });

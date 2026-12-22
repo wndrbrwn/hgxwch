@@ -1,0 +1,81 @@
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { MockApiClient } from "../api/mock/server";
+import type { ActionResult, GameAction } from "../api/types";
+import { GameProvider, useGame } from "./GameProvider";
+
+afterEach(cleanup);
+
+/** 실서버처럼 대화방 이동 응답에 인원(room)만 patch로 주고 screen은 빼는 mock */
+class RoomOnlyPatchApi extends MockApiClient {
+  override async action(a: GameAction): Promise<ActionResult> {
+    const res = await super.action(a);
+    if (a.type !== "move" || a.screen !== "chat_room") return res;
+    const room = (await this.getState()).room;
+    return { ...res, events: [{ type: "state_patch", patch: { screen: null, room } }] };
+  }
+}
+
+function Probe() {
+  const { state, move, act: send } = useGame();
+  const s = state.session;
+  return (
+    <div>
+      <span data-testid="where">{`${s?.screen ?? "-"} ${s?.room?.displayed_count ?? "-"}`}</span>
+      <button onClick={() => void send({ type: "signup", real_name: "김철수", handle: "철수" }).then(() => move("main_menu"))}>in</button>
+      <button onClick={() => void move("chat_room")}>go</button>
+    </div>
+  );
+}
+
+it("대화방 이동 응답에 screen 없는 room patch만 와도 화면과 인원이 맞는다", async () => {
+  const api = new RoomOnlyPatchApi({ delayMs: 0, random: () => 0 });
+  render(
+    <GameProvider api={api} timing={{ modemMs: 0, typeCps: 0, fx: 0 }}>
+      <Probe />
+    </GameProvider>,
+  );
+  await waitFor(() => expect(screen.getByTestId("where").textContent).toMatch(/^member_check/));
+  await act(async () => screen.getByText("in").click());
+  await waitFor(() => expect(screen.getByTestId("where").textContent).toMatch(/^main_menu/));
+  await act(async () => screen.getByText("go").click());
+  await waitFor(() => expect(screen.getByTestId("where").textContent).toMatch(/^chat_room \d+$/));
+});
+
+it("메인 메뉴 0. 접속 종료는 다음 밤으로 넘기고, 모뎀 화면에 밤 끝 독백을 보인다", async () => {
+  class NightApi extends MockApiClient {
+    override async advance() {
+      const r = await super.advance();
+      return { ...r, monologue: ["행운의 편지라니."] };
+    }
+  }
+  const api = new NightApi({ delayMs: 0, random: () => 0 });
+  const advance = vi.spyOn(api, "advance");
+  const { MainMenu } = await import("../screens/MainMenu");
+  const { Modem } = await import("../screens/Modem");
+  function Screen() {
+    const { state, act: send, move } = useGame();
+    const s = state.session?.screen;
+    return (
+      <div>
+        <button onClick={() => void send({ type: "signup", real_name: "김철수", handle: "철수" }).then(() => move("main_menu"))}>in</button>
+        {s === "main_menu" && <MainMenu />}
+        {s === "modem" && <Modem />}
+        <span data-testid="s">{s}</span>
+      </div>
+    );
+  }
+  render(
+    <GameProvider api={api} timing={{ modemMs: 60_000, typeCps: 0, fx: 0 }}>
+      <Screen />
+    </GameProvider>,
+  );
+  await waitFor(() => expect(screen.getByTestId("s").textContent).toBe("member_check"));
+  await act(async () => screen.getByText("in").click());
+  await waitFor(() => expect(screen.getByTestId("s").textContent).toBe("main_menu"));
+  // Esc는 밤을 끝내지 않는다
+  expect(screen.queryByRole("button", { name: "뒤로" })).toBeNull();
+  await act(async () => screen.getByText(/0\. 접속 종료/).click());
+  await waitFor(() => expect(screen.getByTestId("s").textContent).toBe("modem"));
+  expect(advance).toHaveBeenCalledTimes(1);
+  expect(document.body.textContent).toContain("행운의 편지라니.");
+});

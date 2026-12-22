@@ -9,10 +9,12 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import re
 import uuid
 from collections.abc import AsyncIterator, Callable
 from dataclasses import replace
+from typing import Any
 
 from app.ai.attribution import asks_author, others_of
 from app.ai.conditions import CondContext, _clock_key
@@ -31,6 +33,8 @@ from app.game.session import ChatLine, GameSession
 from app.game.topics import loose_topics
 from app.llm import ChatMessage, GenerationParams, LLMError, LLMGateway, LLMProvider, complete
 from app.llm.gateway import cache_key
+
+log = logging.getLogger(__name__)
 
 MAX_RETRIES = 2
 
@@ -105,6 +109,8 @@ class NpcDialogue:
         act = self._content.acts.get(f"act{session.act}")
         if act is None:
             return []
+        if session.scene == "sc_pcbang":
+            return self._pcbang_cast(session, act)
         presence = act.presence
         if isinstance(presence, dict):
             presence = presence.get(session.night, [])
@@ -123,13 +129,27 @@ class NpcDialogue:
             out.append(npc)
         return out
 
+    def _pcbang_cast(self, session: GameSession, act: Any) -> list[Character]:
+        """4막 PC방: 한자리에 앉은 사람들 (offline_cast). 은하수는 도착 이벤트(ev_eunhasu) 뒤부터."""
+        out: list[Character] = []
+        for npc_id in act.offline_cast:
+            npc = self._content.characters.get(npc_id)
+            if npc is None or not npc.uses_llm:
+                continue
+            if npc_id == "eunhasu" and "ev_eunhasu" not in session.events_done:
+                continue
+            out.append(npc)
+        return out
+
     def choose_responder(
         self, session: GameSession, channel: Channel, to: str | None, text: str
     ) -> Character | None:
         present = self.present_npcs(session)
         if channel == "whisper":
             return next((n for n in present if n.handle == to), None)
-        if channel != "room" or not present:
+        if channel == "offline" and session.scene != "sc_pcbang":
+            return None  # 오프라인 채널은 4막 PC방에서만
+        if channel not in ("room", "offline") or not present:
             return None
         turn = self._group.pick_primary(present, text, session.chat_log, session.handle or "손님")
         return turn.npc if turn else None
@@ -255,7 +275,11 @@ class NpcDialogue:
             forbidden_terms=self._forbidden_terms(npc),
             given_names=self._given_names(npc),
             others=others_of(self._content, npc.id),
-            leak_terms=leak_terms_for(facts, text),
+            # 비밀별 핵심 낱말 (characters secrets.leak_terms, 예: 출근중 '해고')도 열리기 전엔 막는다
+            leak_terms=leak_terms_for(facts, text)
+            + tuple(
+                t for sec in npc.secrets if sec.id not in facts.revealed_secret_ids for t in sec.leak_terms
+            ),
             confirm_bait=is_confirm_bait(text),
             unexplained_q=is_unexplained_question(text),
             asked_author=asks_author(text),
@@ -277,6 +301,14 @@ class NpcDialogue:
                 if hint is not None:
                     session.pending_hint = None
                 return reply, attempts
+            # 원문은 남기지 않는다 (플레이어 말이 섞일 수 있다). 사유와 길이만
+            log.info(
+                "reply rejected npc=%s attempt=%d reason=%s len=%d",
+                npc.id,
+                attempts,
+                verdict.reason,
+                len(reply),
+            )
             # 다음 시도에는 걸린 이유에 맞는 짧은 지시를 덧붙인다 (같은 프롬프트로는 같은 실수가 잦다)
             nudge = RETRY_NUDGES.get(verdict.reason, _LEAK_NUDGE)
             prompt = [*messages, ChatMessage(role="system", content=nudge)]
@@ -348,6 +380,7 @@ class NpcDialogue:
         if typing_on:
             yield NpcTypingEvent(handle=npc.handle, typing=True)
         message_id = uuid.uuid4().hex[:12]
+        date = session.npc_stamps.get(npc.id)
         for i, line in enumerate(lines):
             if self._human:
                 wait = self._human.typing_seconds(npc, line)
@@ -361,6 +394,8 @@ class NpcDialogue:
                 message_id=f"{message_id}-{i}",
                 chunk=line,
                 done=True,
+                # 그 사람의 시계만 다른 날에 멈춰 있다 (act3 ev_disk_found). 시각은 지금 게임 시각
+                stamp=f"{date} {session.clock.now:%H:%M}" if date else None,
             )
             session.chat_log.append(ChatLine(npc.handle, line, channel, to))
             if human:

@@ -20,7 +20,7 @@ import type {
   SseEvent,
 } from "../types";
 import { SCREENS } from "../types";
-import { MOCK_POSTS, MOCK_HOMEPAGE, MOCK_SERVER_LOG_MONTHS, MOCK_LETTERS, MOCK_LINES, MOCK_PRESENT, MOCK_ROOM_ID, MOCK_START_CLOCK } from "./data";
+import { MOCK_POSTS, MOCK_HOMEPAGE, MOCK_SERVER_LOG_MONTHS, MOCK_LOG_IDS, MOCK_LETTERS, MOCK_LINES, MOCK_PRESENT, MOCK_ROOM_ID, MOCK_START_CLOCK } from "./data";
 
 export interface MockOptions {
   /** 연출 지연(ms). 테스트에서는 0 */
@@ -45,6 +45,7 @@ export class MockApiClient implements ApiClient {
   private seq = 0;
   private readonly unlocked = new Set<string>();
   private readonly readPosts = new Set<string>();
+  private roomViews = 0;
   private readonly delayMs: number;
   private readonly random: () => number;
 
@@ -108,6 +109,11 @@ export class MockApiClient implements ApiClient {
       }
       case "password": {
         // 판정은 서버 몫이다. mock은 임시 값으로만 흉내 낸다.
+        if (action.target === "dawn_archive") {
+          if (!s.unlocked_areas.includes("dawn_archive") || action.value !== "0412") return { accepted: false, events: [] };
+          this.unlocked.add("dawn_archive_open");
+          return { accepted: true, events: [] };
+        }
         if (action.target !== "homepage_secret" || action.value !== "1004") return { accepted: false, events: [] };
         this.unlocked.add("hp_secret");
         return { accepted: true, events: [] };
@@ -126,6 +132,16 @@ export class MockApiClient implements ApiClient {
         s.rule_notes = [...s.rule_notes.filter((x) => x.rule_no !== action.rule_no), { ...base, accused: true }];
         return { accepted: false, events: [] };
       }
+      case "list_logs": {
+        // 서버는 act3.yaml dawn_archive.files와 content/logs의 일상 로그를 날짜순으로 준다. mock은 몇 개만
+        if (!this.unlocked.has("dawn_archive_open")) return { accepted: false, events: [] };
+        return { accepted: true, events: [], log_ids: [...MOCK_LOG_IDS] };
+      }
+      case "open_log": {
+        // 서버는 content 요약 속 인용 대사만 준다. mock은 줄 하나로 흉내 낸다
+        if (!this.unlocked.has("dawn_archive_open")) return { accepted: false, events: [] };
+        return { accepted: true, events: [], log: { id: action.log_id, lines: ["0000: 정모 공지 ※"] } };
+      }
       case "read_post": {
         const post = MOCK_POSTS.find((p) => p.id === action.post_id);
         if (!post) return { accepted: false, events: [] };
@@ -138,6 +154,28 @@ export class MockApiClient implements ApiClient {
         const months = MOCK_SERVER_LOG_MONTHS.map((m) => ({ ...m }));
         return { accepted: true, events: [], server_log: { months, opened: action.month ?? null } };
       }
+      case "media": {
+        // 동생 방 영상: 볼 때마다 길어지고 카메라가 문 쪽으로 (act2 ev_room_video_1 note). 실제 값은 서버가 정한다.
+        if (action.action === "reverse_play" && action.target === "wav_london") {
+          // act2 ev_london_reversed: 소리를 빼고 작은 목소리를 얹은 뒤 천천히 되돌린다
+          const id = "ev_london_reversed";
+          return {
+            accepted: true,
+            events: [
+              { type: "event", event_id: id, step: "audio_duck", layers: ["all"], sec: 2 },
+              { type: "event", event_id: id, step: "play_audio", asset: "london_reversed" },
+              { type: "event", event_id: id, step: "audio_release", sec: 5 },
+            ],
+          };
+        }
+        if (action.action !== "play_video" || action.target !== "vhs_room") return { accepted: false, events: [] };
+        const n = ++this.roomViews;
+        const [duration_sec, camera] = n === 1 ? [40, "center" as const] : n === 2 ? [55, "toward_door" as const] : [70, "at_door" as const];
+        return {
+          accepted: true,
+          events: [{ type: "event", event_id: "ev_room_video_1", step: "room_vhs_play", duration_sec, camera, door_light: n >= 3 }],
+        };
+      }
       default:
         // 다른 행동은 뼈대 단계에서 흉내 내지 않는다
         return { accepted: false, events: [] };
@@ -146,11 +184,17 @@ export class MockApiClient implements ApiClient {
 
   async *sendMessage(req: SendMessageRequest, signal?: AbortSignal): AsyncGenerator<SseEvent> {
     const s = this.need();
-    if (s.screen !== "chat_room" || !s.room) throw new ApiError(409, { code: "not_in_room", message: "대화방 밖" });
+    const offline = req.channel === "offline" && s.screen === "offline" && s.scene === "sc_pcbang";
+    if (!offline && (s.screen !== "chat_room" || !s.room)) throw new ApiError(409, { code: "not_in_room", message: "대화방 밖" });
     if (req.text.length < 1 || req.text.length > 200) {
       throw new ApiError(422, { code: "invalid_text", message: "길이" });
     }
-    const who = MOCK_PRESENT[Math.floor(this.random() * MOCK_PRESENT.length)] ?? MOCK_PRESENT[0];
+    // 귓속말은 그 사람만 대답한다 (방에 없는 대화명이면 아무도 대답하지 않는다)
+    if (req.channel === "whisper" && !MOCK_PRESENT.some((h) => h === req.to)) return;
+    const who =
+      req.channel === "whisper"
+        ? MOCK_PRESENT.find((h) => h === req.to)!
+        : (MOCK_PRESENT[Math.floor(this.random() * MOCK_PRESENT.length)] ?? MOCK_PRESENT[0]);
     const lines = MOCK_LINES[who];
     const line = lines[Math.floor(this.random() * lines.length)] ?? lines[0] ?? "...";
     const id = `m${++this.seq}`;
@@ -165,7 +209,7 @@ export class MockApiClient implements ApiClient {
       yield {
         type: "npc_message",
         handle: who,
-        channel: "room",
+        channel: req.channel === "whisper" ? "whisper" : "room",
         message_id: id,
         chunk: parts[i] ?? "",
         done: i === parts.length - 1,

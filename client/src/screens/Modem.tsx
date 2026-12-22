@@ -1,16 +1,30 @@
 // 모뎀 접속. 잠시 머문 뒤 메인 메뉴로 간다. 접속음은 화면을 떠나도 끊지 않고 천천히 줄인다.
-import { useEffect } from "react";
+// 다음 밤으로 넘어온 직후라면 지난 밤 끝 독백을 먼저 보여 주고, 읽을 시간만큼 더 머문다.
+import { useEffect, useState } from "react";
+import { TapeLabel, tapeLabelText } from "../fx/TapeLabel";
 import { playSfx } from "../fx/sound";
 import { useGame } from "../game/GameProvider";
 
 export const MODEM_FADE_SEC = 3;
+/** 독백 한 줄을 읽는 시간(ms). timing.modemMs가 0(테스트)이면 기다리지 않는다 */
+export const MONOLOGUE_LINE_MS = 2500;
+/** 새 막의 테이프 라벨을 보는 시간(ms) */
+export const TAPE_LABEL_MS = 3500;
 
 export function Modem() {
-  const { move, timing } = useGame();
+  const { move, timing, state, markActSeen } = useGame();
+  const asides = state.log.filter((l) => l.kind === "aside");
+  // 새 막에 처음 접속할 때만 테이프 라벨을 보인다 (화면을 떠날 때까지 그대로)
+  const act = state.session?.act ?? null;
+  const [label] = useState(() => (act != null && state.actSeen !== act && tapeLabelText(act) ? act : null));
   useEffect(() => {
-    const t = setTimeout(() => void move("main_menu"), timing.modemMs);
+    if (label != null) markActSeen(label);
+  }, [label, markActSeen]);
+  const wait = timing.modemMs > 0 ? timing.modemMs + asides.length * MONOLOGUE_LINE_MS + (label != null ? TAPE_LABEL_MS : 0) : 0;
+  useEffect(() => {
+    const t = setTimeout(() => void move("main_menu"), wait);
     return () => clearTimeout(t);
-  }, [move, timing.modemMs]);
+  }, [move, wait]);
   useEffect(() => {
     const stop = playSfx("modem_connect");
     return () => stop?.(MODEM_FADE_SEC);
@@ -18,6 +32,14 @@ export function Modem() {
 
   return (
     <div>
+      {label != null && <TapeLabel act={label} />}
+      {label != null && <div> </div>}
+      {asides.map((l, i) => (
+        <div key={i} className="dim">
+          {l.text}
+        </div>
+      ))}
+      {asides.length > 0 && <div> </div>}
       <div>ATZ</div>
       <div>OK</div>
       <div>ATDT</div>

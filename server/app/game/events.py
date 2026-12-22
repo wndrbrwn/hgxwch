@@ -103,6 +103,10 @@ def _holds(cond: dict[str, Any], s: GameSession, done: set[str], act: dict[str, 
             ok = v in s.flags
         elif k == "clue":
             ok = v in s.clues
+        elif k == "read_post":
+            ok = v in s.read_posts
+        elif k == "counter_gte":
+            ok = all(s.counters.get(name, 0) >= int(n) for name, n in v.items())
         else:
             raise _Unsupported(k)  # 모르는 조건은 불충족으로 본다
         if not ok:
@@ -225,10 +229,12 @@ class EventRunner:
                     continue
                 if not self._steps_of(ev) and not ev.effects:
                     continue  # 그룹 채팅 지시처럼 연출·효과가 없는 것은 디렉터·오케스트레이터 몫
-                if _mentions_on(ev.when):
-                    continue  # 플레이어 행동 이벤트는 act_on에서
                 if ev.night and ev.night != s.night:
                     continue
+                if ev.scene and ev.scene != s.scene:
+                    continue  # 4막 장면 이벤트는 그 장면에서만 (예: PC방)
+                # 플레이어 행동 조건은 act_on에서. 단 '시간 또는 행동'(any)처럼
+                # 시계만으로 풀리는 갈래는 여기서 본다 (행동 조건은 행동이 없으니 거짓)
                 try:
                     if not _holds(ev.when, s, s.events_done):
                         continue
@@ -306,6 +312,19 @@ class EventRunner:
             self._run(s, end)
         lines = [ln for step in end.sequence if "monologue" in step for ln in step["monologue"]]
         return False, lines
+
+    def night_end(self, s: GameSession) -> list[SseEvent]:
+        """밤이 끝났으면 이 밤의 끝 이벤트(ev_night_end_*)를 한 번 발동한다. 이미 했으면 빈 목록."""
+        if not s.clock.night_over:
+            return []
+        act = self._content.acts.get(f"act{s.act}")
+        if act is None:
+            return []
+        mine = [e for e in act.events if not e.night or e.night == s.night]
+        end = next((e for e in mine if e.id.startswith("ev_night_end")), None)
+        if end is None or end.id in s.events_done:
+            return []
+        return self._run(s, end)
 
     def fire(self, s: GameSession, event_id: str) -> list[SseEvent]:
         """스토리 디렉터가 고른 이벤트를 한 번만 발동한다 (조건과 상관없이)."""
@@ -555,7 +574,22 @@ class EventRunner:
         return []  # delay_sec, wait_player 등 서버 전용
 
     def _effect(self, s: GameSession, event_id: str, effect: dict[str, Any]) -> list[SseEvent]:
-        (name, arg), *_ = effect.items()
+        # 한 줄에 효과가 여럿일 수 있다 (예: { set_scene: sc_pcbang, advance_clock_to: "21:00" })
+        out: list[SseEvent] = []
+        for name, arg in effect.items():
+            out += self._effect_one(s, event_id, name, arg)
+        return out
+
+    def _effect_one(self, s: GameSession, event_id: str, name: str, arg: Any) -> list[SseEvent]:
+        if name == "set_scene":
+            s.scene = str(arg)
+            if s.scene == "sc_pcbang":
+                s.screen = "offline"  # PC방은 오프라인 장면 (다시 불러와도 같은 화면)
+            return [StatePatchEvent(patch=Patch(scene=s.scene, screen=s.screen))]
+        if name == "advance_clock_to":
+            if self._force_clock(s, str(arg)):
+                return [StoryClockStep(event_id=event_id, mode="force", time=str(arg))]
+            return []
         if name == "give_letter":
             if arg not in s.letters:
                 s.letters.append(arg)
@@ -564,6 +598,16 @@ class EventRunner:
             s.clock.start_countdown(int(arg))
         elif name == "set_flag":
             s.flags.add(arg)
+        elif name == "set_npc_mode":
+            if "timestamp" in arg:
+                s.npc_stamps[arg["npc"]] = str(arg["timestamp"])
+        elif name == "set_counter":
+            # {name: "+1"}은 더하기, {name: 3}은 그 값으로
+            for key, val in arg.items():
+                text = str(val)
+                s.counters[key] = (
+                    s.counters.get(key, 0) + int(text) if text.startswith(("+", "-")) else int(text)
+                )
         elif name == "unlock_clue":
             return self._unlock(s, arg, event_id)
         elif name in ("unlock_area", "unlock_action"):
@@ -593,6 +637,7 @@ class EventRunner:
             patch=Patch(
                 game_clock=s.clock.iso(),
                 countdown_seconds=s.clock.countdown_seconds(),
+                scene=s.scene,
                 letters=list(s.letters),
                 unlocked_areas=sorted(s.areas),
             )

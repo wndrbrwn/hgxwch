@@ -42,6 +42,9 @@ ROOM_ID = "room3"  # 대화방 3번 '새벽 수다방' (content/facts/truth.yaml
 # 서버 이벤트만 들어갈 수 있는 화면
 _SERVER_ONLY: frozenset[Screen] = frozenset({"offline", "ending"})
 # 대화방은 동호회에서만 들어간다. 편지함·규칙 노트는 대화방 위에 잠깐 여는 화면이라 바로 돌아온다
+# 먼저 열려 있어야 하는 영역 (주소를 알기 전에는 갈 수 없다). act2 ev_homepage_hint가 연다
+_AREA: dict[Screen, str] = {"homepage": "homepage_galaxy"}
+
 _ENTRY: dict[Screen, frozenset[Screen]] = {
     "chat_room": frozenset({"club", "chat_room", "letter", "rule_note"}),
 }
@@ -128,6 +131,10 @@ class GameSession:
     areas: set[str] = field(default_factory=set)  # 열린 영역 (홈페이지, 비밀 게시판 등)
     wrong_passwords: dict[str, int] = field(default_factory=dict)  # 대상별 틀린 횟수
     messages_sent: int = 0
+    # NPC 메시지 앞 날짜 표시 (set_npc_mode timestamp, 예: 새벽세시 → "97/12/21"). 밤이 바뀌어도 남는다
+    npc_stamps: dict[str, str] = field(default_factory=dict)
+    # 콘텐츠 set_counter·counter_gte (예: room_video_views)
+    counters: dict[str, int] = field(default_factory=dict)
     human: HumanState = field(default_factory=HumanState)
     traces: PlayerTraces = field(default_factory=PlayerTraces)  # 지운 문장·타자 습관. 세션과 함께 사라진다
     # 스토리 디렉터: 막힘 타이머(마지막 진전 시각), 단서별 힌트 단계, 선택 근거 로그
@@ -209,6 +216,9 @@ class GameSession:
             raise GameError("forbidden_screen", f"{target}는 서버만 전환한다")
         if target not in _ONLINE:
             raise GameError("invalid_screen")
+        need = _AREA.get(target)
+        if need is not None and need not in self.areas:
+            raise GameError("area_locked", f"{target}는 {need}가 열려야 갈 수 있음")
         allowed_from = _ENTRY.get(target)
         if allowed_from is not None and self.screen not in allowed_from:
             raise GameError("invalid_screen", f"{self.screen}에서 {target}로 갈 수 없음")

@@ -95,3 +95,25 @@ it("화면: 4막에서만 지목할 수 있고, 지목한 규칙에 표시가 �
   await type("3 지목 0000");
   expect(document.body.textContent).toContain("이미 지목한 규칙입니다.");
 });
+
+it("화면: /단서를 누르면 서버가 준 단서 이름과 설명이 펼쳐지고, 다시 누르면 접힌다", async () => {
+  const api = new MockApiClient({ delayMs: 0, random: () => 0 });
+  const create = api.createSession.bind(api);
+  vi.spyOn(api, "createSession").mockImplementation(async (req) => {
+    const res = await create(req);
+    const clues = [{ id: "c_count_7", name: "HGXWCH 7명", description: "전부 오늘 가입." }];
+    (api as unknown as { state: { clues: typeof clues } }).state.clues = clues; // 다시 읽어도 같은 값
+    return { ...res, state: { ...res.state, clues } };
+  });
+  render(
+    <GameProvider api={api} timing={{ modemMs: 0, typeCps: 0, fx: 0 }}>
+      <RuleNote />
+    </GameProvider>,
+  );
+  const pick = await screen.findByText("/단서 : 알게 된 것 (1)");
+  fireEvent.click(pick);
+  await screen.findByText("· HGXWCH 7명 : 전부 오늘 가입.");
+  await act(async () => {}); // 다시 읽기가 끝난 뒤에도 그대로
+  fireEvent.click(pick);
+  expect(screen.queryByText("· HGXWCH 7명 : 전부 오늘 가입.")).toBeNull();
+});

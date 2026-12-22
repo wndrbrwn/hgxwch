@@ -11,7 +11,15 @@ import re
 from dataclasses import dataclass
 from typing import Literal
 
-from app.api.models import ChoiceId, RuleNoteEntry, StoryEvent, StoryMonologueStep, StorySystemMsgStep
+from app.api.models import (
+    ChoiceId,
+    RuleNoteEntry,
+    StoryChatStep,
+    StoryEvent,
+    StoryMonologueStep,
+    StoryNarrationStep,
+    StorySystemMsgStep,
+)
 from app.content import ContentBundle
 from app.game.rules import RuleEngine
 from app.game.session import GameError, GameSession
@@ -176,9 +184,27 @@ class EndingJudge:
         s.ending = ending
         return ending
 
-    def epilogue(self, ending: EndingId) -> list[StoryEvent]:
-        """2007년 서비스 종료일의 마지막 접속. content 문장을 그대로 내보내고 설명을 덧붙이지 않는다."""
+    def epilogue(self, ending: EndingId, s: GameSession | None = None) -> list[StoryEvent]:
+        """2007년 서비스 종료일의 마지막 접속. content 문장을 그대로 내보내고 설명을 덧붙이지 않는다.
+
+        고백을 다 하지 않고 '은하수에게 말한다'를 고르면 (act4 endings.C note) 그 전에
+        은하수가 '응.'이라고만 하고 떠나는 장면이 붙는다.
+        """
         steps: list[StoryEvent] = []
+        if s is not None and "eunhasu_said_only_ok" in s.flags:
+            eunhasu = self._content.characters.get("eunhasu")
+            steps.append(
+                StoryChatStep(
+                    event_id=_EPILOGUE_EVENT,
+                    npc="eunhasu",
+                    handle=eunhasu.handle if eunhasu else None,
+                    line="응.",
+                    scripted=True,
+                )
+            )
+            steps.append(
+                StoryNarrationStep(event_id=_EPILOGUE_EVENT, text="은하수가 수첩을 덮고 일어나 나간다.")
+            )
         if self._notice:
             steps.append(StorySystemMsgStep(event_id=_EPILOGUE_EVENT, text=self._notice))
         if ending in self._epilogues:

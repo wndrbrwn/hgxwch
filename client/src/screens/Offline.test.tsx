@@ -95,6 +95,15 @@ describe("자정 선택", () => {
     expect(choose).toHaveBeenCalledWith({ choice: "mc_keep", recipients: [] });
   });
 
+  it("선택지는 눌러서도 고르고, 받는 사람 입력에서 뒤로 가면 다시 선택지로", async () => {
+    const { choose } = await setup([{ id: "mc_send", label: "편지를 보낸다" }, { id: "mc_keep", label: "보내지 않는다" }]);
+    fireEvent.click(await screen.findByText("1. 편지를 보낸다"));
+    await screen.findByText(/받는 사람의 대화명/);
+    fireEvent.click(screen.getByRole("button", { name: "◀ 뒤로" }));
+    fireEvent.click(await screen.findByText("2. 보내지 않는다"));
+    expect(choose).toHaveBeenCalledWith({ choice: "mc_keep", recipients: [] });
+  });
+
   it("편지를 보낸다: 받는 사람을 적어야 넘어가고, 중복은 한 번만", async () => {
     const { choose, type } = await setup([{ id: "mc_send", label: "편지를 보낸다" }]);
     await screen.findByText("1. 편지를 보낸다");
@@ -109,6 +118,7 @@ describe("자정 선택", () => {
     const { choose, type } = await setup([{ id: "mc_page", label: "카운터 전화로 그 번호를 누른다" }]);
     await screen.findByText(/카운터 전화/);
     await type("1");
+    await screen.findByText("…여보세요?"); // 수화기 너머 한 마디 (효과 끔이면 바로)
     await type("여보세요");
     expect(choose).toHaveBeenCalledWith({ choice: "mc_page", recipients: [], reply_text: "여보세요" });
   });
@@ -125,4 +135,101 @@ it("선택을 보내면 선택지를 걷고 대화 기록을 비워 에필로그
   expect(s.stage.choice).toBeNull();
   expect(s.log).toEqual([]);
   expect(s.session?.screen).toBe("ending");
+});
+
+describe("수첩 확대", () => {
+  it("수첩 정지 화면에서만 확대가 보이고, 누르면 모서리 확대를 서버에 보낸다", async () => {
+    const api = new MockApiClient({ delayMs: 0, random: () => 0 });
+    const create = api.createSession.bind(api);
+    vi.spyOn(api, "createSession").mockImplementation(async (req) => {
+      const res = await create(req);
+      return { ...res, state: { ...res.state, connected: true, screen: "offline" } };
+    });
+    vi.spyOn(api, "events").mockImplementation(async function* () {
+      yield { type: "event", event_id: "ev_mod_names", step: "vhs_still", still: "notebook_page" } as never;
+    });
+    const sent = vi.spyOn(api, "action").mockResolvedValue({
+      accepted: true,
+      events: [{ type: "event", event_id: "ev_notebook_zoom", step: "clue", clue_id: "c_pager_number" }],
+    });
+    render(
+      <GameProvider api={api} timing={{ modemMs: 0, typeCps: 0, fx: 0 }}>
+        <Offline />
+      </GameProvider>,
+    );
+    fireEvent.click(await screen.findByText("[ 확대 : 모서리를 자세히 본다 ]"));
+    await screen.findByText("모서리에 작은 숫자가 적혀 있다.");
+    expect(sent).toHaveBeenCalledWith({ type: "media", action: "zoom", target: "notebook_page", region: "corner" });
+  });
+});
+
+describe("PC방에서 규칙 노트", () => {
+  it("/규칙을 누르면 노트가 겹쳐 열리고, 0으로 닫으면 오프라인 장면으로 돌아온다 (서버 화면 이동 없음)", async () => {
+    const api = new MockApiClient({ delayMs: 0, random: () => 0 });
+    const create = api.createSession.bind(api);
+    vi.spyOn(api, "createSession").mockImplementation(async (req) => {
+      const res = await create(req);
+      return { ...res, state: { ...res.state, connected: true, screen: "offline" } };
+    });
+    vi.spyOn(api, "events").mockImplementation(async function* () {});
+    const sent = vi.spyOn(api, "action");
+    render(
+      <GameProvider api={api} timing={{ modemMs: 0, typeCps: 0, fx: 0 }}>
+        <Offline />
+      </GameProvider>,
+    );
+    fireEvent.click(await screen.findByText("/규칙 : 규칙 노트"));
+    await screen.findByText(/규칙 노트/, { selector: ".hi" });
+    fireEvent.click(screen.getByRole("button", { name: "◀ 뒤로" }));
+    await screen.findByText("/규칙 : 규칙 노트");
+    expect(sent.mock.calls.some(([a]) => a.type === "move")).toBe(false);
+  });
+});
+
+describe("PC방에서 말하기", () => {
+  it("오프라인 장면에서 친 말은 offline 채널로 보낸다", async () => {
+    const api = new MockApiClient({ delayMs: 0, random: () => 0 });
+    const create = api.createSession.bind(api);
+    vi.spyOn(api, "createSession").mockImplementation(async (req) => {
+      const res = await create(req);
+      return { ...res, state: { ...res.state, connected: true, screen: "offline", scene: "sc_pcbang" } };
+    });
+    vi.spyOn(api, "events").mockImplementation(async function* () {});
+    const sent = vi.spyOn(api, "sendMessage").mockImplementation(async function* () {});
+    render(
+      <GameProvider api={api} timing={{ modemMs: 0, typeCps: 0, fx: 0 }}>
+        <Offline />
+      </GameProvider>,
+    );
+    const input = await screen.findByLabelText("입력");
+    await act(async () => {
+      fireEvent.change(input, { target: { value: "다들 왔네요" } });
+      fireEvent.submit(input.closest("form")!);
+    });
+    expect(sent.mock.calls[0]![0]).toMatchObject({ channel: "offline", text: "다들 왔네요" });
+  });
+});
+
+describe("PC방 카운터", () => {
+  it("/카운터를 누르면 카운터에 말을 거는 명령을 서버에 보낸다", async () => {
+    const api = new MockApiClient({ delayMs: 0, random: () => 0 });
+    const create = api.createSession.bind(api);
+    vi.spyOn(api, "createSession").mockImplementation(async (req) => {
+      const res = await create(req);
+      return { ...res, state: { ...res.state, connected: true, screen: "offline", scene: "sc_pcbang" } };
+    });
+    vi.spyOn(api, "events").mockImplementation(async function* () {});
+    const sent = vi.spyOn(api, "action").mockResolvedValue({
+      accepted: true,
+      events: [{ type: "event", event_id: "ev_counter_phone", step: "chat", npc: "counter", handle: "카운터", line: "전화? 저기 카운터 거 써. 시내만 돼.", scripted: true, channel: "room" }],
+    });
+    render(
+      <GameProvider api={api} timing={{ modemMs: 0, typeCps: 0, fx: 0 }}>
+        <Offline />
+      </GameProvider>,
+    );
+    fireEvent.click(await screen.findByText("/카운터 : 카운터에 말 걸기"));
+    expect(sent).toHaveBeenCalledWith({ type: "command", command: "/말걸기", target: "counter" });
+    await screen.findByText(/전화\? 저기 카운터 거 써/);
+  });
 });

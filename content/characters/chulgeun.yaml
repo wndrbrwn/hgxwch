@@ -37,7 +37,7 @@ secrets:
   # 정모 날 그 말은 돌아온 로그(2막 c_old_log_1)나 3막 로그(c_log_plea)로 플레이어가 먼저 봐야 한다. 그 전엔 꺼내지 않는다
   - { id: s_chulgeun_plea_line, fact: f_plea, reveal_when: { any: [ { clue: c_old_log_1 }, { clue: c_log_plea } ] } }
   - { id: s_chulgeun_r7, rule_author: r7, reveal_when: { any: [ { clue: c_react_chulgeun }, { all: [ { act_gte: 3 }, { clue: c_tell_oldword } ] } ] } }
-  - { id: s_chulgeun_fired, fact: f_chulgeun_fired, reveal_when: { all: [ { act_gte: 3 }, { trust_gte: 50 } ] } }
+  - { id: s_chulgeun_fired, fact: f_chulgeun_fired, reveal_when: { all: [ { act_gte: 3 }, { trust_gte: 50 } ] }, leak_terms: ["해고", "잘렸", "잘린", "실직", "명퇴"] }
 never_say: [f_sister, f_notebook, f_tutor, real_names.*]
 trust_initial: 45
 active_until: act3_n3      # 이후 직접 대화 불가. 스크립트 인사만

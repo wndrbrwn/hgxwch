@@ -514,8 +514,28 @@ def _check_bbs(b: ContentBundle, report: Report) -> None:
             report.error("ref_missing", post.path, f"없는 작성자: {post.meta.author}")
         elif post.meta.handle != ch.handle:
             report.error("bbs_mismatch", post.path, f"handle {post.meta.handle} ≠ 인물 {ch.handle}")
-        if post.meta.id not in declared:
+        if post.meta.id not in declared and _filler_act(post.meta.id) is None:
             report.warning("bbs_not_declared", post.path, "어느 막의 bbs_posts에도 없음")
+    # filler 글: id가 bbs_a{막}_f_* 이면 그 막의 filler 몫이다. filler가 없는 막이거나 수를 넘으면 경고
+    used: dict[str, int] = {}
+    for post in b.bbs.values():
+        act_id = _filler_act(post.meta.id)
+        if act_id is None:
+            continue
+        act = b.acts.get(act_id)
+        if act is None or act.bbs_posts is None or act.bbs_posts.filler is None:
+            report.warning("bbs_filler_undeclared", post.path, f"{act_id}에 filler 선언이 없음")
+            continue
+        used[act_id] = used.get(act_id, 0) + 1
+        if used[act_id] == act.bbs_posts.filler.count + 1:
+            report.warning(
+                "bbs_filler_over", post.path, f"{act_id} filler {act.bbs_posts.filler.count}개를 넘음"
+            )
+
+
+def _filler_act(post_id: str) -> str | None:
+    m = re.match(r"^bbs_a(\d)_f_", post_id)
+    return f"act{m.group(1)}" if m else None
 
 
 def _check_fallback(b: ContentBundle, report: Report) -> None:

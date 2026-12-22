@@ -136,7 +136,11 @@ describe("story 이벤트", () => {
 
   it("sfx·clue는 상태에 쌓고, screen은 아는 이름만 화면을 바꾼다", () => {
     let s = reduce(start, ev({ step: "sfx", name: "door_knock_soft" }));
-    expect(s.sfx).toEqual(["door_knock_soft"]);
+    expect(s.sfx).toEqual([{ name: "door_knock_soft" }]);
+    s = reduce(s, ev({ step: "play_audio", asset: "london_reversed", quiet: true, sec: 4 }));
+    s = reduce(s, ev({ step: "play_audio", asset: "room_tone", quiet: null, sec: null }));
+    expect(s.sfx).toEqual([{ name: "door_knock_soft" }, { name: "london_reversed", sec: 4, quiet: true }, { name: "room_tone" }]);
+    expect(s.log).toHaveLength(0); // 소리는 글줄을 남기지 않는다
     s = reduce(s, ev({ step: "clue", clue_id: "c_letter_v1" }));
     s = reduce(s, ev({ step: "clue", clue_id: "c_letter_v1" }));
     expect(s.clues).toEqual(["c_letter_v1"]);
@@ -145,6 +149,9 @@ describe("story 이벤트", () => {
     expect(s.session?.screen).toBe(before);
     s = reduce(s, ev({ step: "screen", name: "room_vhs" }));
     expect(s.session?.screen).toBe("room_vhs");
+    s = reduce(s, ev({ step: "screen", name: "tracker_view" }));
+    expect(s.session?.screen).toBe("offline");
+    expect(s.stage.laptop.on).toBe(true); // 0000의 노트북 트래커
     s = reduce(s, ev({ step: "letter", version: "v1" }));
     s = reduce(s, ev({ step: "letter", version: "v1" }));
     expect(s.session?.letters.filter((v) => v === "v1")).toHaveLength(1);
@@ -162,7 +169,52 @@ describe("story 이벤트", () => {
 
 describe("sfx_clear", () => {
   it("효과음 큐를 비운다", () => {
-    const s = { ...initialGameState, sfx: ["a"] };
+    const s = { ...initialGameState, sfx: [{ name: "a" }] };
     expect(reduce(s, { type: "sfx_clear" }).sfx).toEqual([]);
+  });
+});
+
+describe("night (다음 밤)", () => {
+  it("지난 밤 대화·연출을 걷고 독백만 남기며, 얻은 단서는 지킨다", () => {
+    const prev = { ...initialGameState, log: [{ kind: "system" as const, text: "x" }], clues: ["c1"], typing: ["별사탕"] };
+    const session = { screen: "modem" } as unknown as Parameters<typeof reduce>[0]["session"] & object;
+    const s = reduce(prev, { type: "night", session, monologue: ["하나", "둘"] });
+    expect(s.log.map((l) => ("text" in l ? l.text : ""))).toEqual(["하나", "둘"]);
+    expect(s.typing).toEqual([]);
+    expect(s.clues).toEqual(["c1"]);
+    expect(s.session).toBe(session);
+  });
+});
+
+describe("2~4막 연출 step (쪽지·끼운 글·스틸·이름 목록·자동 입력·초점)", () => {
+  const e = (step: Record<string, unknown>) =>
+    ({ type: "sse", event: { type: "event", event_id: "ev", ...step } }) as unknown as Parameters<typeof reduce>[1];
+  it("쪽지와 끼운 글은 줄로, 나머지는 무대 상태로 쌓고 n이 올라간다", () => {
+    let s = reduce(initialGameState, e({ step: "note_from", npc: "byeolsatang", handle: "별사탕", text: "이거 또 왔어용ㅠ" }));
+    s = reduce(s, e({ step: "text_insert", text: "4번. 남." }));
+    expect(s.log).toEqual([
+      { kind: "note", handle: "별사탕", text: "이거 또 왔어용ㅠ" },
+      { kind: "insert", text: "4번. 남." },
+    ]);
+    s = reduce(s, e({ step: "vhs_still", still: "pcbang_entrance" }));
+    s = reduce(s, e({ step: "vhs_still", still: "chulgeun_seat" }));
+    expect(s.stage.still).toEqual({ id: "chulgeun_seat", n: 2 });
+    s = reduce(s, e({ step: "list_reveal", title: "SAMPLE NAMES", names: ["가", "나"] }));
+    expect(s.stage.list).toEqual({ title: "SAMPLE NAMES", names: ["가", "나"], n: 1 });
+    s = reduce(s, e({ step: "input_prefill", text: "지운 문장", typing: "slow" }));
+    expect(s.stage.prefill).toEqual({ text: "지운 문장", slow: true, n: 1 });
+    s = reduce(s, e({ step: "room_vhs_focus", target: "cassette_label" }));
+    expect(s.stage.focus).toEqual({ target: "cassette_label", n: 1 });
+  });
+});
+
+describe("막 전환 테이프 라벨", () => {
+  it("본 막은 다음 밤으로 넘어가도 기억한다 (같은 막에서는 다시 보이지 않는다)", () => {
+    let s: GameState = reduce(initialGameState, { type: "session", session: base });
+    expect(s.actSeen).toBeNull();
+    s = reduce(s, { type: "act_seen", act: 1 });
+    s = reduce(s, { type: "night", session: { ...base, act: 2 }, monologue: [] });
+    expect(s.actSeen).toBe(1);
+    expect(s.session?.act).toBe(2);
   });
 });

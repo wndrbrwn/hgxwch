@@ -19,6 +19,17 @@
 - 남음: 2~3막 필수 게시판 글 5개 + 분위기용 약 50개, 은하수 홈페이지 페이지·방명록, 런던.wav 대사, 자료실 로그 본문 2개(log_971118, log_971220: `_drafts/logs/` 제안, 시각 충돌 결정 필요), 2007 에필로그 화면 문안
 
 ## 조건·효과 문법 요약
-- 조건: `all`, `any`, `not`, `clue`, `flag`, `trust_gte/lte`, `time_gte/lte`, `act_gte`, `topic_asked`, `topic_said`, `event_done`, `read_post`, `view_page`, `rule_violated`, `rule_note_author`, `counter_gte`, `letters_sent_*`
-- 효과: `unlock_clue`, `set_flag`, `trust`, `give_letter`, `trigger`, `schedule`, `unlock_area`, `set_npc_mode`, `set_scene`, `system_msg`, `audio_duck`, `audio_release`, `fx_ramp`, `mirror_typing`, `input_prefill`
+- 조건: `all`, `any`, `not`, `clue`, `flag`, `trust_gte/lte`, `time_gte/lte`, `act_gte`, `topic_asked`, `topic_said`, `event_done`, `read_post`, `view_page`, `rule_violated`, `rule_note_author`, `counter_gte` (`{이름: n}`), `letters_sent_*`
+- 효과: `unlock_clue`, `set_flag`, `trust`, `give_letter`, `trigger`, `schedule`, `unlock_area`, `set_npc_mode`, `set_scene`, `system_msg`, `audio_duck`, `audio_release`, `fx_ramp`, `mirror_typing`, `input_prefill`, `set_counter` (`{이름: "+1"}` 더하기, `{이름: 3}` 값)
 - 서버는 로딩 시 모든 id 참조를 검증하고 누락이 있으면 실패해야 한다.
+
+## 홈페이지
+
+- 페이지 본문은 `homepage/<page id>.html`. 클라이언트 렌더러 허용 목록 안의 1999년식 HTML만 쓴다 (font, center, table, img(/assets/만), a(`hp:<page id>`), bgsound 등).
+- 페이지 목록·비밀번호·비밀글은 막 YAML의 `homepage.pages`가 기준이다. 비밀글(posts)은 서버가 본문 끝에 덧붙인다. `notes`는 개발 메모라 보내지 않는다.
+
+## 인물 비밀 (`characters/*.yaml` secrets)
+
+- 비밀은 되도록 `fact:`(사실 id)로 적는다. `knows`에 있는 사실도 그 사실을 가리는 비밀이 열리기 전에는 프롬프트에 들어가지 않고 검증기가 누설로 본다.
+- `text:`로만 적은 비밀도 열리기 전에는 검증기가 그 문장과의 겹침을 막는다.
+- `leak_terms: [..]`: 비밀이 열리기 전에는 대사에 한 낱말이라도 나오면 안 되는 말 (예: 출근중의 `해고`). 사실 문장과의 겹침 검사로는 한 낱말 누설을 못 잡아서 둔다.

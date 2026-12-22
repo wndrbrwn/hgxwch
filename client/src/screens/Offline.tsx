@@ -4,7 +4,10 @@ import { useEffect, useState } from "react";
 import { useGame } from "../game/GameProvider";
 import type { Stage } from "../game/state";
 import { Line } from "./ChatRoom";
+import { Letter } from "./Letter";
+import { Pick } from "./Pick";
 import { Prompt } from "./Prompt";
+import { RuleNote } from "./RuleNote";
 
 const PLACES: Record<string, string> = { sc_pcbang: "신촌 사거리 PC방", sc_home: "집" };
 const LIGHTS = 6;
@@ -67,6 +70,50 @@ function Laptop({ laptop }: { laptop: Stage["laptop"] }) {
   );
 }
 
+/**
+ * VHS 정지 화면. 그림은 /assets/vhs/stills/<id>.png (사람이 나중에 찍어 넣는다, AI_TELLS.md).
+ * 파일이 없으면 테이프 잡음 화면으로 대신한다. id는 화면에 쓰지 않는다.
+ */
+export const STILL_DIR = "/assets/vhs/stills";
+/** 확대해 볼 수 있는 정지 화면 → 서버에 보낼 확대 부위. 확대 결과(단서)는 서버가 정한다 */
+export const STILL_ZOOM: Readonly<Record<string, string>> = { notebook_page: "corner" };
+export const ZOOM_INPUTS = new Set(["확대", "/확대"]);
+/** 그 자리 사람에게 말을 거는 명령 (서버 TALK_COMMAND와 같다) */
+export const TALK_COMMAND = "/말걸기";
+
+function Still({ id }: { id: string }) {
+  const [missing, setMissing] = useState(false);
+  return (
+    <div className="of-still" aria-label="정지 화면">
+      {missing ? (
+        <img src="/assets/vhs/noise_03.png" alt="" />
+      ) : (
+        <img src={`${STILL_DIR}/${encodeURIComponent(id)}.png`} alt="" onError={() => setMissing(true)} />
+      )}
+      <span className="of-still-osd">❚❚ STILL</span>
+    </div>
+  );
+}
+
+/** 이름 목록이 한 줄씩 드러난다 (트래커 샘플 이름 칸). 효과 끔이면 한 번에 */
+export const REVEAL_STEP_MS = 1500;
+function Reveal({ list, fx }: { list: NonNullable<Stage["list"]>; fx: number }) {
+  const [n, setN] = useState(fx > 0 ? 0 : list.names.length);
+  useEffect(() => {
+    if (n >= list.names.length) return;
+    const t = setTimeout(() => setN((v) => v + 1), REVEAL_STEP_MS);
+    return () => clearTimeout(t);
+  }, [n, list.names.length]);
+  return (
+    <div className="of-list" role="list" aria-label={list.title}>
+      <div className="dim">{list.title}</div>
+      {list.names.slice(0, n).map((name, i) => (
+        <div key={i} role="listitem">{`${String(i + 1).padStart(2, "0")}  ${name}`}</div>
+      ))}
+    </div>
+  );
+}
+
 /** 받는 사람 입력("a, b c")을 대화명 목록으로. 빈 값과 중복은 버리고 7명까지만 받는다. */
 export function parseRecipients(text: string): string[] {
   return [...new Set(text.split(/[,\s]+/).map((t) => t.trim()).filter(Boolean))].slice(0, 7);
@@ -75,48 +122,90 @@ export function parseRecipients(text: string): string[] {
 type Step = { kind: "pick" } | { kind: "send" } | { kind: "page" };
 
 /** 자정 선택. 서버가 보낸(지금 보이는) 선택지만 번호로 보여 준다. */
+/** 엔딩 D 통화: 신호가 가고, 수화기 너머 한 마디 (act4 endings.D, pisces 스크립트) 뒤에 입력할 수 있다 */
+export const RING_MS = 4000;
+export const PHONE_HELLO = "…여보세요?";
+
+function Phone({ fx }: { fx: number }) {
+  const [phase, setPhase] = useState(fx > 0 ? 0 : 2);
+  useEffect(() => {
+    if (phase >= 2) return;
+    const t = setTimeout(() => setPhase((p) => p + 1), RING_MS);
+    return () => clearTimeout(t);
+  }, [phase]);
+  return (
+    <>
+      <div className="dim">신호가 간다.</div>
+      {phase >= 1 && <div className="dim">신호가 간다.</div>}
+      {phase >= 2 && <div>{PHONE_HELLO}</div>}
+    </>
+  );
+}
+
 function Choices({ options }: { options: { id: string; label: string }[] }) {
-  const { choose } = useGame();
+  const { choose, timing } = useGame();
   const [step, setStep] = useState<Step>({ kind: "pick" });
   const [msg, setMsg] = useState<string | null>(null);
   const send = async (req: Omit<Parameters<typeof choose>[0], "recipients"> & { recipients?: string[] }) => {
     if (!(await choose({ recipients: [], ...req }))) setMsg("*** 통신 상태가 고르지 않습니다 ***");
+  };
+  const submit = (t: string) => {
+    setMsg(null);
+    if (step.kind === "send") {
+      const recipients = parseRecipients(t);
+      return void (recipients.length ? send({ choice: "mc_send", recipients }) : setMsg("대화명을 적어 주십시오."));
+    }
+    if (step.kind === "page") return void send({ choice: "mc_page", reply_text: t.slice(0, 200) });
+    const o = options[Number(t) - 1];
+    if (!o) return;
+    if (o.id === "mc_send") setStep({ kind: "send" });
+    else if (o.id === "mc_page") setStep({ kind: "page" });
+    else if (o.id === "mc_keep" || o.id === "mc_tell") void send({ choice: o.id });
   };
   return (
     <div>
       {step.kind === "pick" &&
         options.map((o, i) => (
           <div key={o.id} className="hi">
-            {`${i + 1}. ${o.label}`}
+            <Pick input={String(i + 1)} onPick={submit}>{`${i + 1}. ${o.label}`}</Pick>
           </div>
         ))}
       {step.kind === "send" && <div className="dim">받는 사람의 대화명을 적어 주십시오. (최대 7명, 쉼표로 구분)</div>}
-      {step.kind === "page" && <div className="dim">전화가 연결됩니다. 하고 싶은 말을 적어 주십시오.</div>}
+      {step.kind === "page" && <Phone fx={timing.fx} />}
       {msg && <div className="sys">{msg}</div>}
       <Prompt
         label={step.kind === "pick" ? "선택 > " : "> "}
-        onSubmit={(t) => {
-          setMsg(null);
-          if (step.kind === "send") {
-            const recipients = parseRecipients(t);
-            return void (recipients.length ? send({ choice: "mc_send", recipients }) : setMsg("대화명을 적어 주십시오."));
-          }
-          if (step.kind === "page") return void send({ choice: "mc_page", reply_text: t.slice(0, 200) });
-          const o = options[Number(t) - 1];
-          if (!o) return;
-          if (o.id === "mc_send") setStep({ kind: "send" });
-          else if (o.id === "mc_page") setStep({ kind: "page" });
-          else if (o.id === "mc_keep" || o.id === "mc_tell") void send({ choice: o.id });
-        }}
+        onSubmit={submit}
+        onBack={step.kind === "pick" ? undefined : () => setStep({ kind: "pick" })}
       />
     </div>
   );
 }
 
 export function Offline() {
-  const { state, say } = useGame();
+  const { state, say, timing, act } = useGame();
   const s = state.session;
   const stage = state.stage;
+  const zoomRegion = stage.still ? STILL_ZOOM[stage.still.id] : undefined;
+  const [zoomed, setZoomed] = useState<string | null>(null);
+  const zoom = async () => {
+    if (!stage.still || !zoomRegion) return;
+    const res = await act({ type: "media", action: "zoom", target: stage.still.id, region: zoomRegion });
+    const found = (res?.events ?? []).some((e) => "step" in e && e.step === "clue");
+    setZoomed(found ? "모서리에 작은 숫자가 적혀 있다." : "더 보이는 것이 없다.");
+  };
+  // PC방에서도 규칙 노트(4막 작성자 지목)와 편지함은 화면 위에 겹쳐 연다. 서버 화면은 그대로 오프라인
+  const [overlay, setOverlay] = useState<"rule_note" | "letter" | null>(null);
+  // PC방 카운터에 말을 건다 (서버가 대답과 효과를 정한다. 한 번만 대답한다)
+  const talkCounter = () => void act({ type: "command", command: TALK_COMMAND, target: "counter" });
+  const submit = (t: string) => {
+    const c = t.trim();
+    if (c === TALK_COMMAND || c === "/카운터") return talkCounter();
+    if (c === "/규칙") return setOverlay("rule_note");
+    if (c === "/편지") return setOverlay("letter");
+    if (zoomRegion && ZOOM_INPUTS.has(c)) return void zoom();
+    void say(t, "offline");
+  };
   const [left, setLeft] = useState<number | null>(s?.countdown_seconds ?? null);
   useEffect(() => {
     setLeft(s?.countdown_seconds ?? null);
@@ -125,6 +214,10 @@ export function Offline() {
     return () => clearInterval(id);
   }, [s?.countdown_seconds]);
 
+  if (overlay && !stage.choice) {
+    const close = () => setOverlay(null);
+    return <div className="of-vhs">{overlay === "rule_note" ? <RuleNote onExit={close} /> : <Letter onExit={close} />}</div>;
+  }
   const place = s?.scene ? (PLACES[s.scene] ?? "") : "";
   return (
     <div className="of-vhs">
@@ -133,14 +226,41 @@ export function Offline() {
       {left != null && <div className="hi">{`남은 시간 ${fmtCountdown(left)}`}</div>}
       <Lights lights={stage.lights} />
       {stage.turn && <Turn turn={stage.turn} />}
+      {stage.still && <Still key={stage.still.n} id={stage.still.id} />}
+      {zoomRegion && !stage.choice && (
+        <div className="dim">
+          <Pick input="확대" onPick={submit}>
+            [ 확대 : 모서리를 자세히 본다 ]
+          </Pick>
+        </div>
+      )}
+      {zoomed && <div className="dim">{zoomed}</div>}
       {stage.laptop.on && <Laptop laptop={stage.laptop} />}
+      {stage.list && <Reveal key={stage.list.n} list={stage.list} fx={timing.fx} />}
+      <div className="dim">
+        <Pick input="/규칙" onPick={submit}>
+          /규칙 : 규칙 노트
+        </Pick>
+        {"   "}
+        <Pick input="/편지" onPick={submit}>
+          /편지 : 편지함
+        </Pick>
+        {s?.scene === "sc_pcbang" && (
+          <>
+            {"   "}
+            <Pick input="/카운터" onPick={submit}>
+              /카운터 : 카운터에 말 걸기
+            </Pick>
+          </>
+        )}
+      </div>
       <div>{"─".repeat(60)}</div>
       <div role="log">
         {state.log.map((l, i) => (
           <Line key={l.kind === "npc" ? l.id : `${l.kind}-${i}`} line={l} />
         ))}
       </div>
-      {stage.choice ? <Choices options={stage.choice} /> : <Prompt onSubmit={(t) => void say(t)} />}
+      {stage.choice ? <Choices options={stage.choice} /> : <Prompt onSubmit={submit} prefill={stage.prefill} fx={timing.fx} />}
     </div>
   );
 }
