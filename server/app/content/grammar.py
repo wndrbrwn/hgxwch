@@ -37,7 +37,7 @@ EXTENDED_CONDITIONS: frozenset[str] = frozenset()
 DOCUMENTED_EFFECTS = frozenset(
     {
         "unlock_clue", "set_flag", "trust", "give_letter", "trigger", "schedule", "unlock_area",
-        "set_npc_mode", "set_scene", "system_msg", "audio_duck", "audio_release", "fx_ramp",
+        "set_npc_mode", "set_star", "set_scene", "system_msg", "audio_duck", "audio_release", "fx_ramp",
         "mirror_typing", "input_prefill",
         "start_countdown", "set_counter", "count", "compute", "unlock_action", "advance_clock_to",
     }
@@ -204,6 +204,8 @@ def effect_refs(effect: dict[str, Any], where: str) -> Iterator[Ref | Def]:
                 yield Ref("event", v, w)
             case "schedule":
                 yield Ref("event", v["event"], w)
+            case "set_star":
+                yield Ref("npc", v, w)
             case "set_npc_mode":
                 yield Ref("npc", v["npc"], w)
             case "set_scene":

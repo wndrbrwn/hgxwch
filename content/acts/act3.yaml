@@ -34,6 +34,23 @@ events:
     effects: [ { give_letter: v3 }, { unlock_clue: c_letter_v3 } ]
     note: "r10은 플레이어가 지운 문장으로 생성 (common.yaml player_traces). 다른 회원들 화면에도 같은 문장이 보인다"
 
+  # 9번을 쓴 별사탕부터 ★을 붙인다. ★이 없는 사람에게 귓속말하면 9번 위반이라, 붙이는 순간이 화면에 보여야 한다.
+  # 새벽세시는 끝까지 붙이지 않는다. n3을 일찍 끝냈으면 n4에 들어오자마자 붙어 있다
+  - id: ev_star_byeolsatang
+    when: { any: [ { all: [ { event_done: ev_letter_v3 }, { time_gte: "23:20" } ] }, { flag: n3_complete } ] }
+    sequence: [ { system_msg: "*** 별사탕 님이 대화명을 별사탕★ (으)로 바꾸셨습니다 ***" } ]
+    effects: [ { set_star: byeolsatang } ]
+
+  - id: ev_star_britpop
+    when: { any: [ { time_gte: "23:41" }, { flag: n3_complete } ] }
+    sequence: [ { system_msg: "*** 브릿팝 님이 대화명을 브릿팝★ (으)로 바꾸셨습니다 ***" } ]
+    effects: [ { set_star: britpop } ]
+
+  - id: ev_star_sysop
+    when: { any: [ { time_gte: "23:52" }, { flag: n3_complete } ] }
+    sequence: [ { system_msg: "*** 0000 님이 대화명을 0000★ (으)로 바꾸셨습니다 ***" } ]
+    effects: [ { set_star: sysop } ]
+
   - id: ev_rule10_reactions
     night: n3
     when: { all: [ { event_done: ev_letter_v3 }, { time_gte: "23:30" } ] }

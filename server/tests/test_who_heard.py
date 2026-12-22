@@ -1,0 +1,126 @@
+"""누가 무슨 말을 들었나: 남의 귓속말, 연쇄 반응의 말한 사람, 자리 비움, 별명, 되풀이."""
+
+import asyncio
+import random
+from datetime import timedelta
+
+import pytest
+
+from app.ai import NpcDialogue, RuleValidator
+from app.ai.dialogue import drop_repeats
+from app.ai.humanizer import Humanizer
+from app.content import load_content
+from app.content.loader import default_content_dir
+from app.game import SessionStore
+from app.game.session import ChatLine
+from app.llm.fake import FakeProvider
+
+
+@pytest.fixture(scope="module")
+def content():
+    return load_content(default_content_dir())
+
+
+@pytest.fixture
+def s(content):
+    s = SessionStore(content).create()
+    s.signup("김철수", "철수")
+    s.connect()
+    s.move("club")
+    s.move("chat_room")
+    s.clock.set_time(s.clock.night.start + timedelta(minutes=40))
+    return s
+
+
+def make(content, *replies):
+    provider = FakeProvider(replies)
+    return NpcDialogue(content, provider, RuleValidator()), provider
+
+
+def say(d, s, channel, to, text):
+    async def go():
+        return [e async for e in d.reply(s, channel, to, text)]
+
+    return [e for e in asyncio.run(go()) if e.type == "npc_message"]
+
+
+def user_of(provider, i=-1):
+    return provider.calls[i][0][-1].content
+
+
+def test_other_npcs_do_not_hear_a_whisper(content, s):
+    d, p = make(content, "그래용?", "그렇구려.")
+    say(d, s, "whisper", "별사탕", "나 사실 대학생 아니야")
+    say(d, s, "whisper", "출근중", "계세요")
+    assert "대학생" not in user_of(p)
+
+
+def test_a_whisper_stays_out_of_the_room_even_for_its_listener(content, s):
+    d, p = make(content, "그래용?")
+    say(d, s, "whisper", "별사탕", "나 사실 대학생 아니야")
+    say(d, s, "whisper", "별사탕", "비밀이야")
+    assert "대학생" in user_of(p)  # 귓속말끼리는 이어진다
+    s.chat_log.append(ChatLine("0000", "조용함"))
+    say(d, s, "room", None, "별사탕 뭐해")
+    first_room = next(c for c in p.calls if "별사탕 뭐해" in c[0][-1].content)
+    assert "대학생" not in first_room[0][-1].content
+
+
+def test_chain_reply_knows_who_spoke(content, s):
+    d, p = make(content, "브릿팝 오빠 커피 마셨어용", "안 마셨는데")
+    say(d, s, "room", None, "별사탕 안녕")
+    assert len(p.calls) == 2
+    assert "<별사탕> 브릿팝 오빠 커피" in user_of(p)
+    assert "<철수> 브릿팝 오빠" not in user_of(p)
+
+
+def test_someone_who_left_the_keyboard_is_skipped(content, s):
+    d, p = make(content, "응")
+    present = d.present_npcs(s)
+    for n in present[1:]:
+        s.human.away_until[n.id] = s.clock.now + timedelta(minutes=5)
+    assert d.choose_responder(s, "room", None, "다들 뭐해요 오늘 날씨") in (present[0], None)
+    away = present[1]
+    assert (
+        d.choose_responder(s, "room", None, f"{away.handle} 있어?") is away
+    )  # 부르면 (대답은 없지만) 그 사람
+
+
+def test_nicknames_call_the_right_person(content, s):
+    d, _ = make(content, "응")
+    here = {n.handle for n in d.present_npcs(s)}
+    for call, handle in {"시삽님": "0000", "아저씨": "출근중", "브릿 오빠": "브릿팝"}.items():
+        if handle in here:
+            assert d.choose_responder(s, "room", None, f"{call} 있어요?").handle == handle
+
+
+def test_drop_repeats():
+    own = ["회사에서 잠깐 들어왔소.", "허허."]
+    assert drop_repeats("회사에서 잠깐 들어왔소.", own, "안녕") == ""
+    assert drop_repeats("회사에서 잠깐 들어왔소. 춥구려.", own, "안녕") == "춥구려."
+    assert drop_repeats("허허.", own, "안녕") == "허허."
+    assert drop_repeats("오늘 눈 온대요?", [], "오늘 눈 온대요") == ""
+
+
+def test_repeated_line_is_generated_again(content, s):
+    d, p = make(content, "오늘 부스 진짜 추웠어용", "손님은 많았어용")
+    s.chat_log.append(ChatLine("별사탕", "오늘 부스 진짜 추웠어용"))
+    got = say(d, s, "whisper", "별사탕", "오늘 어땠어")
+    assert [e.chunk for e in got] == ["손님은 많았어용"]
+    assert "되풀이하지 않는다" in p.calls[-1][0][-1].content
+
+
+class NeverAnswers(random.Random):
+    def random(self):
+        return 0.99
+
+
+def test_first_words_of_the_night_are_always_answered(content, s):
+    provider = FakeProvider(["방가방가~", "네"])
+    d = NpcDialogue(content, provider, RuleValidator(), humanizer=Humanizer(NeverAnswers()), sleep=_nosleep)
+    assert say(d, s, "room", None, "ㅎㅇ")
+    assert say(d, s, "room", None, "ㅎㅇ") == []  # 두 번째부터는 씹힐 수 있다
+
+
+async def _nosleep(_):
+    return None

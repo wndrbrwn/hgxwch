@@ -202,7 +202,7 @@ class EndingJudge:
             self._record_reply(s, reply_text)
         elif choice == "mc_send":
             # 같은 사람을 전각·띄어쓰기·대소문자만 바꿔 두 번 셀 수 없다
-            names = {"".join(nfkc(r).split()).casefold() for r in (recipients or [])} - {""}
+            names = {"".join(nfkc(r).replace("★", "").split()).casefold() for r in (recipients or [])} - {""}
             if s.letters_sent + len(names) != TOTAL_LETTERS:
                 raise GameError("recipients_mismatch")
             s.letters_sent += len(names)

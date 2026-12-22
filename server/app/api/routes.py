@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterable
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Body, Depends, Header, HTTPException, Path, Query, Request
@@ -123,6 +123,23 @@ def _find(request: Request, session_id: str, token: str) -> GameSession:
 
 
 TALK_COMMAND = "/말걸기"
+
+
+def _warm_up(request: Request, s: GameSession) -> None:
+    dialogue = getattr(request.app.state, "dialogue", None)
+    if dialogue is not None:
+        dialogue.warm_up(s)
+
+
+def _shown(s: GameSession, events: Iterable[SseEvent]) -> list[SseEvent]:
+    """내보내기 직전에 대화명을 화면에 찍히는 꼴로 바꾼다 (★). 서버 안에서는 ★ 없는 대화명이 기준이다."""
+    out: list[SseEvent] = []
+    for e in events:
+        handle = getattr(e, "handle", None)
+        if handle is not None and (shown := s.shown_handle(handle)) != handle:
+            e = e.model_copy(update={"handle": shown})
+        out.append(e)
+    return out
 
 
 def _endings(request: Request) -> EndingJudge:
@@ -260,8 +277,8 @@ def _canonical_to(request: Request, to: str) -> str:
 
 
 def _handle_key(handle: str) -> str:
-    """대화명 비교용: 전각·공백·대소문자만 무시한다 (★ 같은 기호는 대화명의 일부)."""
-    return "".join(nfkc(handle).split()).casefold()
+    """대화명 비교용: 전각·공백·대소문자와 ★을 무시한다 (★은 이름이 아니라 붙였다 뗐다 하는 표시다)."""
+    return "".join(nfkc(handle).replace("★", "").split()).casefold()
 
 
 def _end_night_if_over(s: GameSession) -> list[StatePatchEvent]:
@@ -341,7 +358,10 @@ async def send_message(
     _topics(request).hear(session, body.channel, body.to, body.text)
     judged += [*_tell_events(request, session), *_story_tick(request, session), *session.room_patch()]
     sent = SentMessage(
-        judged=[f"data: {e.model_dump_json(by_alias=True, exclude_none=True)}\n\n" for e in judged]
+        judged=[
+            f"data: {e.model_dump_json(by_alias=True, exclude_none=True)}\n\n"
+            for e in _shown(session, judged)
+        ]
     )
     session.sent_msgs[body.client_msg_id] = sent
     while len(session.sent_msgs) > SENT_MSGS_KEEP:
@@ -358,7 +378,8 @@ async def _answer(
         sent.lines.append(line)
         yield line
     if session.connected:  # 강제 종료·배드 엔딩이면 아무도 대답하지 않는다
-        async for event in request.app.state.dialogue.reply(session, body.channel, body.to, body.text):
+        async for raw in request.app.state.dialogue.reply(session, body.channel, body.to, body.text):
+            (event,) = _shown(session, [raw])
             line = f"data: {event.model_dump_json()}\n\n"
             sent.lines.append(line)
             yield line
@@ -399,7 +420,7 @@ async def stream_events(request: Request, session_id: SessionId, token: Token) -
             request.app.state.sessions.touch(s.session_id)  # 스트림을 열어 둔 동안은 쉬는 세션이 아니다
             polled = runner.poll(s)
             ticked = [*polled, *live.tick(s, polled), *_story_tick(request, s), *chatter.tick(s)]
-            for event in [*ticked, *_end_night_if_over(s), *_clock_patch(s, clock_sent)]:
+            for event in _shown(s, [*ticked, *_end_night_if_over(s), *_clock_patch(s, clock_sent)]):
                 yield f"data: {event.model_dump_json(by_alias=True, exclude_none=True)}\n\n"
                 last_sent = time.monotonic()
             if time.monotonic() - last_sent >= HEARTBEAT_SEC:
@@ -422,12 +443,19 @@ async def do_action(
     request: Request, session_id: SessionId, token: Token, body: Annotated[Action, Body()]
 ) -> ActionResult:
     """조사 행동. 판정은 전부 서버. 1막은 signup, move까지 (나머지는 이후 작업)."""
+    result = await _do_action(request, session_id, token, body)
+    result.events = _shown(_find(request, session_id, token), result.events)
+    return result
+
+
+async def _do_action(request: Request, session_id: SessionId, token: Token, body: Action) -> ActionResult:
     s = _find(request, session_id, token)
     _sync_clock(request, s)
     try:
         if isinstance(body, SignupAction):
             _check_handle(request, body.handle)
             s.signup(body.real_name, body.handle)
+            _warm_up(request, s)  # 프롤로그와 모뎀 접속을 보는 동안
             return ActionResult(accepted=True, events=request.app.state.events.open_game(s))
         elif isinstance(body, MoveAction):
             if s.screen == "modem" and body.screen == "main_menu":
@@ -588,6 +616,7 @@ async def advance(request: Request, session_id: SessionId, token: Token) -> Adva
         s.advance_night()
     except GameError as e:
         raise HTTPException(status_code=409, detail=e.code) from e
+    _warm_up(request, s)
     return AdvanceResponse(state=_state(request, s), monologue=monologue)
 
 

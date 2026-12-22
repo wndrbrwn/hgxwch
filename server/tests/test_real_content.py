@@ -59,7 +59,8 @@ def test_real_prompts_never_contain_withheld_facts(real) -> None:
     for npc in npcs:
         for ctx in _ctxs():
             facts = assemble(real, npc, ctx)
-            system = build_messages(npc, facts, [], "손님", "안녕", clock_hhmm=ctx.clock_hhmm)[0].content
+            msgs = build_messages(npc, facts, [], "손님", "안녕", clock_hhmm=ctx.clock_hhmm)
+            system = "\n".join(m.content for m in msgs)
             for text in facts.withheld_texts:
                 assert text not in system, (npc.id, ctx, text)
 

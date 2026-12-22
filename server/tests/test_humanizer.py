@@ -149,9 +149,9 @@ def test_direct_call_raises_reply_probability(content, s):
 
 def test_away_blocks_until_time_passes(content, s):
     npc = npc_of(content, s)
-    h = Humanizer(Always(0.0))  # 자리 비움 발동, 첫 항목 "잠깐 전화 옴"
+    h = Humanizer(Always(0.0))  # 자리 비움 발동, 첫 항목 "잠깐만"
     first = h.gate(s, npc, "whisper", "저기요")
-    assert first.kind == "away" and first.line == "잠깐 전화 옴"
+    assert first.kind == "away" and first.line == "잠깐만"
     assert h.gate(s, npc, "whisper", "저기요").kind == "away"  # 아직 자리에 없다
     s.clock.advance(30)
     s.human.ignored_streak = 1  # 방금 씹었으니 이번엔 대답한다

@@ -466,3 +466,11 @@ def test_cache_is_not_shared_between_sessions(content):
     first, _ = asyncio.run(d.generate(a, npc, "안녕하세요"))
     second, _ = asyncio.run(d.generate(b, npc, "안녕하세요"))
     assert (first, second) == ("허허. 그렇구려.", "허허. 반갑구려.") and len(provider.calls) == 2
+
+
+def test_cut_off_reply_keeps_only_finished_sentences():
+    from app.ai.dialogue import _whole
+
+    assert _whole("그렇구려. 요즘 회사가 바빠서 나도") == "그렇구려."
+    assert _whole("몰라ㅋㅋ 근데 그거") == "몰라ㅋㅋ"
+    assert _whole("끝이 없는 말") == "끝이 없는 말"

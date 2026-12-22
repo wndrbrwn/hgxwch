@@ -85,6 +85,8 @@ class ChatterPlayer:
             return False
         if any(self._c.characters[n].handle not in s.live.room for n in t.cast):
             return False
+        if any(s.human.is_away(n, s.clock.now) for n in t.cast):
+            return False
         return conditions_hold(t.when, s) if t.when else True
 
     # ------------------------------------------------------------------ 진행
@@ -112,6 +114,8 @@ class ChatterPlayer:
             out = self._stop_typing(st)
             self._finish(st, now)
             return out
+        if s.human.is_away(t.lines[st.line].npc, s.clock.now):  # 자리 비운 사람이 돌아올 때까지 기다린다
+            return self._stop_typing(st)
         if now < st.due:
             return []
         return self._say(s, t, now)

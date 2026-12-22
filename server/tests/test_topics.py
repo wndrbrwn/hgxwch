@@ -5,7 +5,7 @@ import pytest
 from app.content import load_content
 from app.content.loader import default_content_dir
 from app.game import EventRunner, SessionStore
-from app.game.topics import TopicTracker, classify
+from app.game.topics import TopicTracker, classify, confession_items
 
 
 @pytest.fixture(scope="module")
@@ -118,3 +118,45 @@ def test_loose_topics_are_fallback_only():
     text = "런던 사진 봤어요?"
     assert classify(text) == set()  # 게임 상태용 분류는 그대로 정밀하다
     assert {"london", "photo"} <= loose_topics(text)
+
+
+@pytest.mark.parametrize(
+    ("text", "item"),
+    [
+        ("저 대학 안 다녀요", "student_lie"),
+        ("대학 못 갔어요..", "student_lie"),
+        ("네 저 삼수해요", "student_lie"),
+        ("삼수 중이에요", "student_lie"),
+        ("수능 세 번째 봐요", "student_lie"),
+        ("대학생인 척했어요", "student_lie"),
+        ("누나가 고쳐준 거 다 저장해놨어요", "typo_log"),
+        ("고쳐준 거 맨날 읽어요", "typo_log"),
+        ("일부러 틀리게 친 적도 있어", "typo_log"),
+        ("그때 문 열어준 사람 저예요", "doorstep"),
+        ("모른다고 한 거 나야", "doorstep"),
+        ("무서워서 몰라요라고 했어요", "doorstep"),
+        ("4번이 저예요", "doorstep"),
+        ("찾아왔을 때 제가 거짓말했어요", "doorstep"),
+        ("편지 뜯어서 읽었는데 모르는 척했어요", "doorstep"),
+    ],
+)
+def test_natural_confessions(text, item):
+    assert item in confession_items(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "새벽세시님이 모른다고 했어요",
+        "일곱 집이 전부 모른다고 했어요?",
+        "4번 규칙 누가 썼어요",
+        "편지 받은 사람 누구예요",
+        "너 대학생 아니지",
+        "로그 저장했어요?",
+        "나 대학생이야",
+        "고쳐준 거 고마워요",
+        "브릿팝은 대학 못 갔어요?",
+    ],
+)
+def test_not_confessions(text):
+    assert confession_items(text) == set()
