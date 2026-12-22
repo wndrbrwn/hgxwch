@@ -174,7 +174,8 @@ export function buildFurniture(t: RoomTiles): MeshBuilder {
     b.box([-0.22, 0, -0.06], [0.22, 0.17, 0.06], { all: t.metal, front: t.radio }, { tint: [1, 1, 1] });
     b.box([-0.2, 0.17, -0.01], [0.2, 0.185, 0.01], t.metal);
   });
-  b.at(place(1.58, 0.92, -0.14, -1.2), () => b.box([-0.05, 0, -0.032], [0.05, 0.012, 0.032], { all: t.chair, top: t.cassette }));
+  // '쌤 곡' 테이프는 책상 위에 (act3 c_mod_familiar)
+  b.at(place(-0.44, 0.73, -1.44, 0.3), () => b.box([-0.06, 0, -0.038], [0.06, 0.014, 0.038], { all: t.chair, top: t.cassette }));
   // 이부자리: 요, 베개, 헝클어진 담요
   b.box([-1.76, 0, -0.72], [-0.88, 0.09, 1.2], t.cloth, { size: 0.5, tint: [0.72, 0.7, 0.62] });
   b.box([-1.62, 0.09, -0.68], [-1.05, 0.18, -0.36], t.cloth, { size: 0.4, tint: [0.86, 0.82, 0.74] });

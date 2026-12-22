@@ -9,8 +9,8 @@ export type PhotoView = "full" | "zoom" | "background";
 export const PHOTO_ZOOM: Readonly<Record<string, Partial<Record<PhotoView, [number, number, number, number]>>>> = {
   // 오른쪽 아래 칸 커튼 틈
   photo_a2: { zoom: [236, 126, 80, 60], background: [236, 126, 80, 60] },
-  // 얼굴 가운데, 왼쪽 위 구석(창·책상·카세트)
-  photo_a3: { zoom: [96, 60, 160, 120], background: [0, 0, 136, 102] },
+  // 얼굴 가운데, 왼쪽(책상과 창)
+  photo_a3: { zoom: [156, 72, 160, 120], background: [16, 64, 144, 108] },
 };
 
 /** 지금 볼 수 있는 사진 id. 3막 사진이 열렸으면 그것, 아니면 2막 4컷, 둘 다 아니면 없음 */

@@ -1,10 +1,11 @@
 // 별사탕이 올린 사진 두 장 (자료실 사진.jpg). 사람이 찍은 사진이 오기 전까지 쓰는 대체 그림이다 (AI_TELLS.md).
 // 실행: node scripts/gen_photos.mjs → public/assets/photos/photo_a2.png, photo_a3.png (320x240)
 // - photo_a2 (act2 ev_photo_plus1 note): 부스 4컷. 뒤쪽 흐릿한 사람은 한 칸에만, 아주 작게. 확대해야 보인다.
-// - photo_a3 (act3 ev_photo_room note): 얼굴이 렌즈에 눌려 알아볼 수 없다. 그 너머 배경은 반지하 창, 책상, 카세트.
+// - photo_a3 (act3 ev_photo_room note): 얼굴이 렌즈에 눌려 알아볼 수 없다. 그 너머 배경은 게임 속 내 방(반지하 창, 책상).
 // - 설명하는 글자를 넣지 않는다. 인물은 실루엣뿐. 확대 영역 좌표는 src/screens/Photo.tsx PHOTO_ZOOM과 맞춘다.
 import { chromium } from "@playwright/test";
 import { mkdirSync } from "node:fs";
+import { createServer } from "vite";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -55,32 +56,71 @@ function a2() {
   return `<rect width="320" height="240" fill="#fdf6fb"/>${s}`;
 }
 
-/** 렌즈에 눌린 얼굴. 왼쪽 위 구석에 반지하 창과 그 아래 책상 모서리·카세트가 조금 보인다 */
-function a3() {
-  return `<rect width="320" height="240" fill="#1a1a1e"/>
-  <!-- 반지하 창: 천장 가까이 가로로 긴 창, 쇠창살, 바깥 길바닥 빛 -->
-  <rect x="14" y="10" width="96" height="34" fill="#3c4250"/>
-  <rect x="14" y="30" width="96" height="14" fill="#55574f"/>
-  ${Array.from({ length: 6 }, (_, i) => `<rect x="${22 + i * 15}" y="10" width="2.5" height="34" fill="#151515"/>`).join("")}
-  <rect x="14" y="10" width="96" height="34" fill="none" stroke="#2a2a2a" stroke-width="3"/>
-  <!-- 창 아래 책상 모서리와 카세트 -->
-  <polygon points="0,96 118,88 124,104 0,114" fill="#2e2924"/>
-  <polygon points="0,114 124,104 124,112 0,124" fill="#1f1b18"/>
-  <g transform="rotate(-5 50 84)">
-    <rect x="28" y="70" width="44" height="26" fill="#141414" stroke="#2b2b2b"/>
-    <rect x="32" y="73" width="36" height="11" fill="#c8bd98"/>
-    <rect x="39" y="87" width="22" height="6" fill="#0b0b0b"/>
-  </g>
+/** 내 방을 방문 쪽에서 찍은 그림. 게임과 같은 엔진·같은 가구(src/room3d)로 그린다. 불은 꺼져 있고 책상 앞에 등이 보인다 */
+async function myRoom(browser) {
+  const vite = await createServer({ root, logLevel: "error", server: { port: 5197, strictPort: true } });
+  await vite.listen();
+  const tab = await browser.newPage({ viewport: { width: 640, height: 480 } });
+  try {
+    await tab.goto("http://localhost:5197/assets/photos/photo_a2.png");
+    return await tab.evaluate(async () => {
+      const E = await import("/src/room3d/engine.ts");
+      const R = await import("/src/room3d/room.ts");
+      const T = await import("/src/room3d/textures.ts");
+      const font = new FontFace("NeoDunggeunmo", "url(/assets/fonts/neodgm.woff2)");
+      document.fonts.add(await font.load());
+      const cv = document.createElement("canvas");
+      cv.width = 320;
+      cv.height = 240;
+      const atlas = new E.Atlas();
+      const t = T.paintRoom(atlas);
+      const eng = E.createEngine(cv, atlas);
+      const me = new E.MeshBuilder();
+      const hair = [0.1, 0.09, 0.1];
+      const coat = [0.2, 0.22, 0.3];
+      me.box([-0.21, 0.5, -1.0], [0.21, 1.0, -0.8], t.cloth, { tint: coat });
+      me.box([-0.27, 0.62, -1.12], [-0.19, 0.95, -0.84], t.cloth, { tint: coat });
+      me.box([0.19, 0.62, -1.12], [0.27, 0.95, -0.84], t.cloth, { tint: coat });
+      me.box([-0.09, 1.06, -1.0], [0.09, 1.3, -0.8], t.cloth, { tint: hair });
+      me.box([-0.05, 1.0, -0.95], [0.05, 1.06, -0.85], t.cloth, { tint: [0.5, 0.36, 0.3] });
+      const items = [R.buildShell(t), R.buildFurniture(t), R.buildLamp(t, false), R.buildCurtain(t, false), me].map((b) => ({ mesh: eng.mesh(b) }));
+      items.push({ mesh: eng.mesh(R.buildChair(t)), model: R.CHAIR_IN });
+      eng.resize(320, 240);
+      eng.draw(
+        {
+          camera: { pos: [0.95, 1.62, 1.55], yaw: 0.02, pitch: -0.16, fov: 1.0 },
+          lights: [
+            { pos: [0, 1.04, -1.15], color: [0.3, 0.42, 1.2], radius: 1.3 },
+            { pos: [0.92, 1.45, -1.75], color: [1, 0.56, 0.2], radius: 1.1 },
+            { pos: [0.95, 1.6, 1.5], color: [0.95, 0.95, 0.9], radius: 1.7 }, // 사진기 불빛
+          ],
+          ambient: [0.1, 0.1, 0.15],
+          fog: { color: [0.015, 0.015, 0.03], near: 3, far: 9 },
+          time: 0,
+        },
+        items,
+      );
+      return cv.toDataURL("image/png");
+    });
+  } finally {
+    await tab.close();
+    await vite.close();
+  }
+}
+
+/** 렌즈에 눌린 얼굴. 왼쪽 위로 내 방이 보인다 */
+function a3(room) {
+  return `<image href="${room}" x="0" y="0" width="320" height="240" style="image-rendering:pixelated"/>
   <!-- 얼굴: 렌즈에 바짝, 알아볼 수 없게 -->
   <g filter="url(#press)">
-    <ellipse cx="186" cy="132" rx="128" ry="146" fill="#b88c75"/>
-    <ellipse cx="174" cy="118" rx="70" ry="58" fill="#d3a990"/>
-    <ellipse cx="190" cy="196" rx="44" ry="10" fill="#875c50"/>
-    <ellipse cx="148" cy="20" rx="90" ry="26" fill="#1a1412"/>
+    <ellipse cx="246" cy="164" rx="104" ry="136" fill="#b88c75"/>
+    <ellipse cx="240" cy="150" rx="62" ry="56" fill="#d3a990"/>
+    <ellipse cx="250" cy="216" rx="40" ry="10" fill="#875c50"/>
+    <ellipse cx="236" cy="36" rx="80" ry="22" fill="#1a1412"/>
   </g>
   <!-- 스티커사진 틀 -->
   <rect x="2" y="2" width="316" height="236" fill="none" stroke="#ff8cc0" stroke-width="4"/>
-  ${star(300, 20, 7, "#fff")}${star(286, 34, 4, "#fff")}${star(298, 222, 5, "#fff")}`;
+  ${star(300, 20, 7, "#fff")}${star(286, 34, 4, "#fff")}${star(24, 222, 5, "#fff")}`;
 }
 
 const page = (body) => `<!doctype html><html><body style="margin:0"><svg xmlns="http://www.w3.org/2000/svg" width="320" height="240" viewBox="0 0 320 240">
@@ -95,11 +135,12 @@ ${body}
 </svg></body></html>`;
 
 mkdirSync(out, { recursive: true });
-const browser = await chromium.launch();
+const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
+const room = await myRoom(browser);
 const tab = await browser.newPage({ viewport: { width: 320, height: 240 } });
 for (const [id, body] of [
   ["photo_a2", a2()],
-  ["photo_a3", a3()],
+  ["photo_a3", a3(room)],
 ]) {
   await tab.setContent(page(body));
   await tab.locator("svg").screenshot({ path: `${out}/${id}.png` });

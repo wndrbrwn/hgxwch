@@ -314,10 +314,11 @@ export function Room(props: { info: RoomInfo; children: ReactNode }) {
         const rate = i.dim ? dt / 3 : dt * 8;
         lamp += Math.max(-rate, Math.min(rate, want - lamp));
         const f = lamp * (0.97 + 0.03 * Math.sin(time * 5.1));
+        const glow = 1 + 0.9 * (1 - f); // 불이 꺼지면 모니터 빛이 방 끝까지 닿는다
         const hall = Math.min(1, w.doorAngle);
         const lights: Light[] = [
           { pos: [0, 1.9, 0.1], color: [1.32 * f, 1.42 * f, 1.12 * f], radius: 2.3 },
-          { pos: [SCREEN.c[0], SCREEN.c[1], SCREEN.c[2] + 0.35], color: [0.1, 0.17, 0.55], radius: 0.8 },
+          { pos: [SCREEN.c[0], SCREEN.c[1], SCREEN.c[2] + 0.35], color: [0.1 * glow, 0.17 * glow, 0.55 * glow], radius: 0.8 + 0.7 * (1 - f) },
           { pos: [0.92, 1.45, -1.75], color: w.room.curtain ? [0.12, 0.07, 0.03] : [0.8, 0.45, 0.16], radius: 1 },
           { pos: [1.1, 1.8, 2.7], color: [0.3 * hall + 0.05, 0.22 * hall + 0.04, 0.12 * hall + 0.02], radius: 1.2 },
         ];
@@ -449,7 +450,7 @@ export function Room(props: { info: RoomInfo; children: ReactNode }) {
 
 const count_ = (l: readonly string[]) => l.join("\n");
 /** 불을 꺼도 완전히 캄캄하지는 않다 */
-const ambient = (f: number): V3 => [0.07 + 0.2 * f, 0.075 + 0.22 * f, 0.13 + 0.15 * f];
+const ambient = (f: number): V3 => [0.085 + 0.19 * f, 0.09 + 0.2 * f, 0.16 + 0.12 * f];
 
 function context(w: { ajar: boolean; feetVisible: boolean; knocks: number; room: RoomState }, i: RoomInfo, now: number): Ctx {
   return { night: i.night, connected: i.connected, now, odd: strange(i.night, i.clock), ajar: w.ajar, clues: i.clues, feetVisible: w.feetVisible, knock: w.knocks > 0 && !w.room.opened };
