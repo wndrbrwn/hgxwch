@@ -11,6 +11,7 @@ from app.ai.attribution import others_of
 from app.ai.dialogue import parrots
 from app.ai.humanizer import Humanizer
 from app.ai.ownwords import keep_own_words
+from app.ai.style import broken
 from app.ai.validator import ValidationContext
 from app.ai.written import chat_line, hurt_line, real_name_line, written_line
 from app.content import load_content
@@ -904,3 +905,19 @@ def test_a_remark_to_the_table_is_never_left_hanging(content, pcbang, seed):
 
     for text in ("이제 어떡하죠", "다들 무사히 집에 가면 좋겠다"):
         assert asyncio.run(go(text)), text
+
+
+def test_made_up_dates_and_wrong_forms_of_address_are_caught():
+    assert broken("철수님, 12월 29일 밤이었어용 ^^;;", "byeolsatang", "안녕하세요~")
+    assert not broken("12월 20일이었어용", "byeolsatang", "그게 언제였어요?")
+    assert broken("철수 씨, 밤이었어용", "byeolsatang", "언제예요?")
+
+
+def test_a_reply_that_repeats_what_the_player_said_earlier_is_retried(content, s):
+    s.live.room.add("별사탕")
+    s.chat_log.append(ChatLine(s.handle, "그 편지 받은 사람 또 있어요?"))
+    p = FakeProvider(["그 편지 받은 사람 또 있어요?^^;;", "붕어빵 먹구 있어용"])
+    d = NpcDialogue(content, p, RuleValidator())
+    npc = content.characters["byeolsatang"]
+    text, _ = asyncio.run(d.generate(s, npc, "꼬리부터 뜯었다 오늘은"))
+    assert "받은 사람" not in text
