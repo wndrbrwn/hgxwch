@@ -383,7 +383,8 @@ async def do_action(
             ok, events = request.app.state.puzzle.submit(s, body.target, body.value)
             return ActionResult(accepted=ok, events=events)
         elif isinstance(body, RuleNoteAction):
-            s.rule_notes[body.entry.rule_no] = body.entry
+            if not _endings(request).write_note(s, body.entry):
+                return ActionResult(accepted=False)
             return ActionResult(accepted=True, events=_tell_events(request, s))
         elif isinstance(body, AccuseAction):
             result = _endings(request).accuse(s, body.rule_no, body.accused_handle)

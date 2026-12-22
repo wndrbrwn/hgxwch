@@ -29,6 +29,8 @@ EndingId = Literal["A", "B", "C", "D", "bad"]
 Verdict = Literal["acknowledged", "denied", "confused"]
 
 TOTAL_LETTERS = 7
+NOTE_MEMO_MAX = 200  # 규칙 노트 메모 글자 수 상한 (다른 입력창과 같은 200자)
+NOTE_GUESS_MAX = 12  # 작성자 추측은 대화명 길이까지
 # 규칙 5는 단서 이름이 따로 없는 흔적 단서도 근거가 된다 (common.yaml rule_note.act4_accusation)
 _EXTRA_EVIDENCE: dict[int, tuple[str, ...]] = {5: ("c_rule5_trace",)}
 _BLANK = "…"
@@ -84,6 +86,22 @@ class EndingJudge:
 
     def has_evidence(self, s: GameSession, rule_no: int) -> bool:
         return bool(self._evidence.get(rule_no, set()) & s.clues)
+
+    # ------------------------------------------------------------------ 규칙 노트
+
+    def write_note(self, s: GameSession, entry: RuleNoteEntry) -> bool:
+        """플레이어가 적은 노트를 저장한다. 없는 규칙이나 너무 긴 글은 받지 않는다.
+
+        accused(지목 1회)는 서버만 바꾼다. 노트를 고쳐도 지목 기록은 그대로 둔다.
+        """
+        if entry.rule_no not in self._rules:
+            return False
+        if len(entry.memo) > NOTE_MEMO_MAX or len(entry.author_guess or "") > NOTE_GUESS_MAX:
+            return False
+        prev = s.rule_notes.get(entry.rule_no)
+        accused = prev.accused if prev is not None else False
+        s.rule_notes[entry.rule_no] = entry.model_copy(update={"accused": accused})
+        return True
 
     # ------------------------------------------------------------------ 지목
 

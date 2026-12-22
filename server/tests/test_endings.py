@@ -275,3 +275,48 @@ def test_choices_response_carries_epilogue(content):
     _to_act4(s)
     res = c.post(f"/api/sessions/{body['session_id']}/choices", headers=h, json={"choice": "mc_keep"}).json()
     assert [x["step"] for x in res["epilogue"]] == ["system_msg", "monologue"]
+
+
+# ---------------------------------------------------------------- 규칙 노트 저장
+
+
+def test_note_edit_keeps_server_accused_flag(judge, s):
+    """지목 뒤 노트를 고쳐도(클라이언트 accused=false) 지목 1회 기록이 풀리지 않는다."""
+    judge.accuse(s, 7, "별사탕")
+    assert judge.write_note(s, RuleNoteEntry(rule_no=7, memo="다시 보기", accused=False))
+    assert s.rule_notes[7].accused and s.rule_notes[7].memo == "다시 보기"
+    with pytest.raises(GameError):
+        judge.accuse(s, 7, "출근중")
+
+
+def test_note_cannot_mark_accused_itself(judge, s):
+    assert judge.write_note(s, RuleNoteEntry(rule_no=7, accused=True))
+    assert not s.rule_notes[7].accused
+
+
+def test_note_rejects_unknown_rule_and_long_text(judge, s):
+    assert not judge.write_note(s, RuleNoteEntry(rule_no=999))
+    assert not judge.write_note(s, RuleNoteEntry(rule_no=7, memo="가" * 201))
+    assert not judge.write_note(s, RuleNoteEntry(rule_no=7, author_guess="가" * 13))
+    assert 999 not in s.rule_notes and 7 not in s.rule_notes
+
+
+def test_rule_note_action_cannot_reset_accuse(content):
+    app = create_app()
+    app.state.content = content
+    app.state.sessions = SessionStore(content)
+    c = TestClient(app)
+    body = c.post("/api/sessions", json={}).json()
+    h = {"X-Session-Token": body["token"]}
+    base = f"/api/sessions/{body['session_id']}"
+    s = app.state.sessions.get(body["session_id"], body["token"])
+    s.signup("김철수", "철수★")
+    s.connect()
+    _to_act4(s)
+    accuse = {"type": "accuse", "rule_no": 7, "accused_handle": "별사탕"}
+    assert c.post(f"{base}/actions", headers=h, json=accuse).status_code == 200
+    note = {"type": "rule_note", "entry": {"rule_no": 7, "memo": "틀렸나", "accused": False}}
+    assert c.post(f"{base}/actions", headers=h, json=note).json()["accepted"] is True
+    assert c.post(f"{base}/actions", headers=h, json=accuse).status_code == 409
+    bad = {"type": "rule_note", "entry": {"rule_no": 12345}}
+    assert c.post(f"{base}/actions", headers=h, json=bad).json()["accepted"] is False
