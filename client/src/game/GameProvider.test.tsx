@@ -137,3 +137,24 @@ it("모뎀에서 접속하지 못하면 BUSY를 보이고 다시 건다", async 
   expect(action.mock.calls.length).toBeGreaterThan(n);
   vi.useRealTimers();
 });
+
+it("접속 연출은 Enter로 건너뛴다. 여러 번 눌러도 한 번만 건다", async () => {
+  vi.useFakeTimers();
+  const { Modem } = await import("../screens/Modem");
+  const api = new MockApiClient({ delayMs: 0, random: () => 0 });
+  const action = vi.spyOn(api, "action").mockRejectedValue(new TypeError("network"));
+  render(
+    <GameProvider api={api} timing={{ modemMs: 60_000, typeCps: 0, fx: 0 }}>
+      <Modem />
+    </GameProvider>,
+  );
+  await act(() => vi.advanceTimersByTimeAsync(1000));
+  expect(action).not.toHaveBeenCalled();
+  const press = (repeat = false) => act(async () => void window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", repeat })));
+  await press(true);
+  expect(action).not.toHaveBeenCalled();
+  await press();
+  await press();
+  expect(action).toHaveBeenCalledTimes(1);
+  vi.useRealTimers();
+});

@@ -46,10 +46,22 @@ export function Modem() {
       setBusy((n) => n + 1);
       t = setTimeout(() => void dial(), REDIAL_MS);
     };
-    t = setTimeout(() => void dial(), wait);
+    // 독백과 라벨을 다 봤으면 Enter나 스페이스로 기다리지 않고 건다 (한 번만. 다시 거는 간격은 줄이지 않는다)
+    const skip = (e: KeyboardEvent) => {
+      if (e.repeat || (e.key !== "Enter" && e.key !== " ")) return;
+      window.removeEventListener("keydown", skip);
+      clearTimeout(t);
+      void dial();
+    };
+    t = setTimeout(() => {
+      window.removeEventListener("keydown", skip);
+      void dial();
+    }, wait);
+    window.addEventListener("keydown", skip);
     return () => {
       live = false;
       clearTimeout(t);
+      window.removeEventListener("keydown", skip);
     };
   }, [move, wait]);
   useEffect(() => {

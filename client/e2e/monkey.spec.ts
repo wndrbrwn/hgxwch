@@ -72,7 +72,7 @@ for (let run = 0; run < RUNS; run++)
       const picks = page.locator("main .pick");
       const n = await picks.count();
       try {
-        if (TALK_DIR && has && (at === "chat_room" || at === "offline") && !/선택 ?>/.test(text) && rnd() < 0.8) {
+        if (TALK_DIR && has && (at === "chat_room" || at === "offline") && !/선택 ?>|\[규칙 노트\]|\[편지함/.test(text) && rnd() < 0.8) {
           const w = pick(TALK);
           trail.push(`${at}:${w}`);
           say(`> ${w}`);
@@ -81,6 +81,7 @@ for (let run = 0; run < RUNS; run++)
         } else if (r < 0.03) {
           trail.push(`${at}:새로고침`);
           await page.reload();
+          same.since = Date.now(); // 접속 연출이 처음부터 다시 돈다
           await expect(page.locator("[data-screen=title]")).toBeVisible({ timeout: 15_000 });
           await page.keyboard.press("Space");
           await page.waitForTimeout(500);
