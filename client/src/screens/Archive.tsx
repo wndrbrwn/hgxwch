@@ -10,6 +10,12 @@ import { Prompt } from "./Prompt";
 import { openPhoto, Photo, type PhotoView } from "./Photo";
 import { ServerLog } from "./ServerLog";
 import { VoicemailTape } from "./VoicemailTape";
+import type { LogLine } from "../game/state";
+
+const PRESENCE = /님이 (입장|퇴장)하셨습니다/;
+/** 자료실 파일 화면에 보일 줄: 동작 결과(시스템 줄, 끼워 넣은 글, 독백). 방 대사·입장·퇴장은 뺀다 */
+export const isFileLine = (l: LogLine): boolean =>
+  (l.kind === "system" || l.kind === "insert" || l.kind === "aside") && !PRESENCE.test(l.text);
 import { DAWN_AREA, DawnArchive } from "./DawnArchive";
 
 // download는 서버에 보내지 않는 연출 (game/downloads.ts)
@@ -82,6 +88,9 @@ export function Archive() {
   const [dawn, setDawn] = useState(false);
   const dawnNo = state.session?.unlocked_areas.includes(DAWN_AREA) ? String(files.length + (logNo ? 2 : 1)) : null;
   const f = sel ? files[Number(sel) - 1] : null;
+  // 파일을 연 뒤에 들어온 줄만 보여 준다. 그 전 로그와 대화방 소식(입장·퇴장, 방 대사)은 이 화면 것이 아니다
+  const [before, setBefore] = useState<ReadonlySet<object>>(() => new Set());
+  const fileLines = state.log.filter((l) => !before.has(l) && isFileLine(l)).slice(-6);
   syncDownloadSession(state.session?.session_id);
   // 받는 중인 파일이 있으면 1초마다 다시 그린다 (진행은 시작 시각에서 계산)
   const [, setTick] = useState(0);
@@ -106,7 +115,11 @@ export function Archive() {
     }
     if (!sel && t === logNo) return setLogs(true);
     if (!sel && t === dawnNo) return setDawn(true);
-    if (!sel) return void (files[Number(t) - 1] && setSel(t));
+    if (!sel) {
+      if (!files[Number(t) - 1]) return;
+      setBefore(new Set(state.log));
+      return setSel(t);
+    }
     const verb = files[Number(sel) - 1]?.verbs[t]?.action;
     if (verb === "download" && f) {
       const d = downloadState(f.id);
@@ -164,7 +177,7 @@ export function Archive() {
       )}
       {f && photo && <Photo key={`${photo.id}-${photo.view}`} id={photo.id} view={photo.view} />}
       {f?.voicemail && tape && <VoicemailTape mode={tape.mode} run={tape.run} fx={timing.fx} />}
-      {f && state.log.slice(-6).map((l, i) => <div key={i}>{"text" in l ? l.text : ""}</div>)}
+      {f && fileLines.map((l, i) => <div key={i}>{"text" in l ? l.text : ""}</div>)}
       <div className="dim">
         <Pick input="0" onPick={submit}>
           0 또는 /나가기 : 이전 화면

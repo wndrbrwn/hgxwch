@@ -128,3 +128,14 @@ describe("다운로드 걸어두기", () => {
     expect(sent.mock.calls.some(([a]) => a.type === "media" && a.target === "mod222" && a.action !== "preview")).toBe(false);
   });
 });
+
+describe("파일 화면에 보이는 줄", () => {
+  it("동작 결과(시스템·끼워 넣은 글·독백)만, 입장·퇴장 줄과 방 대사는 뺀다", async () => {
+    const { isFileLine } = await import("./Archive");
+    expect(isFileLine({ kind: "insert", text: "[저장한 로그]" })).toBe(true);
+    expect(isFileLine({ kind: "aside", text: "알아들을 수 없다." })).toBe(true);
+    expect(isFileLine({ kind: "system", text: "*** 은하수 님이 입장하셨습니다 ***" })).toBe(false);
+    expect(isFileLine({ kind: "system", text: "*** 0000님이 퇴장하셨습니다 ***" })).toBe(false);
+    expect(isFileLine({ kind: "npc", id: "m", handle: "은하수", text: "응", done: true } as never)).toBe(false);
+  });
+});
