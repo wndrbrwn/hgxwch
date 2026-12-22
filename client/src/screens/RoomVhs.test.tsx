@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { MockApiClient } from "../api/mock/server";
 import { GameProvider } from "../game/GameProvider";
 import { zoomAt } from "../fx/RoomScene";
-import { LIGHT_LAST_SEC, parseVhsInput, RoomVhs, tapeCounter, VHS_TARGET } from "./RoomVhs";
+import { CASSETTE_IMG, LIGHT_LAST_SEC, parseVhsInput, RoomVhs, tapeCounter, VHS_TARGET } from "./RoomVhs";
 
 afterEach(cleanup);
 
@@ -97,4 +97,27 @@ describe("동생 방 영상 길이·카메라 (서버 room_vhs_play)", () => {
     expect(osd()).toBe("■ STOP 0:01:10");
     expect(document.querySelector(".room-door-light")).not.toBeNull();
   });
+});
+
+it("방 구석 카세트: 평소엔 라벨이 뭉개져 있고, room_vhs_focus가 오면 잠깐 '쌤 곡'이 읽힌다", async () => {
+  const api = new MockApiClient({ delayMs: 0, random: () => 0 });
+  const create = api.createSession.bind(api);
+  vi.spyOn(api, "createSession").mockImplementation(async (req) => {
+    const res = await create(req);
+    return { ...res, state: { ...res.state, connected: true } };
+  });
+  vi.spyOn(api, "events").mockImplementation(async function* () {
+    yield { type: "event", event_id: "ev_mod_preview", step: "room_vhs_focus", target: "cassette_label" } as never;
+  });
+  render(
+    <GameProvider api={api} timing={{ modemMs: 0, typeCps: 0, fx: 0 }}>
+      <RoomVhs />
+    </GameProvider>,
+  );
+  const box = screen.getByLabelText("카세트");
+  expect(box.querySelector("img")?.getAttribute("src")).toBe(CASSETTE_IMG);
+  const sharp = await screen.findByAltText("쌤 곡");
+  expect(sharp.getAttribute("src")).toBe("/assets/props/cassette_focus.png");
+  fireEvent.error(box.querySelector("img")!);
+  expect(box.textContent).toContain("[▭ ");
 });

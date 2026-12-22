@@ -70,3 +70,23 @@ it("3막: 달 목록을 보고, 목록에 없는 1997년 12월을 열면 기록�
   await type("0");
   await waitFor(() => expect(document.body.textContent).toContain("1. 런던.wav"));
 });
+
+it("달 목록은 한 쪽에 한 해씩. 다음으로 넘기면 번호는 이어지고, 년-월로 열면 그 해 쪽으로 간다", async () => {
+  const api = mockAtAct(3);
+  render(
+    <GameProvider api={api} timing={{ modemMs: 0, typeCps: 0, fx: 0 }}>
+      <Archive />
+    </GameProvider>,
+  );
+  await waitFor(() => expect(document.body.textContent).toContain("5. 누리넷 서버 로그"));
+  await type("5");
+  await waitFor(() => expect(document.body.textContent).toContain("[97년 1/2쪽]"));
+  expect(document.body.textContent).not.toContain("98/01");
+  await type("다음");
+  await waitFor(() => expect(document.body.textContent).toContain(" 3. 98/01  접속 기록 351건"));
+  expect(document.body.textContent).not.toContain("97/11");
+  await type("다음");
+  await waitFor(() => expect(document.body.textContent).toContain("마지막 쪽입니다."));
+  await type("1997-10");
+  await waitFor(() => expect(document.body.textContent).toContain("[97년 1/2쪽]"));
+});

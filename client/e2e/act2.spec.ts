@@ -8,7 +8,7 @@ const type = async (page: Page, t: string) => {
 test("2막 실서버: 다음 밤에 별사탕 글을 읽으면 GO HOME ~galaxy로 홈페이지에 가고, 비밀 게시판은 1004로 열린다", async ({ page }) => {
   test.setTimeout(180_000);
   await page.goto("/");
-  await expect(page.locator("[data-screen=title] img")).toBeVisible();
+  await expect(page.locator("[data-screen=title] img.title-logo")).toBeVisible();
   await page.keyboard.press("Space");
   await page.keyboard.press("Enter");
   await type(page, "김철수");
@@ -37,6 +37,9 @@ test("2막 실서버: 다음 밤에 별사탕 글을 읽으면 GO HOME ~galaxy�
   await type(page, "1");
   const bbs = page.locator("[data-screen=bbs]");
   await expect(bbs).toContainText("[1/");
+  // 글이 늘면 1쪽 밖으로 밀리므로 찾기로 거른다
+  await type(page, "찾기 하수야");
+  await expect(bbs).toContainText("하수야 이거 보면");
   const row = bbs.locator("div", { hasText: /^\s*\d+ 하수야 이거 보면/ }).last();
   await expect
     .poll(

@@ -208,6 +208,8 @@ NPC 대사가 "AI 게임" 티를 내지 않도록 생성 앞뒤에 붙는 층. �
 
 - `messages`의 `channel: offline`은 4막 PC방(화면 `offline`, 장면 `sc_pcbang`)에서만 받는다. 그 자리 사람들(`offline_cast`, 은하수는 `ev_eunhasu` 뒤)이 대답한다.
 - `actions`의 `command`: `/정보` + `target: <편지 버전>_sender`는 보낸 사람 조회(4막 v4), `/말걸기` + `target`은 그 자리 사람에게 말 걸기(`player_talks_to`, 4막 카운터).
+- 대화방 `/대화명 새대화명`(또는 `/nick`)은 `change_handle` 행동으로 보낸다. ★ 규칙 판정은 서버가 하고, 클라이언트는 형식(띄어쓰기 없이 12자)만 거른다.
+- 클라이언트 전용(서버에 보내지 않음): 대화방 `/쪽지`는 이 세션에 받은 `note_from` 쪽지함(읽기·지우기), 자료실 "다운로드"는 28.8k 속도 진행 막대 연출(222.MOD는 98%에서 NO CARRIER). 게임 상태를 바꾸지 않는다.
 - `media` `zoom`: `target`은 정지 화면 id, `region`은 부위 (4막 `notebook_page` `corner`).
 
 ### SSE 이벤트 타입
@@ -249,6 +251,7 @@ state_patch     {partial_state}
 > shared/ 변경 기록: 2026-12-21 `ViewServerLogsAction`(`type: view_server_logs`, `month?: YYYY-MM`), `ServerLogView`(`months[{month, connections}]`, `opened`), `ActionResult.server_log` 추가. 근거: `act3.yaml` dawn_archive.server_gap, c_log_gap unlock_when. 기간·건수는 content에 없어 서버 상수(1997-01~1999-12, 1997-12만 0건, 3막부터).
 > shared/ 변경 기록: 2026-12-22 `ListLogsAction`(`type: list_logs`), `ActionResult.log_ids`(날짜순 자료실 파일 id, 닫혀 있으면 accepted=false) 추가. 근거: `act3.yaml` dawn_archive.files(log_filler count 14 포함). 일상 로그는 `content/logs/**/log_f_YYMMDD.log`.
 > shared/ 변경 기록: 2026-12-22 `StoryEvent`에 `room_vhs_play` step 추가 (`duration_sec`, `camera`: center·toward_door·at_door, `door_light`). 영상 길이·카메라 위치는 서버가 `room_video_views`와 막으로 정한다. 근거: `act2.yaml` ev_room_video_1 note, `act3.yaml` ev_room_video_door.
+> shared/ 변경 기록: 2026-12-22 `LetterEditAction`(`type: letter_edit`, `version`, `kind`: delete_letter·delete_line, `line_no`) 추가. 위반 판정과 편지가 남는지는 서버가 정하고 바뀌면 `state_patch(letters)`. 근거: `rules.yaml` r2 detection("편지 삭제, 본문 줄 삭제"), 서버 `rules.py` `LetterEdit`. 서버 처리는 아직 없음 (에이전트 B).
 
 ## 7. 관측
 

@@ -32,13 +32,14 @@ export function Ending() {
   if (credits) return <Credits fx={timing.fx} />;
   const s = state.session;
   const handle = s?.handle ?? "";
-  // 서버 에필로그(system_msg)가 같은 공지를 이미 보냈으면 틀의 공지는 겹치지 않게 뺀다
-  const sent = state.log.some((l) => l.kind === "system" && l.text.includes(NOTICE));
+  // 공지는 늘 틀(두 줄 사이) 안에 둔다. 서버 에필로그(system_msg)가 같은 공지를 보내면 그 줄은 아래 글줄에서 뺀다
+  // (틀을 비우고 아래에 찍으면 두 줄 사이가 빈 공지가 된다)
+  const lines = state.log.filter((l) => !(l.kind === "system" && l.text.includes(NOTICE)));
   return (
     <div className="ep">
       <div className="hi">{"[공지] 누리넷 서비스 종료 안내"}</div>
       <div>{HR}</div>
-      {!sent && <div>{NOTICE}</div>}
+      <div>{NOTICE}</div>
       {s?.ending === "bad" && (
         <>
           <div> </div>
@@ -48,7 +49,7 @@ export function Ending() {
       )}
       <div>{HR}</div>
       <div role="log" aria-label="마지막 접속">
-        {state.log.map((l, i) => (
+        {lines.map((l, i) => (
           <Line key={l.kind === "npc" ? l.id : `${l.kind}-${i}`} line={l} />
         ))}
       </div>

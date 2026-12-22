@@ -6,10 +6,23 @@ import { Prompt } from "./Prompt";
 
 type Step = "real_name" | "handle";
 
+/**
+ * 동호회 회원이 이미 쓰는 대화명 (content/characters의 handle). 같은 대화명으로 가입하면 대화방에서 누가 말했는지 섞인다.
+ * 서버가 따로 막기 전까지 가입 화면에서 막는다. 영문은 대소문자를 가리지 않는다
+ */
+export const TAKEN_HANDLES = ["브릿팝", "별사탕", "출근중", "새벽세시", "은하수", "HGXWCH", "물고기자리", "0000", "PC방 사장"];
+export const HANDLE_TAKEN = "이미 사용 중인 대화명입니다.";
+
+export function handleTaken(h: string): boolean {
+  const k = h.trim().replace(/★/g, "").toLowerCase();
+  return TAKEN_HANDLES.some((x) => x.toLowerCase() === k);
+}
+
 export function MemberCheck() {
   const { act } = useGame();
   const [step, setStep] = useState<Step>("real_name");
   const [realName, setRealName] = useState("");
+  const [note, setNote] = useState<string | null>(null);
 
   return (
     <div>
@@ -32,12 +45,19 @@ export function MemberCheck() {
           }}
         />
       ) : (
-        <Prompt
-          key="handle"
-          label="대화명을 입력하십시오 > "
-          maxLength={12}
-          onSubmit={(t) => void act({ type: "signup", real_name: realName, handle: t })}
-        />
+        <>
+          {note && <div className="sys">{note}</div>}
+          <Prompt
+            key="handle"
+            label="대화명을 입력하십시오 > "
+            maxLength={12}
+            onSubmit={(t) => {
+              if (handleTaken(t)) return setNote(HANDLE_TAKEN);
+              setNote(null);
+              void act({ type: "signup", real_name: realName, handle: t });
+            }}
+          />
+        </>
       )}
     </div>
   );

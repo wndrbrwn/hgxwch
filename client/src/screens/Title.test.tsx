@@ -9,6 +9,7 @@ it("타이틀: 로고가 나오고, 첫 키는 소리만 켜고, 엔터로 접�
   const spy = vi.spyOn(api, "createSession");
   render(<App api={api} timing={{ modemMs: 0, typeCps: 0, fx: 0 }} title />);
   expect(screen.getByAltText("HGXWCH").getAttribute("src")).toBe("/assets/logo/title_logo.png");
+  expect(document.querySelector(".title-sticker")?.getAttribute("src")).toBe("/assets/logo/sticker16_sheet.png");
   expect(document.body.textContent).toContain("아무 키나 누르십시오");
 
   fireEvent.keyDown(window, { key: "Enter" });

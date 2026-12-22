@@ -4,7 +4,8 @@
 // voice는 연출 목소리(play_audio, 예: 거꾸로 튼 런던.wav 속 목소리). 다른 소리가 다 빠진 뒤에 들려야 하므로
 // all·all_but_X에 묶이지 않고, 이름으로 부를 때만 줄어든다.
 // keyboard_others는 다른 사람들의 타자 소리 (대화방에서 누가 입력 중일 때, PC방의 키보드들).
-export const LAYERS = ["fluorescent", "modem_hiss", "keyboard", "keyboard_others", "room", "music", "voice"] as const;
+// game_sfx·crowd는 4막 PC방의 게임 효과음과 웅성거림. 순서는 정전 때 하나씩 꺼지는 순서(act4 audio_duck)와 같다.
+export const LAYERS = ["fluorescent", "modem_hiss", "keyboard", "keyboard_others", "game_sfx", "room", "crowd", "music", "voice"] as const;
 export type Layer = (typeof LAYERS)[number];
 const AMBIENT: readonly Layer[] = LAYERS.filter((l) => l !== "voice");
 
@@ -12,8 +13,8 @@ export const MAX_GAIN = 0.5; // 층 하나의 음량 상한
 export const MIN_RESTORE_SEC = 3; // 줄인 소리를 되돌리는 최소 시간
 export const ONE_BY_ONE_STEP_SEC = 2; // one_by_one일 때 층 사이 간격
 
-/** 콘텐츠가 쓰는 다른 이름 → 층 (mod = 222.MOD, PC방의 keyboards·fans). game_sfx·voices는 아직 소리가 없다 */
-export const LAYER_ALIASES: Readonly<Record<string, Layer>> = { mod: "music", keyboards: "keyboard_others", fans: "room" };
+/** 콘텐츠가 쓰는 다른 이름 → 층 (mod = 222.MOD, PC방의 keyboards·fans·voices). voices는 웅성거림이라 연출 목소리(voice)와 다르다 */
+export const LAYER_ALIASES: Readonly<Record<string, Layer>> = { mod: "music", keyboards: "keyboard_others", fans: "room", voices: "crowd" };
 const canon = (n: string) => LAYER_ALIASES[n] ?? n;
 
 /** duck 대상 이름 → 실제 층. all_but_X는 X만 남기고 모두. 모르는 이름은 건너뛴다. */

@@ -5,7 +5,9 @@ import type { Screen } from "../api/types";
 import { InputTracer } from "../game/inputTrace";
 import { useGame } from "../game/GameProvider";
 import type { LogLine } from "../game/state";
+import { ScrollPane } from "../fx/Monitor";
 import { useTypewriter } from "../fx/useTypewriter";
+import { NoteBox } from "./NoteBox";
 import { Pick } from "./Pick";
 import { Prompt } from "./Prompt";
 
@@ -17,6 +19,15 @@ export const ROOM_COMMANDS: Record<string, Screen> = {
   "/규칙": "rule_note",
 };
 
+/** 쪽지함 명령. 서버로 보내지 않고 대화방 위에 쪽지함을 연다 */
+export const NOTEBOX_COMMANDS = new Set(["/쪽지", "/쪽지함"]);
+
+/** 서버로 그대로 보내는 명령 (1막 ev_saved_typo_log: 저장한 로그). 내용과 단서는 서버 이벤트로 온다 */
+export const SERVER_COMMANDS = new Set(["/저장로그"]);
+export const NOTHING_SAVED = "*** 열 수 있는 로그가 없습니다 ***";
+// 서버는 저장로그 이벤트를 한 번만 보낸다. 받은 줄을 세션마다 기억해 다시 열 때 보인다 (화면 전용)
+const savedLines = new Map<string, string[]>();
+
 /** 도움말 명령. 서버로 보내지 않고 화면에만 목록을 보인다. */
 export const HELP_COMMANDS = new Set(["/?", "/도움", "/도움말"]);
 
@@ -25,6 +36,7 @@ export const ROOM_HINT_ITEMS: { input: string; label: string }[] = [
   { input: "/?", label: "도움말 /?" },
   { input: "/편지", label: "편지 /편지" },
   { input: "/규칙", label: "규칙 /규칙" },
+  { input: "/쪽지", label: "쪽지 /쪽지" },
   { input: "/q", label: "나가기 /q" },
 ];
 export const ROOM_HINT = "※ " + ROOM_HINT_ITEMS.map((h) => h.label).join("   ");
@@ -35,18 +47,39 @@ export function parseWhisper(t: string): { to: string; text: string } | null {
   return m ? { to: m[1]!, text: m[2]!.trim() } : null;
 }
 
+/** 대화명 바꾸기: "/대화명 새대화명" (또는 /nick). 띄어쓰기 없이 12자까지. 규칙 판정(★)은 서버가 한다 */
+export const HANDLE_MAX = 12;
+export function parseHandleChange(t: string): string | null | undefined {
+  const m = /^\/(?:대화명|nick)(?:\s+(.*))?$/i.exec(t.trim());
+  if (!m) return undefined; // 대화명 명령이 아니다
+  const h = (m[1] ?? "").trim();
+  return h && !/\s/.test(h) && [...h].length <= HANDLE_MAX ? h : null; // null: 형식이 틀렸다
+}
+export const HANDLE_HELP = "대화명 바꾸기 : /대화명 새대화명 (띄어쓰기 없이 12자까지, ★ 은 ㅁ 을 치고 한자 키)";
+
 /** 지금 동작하는 명령어만 적는다. /저장로그·/정보는 아직 대화방에서 보내지 않는다. */
 export const ROOM_HELP = [
   "──── 대화방 명령어 ────",
   "/w 대화명 말  귓속말",
   "/편지        받은 편지 보기",
   "/규칙        규칙 노트",
+  "/쪽지        쪽지함 (읽기, 지우기)",
+  "/대화명 이름 대화명 바꾸기",
+  "/저장로그    저장한 로그 보기",
   "/나가기, /q  대화방 나가기",
+  "PgUp, PgDn   지난 대화 보기",
 ];
+
+// 메시지마다 화면에 찍힌 글자 수. 쪽지함·편지를 보고 돌아와도 이미 나온 대사를 처음부터 다시 치지 않는다
+const typedSoFar = new Map<string, number>();
 
 function NpcLine({ line }: { line: Extract<LogLine, { kind: "npc" }> }) {
   const { timing } = useGame();
-  const body = useTypewriter(line.text, timing.typeCps);
+  const body = useTypewriter(line.text, timing.typeCps, typedSoFar.get(line.id) ?? 0);
+  useEffect(() => {
+    typedSoFar.set(line.id, body.length);
+    if (typedSoFar.size > 500) typedSoFar.delete(typedSoFar.keys().next().value!);
+  }, [line.id, body.length]);
   // 날짜가 찍힌 사람(예: 새벽세시 [97/12/21 01:15])은 서버가 준 날짜·시각을 그대로 앞에 붙인다
   const stamp = line.stamp ? `[${line.stamp}] ` : "";
   if (line.whisper) return <div className="whisper">{`${stamp}[${line.handle}님의 귓속말] ${body}`}</div>;
@@ -75,7 +108,7 @@ export function Line({ line }: { line: LogLine }) {
 }
 
 export function ChatRoom() {
-  const { state, move, say, whisper, trace, timing } = useGame();
+  const { state, move, say, whisper, trace, timing, act, refresh } = useGame();
   const tracer = useRef<InputTracer | null>(null);
   useEffect(() => {
     tracer.current = new InputTracer(trace, Date.now());
@@ -87,11 +120,35 @@ export function ChatRoom() {
   const [typingNow, setTypingNow] = useState(false);
   const [help, setHelp] = useState(false);
   const [whisperHelp, setWhisperHelp] = useState(false);
+  const [noteBox, setNoteBox] = useState(false);
+  // 명령 안내·결과 한 줄 (대화명 바꾸기, 저장로그. 화면에만)
+  const [notice, setNotice] = useState<string | null>(null);
+  const changeHandle = async (h: string) => {
+    const res = await act({ type: "change_handle", handle: h });
+    if (!res?.accepted) return setNotice("*** 대화명을 바꿀 수 없습니다 ***");
+    await refresh();
+    setNotice(`*** 대화명이 ${h}(으)로 바뀌었습니다 ***`);
+  };
   // 플레이어가 치는 동안 같이 켜지고 꺼진다. 소리 없음.
   /** 명령어면 처리하고 true. 누른 명령과 친 명령이 같은 길을 탄다. */
   const command = (t: string): boolean => {
+    if (NOTEBOX_COMMANDS.has(t)) {
+      setNoteBox(true);
+      return true;
+    }
     if (HELP_COMMANDS.has(t)) {
       setHelp(true);
+      return true;
+    }
+    if (SERVER_COMMANDS.has(t)) {
+      // 보여 줄 줄은 서버 이벤트가 대화 줄로 넣는다. 아무것도 안 오면 그렇다고만 알린다
+      const sid = state.session?.session_id ?? "";
+      void act({ type: "command", command: t }).then((res) => {
+        if (!res) return;
+        const lines = res.events.flatMap((e) => ("step" in e && e.step === "text_insert" ? [e.text] : []));
+        if (lines.length) savedLines.set(`${sid}${t}`, lines);
+        else if (!res.events.length) setNotice(savedLines.get(`${sid}${t}`)?.join("\n") ?? NOTHING_SAVED);
+      });
       return true;
     }
     const to = ROOM_COMMANDS[t.toLowerCase()];
@@ -99,9 +156,11 @@ export function ChatRoom() {
     void move(to);
     return true;
   };
+  const unread = state.notes.filter((x) => !x.read).length;
+  if (noteBox) return <NoteBox onExit={() => setNoteBox(false)} />;
   const typers = state.mirror && typingNow && !state.typing.includes(state.mirror) ? [...state.typing, state.mirror] : state.typing;
   return (
-    <div>
+    <div className="cr-play">
       <div className="hi">
         {`[대화방 3] 새벽 수다방 (${room?.displayed_count ?? 0}명)`}
       </div>
@@ -112,23 +171,27 @@ export function ChatRoom() {
           <span key={h.input}>
             {i > 0 && "   "}
             <Pick input={h.input} onPick={command}>
-              {h.label}
+              {h.input === "/쪽지" && unread > 0 ? `${h.label} (새 ${unread})` : h.label}
             </Pick>
           </span>
         ))}
       </div>
       <div>{HR}</div>
-      <div role="log">
-        {state.log.map((l, i) => (
-          <Line key={l.kind === "npc" ? l.id : `${l.kind}-${i}`} line={l} />
-        ))}
-      </div>
-      {help && (
-        <div className="sys" role="note">
-          {ROOM_HELP.join("\n")}
+      {/* 머리줄과 입력줄은 고정, 대화 줄·도움말·알림만 이 칸에서 스크롤한다 (새 줄이 오면 맨 아래로) */}
+      <ScrollPane className="cr-scroll">
+        <div role="log">
+          {state.log.map((l, i) => (
+            <Line key={l.kind === "npc" ? l.id : `${l.kind}-${i}`} line={l} />
+          ))}
         </div>
-      )}
-      {whisperHelp && <div className="sys">귓속말 : /w 대화명 할 말</div>}
+        {help && (
+          <div className="sys" role="note">
+            {ROOM_HELP.join("\n")}
+          </div>
+        )}
+        {whisperHelp && <div className="sys">귓속말 : /w 대화명 할 말</div>}
+        {notice && <div className="sys">{notice}</div>}
+      </ScrollPane>
       {typers.length > 0 && <div className="dim">{`${typers.join(", ")}님이 입력 중…`}</div>}
       <Prompt
         prefill={state.stage.prefill}
@@ -141,6 +204,10 @@ export function ChatRoom() {
         onSubmit={(t) => {
           tracer.current?.send(Date.now());
           setWhisperHelp(false);
+          setNotice(null);
+          const h = parseHandleChange(t);
+          if (h === null) return void setNotice(HANDLE_HELP);
+          if (h) return void changeHandle(h);
           const w = parseWhisper(t);
           if (w) return void whisper(w.to, w.text);
           if (/^\/(?:w|귓)\b/.test(t.trim())) return void setWhisperHelp(true);

@@ -41,6 +41,11 @@ interface GameApi {
   clearSfx(): void;
   /** 막 전환 테이프 라벨을 보여 줬다고 적는다 */
   markActSeen(act: number): void;
+  /** 쪽지함 정리 (화면 전용, 서버에 알리지 않는다) */
+  readNote(n: number): void;
+  deleteNote(n: number): void;
+  /** 오프라인 정지 화면을 다시 띄운다 (화면 전용) */
+  showStill(id: string): void;
   /**
    * 접속 종료, 다음 밤으로. 서버가 종료를 가로막으면(quit_interrupted) 그대로 머물고 연출은 이벤트 스트림으로 온다.
    * 넘어갔으면 "next", 가로막혔으면 "held", 더 넘어갈 밤이 없거나 실패하면 "no".
@@ -121,7 +126,8 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
         const changed = res.accepted || action.type === "accuse";
         const patched = res.events.some((e) => e.type === "state_patch");
         if (changed && (!patched || action.type === "move")) {
-          dispatch({ type: "session", session: await api.getState() });
+          // 이동이 아닌 행동은 화면을 바꾸지 않는다. 방 영상·오프라인 화면은 서버 세션에 없는 화면이라 그대로 둔다
+          dispatch({ type: "session", session: await api.getState(), keepScreen: action.type !== "move" });
         }
         return res;
       } catch (err) {
@@ -152,7 +158,7 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
 
   const refresh = useCallback(async () => {
     try {
-      dispatch({ type: "session", session: await api.getState() });
+      dispatch({ type: "session", session: await api.getState(), keepScreen: true });
     } catch (err) {
       console.error(err);
     }
@@ -203,6 +209,9 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
 
   const clearSfx = useCallback(() => dispatch({ type: "sfx_clear" }), []);
   const markActSeen = useCallback((n: number) => dispatch({ type: "act_seen", act: n }), []);
+  const readNote = useCallback((n: number) => dispatch({ type: "note_read", n }), []);
+  const deleteNote = useCallback((n: number) => dispatch({ type: "note_delete", n }), []);
+  const showStill = useCallback((id: string) => dispatch({ type: "still_show", id }), []);
 
   const advance = useCallback(async (): Promise<"next" | "held" | "no"> => {
     try {
@@ -221,8 +230,8 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
   }, [api]);
 
   const value = useMemo(
-    () => ({ state, timing, settings, setSettings, move, choose, act, say, whisper, refresh, trace, getLetter, getHomepage, searchBbs, clearSfx, markActSeen, advance }),
-    [state, timing, settings, setSettings, move, choose, act, say, whisper, refresh, trace, getLetter, getHomepage, searchBbs, clearSfx, markActSeen, advance],
+    () => ({ state, timing, settings, setSettings, move, choose, act, say, whisper, refresh, trace, getLetter, getHomepage, searchBbs, clearSfx, markActSeen, readNote, deleteNote, showStill, advance }),
+    [state, timing, settings, setSettings, move, choose, act, say, whisper, refresh, trace, getLetter, getHomepage, searchBbs, clearSfx, markActSeen, readNote, deleteNote, showStill, advance],
   );
   return <Ctx.Provider value={value}>{props.children}</Ctx.Provider>;
 }

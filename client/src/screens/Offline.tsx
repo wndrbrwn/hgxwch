@@ -1,7 +1,10 @@
 // 오프라인 장면 (4막 PC방). VHS로 찍은 화면 위에 날짜·재생 표시, 형광등, 노트북, 대화창이 얹힌다.
 // 정전은 조용히: 형광등은 하나씩 꺼지고, 소리·번쩍임·부드러운 전환은 없다 (horror_direction).
-import { useEffect, useState } from "react";
+import { type CSSProperties, type ReactNode, useCallback, useEffect, useState } from "react";
+import { ScrollPane } from "../fx/Monitor";
+import { PcbangWalk } from "../fx/PcbangWalk";
 import { useGame } from "../game/GameProvider";
+import { PHONE_STILL, RULE_NOTE_STILL, STILL_ZOOM, TURN_STILL } from "../game/stills";
 import type { Stage } from "../game/state";
 import { Line } from "./ChatRoom";
 import { Letter } from "./Letter";
@@ -56,7 +59,41 @@ function Turn({ turn }: { turn: NonNullable<Stage["turn"]> }) {
   );
 }
 
-function Laptop({ laptop }: { laptop: Stage["laptop"] }) {
+/** 23번 자리 고개 돌리기 단계 수. 한 단계씩 끊어 움직인다 (부드럽게 돌지 않는다) */
+export const TURN_STEPS = 8;
+/** 끝까지 가도 이만큼만 돈다. 귀와 턱 윤곽까지, 얼굴은 보이지 않는다 */
+export const TURN_MAX = 0.7;
+
+/** 단계 i(0~TURN_STEPS)에서 돈 정도 */
+export function turnAt(i: number): number {
+  return (Math.min(TURN_STEPS, Math.max(0, i)) / TURN_STEPS) * TURN_MAX;
+}
+
+/**
+ * 23번 자리 정지 화면(seat_23_back) 위에 얹는 고개. 뒤통수(그림 속 160,148)의 오른쪽에 귀가 드러나고,
+ * 반 넘게 돌면 뺨 가장자리 선만 희미하게 생긴다. 눈·코·입은 그리지 않는다.
+ */
+export function TurnHead({ p }: { p: number }) {
+  const ear = { cx: 186 - 7 * p, rx: 1.5 + 3 * p };
+  return (
+    <svg className="of-still-over" viewBox="0 0 320 240" aria-hidden="true">
+      <ellipse cx={ear.cx} cy={150} rx={ear.rx} ry={7} fill="#2a221d" />
+      {p > 0.35 && <path d={`M${186 - 4 * p},134 Q${190 - 2 * p},156 ${180 - 6 * p},178`} fill="none" stroke="#2f2722" strokeWidth={1 + 2 * p} />}
+    </svg>
+  );
+}
+
+function TurnOnStill({ turn }: { turn: NonNullable<Stage["turn"]> }) {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    setI(0);
+    const id = setInterval(() => setI((v) => Math.min(TURN_STEPS, v + 1)), (turn.sec * 1000) / TURN_STEPS);
+    return () => clearInterval(id);
+  }, [turn]);
+  return <TurnHead p={turnAt(i)} />;
+}
+
+function Laptop({ laptop, children }: { laptop: Stage["laptop"]; children?: ReactNode }) {
   const to = laptop.shift?.to ?? "blue";
   return (
     <div
@@ -66,6 +103,7 @@ function Laptop({ laptop }: { laptop: Stage["laptop"] }) {
       aria-label="노트북"
     >
       <div>{laptop.clock ?? ""}</div>
+      {children}
     </div>
   );
 }
@@ -73,23 +111,34 @@ function Laptop({ laptop }: { laptop: Stage["laptop"] }) {
 /**
  * VHS 정지 화면. 그림은 /assets/vhs/stills/<id>.png (사람이 나중에 찍어 넣는다, AI_TELLS.md).
  * 파일이 없으면 테이프 잡음 화면으로 대신한다. id는 화면에 쓰지 않는다.
+ * 어떤 그림을 띄울지는 서버 vhs_still이 먼저, 그 사이는 game/stills.ts가 고른다.
  */
 export const STILL_DIR = "/assets/vhs/stills";
-/** 확대해 볼 수 있는 정지 화면 → 서버에 보낼 확대 부위. 확대 결과(단서)는 서버가 정한다 */
-export const STILL_ZOOM: Readonly<Record<string, string>> = { notebook_page: "corner" };
+export { STILL_ZOOM };
 export const ZOOM_INPUTS = new Set(["확대", "/확대"]);
 /** 그 자리 사람에게 말을 거는 명령 (서버 TALK_COMMAND와 같다) */
 export const TALK_COMMAND = "/말걸기";
 
-function Still({ id }: { id: string }) {
+/** 형광등이 꺼지는 만큼 그림도 계단식으로 어두워진다 (등 하나에 한 단계, 부드럽게 번지지 않는다) */
+export function stillDimStyle(lights: Stage["lights"]): CSSProperties | undefined {
+  if (!lights) return undefined;
+  return lights.oneByOne
+    ? // 등 i가 overSec*i/(LIGHTS-1)초에 꺼지므로, 한 칸 길이가 그 간격인 LIGHTS 계단 (첫 칸은 0초에)
+      { animation: `of-still-dim ${Math.max(0.01, (lights.overSec * LIGHTS) / (LIGHTS - 1))}s steps(${LIGHTS}, start) forwards` }
+    : { animation: "of-still-dim 0.01s steps(1) forwards" };
+}
+
+export function Still({ id, lights = null, children }: { id: string; lights?: Stage["lights"]; children?: ReactNode }) {
   const [missing, setMissing] = useState(false);
+  const style = stillDimStyle(lights);
   return (
     <div className="of-still" aria-label="정지 화면">
       {missing ? (
-        <img src="/assets/vhs/noise_03.png" alt="" />
+        <img src="/assets/vhs/noise_03.png" alt="" style={style} />
       ) : (
-        <img src={`${STILL_DIR}/${encodeURIComponent(id)}.png`} alt="" onError={() => setMissing(true)} />
+        <img src={`${STILL_DIR}/${encodeURIComponent(id)}.png`} alt="" style={style} onError={() => setMissing(true)} />
       )}
+      {children && <div style={{ position: "absolute", inset: 0, ...style }}>{children}</div>}
       <span className="of-still-osd">❚❚ STILL</span>
     </div>
   );
@@ -143,7 +192,7 @@ function Phone({ fx }: { fx: number }) {
 }
 
 function Choices({ options }: { options: { id: string; label: string }[] }) {
-  const { choose, timing } = useGame();
+  const { choose, timing, showStill } = useGame();
   const [step, setStep] = useState<Step>({ kind: "pick" });
   const [msg, setMsg] = useState<string | null>(null);
   const send = async (req: Omit<Parameters<typeof choose>[0], "recipients"> & { recipients?: string[] }) => {
@@ -159,7 +208,10 @@ function Choices({ options }: { options: { id: string; label: string }[] }) {
     const o = options[Number(t) - 1];
     if (!o) return;
     if (o.id === "mc_send") setStep({ kind: "send" });
-    else if (o.id === "mc_page") setStep({ kind: "page" });
+    else if (o.id === "mc_page") {
+      showStill(PHONE_STILL);
+      setStep({ kind: "page" });
+    }
     else if (o.id === "mc_keep" || o.id === "mc_tell") void send({ choice: o.id });
   };
   return (
@@ -182,15 +234,26 @@ function Choices({ options }: { options: { id: string; label: string }[] }) {
   );
 }
 
+/**
+ * 빈자리 정지 화면이 처음 오면 그 자리에 입구에서 자리까지 걷는 장면을 먼저 보여준다 (act4 ev_arrive).
+ * 걷는 동안에는 그 정지 화면 앞의 글(입구 나레이션)만 보이고, 뒤의 글(빈자리 나레이션)은 걷기가 끝난 뒤에 나온다.
+ */
+export const WALK_STILL = "chulgeun_seat";
+// 세션마다 한 번만 걷는다 (다시 들어와도 되풀이하지 않는다)
+const walked = new Set<string>();
+
 export function Offline() {
-  const { state, say, timing, act } = useGame();
+  const { state, say, timing, act, showStill } = useGame();
   const s = state.session;
   const stage = state.stage;
-  const zoomRegion = stage.still ? STILL_ZOOM[stage.still.id] : undefined;
+  // 확대할 수 있는 그림을 한 번 받았으면, 다른 그림이 떠 있어도 다시 펴서 확대할 수 있다
+  const zoomTarget = stage.zoom;
+  const zoomRegion = zoomTarget ? STILL_ZOOM[zoomTarget] : undefined;
   const [zoomed, setZoomed] = useState<string | null>(null);
   const zoom = async () => {
-    if (!stage.still || !zoomRegion) return;
-    const res = await act({ type: "media", action: "zoom", target: stage.still.id, region: zoomRegion });
+    if (!zoomTarget || !zoomRegion) return;
+    if (stage.still?.id !== zoomTarget) showStill(zoomTarget);
+    const res = await act({ type: "media", action: "zoom", target: zoomTarget, region: zoomRegion });
     const found = (res?.events ?? []).some((e) => "step" in e && e.step === "clue");
     setZoomed(found ? "모서리에 작은 숫자가 적혀 있다." : "더 보이는 것이 없다.");
   };
@@ -206,6 +269,18 @@ export function Offline() {
     if (zoomRegion && ZOOM_INPUTS.has(c)) return void zoom();
     void say(t, "offline");
   };
+  const sid = s?.session_id ?? "";
+  // 걷는 중이면 보여 줄 로그 줄 수 (정지 화면이 온 자리까지)
+  const [walkLogAt, setWalkLogAt] = useState<number | null>(null);
+  const walking = walkLogAt !== null;
+  useEffect(() => {
+    if (stage.still?.id === WALK_STILL && !walked.has(sid)) {
+      walked.add(sid);
+      if (timing.fx > 0) setWalkLogAt(stage.still.logAt);
+    }
+  }, [stage.still, sid, timing.fx]);
+  const endWalk = useCallback(() => setWalkLogAt(null), []);
+  const shownLog = walkLogAt === null ? state.log : state.log.slice(0, walkLogAt);
   const [left, setLeft] = useState<number | null>(s?.countdown_seconds ?? null);
   useEffect(() => {
     setLeft(s?.countdown_seconds ?? null);
@@ -215,28 +290,45 @@ export function Offline() {
   }, [s?.countdown_seconds]);
 
   if (overlay && !stage.choice) {
-    const close = () => setOverlay(null);
-    return <div className="of-vhs">{overlay === "rule_note" ? <RuleNote onExit={close} /> : <Letter onExit={close} />}</div>;
+    const close = () => {
+      // 규칙 노트를 덮고 돌아오면 책상에 펼쳐 둔 노트가 보인다 (23번 자리·정전 뒤에는 그대로)
+      if (overlay === "rule_note" && !stage.turn && !stage.lights) showStill(RULE_NOTE_STILL);
+      setOverlay(null);
+    };
+    return <div className="of-vhs of-over">{overlay === "rule_note" ? <RuleNote onExit={close} /> : <Letter onExit={close} />}</div>;
   }
   const place = s?.scene ? (PLACES[s.scene] ?? "") : "";
   return (
-    <div className="of-vhs">
+    <div className="of-vhs of-play">
       <div className="vhs" />
       <div className="dim">{`▶ PLAY  SP   ${(s?.game_clock ?? "").replace("T", " ").slice(0, 16)}${place ? `   ${place}` : ""}`}</div>
       {left != null && <div className="hi">{`남은 시간 ${fmtCountdown(left)}`}</div>}
       <Lights lights={stage.lights} />
-      {stage.turn && <Turn turn={stage.turn} />}
-      {stage.still && <Still key={stage.still.n} id={stage.still.id} />}
-      {zoomRegion && !stage.choice && (
-        <div className="dim">
-          <Pick input="확대" onPick={submit}>
-            [ 확대 : 모서리를 자세히 본다 ]
-          </Pick>
+      {/* 그림이 없을 때만 글자로 고개를 돌린다 (정전 뒤 노트북 그림 위에는 남기지 않는다) */}
+      {stage.turn && !stage.still && !walking && <Turn turn={stage.turn} />}
+      {/* 그림 오른쪽 칸에 확대·노트북을 둔다. 아래로 쌓으면 화면을 넘쳐 그림이 위로 밀려난다 */}
+      <div className="of-top">
+        {walking ? <PcbangWalk fx={timing.fx} onDone={endWalk} /> : stage.still && (
+            <Still key={stage.still.n} id={stage.still.id} lights={stage.lights}>
+              {stage.turn && stage.still.id === TURN_STILL && <TurnOnStill turn={stage.turn} />}
+            </Still>
+          )}
+        <div className="of-side">
+          {zoomRegion && !stage.choice && (
+            <div className="dim">
+              <Pick input="확대" onPick={submit}>
+                [ 확대 : 모서리를 자세히 본다 ]
+              </Pick>
+            </div>
+          )}
+          {zoomed && <div className="dim">{zoomed}</div>}
+          {stage.laptop.on ? (
+            <Laptop laptop={stage.laptop}>{stage.list && <Reveal key={stage.list.n} list={stage.list} fx={timing.fx} />}</Laptop>
+          ) : (
+            stage.list && <Reveal key={stage.list.n} list={stage.list} fx={timing.fx} />
+          )}
         </div>
-      )}
-      {zoomed && <div className="dim">{zoomed}</div>}
-      {stage.laptop.on && <Laptop laptop={stage.laptop} />}
-      {stage.list && <Reveal key={stage.list.n} list={stage.list} fx={timing.fx} />}
+      </div>
       <div className="dim">
         <Pick input="/규칙" onPick={submit}>
           /규칙 : 규칙 노트
@@ -255,11 +347,12 @@ export function Offline() {
         )}
       </div>
       <div>{"─".repeat(60)}</div>
-      <div role="log">
-        {state.log.map((l, i) => (
+      {/* 그림은 위에 두고 로그 칸만 스크롤한다 (새 줄이 오면 맨 아래로) */}
+      <ScrollPane role="log" className="of-log">
+        {shownLog.map((l, i) => (
           <Line key={l.kind === "npc" ? l.id : `${l.kind}-${i}`} line={l} />
         ))}
-      </div>
+      </ScrollPane>
       {stage.choice ? <Choices options={stage.choice} /> : <Prompt onSubmit={submit} prefill={stage.prefill} fx={timing.fx} />}
     </div>
   );

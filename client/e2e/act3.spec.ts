@@ -26,7 +26,7 @@ async function passNight(page: Page) {
 test("3막 실서버: 넷째 밤 새벽세시가 알려 준 자료실을 0412로 열고 1997년 로그를 본다", async ({ page }) => {
   test.setTimeout(600_000);
   await page.goto("/");
-  await expect(page.locator("[data-screen=title] img")).toBeVisible();
+  await expect(page.locator("[data-screen=title] img.title-logo")).toBeVisible();
   await page.keyboard.press("Space");
   await page.keyboard.press("Enter");
   await type(page, "김철수");
@@ -45,6 +45,15 @@ test("3막 실서버: 넷째 밤 새벽세시가 알려 준 자료실을 0412로
       { timeout: 120_000, intervals: [1000] },
     )
     .toContain("비밀번호 0412");
+  // 앞서 받은 브릿팝 쪽지(act3 n3 note_from)는 밤이 바뀌어도 쪽지함에 남아 있다
+  await type(page, "/쪽지");
+  await expect(page.locator("[data-notebox]")).toContainText("브릿팝");
+  await type(page, "0");
+  await expect(page.locator("[data-notebox]")).toHaveCount(0);
+  // ★ 규칙: 대화방에서 /대화명으로 ★을 붙이면 회원 목록의 내 이름이 바뀐다 (판정은 서버)
+  await type(page, "/대화명 철수★");
+  await expect(page.locator("main")).toContainText("대화명이 철수★(으)로 바뀌었습니다");
+  await expect(page.locator("main")).toContainText(/철수★ /);
   // 날짜가 멈춘 사람: 새벽세시 말 앞에 [97/12/21 HH:MM]이 찍힌다 (이후 말부터)
   await page.getByRole("button", { name: "◀ 뒤로" }).click();
   await expect(page.locator("[data-screen=club]")).toBeVisible();

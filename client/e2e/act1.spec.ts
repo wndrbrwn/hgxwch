@@ -8,7 +8,7 @@ const type = async (page: Page, t: string) => {
 async function signupAndConnect(page: Page) {
   await page.goto("/");
   // 타이틀: 첫 키로 소리를 켜고, 엔터로 접속한다
-  await expect(page.locator("[data-screen=title] img")).toBeVisible();
+  await expect(page.locator("[data-screen=title] img.title-logo")).toBeVisible();
   await page.keyboard.press("Space");
   await page.keyboard.press("Enter");
   await type(page, "김철수");
@@ -40,6 +40,11 @@ test("1막 실서버: 대화방에서 00:00, 02:22 입장을 차례로 보고 �
     .toMatch(/은하수 님이 입장하셨습니다|너 본명이 뭐야/);
   // 밤이 끝나면 서버가 방(VHS) 화면으로 넘긴다
   await expect(page.locator("[data-screen=room_vhs]")).toBeVisible({ timeout: 60_000 });
+  // 테이프를 틀면 방 영상에 그대로 남아 카운터가 돈다 (서버 상태를 다시 읽어도 대화방으로 돌아가지 않는다)
+  await type(page, "1");
+  await expect(page.locator("[data-screen=room_vhs]")).toContainText("▶ PLAY 0:00:0", { timeout: 10_000 });
+  await page.waitForTimeout(1500);
+  await expect(page.locator("[data-screen=room_vhs]")).toBeVisible();
   // 테이프를 끄면 다음 밤으로 넘어가 다시 접속한다
   await type(page, "0");
   await expect(page.locator("[data-screen=modem]")).toBeVisible();

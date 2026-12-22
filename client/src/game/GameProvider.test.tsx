@@ -45,7 +45,7 @@ it("메인 메뉴 0. 접속 종료는 다음 밤으로 넘기고, 모뎀 화면�
   class NightApi extends MockApiClient {
     override async advance() {
       const r = await super.advance();
-      return { ...r, monologue: ["행운의 편지라니."] };
+      return { ...r, monologue: ["행운의 편지라니."], state: { ...r.state, night: "n2" } };
     }
   }
   const api = new NightApi({ delayMs: 0, random: () => 0 });
@@ -78,4 +78,6 @@ it("메인 메뉴 0. 접속 종료는 다음 밤으로 넘기고, 모뎀 화면�
   await waitFor(() => expect(screen.getByTestId("s").textContent).toBe("modem"));
   expect(advance).toHaveBeenCalledTimes(1);
   expect(document.body.textContent).toContain("행운의 편지라니.");
+  // 지난 밤이 끝난 내 방 정지 화면 (1막 밤 → room_n1)
+  expect(screen.getByLabelText("정지 화면").querySelector("img")?.getAttribute("src")).toContain("room_n1");
 });

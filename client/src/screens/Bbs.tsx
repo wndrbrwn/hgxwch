@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { BbsSearchResponse, PostView } from "../api/types";
 import { useGame } from "../game/GameProvider";
+import { padCells } from "./Menu";
 import { Pick } from "./Pick";
 import { Prompt } from "./Prompt";
 
@@ -31,7 +32,11 @@ export function parseBbsInput(t: string): BbsCmd {
 /** 목록 번호는 전체에서 위에서부터 센다 (쪽이 넘어가도 이어진다). */
 export const listNo = (page: number, i: number) => (page - 1) * PAGE_SIZE + i + 1;
 
-const pad = (s: string, n: number) => (s.length >= n ? s.slice(0, n) : s + " ".repeat(n - s.length));
+// 한글은 두 칸이라 글자 수가 아니라 칸 수로 맞춘다 (대화명·날짜 열이 줄마다 어긋나지 않게)
+const pad = padCells;
+// 한 줄 78칸 안에서: 번호 4 + 제목 40 + 대화명 12 + 날짜 5
+const TITLE_W = 40;
+const HANDLE_W = 12;
 
 export function Bbs() {
   const { move, act, searchBbs } = useGame();
@@ -106,12 +111,12 @@ export function Bbs() {
         </div>
       ) : (
         <div>
-          <div className="dim">{`번호 ${pad("제목", 30)} 대화명     날짜`}</div>
+          <div className="dim">{`번호 ${pad("제목", TITLE_W)} ${pad("대화명", HANDLE_W)} 날짜`}</div>
           {list?.posts.length === 0 && <div className="dim">글이 없습니다.</div>}
           {list?.posts.map((p, i) => (
             <div key={p.id} className={p.read ? "dim" : undefined}>
               <Pick block input={String(listNo(page, i))} onPick={pick}>
-                {`${String(listNo(page, i)).padStart(4)} ${pad(p.title, 30)} ${pad(p.handle, 10)} ${p.date.slice(5, 10)}`}
+                {`${String(listNo(page, i)).padStart(4)} ${pad(p.title, TITLE_W)} ${pad(p.handle, HANDLE_W)} ${p.date.slice(5, 10)}`}
               </Pick>
             </div>
           ))}

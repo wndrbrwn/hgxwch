@@ -4,12 +4,24 @@ import { useEffect, useState } from "react";
 import { TapeLabel, tapeLabelText } from "../fx/TapeLabel";
 import { playSfx } from "../fx/sound";
 import { useGame } from "../game/GameProvider";
+import { Still } from "./Offline";
 
 export const MODEM_FADE_SEC = 3;
 /** 독백 한 줄을 읽는 시간(ms). timing.modemMs가 0(테스트)이면 기다리지 않는다 */
 export const MONOLOGUE_LINE_MS = 2500;
 /** 새 막의 테이프 라벨을 보는 시간(ms) */
 export const TAPE_LABEL_MS = 3500;
+
+/**
+ * 밤 끝 독백 위에 지난 밤이 끝난 내 방 정지 화면 (새 밤 id → 그림). 사람은 손까지만.
+ * 그림은 scripts/gen_stills.mjs가 그린 대체물이다 (AI_TELLS.md).
+ */
+export const NIGHT_END_STILLS: Readonly<Record<string, string>> = {
+  n2: "room_n1",
+  n3: "room_n2",
+  n4: "room_n3",
+  n5: "room_n4",
+};
 
 export function Modem() {
   const { move, timing, state, markActSeen } = useGame();
@@ -30,10 +42,16 @@ export function Modem() {
     return () => stop?.(MODEM_FADE_SEC);
   }, []);
 
+  const still = asides.length > 0 ? NIGHT_END_STILLS[state.session?.night ?? ""] : undefined;
   return (
     <div>
-      {label != null && <TapeLabel act={label} />}
-      {label != null && <div> </div>}
+      {/* 새 막 테이프 라벨과 지난 밤 방 그림은 나란히 둔다. 아래로 쌓으면 화면을 넘쳐 라벨이 위로 밀려난다 */}
+      {(label != null || still) && (
+        <div className="mdm-top">
+          {label != null && <TapeLabel act={label} />}
+          {still && <Still id={still} />}
+        </div>
+      )}
       {asides.map((l, i) => (
         <div key={i} className="dim">
           {l.text}

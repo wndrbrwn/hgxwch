@@ -1,4 +1,4 @@
-import { boxLines, cells } from "./Menu";
+import { boxLines, cells, padCells } from "./Menu";
 
 describe("박스 메뉴", () => {
   it("한글은 두 칸으로 센다", () => {
@@ -30,5 +30,20 @@ describe("밀레니엄 카운트다운 줄", () => {
     expect(millenniumLine("1999-12-31T23:59:00")).toBe("★ 2000년까지 0일 0시간 1분 ★");
     expect(millenniumLine("2000-01-01T00:00:00")).toBeNull();
     expect(millenniumLine(null)).toBeNull();
+  });
+});
+
+describe("칸 폭 (한글·전각 기호는 두 칸)", () => {
+  it("한글, 자모, ★·※·○는 두 칸, 영문·~·─는 한 칸", () => {
+    expect(cells("ab")).toBe(2);
+    expect(cells("가ㅠ")).toBe(4);
+    expect(cells("★※○")).toBe(6);
+    expect(cells("~─…")).toBe(3);
+  });
+  it("padCells는 칸 수로 채우고, 두 칸 글자가 끝에 걸리면 빼고 한 칸을 채운다", () => {
+    expect(padCells("메리~★", 10)).toBe("메리~★   ");
+    expect(cells(padCells("메리 크리스마스~★", 10))).toBe(10);
+    expect(padCells("가나다", 5)).toBe("가나 ");
+    expect(padCells("Hi.", 5)).toBe("Hi.  ");
   });
 });

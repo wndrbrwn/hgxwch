@@ -1,0 +1,35 @@
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { MockApiClient } from "../api/mock/server";
+import { GameProvider } from "../game/GameProvider";
+import { HANDLE_TAKEN, handleTaken, MemberCheck } from "./MemberCheck";
+
+afterEach(cleanup);
+
+describe("handleTaken", () => {
+  it("동호회 회원 대화명은 막고, 영문 대소문자·★·앞뒤 공백은 가리지 않는다", () => {
+    for (const h of ["은하수", "hgxwch", " 0000 ", "별사탕★", "PC방 사장"]) expect(handleTaken(h)).toBe(true);
+    for (const h of ["철수", "은하수2", "별"]) expect(handleTaken(h)).toBe(false);
+  });
+});
+
+it("회원 대화명으로 가입하려 하면 서버에 보내지 않고 다시 묻는다", async () => {
+  const api = new MockApiClient({ delayMs: 0, random: () => 0 });
+  const action = vi.spyOn(api, "action");
+  render(
+    <GameProvider api={api} timing={{ modemMs: 0, typeCps: 0, fx: 0 }}>
+      <MemberCheck />
+    </GameProvider>,
+  );
+  const send = (t: string) => {
+    const input = screen.getByLabelText("입력");
+    fireEvent.change(input, { target: { value: t } });
+    fireEvent.submit(input.closest("form")!);
+  };
+  send("김철수");
+  send("은하수");
+  expect(await screen.findByText(HANDLE_TAKEN)).toBeTruthy();
+  expect(action).not.toHaveBeenCalled();
+  send("철수");
+  expect(action).toHaveBeenCalledWith({ type: "signup", real_name: "김철수", handle: "철수" });
+  expect(screen.queryByText(HANDLE_TAKEN)).toBeNull();
+});

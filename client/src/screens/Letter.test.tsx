@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { MockApiClient } from "../api/mock/server";
 import type { LetterView } from "../api/types";
 import { App } from "../App";
-import { corrupt, EXIT_FAILED, EXIT_HINT, LetterBody, toSegments, visibleParts } from "./Letter";
+import { corrupt, EXIT_FAILED, EXIT_HINT, LetterBody, parseLetterEdit, toSegments, visibleParts } from "./Letter";
 
 afterEach(cleanup);
 
@@ -19,6 +19,16 @@ const sample: LetterView = {
   ],
   footer: "맺음말",
 };
+
+describe("편지 지우기 입력", () => {
+  it("/삭제는 편지, /지우기 N은 줄, 나머지는 아니다", () => {
+    expect(parseLetterEdit("/삭제")).toEqual({ kind: "delete_letter" });
+    expect(parseLetterEdit("지우기 3")).toEqual({ kind: "delete_line", line: 3 });
+    expect(parseLetterEdit("/지우기 12")).toEqual({ kind: "delete_line", line: 12 });
+    expect(parseLetterEdit("/지우기")).toBeNull();
+    expect(parseLetterEdit("1")).toBeNull();
+  });
+});
 
 describe("편지 뷰어", () => {
   it("corrupt: 0단계는 그대로, 같은 입력은 같은 결과, 단계가 높을수록 많이 깨진다", () => {
@@ -88,6 +98,24 @@ describe("편지 뷰어", () => {
     info.mockRestore();
     await type("/정보");
     await waitFor(() => expect(screen.getByText("대화명 : HGXWCH")).toBeTruthy());
+    // 지우기 (규칙 2): 확인을 받고 서버에 보낸다. N이면 보내지 않는다
+    const sent = vi.spyOn(api, "action");
+    await type("/삭제");
+    expect(screen.getByText("이 편지를 지우시겠습니까? (Y/N)")).toBeTruthy();
+    await type("n");
+    expect(screen.getByText("취소했습니다.")).toBeTruthy();
+    expect(sent).not.toHaveBeenCalled();
+    await type("/지우기 99");
+    expect(screen.getByText("그런 줄이 없습니다.")).toBeTruthy();
+    await type("/지우기 2");
+    expect(screen.getByText("2번 줄을 지우시겠습니까? (Y/N)")).toBeTruthy();
+    await type("y");
+    await waitFor(() => expect(screen.getByText("삭제되었습니다.")).toBeTruthy());
+    expect(sent).toHaveBeenCalledWith({ type: "letter_edit", version: "v1", kind: "delete_line", line_no: 2 });
+    await type("/삭제");
+    await type("Y");
+    await waitFor(() => expect(sent).toHaveBeenCalledWith({ type: "letter_edit", version: "v1", kind: "delete_letter", line_no: null }));
+    sent.mockRestore();
     // 서버가 이동을 거절하면 화면에 알린다 (조용히 멈추지 않는다)
     const move = vi.spyOn(api, "action").mockRejectedValueOnce(new Error("409"));
     await type("/q");

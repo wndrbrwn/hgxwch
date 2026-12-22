@@ -42,7 +42,8 @@ export type GameAction =
   | S["RuleNoteAction"]
   | S["AccuseAction"]
   | S["InputTraceAction"]
-  | S["ViewServerLogsAction"];
+  | S["ViewServerLogsAction"]
+  | S["LetterEditAction"];
 
 /** 명세의 screen enum 전체. 화면 라우터가 빠짐없이 다루는지 테스트에서 쓴다. */
 export const SCREENS = [

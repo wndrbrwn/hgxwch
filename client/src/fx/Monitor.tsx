@@ -6,6 +6,7 @@ import type { Screen } from "../api/types";
 import { CrtOverlay } from "./CrtOverlay";
 import { barrelMap, displacementScale, fitScale, monitorParams, SCREEN_H, SCREEN_W } from "./crt";
 import { triggerBack, useBackAvailable } from "../game/back";
+import { barCountdown } from "../game/y2k";
 
 /** 위 메뉴 막대의 화면 이름. 없으면 막대를 숨긴다 (VHS·오프라인·엔딩은 통신 화면이 아니다). */
 export const BAR_TITLES: Partial<Record<Screen, string>> = {
@@ -56,7 +57,7 @@ function useBarrelMapUrl(k: number): string | null {
 }
 
 /** 내용이 늘어나면 맨 아래로 내린다. 사용자가 위로 올려 읽는 중이면 건드리지 않는다. */
-function useStickToBottom(ref: React.RefObject<HTMLElement | null>) {
+export function useStickToBottom(ref: React.RefObject<HTMLElement | null>) {
   const pinned = useRef(true);
   useLayoutEffect(() => {
     const el = ref.current;
@@ -67,6 +68,8 @@ function useStickToBottom(ref: React.RefObject<HTMLElement | null>) {
     const mo = new MutationObserver(() => {
       if (pinned.current) el.scrollTop = el.scrollHeight;
     });
+    // 처음 열 때 이미 있던 줄도 맨 아래부터 보여 준다 (밤 끝 독백 같은 마지막 줄이 가려지지 않게)
+    el.scrollTop = el.scrollHeight;
     el.addEventListener("scroll", onScroll);
     mo.observe(el, { childList: true, subtree: true, characterData: true });
     return () => {
@@ -76,13 +79,74 @@ function useStickToBottom(ref: React.RefObject<HTMLElement | null>) {
   }, [ref]);
 }
 
+/**
+ * 맨 아래로 붙은 스크롤 칸에서 맨 윗줄이 반만 잘려 보이지 않게, 칸 높이를 줄 높이로 나눈 나머지만큼 아래 여백을 둔다.
+ * 통신 화면은 줄 단위로 그려지므로 보이는 줄은 늘 온전해야 한다. 줄 높이는 글꼴 줄 간격(16px × 1.25 = 20px)을 읽는다.
+ */
+export function wholeLinePad(clientHeight: number, linePx: number): number {
+  if (!(linePx > 0) || !(clientHeight > 0)) return 0;
+  return Math.round(clientHeight) % Math.round(linePx);
+}
+
+function useWholeLines(ref: React.RefObject<HTMLElement | null>) {
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const fit = () => {
+      const pinned = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+      el.style.paddingBottom = `${wholeLinePad(el.clientHeight, parseFloat(getComputedStyle(el).lineHeight))}px`;
+      if (pinned) el.scrollTop = el.scrollHeight;
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [ref]);
+}
+
+/** PageUp/PageDown 한 번에 넘길 거리: 보이는 줄 수에서 한 줄을 남기고 줄 단위로 */
+export function pageStep(clientHeight: number, linePx: number): number {
+  if (!(linePx > 0)) return Math.max(0, clientHeight);
+  return Math.max(1, Math.floor(clientHeight / linePx) - 1) * linePx;
+}
+
+/** 입력줄에 글자를 치는 중에도 PageUp/PageDown으로 이 칸을 위아래로 넘긴다 (지나간 대화·편지 앞줄 다시 보기) */
+export function usePageKeys(ref: React.RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      const el = ref.current;
+      if (!el || (e.key !== "PageUp" && e.key !== "PageDown")) return;
+      if (el.scrollHeight <= el.clientHeight) return; // 넘칠 때만 (안 넘치는 바깥 칸은 가만히)
+      e.preventDefault();
+      const step = pageStep(el.clientHeight, parseFloat(getComputedStyle(el).lineHeight));
+      el.scrollTop += e.key === "PageUp" ? -step : step;
+    };
+    window.addEventListener("keydown", on);
+    return () => window.removeEventListener("keydown", on);
+  }, [ref]);
+}
+
+/** 새 줄이 오면 맨 아래로 따라가는 스크롤 칸. 칸이 다시 그려질 때(겹친 화면을 닫고 돌아올 때) 함께 다시 붙는다 */
+export function ScrollPane(props: { className?: string; label?: string; role?: string; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useStickToBottom(ref);
+  useWholeLines(ref);
+  usePageKeys(ref);
+  return (
+    <div ref={ref} className={props.className} role={props.role} aria-label={props.label}>
+      {props.children}
+    </div>
+  );
+}
+
 export function Monitor(props: { screen?: Screen | null; clock?: string | null; intensity: number; children: ReactNode }) {
   const scale = useViewportScale();
-  const p = monitorParams(props.intensity);
+  const p = monitorParams(props.intensity, scale);
   const mapUrl = useBarrelMapUrl(p.barrel);
   const fid = `crt-${useId().replace(/:/g, "")}`;
   const term = useRef<HTMLElement>(null);
   useStickToBottom(term);
+  usePageKeys(term);
   const curved = p.barrel > 0 && mapUrl !== null;
   const title = props.screen === undefined ? "접속 대기" : props.screen ? BAR_TITLES[props.screen] : undefined;
 
@@ -95,6 +159,7 @@ export function Monitor(props: { screen?: Screen | null; clock?: string | null; 
               <span aria-hidden="true">{`누리넷 │ ${title}`}</span>
               <span className="bar-right">
                 <BackButton />
+                {barCountdown(props.clock) && <span aria-hidden="true">{barCountdown(props.clock)}</span>}
                 <span aria-hidden="true">{barClock(props.clock)}</span>
               </span>
             </div>
@@ -103,7 +168,7 @@ export function Monitor(props: { screen?: Screen | null; clock?: string | null; 
             {props.children}
           </main>
         </div>
-        <CrtOverlay intensity={props.intensity} />
+        <CrtOverlay intensity={props.intensity} scale={scale} />
       </div>
       {curved && (
         <svg width="0" height="0" aria-hidden="true" style={{ position: "absolute" }}>

@@ -119,6 +119,7 @@ describe("자정 선택", () => {
     await screen.findByText(/카운터 전화/);
     await type("1");
     await screen.findByText("…여보세요?"); // 수화기 너머 한 마디 (효과 끔이면 바로)
+    expect(screen.getByLabelText("정지 화면").querySelector("img")?.getAttribute("src")).toContain("counter_phone");
     await type("여보세요");
     expect(choose).toHaveBeenCalledWith({ choice: "mc_page", recipients: [], reply_text: "여보세요" });
   });
@@ -183,6 +184,8 @@ describe("PC방에서 규칙 노트", () => {
     fireEvent.click(screen.getByRole("button", { name: "◀ 뒤로" }));
     await screen.findByText("/규칙 : 규칙 노트");
     expect(sent.mock.calls.some(([a]) => a.type === "move")).toBe(false);
+    // 덮고 돌아오면 책상에 펼쳐 둔 노트 그림
+    expect(screen.getByLabelText("정지 화면").querySelector("img")?.getAttribute("src")).toContain("rule_note_desk");
   });
 });
 
@@ -231,5 +234,74 @@ describe("PC방 카운터", () => {
     fireEvent.click(await screen.findByText("/카운터 : 카운터에 말 걸기"));
     expect(sent).toHaveBeenCalledWith({ type: "command", command: "/말걸기", target: "counter" });
     await screen.findByText(/전화\? 저기 카운터 거 써/);
+  });
+});
+
+describe("PC방 입구 1인칭 걷기", () => {
+  const setup = (fx: number) => {
+    const api = new MockApiClient({ delayMs: 0, random: () => 0 });
+    const create = api.createSession.bind(api);
+    vi.spyOn(api, "createSession").mockImplementation(async (req) => {
+      const res = await create(req);
+      return { ...res, state: { ...res.state, connected: true, screen: "offline", scene: "sc_pcbang" } };
+    });
+    vi.spyOn(api, "events").mockImplementation(async function* () {
+      // ev_arrive 순서 그대로, 사이 간격 없이 한꺼번에 온다
+      yield { type: "event", event_id: "ev_arrive", step: "vhs_still", still: "pcbang_entrance" } as never;
+      yield { type: "event", event_id: "ev_arrive", step: "narration", text: "간판 아래로 옛 호프집 간판 자국이 남아 있다." } as never;
+      yield { type: "event", event_id: "ev_arrive", step: "vhs_still", still: "chulgeun_seat" } as never;
+      yield { type: "event", event_id: "ev_arrive", step: "narration", text: "한 자리가 비어 있다." } as never;
+    });
+    render(
+      <GameProvider api={api} timing={{ modemMs: 0, typeCps: 0, fx }}>
+        <Offline />
+      </GameProvider>,
+    );
+  };
+
+  it("빈자리 정지 화면이 오면 걷기 장면을 먼저. 걷는 동안 입구 글만 보이고, 끝나면 빈자리 화면과 그 뒤 글", async () => {
+    setup(1);
+    await screen.findByRole("img", { name: "PC방 통로" });
+    await screen.findByText("간판 아래로 옛 호프집 간판 자국이 남아 있다.");
+    expect(screen.queryByText("한 자리가 비어 있다.")).toBeNull();
+    expect(screen.queryByLabelText("정지 화면")).toBeNull();
+    fireEvent.keyDown(window, { key: " " });
+    const still = await screen.findByLabelText("정지 화면");
+    expect(still.querySelector("img")?.getAttribute("src")).toContain("chulgeun_seat");
+    expect(screen.getByText("한 자리가 비어 있다.")).toBeTruthy();
+    expect(screen.queryByRole("img", { name: "PC방 통로" })).toBeNull();
+  });
+
+  it("효과를 끄면 걷지 않고 바로 정지 화면과 글이 모두 나온다", async () => {
+    setup(0);
+    await screen.findByText("한 자리가 비어 있다.");
+    await screen.findByLabelText("정지 화면");
+    expect(screen.queryByRole("img", { name: "PC방 통로" })).toBeNull();
+  });
+});
+
+describe("오프라인 배치 (그림 위 고정, 로그만 스크롤)", () => {
+  it("노트북이 켜지면 샘플 이름 칸은 노트북 안, 로그는 따로 칸에. 그림이 있으면 글자 고개는 없다", async () => {
+    const api = new MockApiClient({ delayMs: 0, random: () => 0 });
+    const create = api.createSession.bind(api);
+    vi.spyOn(api, "createSession").mockImplementation(async (req) => {
+      const res = await create(req);
+      return { ...res, state: { ...res.state, connected: true, screen: "offline" } };
+    });
+    vi.spyOn(api, "events").mockImplementation(async function* () {
+      yield { type: "event", event_id: "m", step: "screen", name: "tracker_view" } as never;
+      yield { type: "event", event_id: "m", step: "list_reveal", title: "SAMPLE NAMES", names: ["가", "나"] } as never;
+      yield { type: "event", event_id: "t", step: "slow_turn", target: "seat_23_back", duration_sec: 30 } as never;
+    });
+    render(
+      <GameProvider api={api} timing={{ modemMs: 0, typeCps: 0, fx: 0 }}>
+        <Offline />
+      </GameProvider>,
+    );
+    const list = await screen.findByRole("list", { name: "SAMPLE NAMES" });
+    expect(screen.getByRole("region", { name: "노트북" }).contains(list)).toBe(true);
+    expect(screen.getByRole("log").classList.contains("of-log")).toBe(true);
+    await screen.findByLabelText("정지 화면");
+    expect(document.body.textContent).not.toMatch(/▀/);
   });
 });

@@ -6,6 +6,13 @@
   --dim: #55ffff;
 }
 /* 비트맵 한글 글꼴: Neo둥근모 v1.601 (SIL OFL 1.1, public/assets/fonts/OFL.txt). 16px의 정수배로만 쓴다 */
+/* 본문 글꼴에 없는 기호(※ ★ ☆ ♪ ♥ ✦ ❚)만 같은 픽셀 격자로 그린 보조 글꼴 (scripts/gen_symbol_font.py) */
+@font-face {
+  font-family: "HgxSymbols";
+  src: url("/assets/fonts/hgx_symbols.woff2") format("woff2");
+  font-display: block;
+  unicode-range: U+203B, U+2605, U+2606, U+2665, U+266A, U+2726, U+275A;
+}
 @font-face {
   font-family: "NeoDunggeunmo";
   src: url("/assets/fonts/neodgm.woff2") format("woff2");
@@ -62,7 +69,7 @@ body,
   padding: 0 8px;
   background: #a8a8a8;
   color: #000;
-  font: 16px/20px "NeoDunggeunmo", "GulimChe", monospace;
+  font: 16px/20px "NeoDunggeunmo", "HgxSymbols", "GulimChe", monospace;
   white-space: pre;
 }
 .bar-right {
@@ -77,7 +84,7 @@ body,
   background: #c0c0c0;
   color: #000;
   border: 2px outset #e0e0e0;
-  font: 14px/14px "NeoDunggeunmo", "GulimChe", monospace;
+  font: 14px/14px "NeoDunggeunmo", "HgxSymbols", "GulimChe", monospace;
   cursor: pointer;
 }
 .bar-back:active {
@@ -91,7 +98,7 @@ body,
   padding: 8px;
   background: var(--blue);
   color: var(--ink);
-  font: 16px/1.25 "NeoDunggeunmo", "GulimChe", monospace;
+  font: 16px/1.25 "NeoDunggeunmo", "HgxSymbols", "GulimChe", monospace;
   white-space: pre-wrap;
   -webkit-font-smoothing: none;
   font-smooth: never;
@@ -256,6 +263,12 @@ body,
   animation: of-off 0.01s steps(1) forwards;
   animation-fill-mode: both;
 }
+/* 정전: 정지 화면이 등 하나 꺼질 때마다 한 단계씩 어두워진다 (steps, 번쩍임 없음) */
+@keyframes of-still-dim {
+  to {
+    filter: brightness(0.12);
+  }
+}
 @keyframes of-off {
   to {
     color: #202020;
@@ -287,6 +300,14 @@ body,
   image-rendering: pixelated;
 }
 
+/* 모니터 화면 구석에 붙여 둔 스티커사진 낱장: 살짝 비뚤게, 테두리·그림자 없이 */
+.title-sticker {
+  display: block;
+  margin: 28px 40px 0 auto;
+  width: 132px;
+  transform: rotate(5deg);
+}
+
 /* VHS 틀 (vhs/ 이미지 + public/assets/vhs/vhs_overlay.css의 .vhs) */
 .vhs-frame {
   position: relative;
@@ -311,6 +332,42 @@ body,
 }
 .of-vhs {
   position: relative;
+}
+[data-screen="offline"],
+[data-screen="letter"],
+[data-screen="rule_note"],
+[data-screen="chat_room"] {
+  height: 100%;
+}
+/* 대화방: 머리줄(방·인원·명령)과 입력줄은 고정, 대화 줄만 스크롤 */
+.cr-play {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.cr-play > * {
+  flex: none;
+}
+.cr-play > .cr-scroll {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+/* 오프라인 장면: 화면 높이에 맞춰 위(그림·선택)는 고정, 로그 칸만 스크롤 */
+.of-play {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.of-play > * {
+  flex: none;
+}
+.of-play > .of-log {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
 }
 
 /* 마우스로 고르는 줄. 1999년 통신 화면의 반전 선택 막대처럼, 전환 효과 없이 바로 뒤집는다 */
@@ -351,6 +408,22 @@ body,
   color: #e8e0c8;
   padding-left: 2ch;
 }
+/* 오프라인: 정지 화면 왼쪽, 확대·노트북(샘플 이름 칸) 오른쪽 */
+.of-top {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+.of-top > .of-still {
+  flex: none;
+}
+.of-side {
+  flex: 1;
+  min-width: 0;
+}
+.of-side .of-laptop {
+  margin-top: 4px;
+}
 /* 오프라인 VHS 정지 화면: 테두리만, 둥근 모서리·그림자 없음 */
 .of-still {
   position: relative;
@@ -366,11 +439,42 @@ body,
   object-fit: cover;
   image-rendering: pixelated;
 }
+/* 정지 화면 위에 얹는 그림 (23번 자리 고개) */
+.of-still-over {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
 .of-still-osd {
   position: absolute;
   top: 6px;
   left: 8px;
   color: #e8e8e8;
+}
+.of-still .room-scene {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.of-walk-skip {
+  position: absolute;
+  bottom: 6px;
+  right: 8px;
+}
+/* 자료실 사진: 320x240 틀 안에서 확대 영역만 픽셀 그대로 */
+.photo {
+  position: relative;
+  width: 320px;
+  height: 240px;
+  overflow: hidden;
+  border: 1px solid #555;
+  margin: 4px 0;
+  background: #000;
+}
+.photo img {
+  position: absolute;
+  image-rendering: pixelated;
 }
 .of-list {
   margin: 4px 0;
@@ -379,12 +483,57 @@ body,
   background: #000;
   color: #c0c0c0;
 }
+/* 방 영상 화면: 영상(320px)과 카세트는 위에 고정, 로그 칸만 스크롤 */
+[data-screen="room_vhs"] {
+  height: 100%;
+}
+.rv-play {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.rv-play > * {
+  flex: none;
+}
+.rv-top {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+}
+.rv-top .vhs-frame {
+  width: 320px;
+  flex: none;
+}
+.rv-play > .rv-log {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
 .rv-cassette {
   text-align: right;
   color: #a0a0a0;
 }
+/* 방 구석 카세트: 소품 그림 (320x240을 120px로) */
+.rv-cassette-art {
+  width: 120px;
+  height: 90px;
+  image-rendering: pixelated;
+}
 
 /* 막 전환 테이프 라벨: 검은 테이프 몸통, 누런 종이 라벨, 홀로그램 스티커 (둥근 모서리·그림자 없음) */
+/* 모뎀 화면 위쪽: 새 막 테이프 라벨 + 지난 밤 방 그림(라벨이 있으면 작게) */
+.mdm-top {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 0.5em;
+}
+.mdm-top .tape + .of-still {
+  width: 240px;
+  height: 180px;
+  flex: none;
+}
 .tape {
   display: inline-block;
   background: #101010;
@@ -405,6 +554,11 @@ body,
   transform: rotate(-2deg);
   letter-spacing: 0.05em;
 }
+.tape-hand-img {
+  display: block;
+  height: 2.4em;
+  transform: rotate(-2deg);
+}
 .tape-holo {
   position: absolute;
   right: 1ch;
@@ -423,4 +577,24 @@ body,
   text-align: center;
   margin-top: 0.4em;
   white-space: pre;
+}
+
+/* 편지함: 머리줄·아래 안내는 고정, 본문 칸만 스크롤 (대화방과 같은 짜임) */
+.lt-play {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.lt-play > * {
+  flex: none;
+}
+.lt-play > .lt-body {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+/* 4막 PC방에서 겹쳐 여는 편지함·규칙 노트는 오프라인 화면 높이를 다 쓴다 */
+.of-over {
+  height: 100%;
 }

@@ -1,5 +1,5 @@
 import type { SessionState } from "../api/types";
-import { applyPatch, initialGameState, reduce, type GameState } from "./state";
+import { applyPatch, forceClock, initialGameState, reduce, type GameState } from "./state";
 
 const base: SessionState = {
   session_id: "s",
@@ -25,16 +25,46 @@ describe("applyPatch", () => {
     expect(s).not.toBe(base);
   });
 
+  it("행동 응답처럼 모든 필드가 채워진 patch의 null은 비우지 않는다 (room만 바뀜)", () => {
+    const patch = {
+      act: null, night: null, scene: null, game_clock: null, countdown_seconds: null, handle: null, screen: null,
+      connected: null, room: { room_id: "room3", members: ["나그네★"], displayed_count: 1 },
+      letters: null, rule_notes: null, unlocked_areas: null, ending: null,
+    };
+    const s = applyPatch({ ...base, scene: "sc_home", countdown_seconds: 10 }, patch);
+    expect(s.handle).toBe("나그네");
+    expect(s.scene).toBe("sc_home");
+    expect(s.countdown_seconds).toBe(10);
+    expect(s.room?.members).toEqual(["나그네★"]);
+  });
+
   it("nullable 필드의 null은 비우고, 그 외 null은 무시한다", () => {
-    const s = applyPatch(base, { room: null, screen: null, act: null });
+    const s = applyPatch(base, { room: null, handle: null });
     expect(s.room).toBeNull();
-    expect(s.screen).toBe("chat_room");
-    expect(s.act).toBe(1);
+    expect(s.handle).toBeNull();
+    const t = applyPatch(base, { screen: null, act: null });
+    expect(t.screen).toBe("chat_room");
+    expect(t.act).toBe(1);
   });
 });
 
 describe("reduce", () => {
   const withSession: GameState = reduce(initialGameState, { type: "session", session: base });
+
+  it("방 영상에서 테이프를 튼 뒤 다시 읽은 상태가 서버 화면(대화방)이어도 방 영상에 남는다", () => {
+    const vhs = reduce(withSession, { type: "sse", event: { type: "event", event_id: "ev", step: "screen", name: "room_vhs" } as never });
+    expect(vhs.session?.screen).toBe("room_vhs");
+    const kept = reduce(vhs, { type: "session", session: { ...base, game_clock: "1999-12-29T04:00:00" }, keepScreen: true });
+    expect(kept.session?.screen).toBe("room_vhs");
+    expect(kept.session?.game_clock).toBe("1999-12-29T04:00:00");
+    // 이동은 서버 화면을 따른다
+    expect(reduce(vhs, { type: "session", session: base }).session?.screen).toBe("chat_room");
+  });
+
+  it("연출 화면이 아니면 다시 읽은 상태의 화면을 따른다", () => {
+    const s = reduce(withSession, { type: "session", session: { ...base, screen: "main_menu" }, keepScreen: true });
+    expect(s.session?.screen).toBe("main_menu");
+  });
 
   it("npc_message 조각을 message_id로 이어 붙인다", () => {
     let s = reduce(withSession, { type: "sse", event: { type: "npc_typing", handle: "0000", typing: true } });
@@ -60,6 +90,14 @@ describe("reduce", () => {
     expect(s.session?.screen).toBe("club");
     expect(s.log).toEqual([]);
     expect(s.session?.room).toBeNull();
+  });
+
+  it("모뎀 화면(지난 밤 독백)을 지나 메인 메뉴로 가면 독백 줄을 비운다", () => {
+    let s = reduce(withSession, { type: "sse", event: { type: "state_patch", patch: { screen: "modem" } } });
+    s = reduce(s, { type: "sse", event: { type: "event", event_id: "e", step: "monologue", lines: ["행운의 편지라니."] } as never });
+    expect(s.log.length).toBeGreaterThan(0);
+    s = reduce(s, { type: "sse", event: { type: "state_patch", patch: { screen: "main_menu" } } });
+    expect(s.log).toEqual([]);
   });
 
   it("편지함·규칙 노트에 갔다 와도 대화 줄은 남고, 그동안 인원 표시는 비운다", () => {
@@ -198,13 +236,35 @@ describe("2~4막 연출 step (쪽지·끼운 글·스틸·이름 목록·자동 
     ]);
     s = reduce(s, e({ step: "vhs_still", still: "pcbang_entrance" }));
     s = reduce(s, e({ step: "vhs_still", still: "chulgeun_seat" }));
-    expect(s.stage.still).toEqual({ id: "chulgeun_seat", n: 2 });
+    expect(s.stage.still).toEqual({ id: "chulgeun_seat", n: 2, logAt: 2 });
     s = reduce(s, e({ step: "list_reveal", title: "SAMPLE NAMES", names: ["가", "나"] }));
     expect(s.stage.list).toEqual({ title: "SAMPLE NAMES", names: ["가", "나"], n: 1 });
     s = reduce(s, e({ step: "input_prefill", text: "지운 문장", typing: "slow" }));
     expect(s.stage.prefill).toEqual({ text: "지운 문장", slow: true, n: 1 });
     s = reduce(s, e({ step: "room_vhs_focus", target: "cassette_label" }));
     expect(s.stage.focus).toEqual({ target: "cassette_label", n: 1 });
+  });
+
+  it("쪽지 도착 알림은 쪽지함에 한 통으로 남고, 뒤따른 본문과 편지가 그 쪽지에 붙는다", () => {
+    // 1막: HGXWCH 쪽지는 본문 없이 편지만
+    let s = reduce(initialGameState, e({ step: "system_msg", text: "쪽지가 도착했습니다. (보낸 사람: HGXWCH)" }));
+    s = reduce(s, e({ step: "letter", version: "v1" }));
+    expect(s.notes).toEqual([expect.objectContaining({ handle: "HGXWCH", text: "", letter: "v1" })]);
+    // 2막: 별사탕 쪽지는 본문 + 편지. 두 통이 되지 않는다
+    s = reduce(s, e({ step: "system_msg", text: "쪽지가 도착했습니다. (보낸 사람: 별사탕)" }));
+    s = reduce(s, e({ step: "note_from", npc: "byeolsatang", handle: "별사탕", text: "이거 또 왔어용ㅠ" }));
+    s = reduce(s, e({ step: "letter", version: "v2" }));
+    expect(s.notes).toHaveLength(2);
+    expect(s.notes[1]).toEqual(expect.objectContaining({ handle: "별사탕", text: "이거 또 왔어용ㅠ", letter: "v2" }));
+    // 4막: 보낸 사람이 빈 쪽지
+    s = reduce(s, e({ step: "system_msg", text: "쪽지가 도착했습니다. (보낸 사람: )" }));
+    s = reduce(s, e({ step: "letter", version: "v4" }));
+    expect(s.notes[2]).toEqual(expect.objectContaining({ handle: "", letter: "v4" }));
+    // 알림 없이 온 쪽지는 따로 한 통, 편지는 이미 붙은 쪽지에 다시 붙지 않는다
+    s = reduce(s, e({ step: "note_from", npc: "britpop", handle: "브릿팝", text: "ㅋ" }));
+    s = reduce(s, e({ step: "letter", version: "v9" }));
+    expect(s.notes).toHaveLength(4);
+    expect(s.notes[3]!.letter).toBeUndefined();
   });
 });
 
@@ -216,5 +276,25 @@ describe("막 전환 테이프 라벨", () => {
     s = reduce(s, { type: "night", session: { ...base, act: 2 }, monologue: [] });
     expect(s.actSeen).toBe(1);
     expect(s.session?.act).toBe(2);
+  });
+});
+
+describe("forceClock", () => {
+  it("이른 시각으로 고정하면 다음 날로 넘긴다 (1999년 마지막 날 → 2000년)", () => {
+    expect(forceClock("1999-12-27T23:20:00", "00:00")).toBe("1999-12-28T00:00:00");
+    expect(forceClock("1999-12-31T23:59:00", "00:00")).toBe("2000-01-01T00:00:00");
+    expect(forceClock("1999-12-28T01:10:00", "02:22")).toBe("1999-12-28T02:22:00");
+  });
+  it("읽을 수 없으면 null", () => {
+    expect(forceClock(null, "00:00")).toBeNull();
+    expect(forceClock("1999-12-28T01:10:00", "새벽")).toBeNull();
+  });
+  it("시각 고정 단계 뒤에 온 쪽지는 고정된 시각으로 찍힌다", () => {
+    const ev = (step: Record<string, unknown>) => ({ type: "sse", event: { type: "event", event_id: "ev", ...step } }) as unknown as Parameters<typeof reduce>[1];
+    let s = reduce(initialGameState, { type: "session", session: { ...base, game_clock: "1999-12-27T23:20:00" } });
+    s = reduce(s, ev({ step: "clock", mode: "force", time: "00:00" }));
+    s = reduce(s, ev({ step: "system_msg", text: "쪽지가 도착했습니다. (보낸 사람: HGXWCH)" }));
+    expect(s.session?.game_clock).toBe("1999-12-28T00:00:00");
+    expect(s.notes[0]?.at).toBe("00:00");
   });
 });

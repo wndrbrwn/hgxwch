@@ -1,6 +1,7 @@
 // 방 VHS 뷰어. vhs/ 이미지 틀 위에 데크 표시를 얹고, 서버가 돌려준 글줄은 틀 아래에 보여 준다.
 // 재생·거꾸로·확대는 서버에 MediaAction으로 보내고, 돌아온 이벤트의 글줄을 그대로 보여 준다.
 import { useEffect, useState } from "react";
+import { ScrollPane } from "../fx/Monitor";
 import { RoomScene } from "../fx/RoomScene";
 import { VhsFrame } from "../fx/VhsFrame";
 import { useGame } from "../game/GameProvider";
@@ -40,6 +41,8 @@ export const FOCUS_LABELS: Record<string, { blurred: string; sharp: string }> = 
   cassette_label: { blurred: "‥ ‥", sharp: "쌤 곡" },
 };
 export const FOCUS_MS = 4000;
+export const CASSETTE_IMG = "/assets/props/cassette.png";
+export const CASSETTE_FOCUS_IMG = "/assets/props/cassette_focus.png";
 let focusSeen = 0; // 이미 보여 준 초점 연출 번호 (화면을 다시 열어도 한 번만)
 
 function Cassette() {
@@ -54,9 +57,21 @@ function Cassette() {
     return () => clearTimeout(t);
   }, [f]);
   const label = FOCUS_LABELS.cassette_label!;
+  // 소품 그림(scripts/gen_props.mjs): 평소엔 낙서 라벨, 초점이 맞으면 손글씨 라벨 그림. 그림이 없으면 글자 그림으로
+  const [missing, setMissing] = useState(false);
+  const text = sharp ? label.sharp : label.blurred;
   return (
     <div className="rv-cassette" aria-label="카세트">
-      {`[▭ ${sharp ? label.sharp : label.blurred}]`}
+      {missing ? (
+        `[▭ ${text}]`
+      ) : (
+        <img
+          className="rv-cassette-art"
+          src={sharp ? CASSETTE_FOCUS_IMG : CASSETTE_IMG}
+          alt={sharp ? label.sharp : ""}
+          onError={() => setMissing(true)}
+        />
+      )}
     </div>
   );
 }
@@ -86,22 +101,27 @@ export function RoomVhs() {
     }
   };
   return (
-    <div>
+    <div className="rv-play">
       <div className="hi">방 영상</div>
-      <VhsFrame
-        tracking={mode === "2"}
-        scene={
-          showTape ? (
-            <RoomScene camera={tape.camera} progress={sec / tape.durationSec} doorLight={tape.doorLight && sec >= tape.durationSec - LIGHT_LAST_SEC} />
-          ) : undefined
-        }
-      >
-        {showTape ? `${ended ? "■ STOP" : "▶ PLAY"} ${tapeCounter(sec)}` : mode ? DECK_OSD[mode] : "■ STOP"}
-      </VhsFrame>
-      <Cassette />
-      {lines.map((l, i) => (
-        <div key={i}>{"text" in l ? l.text : ""}</div>
-      ))}
+      {/* 영상은 위에 고정하고 카세트는 오른쪽에. 아래로 쌓으면 화면을 넘쳐 영상이 위로 밀려난다 */}
+      <div className="rv-top">
+        <VhsFrame
+          tracking={mode === "2"}
+          scene={
+            showTape ? (
+              <RoomScene camera={tape.camera} progress={sec / tape.durationSec} doorLight={tape.doorLight && sec >= tape.durationSec - LIGHT_LAST_SEC} />
+            ) : undefined
+          }
+        >
+          {showTape ? `${ended ? "■ STOP" : "▶ PLAY"} ${tapeCounter(sec)}` : mode ? DECK_OSD[mode] : "■ STOP"}
+        </VhsFrame>
+        <Cassette />
+      </div>
+      <ScrollPane className="rv-log">
+        {lines.map((l, i) => (
+          <div key={i}>{"text" in l ? l.text : ""}</div>
+        ))}
+      </ScrollPane>
       <div>
         {[
           ["1", "1 재생"],

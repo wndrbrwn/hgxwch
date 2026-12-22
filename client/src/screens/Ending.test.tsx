@@ -41,14 +41,18 @@ it("서버 에필로그가 같은 공지를 보냈으면 두 번 찍지 않는�
   });
   vi.spyOn(api, "events").mockImplementation(async function* () {
     yield { type: "event", event_id: "e", step: "system_msg", text: `*** ${NOTICE} ***` } as never;
+    yield { type: "event", event_id: "e", step: "system_msg", text: "*** 대화방 3 ***" } as never;
   });
   render(
     <GameProvider api={api} timing={{ modemMs: 0, typeCps: 0, fx: 0 }}>
       <Ending />
     </GameProvider>,
   );
-  await screen.findByText(`*** ${NOTICE} ***`);
-  expect(screen.getAllByText(new RegExp(NOTICE))).toHaveLength(1);
+  // 서버가 보낸 공지 줄 뒤의 줄까지 온 다음: 공지는 틀 안에 한 번만, 아래 글줄에는 없다 (두 줄 사이가 비지 않는다)
+  await screen.findByText("*** 대화방 3 ***");
+  const notices = screen.getAllByText(new RegExp(NOTICE));
+  expect(notices).toHaveLength(1);
+  expect(screen.getByRole("log").textContent).not.toContain(NOTICE);
 });
 
 it("에필로그가 조용해지면 아무 키로 크레딧, 크레딧은 NO CARRIER로 끝나고 AI라는 말이 없다", async () => {

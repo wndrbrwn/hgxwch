@@ -1668,6 +1668,33 @@ export interface components {
              */
             type: "list_logs";
         };
+        /**
+         * LetterEditAction
+         * @description 받은 편지를 지운다 (규칙 2: 버리거나 찢거나 낙서하지 마십시오). delete_letter는 편지 하나를, delete_line은 본문 한 줄(line_no)을 지운다. 위반 판정과 편지가 남는지는 서버가 정하고, 바뀌면 state_patch(letters)로 알린다. 받지 않은 편지면 accepted=false.
+         */
+        LetterEditAction: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "letter_edit";
+            /**
+             * Version
+             * @example v1
+             */
+            version: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "delete_letter" | "delete_line";
+            /**
+             * Line No
+             * @description delete_line일 때 지울 줄 (LetterLine.no)
+             * @default null
+             */
+            line_no: number | null;
+        };
     };
     responses: never;
     parameters: never;
@@ -1752,7 +1779,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SignupAction"] | components["schemas"]["ReadPostAction"] | components["schemas"]["OpenLogAction"] | components["schemas"]["SendNoteAction"] | components["schemas"]["ChangeHandleAction"] | components["schemas"]["MoveAction"] | components["schemas"]["CommandAction"] | components["schemas"]["MediaAction"] | components["schemas"]["PasswordAction"] | components["schemas"]["RuleNoteAction"] | components["schemas"]["AccuseAction"] | components["schemas"]["InputTraceAction"] | components["schemas"]["ViewServerLogsAction"] | components["schemas"]["ListLogsAction"];
+                "application/json": components["schemas"]["SignupAction"] | components["schemas"]["ReadPostAction"] | components["schemas"]["OpenLogAction"] | components["schemas"]["SendNoteAction"] | components["schemas"]["ChangeHandleAction"] | components["schemas"]["MoveAction"] | components["schemas"]["CommandAction"] | components["schemas"]["MediaAction"] | components["schemas"]["PasswordAction"] | components["schemas"]["RuleNoteAction"] | components["schemas"]["AccuseAction"] | components["schemas"]["InputTraceAction"] | components["schemas"]["ViewServerLogsAction"] | components["schemas"]["ListLogsAction"] | components["schemas"]["LetterEditAction"];
             };
         };
         responses: {

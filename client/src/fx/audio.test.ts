@@ -27,7 +27,7 @@ function fakeCtx() {
 describe("resolveLayers", () => {
   it("콘텐츠의 다른 이름(mod, keyboards, fans, keyboard_others)도 층으로 읽는다", () => {
     expect(resolveLayers(["keyboard_others"])).toEqual(["keyboard_others"]);
-    expect(resolveLayers(["keyboards", "game_sfx", "fans", "voices"])).toEqual(["keyboard_others", "room"]);
+    expect(resolveLayers(["keyboards", "game_sfx", "fans", "voices"])).toEqual(["keyboard_others", "game_sfx", "room", "crowd"]);
     expect(resolveLayers(["all_but_mod"])).not.toContain("music");
     expect(resolveLayers(["all_but_mod"])).toContain("fluorescent");
   });

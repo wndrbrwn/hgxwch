@@ -107,6 +107,18 @@ export class MockApiClient implements ApiClient {
         }
         return res;
       }
+      case "letter_edit":
+        // 받은 편지만. 위반 판정과 편지가 남는지는 실서버가 정한다 (흉내 내지 않는다)
+        return { accepted: s.letters.includes(action.version), events: [] };
+      case "change_handle": {
+        // 실서버처럼 접속 중에만. 대화방이면 회원 목록의 내 이름도 바뀐다
+        const handle = action.handle.trim();
+        if (!s.connected || !handle || [...handle].length > 12) return { accepted: false, events: [] };
+        s.handle = handle;
+        if (!s.room) return { accepted: true, events: [] };
+        s.room = { ...s.room, members: [handle, ...s.room.members.slice(1)] };
+        return { accepted: true, events: [{ type: "state_patch", patch: { room: structuredClone(s.room) } }] };
+      }
       case "password": {
         // 판정은 서버 몫이다. mock은 임시 값으로만 흉내 낸다.
         if (action.target === "dawn_archive") {
@@ -168,6 +180,8 @@ export class MockApiClient implements ApiClient {
             ],
           };
         }
+        // 사진 보기·확대: 실서버처럼 받기만 한다 (단서 판정은 서버 몫이라 흉내 내지 않는다)
+        if (action.target === "photo_a3") return { accepted: true, events: [] };
         if (action.action !== "play_video" || action.target !== "vhs_room") return { accepted: false, events: [] };
         const n = ++this.roomViews;
         const [duration_sec, camera] = n === 1 ? [40, "center" as const] : n === 2 ? [55, "toward_door" as const] : [70, "at_door" as const];
@@ -276,12 +290,14 @@ export class MockApiClient implements ApiClient {
 
   private enterRoom(): ActionResult {
     const s = this.need();
+    // 편지함·규칙 노트는 대화방 위에 잠깐 연 화면이라, 돌아올 때 입장 줄을 다시 내지 않는다
+    const back = s.screen === "letter" || s.screen === "rule_note" || s.screen === "chat_room";
     const members = [s.handle ?? "", ...MOCK_PRESENT];
     const res = this.apply({
       screen: "chat_room",
       room: { room_id: MOCK_ROOM_ID, members, displayed_count: members.length },
     });
-    res.events.push({ type: "system", text: `*** ${s.handle ?? ""}님이 입장하셨습니다 ***` });
+    if (!back) res.events.push({ type: "system", text: `*** ${s.handle ?? ""}님이 입장하셨습니다 ***` });
     return res;
   }
 

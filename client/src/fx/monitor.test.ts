@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { barrelMap, barrelOffset, displacementScale, fitScale, monitorParams, MONITOR_LIMITS, SCREEN_H, SCREEN_W } from "./crt";
-import { barClock } from "./Monitor";
+import { barrelMap, barrelOffset, CURVE_MIN_SCALE, displacementScale, fitScale, monitorParams, MONITOR_LIMITS, SCREEN_H, SCREEN_W } from "./crt";
+import { barClock, pageStep, wholeLinePad } from "./Monitor";
 
 describe("fitScale", () => {
   it("창에 들어가는 가장 큰 0.5 단위 배율이고 1배 밑으로 줄이지 않는다", () => {
@@ -29,6 +29,12 @@ describe("monitorParams", () => {
   });
   it("곡면은 연출 중 강도가 바뀌어도 출렁이지 않는다", () => {
     expect(monitorParams(0.3).barrel).toBe(monitorParams(1).barrel);
+  });
+  it("1배 화면에서는 곡면을 끈다 (1px 박스 선이 계단지게 끊겨 보인다). 색 번짐은 그대로", () => {
+    expect(monitorParams(1, 1).barrel).toBe(0);
+    expect(monitorParams(1, 1).fringePx).toBe(monitorParams(1, 2).fringePx);
+    expect(monitorParams(1, CURVE_MIN_SCALE).barrel).toBe(MONITOR_LIMITS.barrel);
+    expect(monitorParams(1, 2).barrel).toBe(MONITOR_LIMITS.barrel);
   });
 });
 
@@ -59,5 +65,25 @@ describe("barClock", () => {
     expect(barClock("1999-12-27T23:05:00")).toBe("23:05");
     expect(barClock(null)).toBe("--:--");
     expect(barClock(undefined)).toBe("--:--");
+  });
+});
+
+describe("wholeLinePad", () => {
+  it("칸 높이가 줄 높이로 나눠떨어지게 남는 만큼만 아래 여백을 둔다 (맨 윗줄이 반만 잘리지 않게)", () => {
+    expect(wholeLinePad(150, 20)).toBe(10);
+    expect(wholeLinePad(160, 20)).toBe(0);
+    expect(wholeLinePad(159.6, 20)).toBe(0);
+  });
+  it("값을 못 읽으면 여백을 두지 않는다", () => {
+    expect(wholeLinePad(150, Number.NaN)).toBe(0);
+    expect(wholeLinePad(0, 20)).toBe(0);
+  });
+});
+
+describe("pageStep", () => {
+  it("보이는 줄에서 한 줄을 겹쳐 남기고 줄 단위로 넘긴다", () => {
+    expect(pageStep(160, 20)).toBe(140);
+    expect(pageStep(150, 20)).toBe(120);
+    expect(pageStep(20, 20)).toBe(20);
   });
 });
