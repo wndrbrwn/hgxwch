@@ -165,11 +165,11 @@ def drop_repeats(reply: str, own_recent: list[str], heard: str) -> str:
     return reply if len(kept) == len(parts) else " ".join(kept)
 
 
-BRIEF_CHARS = 60
+BRIEF_CHARS = 50
 
 
 def brief(reply: str) -> str:
-    """대화방 한 번에 칠 만큼만. 첫 문장은 늘 두고, 60자를 넘기는 뒤 문장부터는 버린다."""
+    """대화방 한 번에 칠 만큼만. 첫 문장은 늘 두고, 50자를 넘기는 뒤 문장부터는 버린다."""
     kept: list[str] = []
     for p in split_sentences(reply):
         if kept and sum(map(len, kept)) + len(p) > BRIEF_CHARS:

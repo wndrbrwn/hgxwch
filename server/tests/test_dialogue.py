@@ -508,6 +508,9 @@ def test_retry_runs_a_little_hotter(content, session):
 def test_long_reply_is_cut_to_what_one_types_at_once():
     from app.ai.dialogue import brief
 
-    long = "아 저기 이건 아는 게 없네. 이 편지에 대해 말하자면 우리가 했던 행운의 편지는 가볍게 받아들여야 해. 뭐, 그건."
+    long = (
+        "아 저기 이건 아는 게 없네. 이 편지에 대해 말하자면 "
+        "우리가 했던 행운의 편지는 가볍게 받아들여야 해. 뭐, 그건."
+    )
     assert brief(long) == "아 저기 이건 아는 게 없네."
     assert brief("허허. 그렇구려.") == "허허. 그렇구려."
