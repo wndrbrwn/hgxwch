@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { initialGameState } from "../game/state";
 import type { SessionState } from "../api/types";
 import { boiled, BOIL_MS, chores, label, newNight, settle, STEEP_MS, use, type Ctx } from "./chores";
-import { apply, forward, innerSize, MeshBuilder, NEAR, Packer, rayBox, STRIDE, viewProjection, type V3 } from "./engine";
+import { apply, forward, AO, innerSize, MeshBuilder, NEAR, rayBox, STRIDE, viewProjection, VIS, type V3 } from "./engine";
+import { bake, Occluders } from "./bake";
 import { roomInfo } from "./info";
 import { osdClock, Room, wrapCols } from "./Room";
 import { BOUNDS, deskCamera, DOOR, doorModel, SCREEN, SOLIDS, SPOTS, STAND } from "./room";
@@ -11,7 +12,7 @@ import { canSleep, knocking, strange } from "./strange";
 import { FEET_EVERY, feetAt, mix, pick, stepCamera, STOP_X } from "./walk";
 
 afterEach(cleanup);
-const tile = { u: 0, v: 0, w: 1, h: 1 };
+const tile = { layer: 0, u: 0, v: 0, w: 1, h: 1 };
 const toNdc = (cam: Parameters<typeof viewProjection>[0], aspect: number, p: V3) => {
   const m = viewProjection(cam, aspect);
   const w = m[3]! * p[0] + m[7]! * p[1] + m[11]! * p[2] + m[15]!;
@@ -37,15 +38,34 @@ describe("엔진", () => {
       expect(dot).toBeCloseTo(1);
     }
   });
-  it("안쪽 해상도는 세로 240줄에 화면 비율을 따른다", () => {
-    expect(innerSize(1600, 900)).toEqual([427, 240]);
-    expect(innerSize(0, 0)).toEqual([320, 240]);
+  it("안쪽 해상도는 세로 540줄에 화면 비율을 따르고, 작은 창보다 크게 그리지 않는다", () => {
+    expect(innerSize(1600, 900)).toEqual([960, 540]);
+    expect(innerSize(400, 300)).toEqual([400, 300]);
+    expect(innerSize(0, 0)).toEqual([720, 540]);
   });
-  it("아틀라스 자리가 모자라면 알린다", () => {
-    const p = new Packer(64);
-    expect(p.add(64, 32)).toEqual({ x: 0, y: 0 });
-    expect(p.add(32, 32)).toEqual({ x: 0, y: 32 });
-    expect(() => p.add(64, 32)).toThrow();
+  it("모서리 깎은 상자도 모든 면이 바깥을 향한다", () => {
+    const d = new MeshBuilder().rbox([-1, -1, -1], [1, 1, 1], 0.2, tile, { cell: 9 }).data;
+    for (let i = 0; i < d.length; i += STRIDE) {
+      expect(Math.hypot(d[i + 3]!, d[i + 4]!, d[i + 5]!)).toBeCloseTo(1);
+      expect(d[i]! * d[i + 3]! + d[i + 1]! * d[i + 4]! + d[i + 2]! * d[i + 5]!).toBeGreaterThan(0.5);
+    }
+  });
+  it("그림자 굽기: 탁자 밑은 어둡고 등불이 가려진다. 탁자 위는 환하다", () => {
+    const floor = new MeshBuilder().quad([-2, 0, -2], [2, 0, -2], [2, 0, 2], [-2, 0, 2], tile, { cell: 0.25 });
+    const table = new MeshBuilder().box([-0.5, 0.4, -0.5], [0.5, 0.45, 0.5], tile);
+    const occ = new Occluders([floor, table]);
+    const o = { lights: [{ pos: [0, 2, 0] as const, half: [0.1, 0, 0.1] as const }] };
+    bake(floor, occ, o);
+    bake(table, occ, o);
+    const near = (b: MeshBuilder, x: number, z: number, up: boolean) => {
+      for (let i = 0; i < b.data.length; i += STRIDE) if (Math.hypot(b.data[i]! - x, b.data[i + 2]! - z) < 0.05 && (!up || b.data[i + 4]! > 0.9)) return [b.data[i + AO]!, b.data[i + VIS]!];
+      throw new Error("꼭짓점 없음");
+    };
+    const [under, underVis] = near(floor, 0, 0, true);
+    const [open, openVis] = near(floor, 1.5, 1.5, true);
+    expect(under!).toBeLessThan(open! - 0.25);
+    expect([underVis, openVis]).toEqual([0, 1]);
+    expect(near(table, 0.5, 0.5, true)[1]).toBe(1);
   });
   it("광선은 앞에 있는 상자에만 닿는다", () => {
     const box = { min: [-1, -1, -3], max: [1, 1, -2] } as const;

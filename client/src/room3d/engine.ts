@@ -1,10 +1,14 @@
-// 저해상도 로우폴리 장면 엔진. 방(room.ts)과 PC방이 같이 쓴다. 장면 내용은 여기 넣지 않는다.
-// 1990년대 말 게임기처럼: 세로 240줄, 꼭짓점이 화면 격자에 붙어 떨리고, 텍스처는 원근 보정 없이 휘고, 색은 15비트 + 디더.
-// 좌표는 미터. x 오른쪽, y 위, z 뒤(카메라 쪽). yaw 0은 -z를 본다. 새 의존성 없이 WebGL1만 쓴다.
+// 로우폴리 장면 엔진. 방(room.ts)과 골목·PC방(scenes/)이 같이 쓴다. 장면 내용은 여기 넣지 않는다.
+// 모양은 단순하게 두고 빛과 그림자로 만든다: 미리 구운 그림자·구석 그늘(bake.ts), 픽셀마다 계산하는 빛, 밉맵 재질.
+// 다 그린 그림은 캠코더 테이프처럼 한 번 더 거른다: 빛 번짐, 가로로 번지는 색, 잔 알갱이, 가장자리 어둠.
+// 좌표는 미터. x 오른쪽, y 위, z 뒤(카메라 쪽). yaw 0은 -z를 본다. 새 의존성 없이 WebGL2만 쓴다.
+
+import { INK_GLSL } from "./ink";
 
 export type V3 = readonly [number, number, number];
-/** 아틀라스 안의 칸 (0~1 좌표) */
+/** 재질 한 장(layer)과 그 안의 칸 (0~1 좌표) */
 export interface Tile {
+  layer: number;
   u: number;
   v: number;
   w: number;
@@ -73,6 +77,25 @@ export function rotationZ(a: number): Mat4 {
   m[5] = Math.cos(a);
   return m;
 }
+/** 역행렬 (투영까지 곱한 행렬용) */
+export function invert(m: Mat4): Mat4 {
+  const a = Array.from({ length: 4 }, (_, r) => Array.from({ length: 8 }, (_, c) => (c < 4 ? m[c * 4 + r]! : c - 4 === r ? 1 : 0)));
+  for (let i = 0; i < 4; i++) {
+    let p = i;
+    for (let r = i + 1; r < 4; r++) if (Math.abs(a[r]![i]!) > Math.abs(a[p]![i]!)) p = r;
+    [a[i], a[p]] = [a[p]!, a[i]!];
+    const d = a[i]![i]! || 1e-12;
+    for (let c = 0; c < 8; c++) a[i]![c]! /= d;
+    for (let r = 0; r < 4; r++) {
+      if (r === i) continue;
+      const f = a[r]![i]!;
+      for (let c = 0; c < 8; c++) a[r]![c]! -= f * a[i]![c]!;
+    }
+  }
+  const o = new Float32Array(16);
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) o[c * 4 + r] = a[r]![c + 4]!;
+  return o;
+}
 /** (x,y,z)에 놓고 yaw만큼 돌린다 */
 export const place = (x: number, y: number, z: number, yaw = 0): Mat4 => multiply(translation(x, y, z), rotationY(yaw));
 
@@ -110,8 +133,10 @@ export function forward(yaw: number, pitch: number): [number, number, number] {
 
 // ---------------------------------------------------------------- 상자·면 쌓기
 
-/** 꼭짓점 하나: 위치3 법선3 uv2 칸4 색3 스스로빛남1 */
-export const STRIDE = 16;
+/** 꼭짓점 하나: 위치3 법선3 uv2 재질1 색3 스스로빛남1 윤기1 구석그늘1 빛가림4 */
+export const STRIDE = 19;
+export const AO = 14;
+export const VIS = 15;
 
 export interface FaceOpts {
   /** 곱하는 색 (기본 흰색) */
@@ -120,8 +145,10 @@ export interface FaceOpts {
   glow?: number;
   /** 텍스처 한 장이 덮는 크기(m). 없으면 면 전체에 한 장 */
   size?: number;
-  /** 나누는 칸 크기(m). 작을수록 빛이 곱고 텍스처가 덜 휜다 */
+  /** 나누는 칸 크기(m). 그림자를 구울 면은 이 간격으로 그늘이 맺힌다 */
   cell?: number;
+  /** 윤기 0~1 (장판, 플라스틱, 유리) */
+  gloss?: number;
 }
 export type BoxTiles = Tile | { top?: Tile | null; bottom?: Tile | null; front?: Tile | null; back?: Tile | null; left?: Tile | null; right?: Tile | null; all?: Tile };
 
@@ -141,6 +168,40 @@ export class MeshBuilder {
     return this;
   }
 
+  /** fn에서 쌓은 면들의 이음새를 둥글린다: 같은 자리에서 만나는 법선을 섞되, limit(도)보다 꺾인 모서리는 남긴다 */
+  smooth(fn: () => void, limit = 65): this {
+    const from = this.data.length;
+    fn();
+    const d = this.data;
+    const spots = new Map<string, number[]>();
+    for (let i = from; i < d.length; i += STRIDE) {
+      const k = `${Math.round(d[i]! * 4000)},${Math.round(d[i + 1]! * 4000)},${Math.round(d[i + 2]! * 4000)}`;
+      const at = spots.get(k);
+      if (at) at.push(i);
+      else spots.set(k, [i]);
+    }
+    const cos = Math.cos((limit * Math.PI) / 180);
+    const src = d.slice(from);
+    const n = (i: number, a: number) => src[i - from + 3 + a]!;
+    for (const at of spots.values())
+      for (const i of at) {
+        let [x, y, z] = [0, 0, 0];
+        for (const j of at) {
+          if (n(i, 0) * n(j, 0) + n(i, 1) * n(j, 1) + n(i, 2) * n(j, 2) < cos) continue;
+          x += n(j, 0);
+          y += n(j, 1);
+          z += n(j, 2);
+        }
+        const l = Math.hypot(x, y, z);
+        if (l > 1e-6) {
+          d[i + 3] = x / l;
+          d[i + 4] = y / l;
+          d[i + 5] = z / l;
+        }
+      }
+    return this;
+  }
+
   /** 네 점짜리 면. 보이는 쪽에서 왼쪽 위 → 오른쪽 위 → 오른쪽 아래 → 왼쪽 아래 */
   quad(tl: V3, tr: V3, br: V3, bl: V3, tile: Tile, o: FaceOpts = {}): this {
     const m = this.stack[this.stack.length - 1]!;
@@ -156,9 +217,10 @@ export class MeshBuilder {
     const nl = len(n) || 1;
     const o0 = apply(m, [0, 0, 0]);
     const nw = sub(apply(m, [n[0] / nl, n[1] / nl, n[2] / nl]), o0);
-    // 면 전체에 한 장일 때는 끝 줄이 반대쪽 픽셀로 넘어가지 않게 아주 조금 안쪽만 쓴다
-    const su = o.size ? w / o.size : 0.9995;
-    const sv = o.size ? h / o.size : 0.9995;
+    // 면 전체에 한 장일 때는 끝 줄에 반대쪽이 번지지 않게 아주 조금 안쪽만 쓴다
+    const pad = o.size || tile.w < 1 || tile.h < 1 ? 0 : 0.004;
+    const su = o.size ? w / o.size : 1 - pad * 2;
+    const sv = o.size ? h / o.size : 1 - pad * 2;
     const tint = o.tint ?? [1, 1, 1];
     const lerp = (s: number, t: number): V3 => {
       const k = (i: 0 | 1 | 2) => (tl[i] * (1 - s) + tr[i] * s) * (1 - t) + (bl[i] * (1 - s) + br[i] * s) * t;
@@ -167,7 +229,7 @@ export class MeshBuilder {
     const push = (i: number, j: number) => {
       const s = i / nx;
       const t = j / ny;
-      this.data.push(...lerp(s, t), ...nw, s * su, t * sv, tile.u, tile.v, tile.w, tile.h, ...tint, o.glow ?? 0);
+      this.data.push(...lerp(s, t), ...nw, tile.u + (pad + s * su) * tile.w, tile.v + (pad + t * sv) * tile.h, tile.layer, ...tint, o.glow ?? 0, o.gloss ?? 0, 1, 1, 1, 1, 1);
     };
     for (let j = 0; j < ny; j++)
       for (let i = 0; i < nx; i++) {
@@ -196,76 +258,151 @@ export class MeshBuilder {
     return this;
   }
 
-  /** 여러 모로 깎은 기둥 (컵, 전등, 손잡이). r0은 아래, r1은 위 반지름 */
-  cylinder(cx: number, y0: number, cz: number, r0: number, r1: number, h: number, side: Tile, cap: Tile | null, o: FaceOpts = {}, n = 8): this {
-    const p = (i: number, r: number, y: number): V3 => [cx + Math.cos((i / n) * Math.PI * 2) * r, y, cz + Math.sin((i / n) * Math.PI * 2) * r];
-    for (let i = 0; i < n; i++) {
-      const s: Tile = { u: side.u + (side.w * i) / n, v: side.v, w: side.w / n, h: side.h };
-      this.quad(p(i + 1, r1, y0 + h), p(i, r1, y0 + h), p(i, r0, y0), p(i + 1, r0, y0), s, o);
-      if (cap) this.quad([cx, y0 + h, cz], [cx, y0 + h, cz], p(i + 1, r1, y0 + h), p(i, r1, y0 + h), cap, { ...o, cell: 9 });
+  /** 모서리를 깎은 상자 (r은 깎는 폭 m). 깎은 면이 빛을 받아 덩어리가 살아난다 */
+  rbox(a: V3, b: V3, r: number, tiles: BoxTiles, o: FaceOpts = {}): this {
+    const lo = a;
+    const hi = b;
+    const k = Math.min(r, ...[0, 1, 2].map((i) => (hi[i]! - lo[i]!) * 0.45));
+    const t = (n: "top" | "bottom" | "front" | "back" | "left" | "right") => (isTile(tiles) ? tiles : tiles[n] === undefined ? tiles.all : tiles[n]);
+    const edge = isTile(tiles) ? tiles : (tiles.all ?? t("front") ?? t("top"));
+    /** 축 ax의 s쪽 면 위의 점. 다른 두 축은 k만큼 안쪽 */
+    const p = (ax: number, s: readonly [number, number, number]): V3 => [0, 1, 2].map((i) => (s[i]! > 0 ? hi[i]! - (i === ax ? 0 : k) : lo[i]! + (i === ax ? 0 : k))) as unknown as V3;
+    const [x0, y0, z0] = [lo[0] + k, lo[1] + k, lo[2] + k];
+    const [x1, y1, z1] = [hi[0] - k, hi[1] - k, hi[2] - k];
+    const f = (tile: Tile | null | undefined, tl: V3, tr: V3, br: V3, bl: V3) => tile && this.quad(tl, tr, br, bl, tile, o);
+    f(t("front"), [x0, y1, hi[2]], [x1, y1, hi[2]], [x1, y0, hi[2]], [x0, y0, hi[2]]);
+    f(t("back"), [x1, y1, lo[2]], [x0, y1, lo[2]], [x0, y0, lo[2]], [x1, y0, lo[2]]);
+    f(t("left"), [lo[0], y1, z0], [lo[0], y1, z1], [lo[0], y0, z1], [lo[0], y0, z0]);
+    f(t("right"), [hi[0], y1, z1], [hi[0], y1, z0], [hi[0], y0, z0], [hi[0], y0, z1]);
+    f(t("top"), [x0, hi[1], z0], [x1, hi[1], z0], [x1, hi[1], z1], [x0, hi[1], z1]);
+    f(t("bottom"), [x0, lo[1], z1], [x1, lo[1], z1], [x1, lo[1], z0], [x0, lo[1], z0]);
+    if (!edge) return this;
+    const strip: Tile = { ...edge, u: edge.u + edge.w * 0.02, v: edge.v + edge.h * 0.02, w: edge.w * 0.06, h: edge.h * 0.06 };
+    const eo = { ...o, size: undefined };
+    const out = (q: readonly [V3, V3, V3, V3], dir: V3) => {
+      const n = [0, 1, 2].map((i) => {
+        const [j, l] = [(i + 1) % 3, (i + 2) % 3];
+        return (q[3][j]! - q[0][j]!) * (q[2][l]! - q[3][l]!) - (q[3][l]! - q[0][l]!) * (q[2][j]! - q[3][j]!);
+      });
+      const up = n[0]! * dir[0] + n[1]! * dir[1] + n[2]! * dir[2] >= 0;
+      if (up) this.quad(q[0], q[1], q[2], q[3], strip, eo);
+      else this.quad(q[1], q[0], q[3], q[2], strip, eo);
+    };
+    for (const [i, j, l] of [[0, 1, 2], [1, 2, 0], [2, 0, 1]] as const)
+      for (const si of [-1, 1])
+        for (const sj of [-1, 1]) {
+          const at = (sl: number): [number, number, number] => {
+            const v: [number, number, number] = [0, 0, 0];
+            v[i] = si;
+            v[j] = sj;
+            v[l] = sl;
+            return v;
+          };
+          const d = at(0);
+          out([p(i, at(-1)), p(i, at(1)), p(j, at(1)), p(j, at(-1))], d);
+        }
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) {
+      const v = [sx, sy, sz] as const;
+      out([p(1, v), p(1, v), p(0, v), p(2, v)], v);
     }
     return this;
   }
-}
 
-// ---------------------------------------------------------------- 텍스처 아틀라스
-
-export const ATLAS = 1024;
-
-/** 줄을 맞춰 칸을 나눠 준다. 자리가 없으면 오류 */
-export class Packer {
-  private x = 0;
-  private y = 0;
-  private row = 0;
-  constructor(readonly size = ATLAS) {}
-  /** 픽셀 위치 */
-  add(w: number, h: number): { x: number; y: number } {
-    if (this.x + w > this.size) {
-      this.x = 0;
-      this.y += this.row;
-      this.row = 0;
+  /** 두 점을 잇는 가늘어지는 대 (팔, 다리, 묶은 머리) */
+  limb(a: V3, b: V3, ra: number, rb: number, tile: Tile, o: FaceOpts = {}, n = 6): this {
+    const d = sub(b, a);
+    const l = len(d) || 1;
+    const w: V3 = [d[0] / l, d[1] / l, d[2] / l];
+    const up: V3 = Math.abs(w[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
+    const cross = (p: V3, q: V3): V3 => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
+    const u0 = cross(up, w);
+    const ul = len(u0) || 1;
+    const u: V3 = [u0[0] / ul, u0[1] / ul, u0[2] / ul];
+    const v = cross(w, u);
+    const at = (c: V3, r: number, i: number): V3 => {
+      const t = (i / n) * Math.PI * 2;
+      const [cs, sn] = [Math.cos(t) * r, Math.sin(t) * r];
+      return [c[0] + u[0] * cs + v[0] * sn, c[1] + u[1] * cs + v[1] * sn, c[2] + u[2] * cs + v[2] * sn];
+    };
+    const f = { ...o, cell: 9 };
+    return this.smooth(() => {
+    for (let i = 0; i < n; i++) {
+      this.quad(at(b, rb, i), at(b, rb, i + 1), at(a, ra, i + 1), at(a, ra, i), tile, f);
+      this.quad(b, b, at(b, rb, i + 1), at(b, rb, i), tile, f);
+      this.quad(a, a, at(a, ra, i), at(a, ra, i + 1), tile, f);
     }
-    if (w > this.size || this.y + h > this.size) throw new Error("텍스처 자리가 없다");
-    const at = { x: this.x, y: this.y };
-    this.x += w;
-    this.row = Math.max(this.row, h);
-    return at;
+    });
+  }
+
+  /** 늘어진 줄 (전선, 끈). 점들을 차례로 잇는다 */
+  cord(pts: readonly V3[], r: number, tile: Tile, o: FaceOpts = {}): this {
+    for (let i = 0; i + 1 < pts.length; i++) this.limb(pts[i]!, pts[i + 1]!, r, r, tile, o, 5);
+    return this;
+  }
+
+  /** 휘는 천 한 장 (이불, 커튼, 종이). f(s,t)가 자리를 준다: s는 왼→오른, t는 위→아래 (보이는 쪽 기준) */
+  sheet(nx: number, ny: number, f: (s: number, t: number) => V3, tile: Tile, o: FaceOpts & { repeat?: readonly [number, number] } = {}): this {
+    const [ru, rv] = o.repeat ?? [1, 1];
+    return this.smooth(() => {
+    for (let j = 0; j < ny; j++)
+      for (let i = 0; i < nx; i++) {
+        const [s0, s1, t0, t1] = [i / nx, (i + 1) / nx, j / ny, (j + 1) / ny];
+        const part: Tile = { ...tile, u: tile.u + s0 * ru * tile.w, v: tile.v + t0 * rv * tile.h, w: (tile.w * ru) / nx, h: (tile.h * rv) / ny };
+        this.quad(f(s0, t0), f(s1, t0), f(s1, t1), f(s0, t1), part, { ...o, size: undefined, cell: 9 });
+      }
+    }, 80);
+  }
+
+  /** 여러 모로 깎은 기둥 (컵, 전등, 손잡이). r0은 아래, r1은 위 반지름 */
+  cylinder(cx: number, y0: number, cz: number, r0: number, r1: number, h: number, side: Tile, cap: Tile | null, o: FaceOpts = {}, n = 8): this {
+    const p = (i: number, r: number, y: number): V3 => [cx + Math.cos((i / n) * Math.PI * 2) * r, y, cz + Math.sin((i / n) * Math.PI * 2) * r];
+    return this.smooth(() => {
+    for (let i = 0; i < n; i++) {
+      const s: Tile = { layer: side.layer, u: side.u + (side.w * i) / n, v: side.v, w: side.w / n, h: side.h };
+      this.quad(p(i + 1, r1, y0 + h), p(i, r1, y0 + h), p(i, r0, y0), p(i + 1, r0, y0), s, o);
+      if (cap) this.quad([cx, y0 + h, cz], [cx, y0 + h, cz], p(i + 1, r1, y0 + h), p(i, r1, y0 + h), cap, { ...o, cell: 9 });
+    }
+    });
   }
 }
+
+// ---------------------------------------------------------------- 재질
+
+/** 재질 한 장의 크기 (모든 장이 같다). 작게 칠한 그림은 부드럽게 늘려 담는다 */
+export const TILE_PX = 256;
 
 export type Paint = (c: CanvasRenderingContext2D, w: number, h: number) => void;
 
+/** 재질 묶음. 칸 이름은 장면이 갖고, 여기서는 장 번호만 준다 */
 export class Atlas {
+  /** 캔버스를 쓸 수 있는지 보는 용도 */
   readonly canvas: HTMLCanvasElement;
-  private readonly packer = new Packer();
-  private readonly spots = new Map<Tile, { x: number; y: number; w: number; h: number }>();
-  /** 다시 칠한 칸 (엔진이 가져가 GPU에 올린다) */
-  dirty: { x: number; y: number; w: number; h: number }[] = [];
+  readonly layers: HTMLCanvasElement[] = [];
+  /** 다시 칠한 장 (엔진이 가져가 GPU에 올린다) */
+  dirty = new Set<number>();
   constructor() {
     this.canvas = document.createElement("canvas");
-    this.canvas.width = this.canvas.height = ATLAS;
+    this.canvas.width = this.canvas.height = 1;
   }
   add(w: number, h: number, paint: Paint): Tile {
-    const { x, y } = this.packer.add(w, h);
-    const tile: Tile = { u: x / ATLAS, v: y / ATLAS, w: w / ATLAS, h: h / ATLAS };
-    this.spots.set(tile, { x, y, w, h });
+    const tile: Tile = { layer: this.layers.length, u: 0, v: 0, w: 1, h: 1 };
+    const cv = document.createElement("canvas");
+    cv.width = w;
+    cv.height = h;
+    this.layers.push(cv);
     this.repaint(tile, paint);
     return tile;
   }
   repaint(tile: Tile, paint: Paint): void {
-    const s = this.spots.get(tile);
-    const c = this.canvas.getContext("2d", { willReadFrequently: true });
-    if (!s || !c) return;
+    const cv = this.layers[tile.layer];
+    const c = cv?.getContext("2d", { willReadFrequently: true });
+    if (!cv || !c) return;
     c.save();
-    c.beginPath();
-    c.rect(s.x, s.y, s.w, s.h);
-    c.clip();
-    c.clearRect(s.x, s.y, s.w, s.h);
-    c.translate(s.x, s.y);
+    c.clearRect(0, 0, cv.width, cv.height);
     c.imageSmoothingEnabled = false;
-    paint(c, s.w, s.h);
+    paint(c, cv.width, cv.height);
     c.restore();
-    this.dirty.push(s);
+    this.dirty.add(tile.layer);
   }
 }
 
@@ -285,142 +422,320 @@ export function rng(seed: number): () => number {
 
 export const MAX_LIGHTS = 5;
 
-export const VERT = `attribute vec3 aPos;attribute vec3 aNrm;attribute vec2 aUv;attribute vec4 aTile;attribute vec4 aCol;
-uniform mat4 uVP;uniform mat4 uModel;uniform vec2 uRes;uniform vec3 uAmb;uniform vec3 uGlow;
-uniform vec3 uLp[${MAX_LIGHTS}];uniform vec3 uLc[${MAX_LIGHTS}];uniform float uLr[${MAX_LIGHTS}];
-varying vec3 vUv;varying vec4 vTile;varying vec3 vCol;varying float vFog;
+const VERT = `#version 300 es
+layout(location=0) in vec3 aPos;layout(location=1) in vec3 aNrm;layout(location=2) in vec3 aUv;
+layout(location=3) in vec4 aCol;layout(location=4) in vec2 aMat;layout(location=5) in vec4 aVis;
+uniform mat4 uVP;uniform mat4 uModel;
+out vec3 vPos;out vec3 vNrm;out vec3 vUv;out vec4 vCol;out vec2 vMat;out vec4 vVis;out float vDepth;
 void main(){
-  vec4 w=uModel*vec4(aPos,1.);vec3 n=normalize((uModel*vec4(aNrm,0.)).xyz);
-  vec4 p=uVP*w;
-  if(p.w>.05){vec2 g=uRes*.5;p.xy=floor(p.xy/p.w*g+.5)/g*p.w;}
-  vec3 l=uAmb;
-  for(int i=0;i<${MAX_LIGHTS};i++){vec3 d=uLp[i]-w.xyz;float r=length(d);float k=r/uLr[i];
-    l+=uLc[i]*(.25+.75*max(0.,dot(n,d/max(r,.01))))/(1.+3.*k*k);}
-  vCol=aCol.rgb*mix(l,uGlow,aCol.a);
-  vUv=vec3(aUv*p.w,p.w);vTile=aTile;vFog=p.w;gl_Position=p;
+  vec4 w=uModel*vec4(aPos,1.);vPos=w.xyz;vNrm=mat3(uModel)*aNrm;vUv=aUv;vCol=aCol;vMat=aMat;vVis=aVis;
+  gl_Position=uVP*w;vDepth=gl_Position.w;
 }`;
 
-export const FRAG = `precision mediump float;
-varying vec3 vUv;varying vec4 vTile;varying vec3 vCol;varying float vFog;
-uniform sampler2D uTex;uniform vec3 uFogC;uniform vec2 uFogR;uniform float uTime;
-float b2(vec2 a){a=floor(a);return fract(a.x/2.+a.y*a.y*.75);}
+const FRAG = `#version 300 es
+precision highp float;precision highp sampler2DArray;
+in vec3 vPos;in vec3 vNrm;in vec3 vUv;in vec4 vCol;in vec2 vMat;in vec4 vVis;in float vDepth;
+uniform sampler2DArray uTex;uniform vec3 uEye;uniform vec3 uAmb;uniform vec3 uGlow;uniform vec3 uFogC;uniform vec2 uFogR;
+uniform vec3 uLp[${MAX_LIGHTS}];uniform vec3 uLc[${MAX_LIGHTS}];uniform float uLr[${MAX_LIGHTS}];
+layout(location=0) out vec4 o;layout(location=1) out vec4 oGeo;
 void main(){
-  vec2 uv=fract(vUv.xy/vUv.z);
-  vec4 t=texture2D(uTex,vTile.xy+uv*vTile.zw);
+  vec4 t=texture(uTex,vec3(vUv.xy,floor(vUv.z+.5)));
   if(t.a<.5)discard;
-  vec3 c=t.rgb*vCol;
-  c=mix(c,uFogC,clamp((vFog-uFogR.x)/(uFogR.y-uFogR.x),0.,1.));
-  vec2 q=gl_FragCoord.xy;
-  float d=b2(q*.5)*.25+b2(q);
-  float g=fract(sin(dot(q+floor(uTime*12.)*7.,vec2(12.9898,78.233)))*43758.5453)-.5;
-  c+=g*.022;
-  c*=mod(q.y,2.)<1.?1.:.9;
-  gl_FragColor=vec4(floor(c*31.+d)/31.,1.);
+  vec3 n=normalize(vNrm);vec3 e=normalize(uEye-vPos);
+  float ao=vMat.y;
+  // 바닥 쪽보다 천장 쪽 환경광이 조금 밝다
+  vec3 l=uAmb*ao*(.86+.14*n.y);vec3 sp=vec3(0.);
+  float vis[${MAX_LIGHTS}]=float[${MAX_LIGHTS}](vVis.x,vVis.y,vVis.z,vVis.w,1.);
+  for(int i=0;i<${MAX_LIGHTS};i++){
+    vec3 d=uLp[i]-vPos;float r=length(d);d/=max(r,.01);float k=r/uLr[i];
+    float f=vis[i]/(1.+3.*k*k);
+    // 그늘진 뒷면에도 되비친 빛이 조금 남는다
+    l+=uLc[i]*f*(.14*ao+.86*max(0.,dot(n,d)));
+    if(vMat.x>0.){float h=max(0.,dot(n,normalize(d+e)));sp+=uLc[i]*f*vMat.x*(pow(h,70.)*.9+pow(h,12.)*.1);}
+  }
+  vec3 c=t.rgb*vCol.rgb*mix(l,uGlow,vCol.a)+sp*(1.-vCol.a);
+  c=mix(c,uFogC,clamp((vDepth-uFogR.x)/(uFogR.y-uFogR.x),0.,1.));
+  // 1보다 밝은 값까지 8비트에 담는다 (후처리에서 푼다)
+  o=vec4(sqrt(clamp(c,0.,3.)/3.),1.);
+  oGeo=vec4(n*.5+.5,vCol.a);
+}`;
+
+const QUAD = `#version 300 es
+out vec2 v;void main(){v=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(v*2.-1.,0.,1.);}`;
+
+/** 밝은 곳만 남겨 번지게 한다. dir이 0이면 첫 단계 (골라내기) */
+const BLUR = `#version 300 es
+precision highp float;in vec2 v;uniform sampler2D uSrc;uniform vec2 uDir;uniform float uPick;out vec4 o;
+void main(){
+  vec3 s=vec3(0.);float ws=0.;
+  for(int i=-6;i<=6;i++){float w=exp(-float(i*i)/14.);vec3 c=texture(uSrc,v+uDir*float(i)).rgb;
+    if(uPick>0.){c=c*c*3.;float m=max(c.r,max(c.g,c.b));c*=smoothstep(.62,1.25,m);c=sqrt(clamp(c,0.,3.)/3.);}
+    s+=c*w;ws+=w;}
+  o=vec4(s/ws,1.);
+}`;
+
+/** 펜선: 밝기 그림 위에 윤곽과 빗금을 긋는다 (ink.ts). 결과는 같은 방식으로 담아 비디오 단계로 넘긴다 */
+const INK = `#version 300 es
+precision highp float;in vec2 v;uniform sampler2D uSrc;uniform sampler2D uGeo;uniform highp sampler2D uDepth;
+uniform mat4 uInvVP;uniform vec3 uEye;uniform vec2 uPx;uniform float uTime;uniform float uInk;out vec4 o;
+vec3 get(vec2 p){vec3 c=texture(uSrc,p).rgb;return c*c*3.;}
+vec3 worldAt(vec2 p){vec4 q=uInvVP*vec4(vec3(p,texture(uDepth,p).r)*2.-1.,1.);return q.xyz/q.w;}
+${INK_GLSL}
+void main(){vec3 c=inkPass(get(v),v,uInk);o=vec4(sqrt(clamp(c,0.,3.)/3.),1.);}`;
+
+/** 캠코더와 테이프: 색은 가로로 번지고 밝기는 또렷하다. 어두운 곳은 푸르게, 밝은 곳은 누렇게 */
+const VIDEO = `#version 300 es
+precision highp float;in vec2 v;uniform sampler2D uSrc;uniform sampler2D uBloom;uniform vec2 uPx;uniform float uTime;out vec4 o;
+vec3 get(vec2 p){vec3 c=texture(uSrc,p).rgb;return c*c*3.;}
+float h(vec2 p){p=fract(p*vec2(443.897,441.423));p+=dot(p,p.yx+19.19);return fract((p.x+p.y)*p.x);}
+const vec3 Y=vec3(.299,.587,.114);
+void main(){
+  vec2 p=v;
+  vec3 c=get(p);
+  // 색차만 가로로 흐린다 (VHS 색 대역이 좁다)
+  vec3 wide=vec3(0.);float ws=0.;
+  for(int i=-4;i<=5;i++){float w=1.-abs(float(i)-.5)/6.;wide+=get(p+vec2(float(i)*1.5,0.)*uPx)*w;ws+=w;}
+  wide/=ws;
+  float y=dot(c,Y);
+  // 밝기는 이웃보다 살짝 또렷하게 (캠코더 윤곽 보정)
+  float yb=dot(get(p-vec2(1.3,0.)*uPx)+get(p+vec2(1.3,0.)*uPx),Y)*.5;
+  y=max(0.,y+(y-yb)*.55);
+  c=max(vec3(0.),y+(wide-dot(wide,Y))*1.08);
+  vec3 b=texture(uBloom,p).rgb;c+=b*b*3.*.55;
+  // 톤: 밝은 곳은 눕히고 검정은 조금 띄운다
+  c=c*1.12;c=(c*(1.+c*.12))/(1.+c*.52);
+  float l=dot(c,Y);
+  c+=mix(vec3(-.006,.004,.016),vec3(.016,.006,-.014),smoothstep(.05,.6,l));
+  vec2 d=v-.5;c*=1.-dot(d,d)*.95;
+  float g=h(floor(v/uPx/vec2(1.6,1.))+floor(uTime*18.)*13.7)-.5;
+  c+=g*(.045-.02*l);
+  o=vec4(clamp(c,0.,1.)*.985+.012,1.);
 }`;
 
 export interface Scene {
   camera: Camera;
-  /** 최대 MAX_LIGHTS개. 남으면 잘린다 */
+  /** 최대 MAX_LIGHTS개. 남으면 잘린다. 앞의 네 개는 구워 둔 가림(bake.ts)과 순서가 같아야 한다 */
   lights: readonly Light[];
   ambient: V3;
   fog: { color: V3; near: number; far: number };
   /** 스스로 빛나는 면에 곱하는 색 (정전이면 어둡게). 기본 흰색 */
   glow?: V3;
+  /** 펜선이 덮는 정도 0~1 (ink.ts). 밤이 갈수록 짙어진다 */
+  ink?: number;
   time: number;
 }
 export interface Mesh {
+  readonly vao: WebGLVertexArrayObject;
   readonly buffer: WebGLBuffer;
   readonly count: number;
 }
 export interface Engine {
   mesh(b: MeshBuilder): Mesh;
   free(m: Mesh): void;
-  /** 안쪽 해상도를 정한다 (세로 240줄 기준) */
+  /** 안쪽 해상도를 정한다 (세로 LINES줄 기준) */
   resize(cssW: number, cssH: number): void;
   draw(scene: Scene, items: readonly { mesh: Mesh; model?: Mat4 }[]): void;
   dispose(): void;
 }
 
-export const LINES = 240;
-/** 화면 비율에 맞춘 안쪽 해상도. 세로는 늘 240줄 */
-export function innerSize(cssW: number, cssH: number): [number, number] {
-  if (!(cssW > 0 && cssH > 0)) return [320, LINES];
-  return [Math.max(160, Math.min(640, Math.round((cssW / cssH) * LINES))), LINES];
+/** 세로 줄 수. 느린 기계에서는 LINES_LOW로 내려간다 */
+export const LINES = 540;
+export const LINES_LOW = 360;
+/** 화면 비율에 맞춘 안쪽 해상도 */
+export function innerSize(cssW: number, cssH: number, lines = LINES): [number, number] {
+  if (!(cssW > 0 && cssH > 0)) return [Math.round((lines * 4) / 3), lines];
+  const h = Math.min(lines, Math.max(240, Math.round(cssH)));
+  return [Math.max(240, Math.min(Math.round(h * 2.4), Math.round((cssW / cssH) * h))), h];
 }
 
-/** WebGL을 못 쓰면 null. 그러면 부르는 쪽은 장면 없이 간다 */
+/** WebGL2를 못 쓰면 null. 그러면 부르는 쪽은 장면 없이 간다 */
 export function createEngine(canvas: HTMLCanvasElement, atlas: Atlas): Engine | null {
-  const gl = canvas.getContext?.("webgl", { alpha: false, antialias: false, preserveDrawingBuffer: false });
+  const gl = canvas.getContext?.("webgl2", { alpha: false, antialias: false, depth: false, preserveDrawingBuffer: false });
   if (!gl) return null;
-  const shader = (type: number, src: string) => {
-    const s = gl.createShader(type)!;
-    gl.shaderSource(s, src);
-    gl.compileShader(s);
-    return s;
+  const program = (vs: string, fs: string) => {
+    const prog = gl.createProgram()!;
+    for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]] as const) {
+      const sh = gl.createShader(type)!;
+      gl.shaderSource(sh, src);
+      gl.compileShader(sh);
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS) && !gl.isContextLost()) console.error(gl.getShaderInfoLog(sh));
+      gl.attachShader(prog, sh);
+      gl.deleteShader(sh);
+    }
+    gl.linkProgram(prog);
+    return gl.getProgramParameter(prog, gl.LINK_STATUS) ? prog : null;
   };
-  const prog = gl.createProgram()!;
-  gl.attachShader(prog, shader(gl.VERTEX_SHADER, VERT));
-  gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, FRAG));
-  gl.linkProgram(prog);
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return null;
-  gl.useProgram(prog);
-  const u = (n: string) => gl.getUniformLocation(prog, n);
-  const U = {
-    vp: u("uVP"), model: u("uModel"), res: u("uRes"), amb: u("uAmb"), glow: u("uGlow"), lp: u("uLp"), lc: u("uLc"), lr: u("uLr"),
-    fogC: u("uFogC"), fogR: u("uFogR"), time: u("uTime"),
-  };
-  const attrs: [number, number, number][] = [
-    [gl.getAttribLocation(prog, "aPos"), 3, 0],
-    [gl.getAttribLocation(prog, "aNrm"), 3, 3],
-    [gl.getAttribLocation(prog, "aUv"), 2, 6],
-    [gl.getAttribLocation(prog, "aTile"), 4, 8],
-    [gl.getAttribLocation(prog, "aCol"), 4, 12],
-  ];
+  const main = program(VERT, FRAG);
+  const blur = program(QUAD, BLUR);
+  const inked = program(QUAD, INK);
+  const video = program(QUAD, VIDEO);
+  if (!main || !blur || !inked || !video) return null;
+  const at = (p: WebGLProgram, ...names: string[]) => names.map((n) => gl.getUniformLocation(p, n));
+  const [uVP, uModel, uEye, uAmb, uGlow, uFogC, uFogR, uLp, uLc, uLr] = at(main, "uVP", "uModel", "uEye", "uAmb", "uGlow", "uFogC", "uFogR", "uLp", "uLc", "uLr");
+  const [uSrc, uDir, uPick] = at(blur, "uSrc", "uDir", "uPick");
+  const [iSrc, iGeo, iDepth, iInv, iEye, iPx, iTime, iInk] = at(inked, "uSrc", "uGeo", "uDepth", "uInvVP", "uEye", "uPx", "uTime", "uInk");
+  const [vSrc, vBloom, vPx, vTime] = at(video, "uSrc", "uBloom", "uPx", "uTime");
+  const empty = gl.createVertexArray();
+
+  // 재질: 같은 크기 여러 장. 밉맵과 비등방 거르기로 멀리서도 자글거리지 않는다
   const tex = gl.createTexture();
-  gl.bindTexture(gl.TEXTURE_2D, tex);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, atlas.canvas);
-  atlas.dirty = [];
-  gl.enable(gl.DEPTH_TEST);
-  gl.enable(gl.CULL_FACE);
+  const shelf = document.createElement("canvas");
+  shelf.width = shelf.height = TILE_PX;
+  const depth = Math.max(1, atlas.layers.length);
+  gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex);
+  gl.texStorage3D(gl.TEXTURE_2D_ARRAY, Math.log2(TILE_PX) + 1, gl.RGBA8, TILE_PX, TILE_PX, depth);
+  gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  const aniso = gl.getExtension("EXT_texture_filter_anisotropic");
+  if (aniso) gl.texParameterf(gl.TEXTURE_2D_ARRAY, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 8);
   const upload = () => {
-    if (!atlas.dirty.length) return;
-    const c = atlas.canvas.getContext("2d")!;
-    for (const s of atlas.dirty) gl.texSubImage2D(gl.TEXTURE_2D, 0, s.x, s.y, gl.RGBA, gl.UNSIGNED_BYTE, c.getImageData(s.x, s.y, s.w, s.h));
-    atlas.dirty = [];
+    if (!atlas.dirty.size) return;
+    const c = shelf.getContext("2d")!;
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex);
+    for (const i of atlas.dirty) {
+      const src = atlas.layers[i];
+      if (!src || i >= depth) continue;
+      c.clearRect(0, 0, TILE_PX, TILE_PX);
+      c.imageSmoothingEnabled = true;
+      c.imageSmoothingQuality = "high";
+      c.drawImage(src, 0, 0, TILE_PX, TILE_PX);
+      gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, TILE_PX, TILE_PX, 1, gl.RGBA, gl.UNSIGNED_BYTE, shelf);
+    }
+    gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+    atlas.dirty.clear();
   };
+  for (let i = 0; i < depth; i++) atlas.dirty.add(i);
+
+  // 그림판: 계단 없는 장면(MSAA) → 한 장으로 → 번짐 두 장
+  interface Target {
+    fb: WebGLFramebuffer;
+    tex: WebGLTexture;
+    w: number;
+    h: number;
+  }
+  let W = 0;
+  let H = 0;
+  let lines = LINES;
+  let css: [number, number] = [0, 0];
+  let ms: { fb: WebGLFramebuffer; color: WebGLRenderbuffer; geo: WebGLRenderbuffer; depth: WebGLRenderbuffer } | null = null;
+  let flat: Target | null = null;
+  /** 법선(+빛남)과 깊이. 펜선이 읽는다 */
+  let geo: Target | null = null;
+  let deep: WebGLTexture | null = null;
+  let drawn: Target | null = null;
+  let soft: [Target, Target] | null = null;
+  const target = (w: number, h: number): Target => {
+    const t = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h);
+    for (const [k, val] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]] as const) gl.texParameteri(gl.TEXTURE_2D, k, val);
+    const fb = gl.createFramebuffer()!;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+    return { fb, tex: t, w, h };
+  };
+  const drop = () => {
+    if (ms) {
+      gl.deleteFramebuffer(ms.fb);
+      gl.deleteRenderbuffer(ms.color);
+      gl.deleteRenderbuffer(ms.geo);
+      gl.deleteRenderbuffer(ms.depth);
+    }
+    if (deep) gl.deleteTexture(deep);
+    deep = null;
+    for (const t of [flat, geo, drawn, ...(soft ?? [])]) if (t) {
+      gl.deleteFramebuffer(t.fb);
+      gl.deleteTexture(t.tex);
+    }
+    ms = flat = geo = drawn = soft = null;
+  };
+  const size = () => {
+    const [w, h] = innerSize(css[0], css[1], lines);
+    if (w === W && h === H && ms) return;
+    drop();
+    [W, H] = [w, h];
+    canvas.width = w;
+    canvas.height = h;
+    const samples = lines === LINES ? Math.min(4, gl.getParameter(gl.MAX_SAMPLES) as number) : 0;
+    const rb = (format: number) => {
+      const r = gl.createRenderbuffer()!;
+      gl.bindRenderbuffer(gl.RENDERBUFFER, r);
+      gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, format, w, h);
+      return r;
+    };
+    ms = { color: rb(gl.RGBA8), geo: rb(gl.RGBA8), depth: rb(gl.DEPTH_COMPONENT24), fb: gl.createFramebuffer()! };
+    gl.bindFramebuffer(gl.FRAMEBUFFER, ms.fb);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, ms.color);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.RENDERBUFFER, ms.geo);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, ms.depth);
+    gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+    geo = target(w, h);
+    drawn = target(w, h);
+    flat = target(w, h);
+    deep = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_2D, deep);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, w, h);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, deep, 0); // flat에 붙인다
+    const [bw, bh] = [Math.max(1, w >> 2), Math.max(1, h >> 2)];
+    soft = [target(bw, bh), target(bw, bh)];
+  };
+
   const I = identity();
+  let slow = 0;
+  const pass = (to: Target | null, from: WebGLTexture, unit = 0) => {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, to?.fb ?? null);
+    gl.viewport(0, 0, to?.w ?? W, to?.h ?? H);
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D, from);
+  };
   return {
     mesh(b) {
+      const vao = gl.createVertexArray()!;
       const buffer = gl.createBuffer()!;
+      gl.bindVertexArray(vao);
       gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(b.data), gl.STATIC_DRAW);
-      return { buffer, count: b.data.length / STRIDE };
+      ([[3, 0], [3, 3], [3, 6], [4, 9], [2, 13], [4, VIS]] as const).forEach(([n, off], loc) => {
+        gl.enableVertexAttribArray(loc);
+        gl.vertexAttribPointer(loc, n, gl.FLOAT, false, STRIDE * 4, off * 4);
+      });
+      gl.bindVertexArray(null);
+      return { vao, buffer, count: b.data.length / STRIDE };
     },
-    free: (m) => gl.deleteBuffer(m.buffer),
+    free(m) {
+      gl.deleteVertexArray(m.vao);
+      gl.deleteBuffer(m.buffer);
+    },
     resize(w, h) {
-      const [iw, ih] = innerSize(w, h);
-      if (canvas.width !== iw || canvas.height !== ih) {
-        canvas.width = iw;
-        canvas.height = ih;
-      }
-      gl.viewport(0, 0, iw, ih);
+      css = [w, h];
+      size();
     },
     draw(s, items) {
+      const t0 = performance.now();
+      size();
+      if (!ms || !flat || !geo || !drawn || !deep || !soft) return;
+      gl.activeTexture(gl.TEXTURE0);
       upload();
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, ms.fb);
+      gl.viewport(0, 0, W, H);
       const [fr, fg, fb] = s.fog.color;
-      gl.clearColor(fr, fg, fb, 1);
-      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      gl.uniformMatrix4fv(U.vp, false, viewProjection(s.camera, canvas.width / canvas.height));
-      gl.uniform2f(U.res, canvas.width, canvas.height);
-      gl.uniform3f(U.amb, ...s.ambient);
-      gl.uniform3f(U.glow, ...(s.glow ?? [1, 1, 1]));
-      gl.uniform3f(U.fogC, fr, fg, fb);
-      gl.uniform2f(U.fogR, s.fog.near, s.fog.far);
-      gl.uniform1f(U.time, s.time);
+      const enc = (v: number) => Math.sqrt(Math.min(3, Math.max(0, v)) / 3);
+      gl.enable(gl.DEPTH_TEST);
+      gl.enable(gl.CULL_FACE);
+      gl.clearBufferfv(gl.COLOR, 0, [enc(fr), enc(fg), enc(fb), 1]);
+      gl.clearBufferfv(gl.COLOR, 1, [0.5, 0.5, 0.5, 0]);
+      gl.clearBufferfv(gl.DEPTH, 0, [1]);
+      gl.useProgram(main);
+      const vp = viewProjection(s.camera, W / H);
+      gl.uniformMatrix4fv(uVP!, false, vp);
+      gl.uniform3f(uEye!, ...s.camera.pos);
+      gl.uniform3f(uAmb!, ...s.ambient);
+      gl.uniform3f(uGlow!, ...(s.glow ?? [1, 1, 1]));
+      gl.uniform3f(uFogC!, fr, fg, fb);
+      gl.uniform2f(uFogR!, s.fog.near, s.fog.far);
       const lp = new Float32Array(MAX_LIGHTS * 3);
       const lc = new Float32Array(MAX_LIGHTS * 3);
       const lr = new Float32Array(MAX_LIGHTS).fill(1);
@@ -429,23 +744,72 @@ export function createEngine(canvas: HTMLCanvasElement, atlas: Atlas): Engine | 
         lc.set(l.color, i * 3);
         lr[i] = l.radius;
       });
-      gl.uniform3fv(U.lp, lp);
-      gl.uniform3fv(U.lc, lc);
-      gl.uniform1fv(U.lr, lr);
+      gl.uniform3fv(uLp!, lp);
+      gl.uniform3fv(uLc!, lc);
+      gl.uniform1fv(uLr!, lr);
       for (const it of items) {
-        gl.uniformMatrix4fv(U.model, false, it.model ?? I);
-        gl.bindBuffer(gl.ARRAY_BUFFER, it.mesh.buffer);
-        for (const [loc, n, off] of attrs) {
-          gl.enableVertexAttribArray(loc);
-          gl.vertexAttribPointer(loc, n, gl.FLOAT, false, STRIDE * 4, off * 4);
-        }
+        gl.uniformMatrix4fv(uModel!, false, it.model ?? I);
+        gl.bindVertexArray(it.mesh.vao);
         gl.drawArrays(gl.TRIANGLES, 0, it.mesh.count);
+      }
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, ms.fb);
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, flat.fb);
+      gl.readBuffer(gl.COLOR_ATTACHMENT0);
+      gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST);
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, geo.fb);
+      gl.readBuffer(gl.COLOR_ATTACHMENT1);
+      gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+      // 펜선, 번짐, 비디오
+      gl.disable(gl.DEPTH_TEST);
+      gl.disable(gl.CULL_FACE);
+      gl.bindVertexArray(empty);
+      gl.useProgram(inked);
+      pass(drawn, deep, 2);
+      pass(drawn, geo.tex, 1);
+      pass(drawn, flat.tex, 0);
+      gl.uniform1i(iSrc!, 0);
+      gl.uniform1i(iGeo!, 1);
+      gl.uniform1i(iDepth!, 2);
+      gl.uniformMatrix4fv(iInv!, false, invert(vp));
+      gl.uniform3f(iEye!, ...s.camera.pos);
+      gl.uniform2f(iPx!, 1 / W, 1 / H);
+      gl.uniform1f(iTime!, s.time);
+      gl.uniform1f(iInk!, Math.min(1, Math.max(0, s.ink ?? 0.35)));
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.useProgram(blur);
+      gl.uniform1i(uSrc!, 0);
+      const step = (to: Target, from: WebGLTexture, dx: number, dy: number, pick: number) => {
+        pass(to, from);
+        gl.uniform2f(uDir!, dx, dy);
+        gl.uniform1f(uPick!, pick);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      };
+      const [a, b] = soft;
+      step(a, drawn.tex, 1.4 / a.w, 0, 1);
+      step(b, a.tex, 0, 1.4 / a.h, 0);
+      step(a, b.tex, 2.6 / a.w, 0, 0);
+      step(b, a.tex, 0, 2.6 / a.h, 0);
+      gl.useProgram(video);
+      pass(null, b.tex, 1);
+      pass(null, drawn.tex, 0);
+      gl.uniform1i(vSrc!, 0);
+      gl.uniform1i(vBloom!, 1);
+      gl.uniform2f(vPx!, 1 / W, 1 / H);
+      gl.uniform1f(vTime!, s.time);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.activeTexture(gl.TEXTURE0);
+      // 소프트웨어로 그리는 기계: 몇 장 내리 느리면 줄 수를 낮춘다
+      if (lines !== LINES_LOW) {
+        slow = performance.now() - t0 > 45 ? slow + 1 : 0;
+        if (slow > 6) lines = LINES_LOW;
       }
     },
     // 컨텍스트를 강제로 버리지 않는다: 같은 캔버스를 StrictMode가 다시 쓴다
     dispose() {
-      gl.deleteProgram(prog);
+      drop();
+      for (const p of [main, blur, inked, video]) gl.deleteProgram(p);
       gl.deleteTexture(tex);
+      gl.deleteVertexArray(empty);
     },
   };
 }

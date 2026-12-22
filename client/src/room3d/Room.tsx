@@ -4,15 +4,16 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { fitScale, SCREEN_H } from "../fx/crt";
 import { audioEngine, playMod, playSfx } from "../fx/sound";
-import { Atlas, createEngine, place, translation, type Camera, type Light, type Mesh, type V3 } from "./engine";
+import { bake, Occluders } from "./bake";
+import { Atlas, createEngine, place, translation, type Camera, type Light, type Mesh, type MeshBuilder, type V3 } from "./engine";
 import { chores, label, newNight, settle, TAPE_END, TAPE_SEC, use, type Ctx, type RoomState } from "./chores";
 import {
-  buildChair, buildCurtain, buildDoor, buildFlake, buildFoot, buildFootShadow, buildFurniture, buildLamp, buildRamen, buildShell, buildSlips, CHAIR_IN, CHAIR_OUT,
-  deskCamera, doorModel, FLAKES, flakeAt, GROUND_Y, LIE, SCREEN, STAND, type SpotId,
+  BAKE_LIGHTS, LAMPS, buildChair, buildCurtain, buildDoor, buildFlake, buildFoot, buildFootShadow, buildFurniture, buildLamp, buildRamen, buildShell, buildSlips, CHAIR_IN, CHAIR_OUT,
+  deskCamera, doorModel, FLAKES, flakeAt, GROUND_Y, LIE, STAND, type SpotId,
 } from "./room";
 import { beep, footstep, mySteps, roomSound } from "./roomSound";
-import { canSleep, knocking, strange } from "./strange";
-import { boilerPaint, calendarPaint, memoPaint, paintRoom, SCREEN_COLS, screenPaint } from "./textures";
+import { canSleep, inkOf, knocking, strange } from "./strange";
+import { boilerPaint, calendarPaint, memoPaint, moldPaint, paintRoom, SCREEN_COLS, screenPaint, wallpaperPaint } from "./textures";
 import { bobbed, feetAt, inWindow, look, mix, pick, stepCamera } from "./walk";
 
 export interface RoomInfo {
@@ -222,14 +223,23 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
       const tiles = paintRoom(atlas);
       const eng = createEngine(cv, atlas);
       if (!eng) return;
+      // 움직이지 않는 것은 그림자를 구워 둔다. 의자·문·커튼은 움직이므로 저희끼리의 구석 그늘만 갖는다
+      const shell = buildShell(tiles);
+      const furniture = buildFurniture(tiles);
+      const solid = new Occluders([shell, furniture]);
+      for (const x of [shell, furniture]) bake(x, solid, { lights: BAKE_LIGHTS });
+      const selfShade = (x: MeshBuilder) => {
+        bake(x, new Occluders([x]), { lights: [], reach: 0.25 });
+        return eng.mesh(x);
+      };
       const m = {
-        shell: eng.mesh(buildShell(tiles)), furniture: eng.mesh(buildFurniture(tiles)), lampOn: eng.mesh(buildLamp(tiles, true)), lampOff: eng.mesh(buildLamp(tiles, false)),
-        door: eng.mesh(buildDoor(tiles)), chair: eng.mesh(buildChair(tiles)), open: eng.mesh(buildCurtain(tiles, false)), closed: eng.mesh(buildCurtain(tiles, true)),
+        shell: eng.mesh(shell), furniture: eng.mesh(furniture), lampOn: eng.mesh(buildLamp(tiles, true)), lampOff: eng.mesh(buildLamp(tiles, false)),
+        door: selfShade(buildDoor(tiles)), chair: selfShade(buildChair(tiles)), open: selfShade(buildCurtain(tiles, false)), closed: selfShade(buildCurtain(tiles, true)),
         sneaker: eng.mesh(buildFoot(tiles, false)), dress: eng.mesh(buildFoot(tiles, true)), flake: eng.mesh(buildFlake(tiles)), shadow: eng.mesh(buildFootShadow(tiles)),
         cup: eng.mesh(buildRamen(tiles, false)), cupOpen: eng.mesh(buildRamen(tiles, true)),
       };
       let slips: Mesh | null = null;
-      const painted: Record<string, string> = {};
+      const painted: Record<string, string> = { wall: "n1" };
       const repaint = (key: string, value: string, fn: () => void) => {
         if (painted[key] === value) return;
         painted[key] = value;
@@ -322,6 +332,11 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
         w.room = settle(w.room, now);
         if (w.mode === "desk") {
           if (odd.ajar > 0 && !w.room.doorOpen && now - w.satAt > 30_000) w.ajar = true;
+          repaint("wall", i.night, () => {
+            const stage = Math.min(4, Number(i.night.slice(1)) || 1);
+            atlas.repaint(tiles.wall, wallpaperPaint(stage));
+            atlas.repaint(tiles.mold, moldPaint(stage));
+          });
           repaint("calendar", `${odd.calendar}-${i.night}`, () => atlas.repaint(tiles.calendar, calendarPaint(odd.calendar, odd.calendar === 1999 ? 26 + Number(i.night.slice(1) || 1) : 1)));
         }
         const wantDoor = w.room.doorOpen ? 1.25 : w.ajar ? odd.ajar : 0;
@@ -348,10 +363,10 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
         const glow = 1 + 0.9 * (1 - f); // 불이 꺼지면 모니터 빛이 방 끝까지 닿는다
         const hall = Math.min(1, w.doorAngle);
         const lights: Light[] = [
-          { pos: [0, 1.9, 0.1], color: [1.32 * f, 1.42 * f, 1.12 * f], radius: 2.3 },
-          { pos: [SCREEN.c[0], SCREEN.c[1], SCREEN.c[2] + 0.35], color: [0.1 * glow, 0.17 * glow, 0.55 * glow], radius: 0.8 + 0.7 * (1 - f) },
-          { pos: [0.92, 1.45, -1.75], color: w.room.curtain ? [0.12, 0.07, 0.03] : [0.8, 0.45, 0.16], radius: 1 },
-          { pos: [1.1, 1.8, 2.7], color: [0.3 * hall + 0.05, 0.22 * hall + 0.04, 0.12 * hall + 0.02], radius: 1.2 },
+          { pos: LAMPS.lamp, color: [1.3 * f, 1.38 * f, 1.08 * f], radius: 2.1 },
+          { pos: LAMPS.monitor, color: [0.16 * glow, 0.27 * glow, 0.85 * glow], radius: 0.8 + 0.5 * (1 - f) },
+          { pos: LAMPS.street, color: w.room.curtain ? [0.08, 0.05, 0.02] : [3.2, 1.75, 0.6], radius: 1.5 },
+          { pos: LAMPS.hall, color: [0.5 * hall, 0.36 * hall, 0.18 * hall], radius: 1.4 },
         ];
 
         // 창밖
@@ -387,7 +402,7 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
         if (w.room.ramen === "eaten") items.push({ mesh: m.cupOpen });
 
         eng.resize(vw, vh);
-        eng.draw({ camera: w.cam, lights, ambient: ambient(f), fog: { color: [0.015, 0.015, 0.03], near: 2.5, far: 9 }, time }, items);
+        eng.draw({ camera: w.cam, lights, ambient: ambient(f), fog: { color: [0.015, 0.015, 0.03], near: 2.5, far: 9 }, ink: inkOf(i.night, i.clock, i.dim), time }, items);
 
         // 자막
         if (w.queue.length && now - w.lineAt > LINE_MS) {
@@ -481,7 +496,7 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
 
 const count_ = (l: readonly string[]) => l.join("\n");
 /** 불을 꺼도 완전히 캄캄하지는 않다 */
-const ambient = (f: number): V3 => [0.085 + 0.19 * f, 0.09 + 0.2 * f, 0.16 + 0.12 * f];
+const ambient = (f: number): V3 => [0.05 + 0.3 * f, 0.056 + 0.32 * f, 0.11 + 0.23 * f];
 
 function context(w: { ajar: boolean; feetVisible: boolean; knocks: number; room: RoomState }, i: RoomInfo, now: number): Ctx {
   return { night: i.night, connected: i.connected, now, odd: strange(i.night, i.clock), ajar: w.ajar, clues: i.clues, feetVisible: w.feetVisible, knock: w.knocks > 0 && !w.room.opened, sleepy: canSleep(i.clock) };
