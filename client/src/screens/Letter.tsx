@@ -77,6 +77,16 @@ export function LetterBody({ letter, cps }: { letter: LetterView; cps: number })
   );
 }
 
+/** 편지 지우기 (규칙 2). "/삭제"는 편지 하나, "/지우기 N"은 본문 N번 줄. 위반 판정과 편지가 남는지는 서버가 정한다 */
+export type LetterEditReq = { kind: "delete_letter" } | { kind: "delete_line"; line: number };
+export function parseLetterEdit(t: string): LetterEditReq | null {
+  const c = t.trim();
+  if (c === "/삭제" || c === "삭제") return { kind: "delete_letter" };
+  const m = /^\/?지우기\s+(\d+)$/.exec(c);
+  return m ? { kind: "delete_line", line: Number(m[1]) } : null;
+}
+export const YES_INPUTS = new Set(["y", "Y", "ㅛ", "예"]);
+
 /** onExit이 있으면 나갈 때 대화방으로 옮기지 않고 그것을 부른다 (4막 PC방에서 겹쳐 열 때) */
 export function Letter({ onExit }: { onExit?: () => void } = {}) {
   const { state, move, getLetter, timing, act } = useGame();
@@ -87,6 +97,20 @@ export function Letter({ onExit }: { onExit?: () => void } = {}) {
   const [err, setErr] = useState<string | null>(null);
   const [exitErr, setExitErr] = useState(false);
   const version = versions[sel];
+  // 지우기 확인 (Y/N) 중인 요청
+  const [confirm, setConfirm] = useState<LetterEditReq | null>(null);
+  const edit = async (req: LetterEditReq) => {
+    if (!version) return;
+    const res = await act(
+      req.kind === "delete_letter"
+        ? { type: "letter_edit", version, kind: "delete_letter", line_no: null }
+        : { type: "letter_edit", version, kind: "delete_line", line_no: req.line },
+    );
+    if (!res) return; // 통신 오류는 GameProvider가 알린다
+    setInfo(res.accepted ? "삭제되었습니다." : "지울 수 없습니다.");
+    // 서버가 편지를 남겼으면 다시 읽는다 (줄이 바뀌었을 수 있다)
+    if (res.accepted && version) void getLetter(version).then(setLetter, () => undefined);
+  };
 
   useEffect(() => {
     if (version == null) return;
@@ -105,6 +129,16 @@ export function Letter({ onExit }: { onExit?: () => void } = {}) {
   }, [getLetter, version]);
 
   const submit = (t: string) => {
+    if (confirm) {
+      setConfirm(null);
+      if (YES_INPUTS.has(t.trim())) return void edit(confirm);
+      return setInfo("취소했습니다.");
+    }
+    const e = parseLetterEdit(t);
+    if (e && version) {
+      if (e.kind === "delete_line" && !letter?.lines.some((l) => l.no === e.line && l.text != null)) return setInfo("그런 줄이 없습니다.");
+      return setConfirm(e);
+    }
     if (EXIT_INPUTS.has(t)) return onExit ? onExit() : void move("chat_room").then((ok) => setExitErr(!ok));
     if (t === "/정보" || t === "정보") return void senderInfo();
     const n = Number(t);
@@ -137,11 +171,24 @@ export function Letter({ onExit }: { onExit?: () => void } = {}) {
       {letter && <LetterBody key={letter.version} letter={letter} cps={timing.typeCps * 4} />}
       <div>{HR}</div>
       {info && <div className="sys">{info}</div>}
+      {confirm && (
+        <div className="hi">
+          {confirm.kind === "delete_letter" ? "이 편지를 지우시겠습니까? (Y/N)" : `${confirm.line}번 줄을 지우시겠습니까? (Y/N)`}
+        </div>
+      )}
       <div className="dim">
         {versions.length > 1 ? `1~${versions.length} : 편지 고르기   ` : ""}
         <Pick input="/정보" onPick={submit}>
           /정보 : 보낸 사람
         </Pick>
+        {version && (
+          <>
+            {"   "}
+            <Pick input="/삭제" onPick={submit}>
+              /삭제 : 지우기
+            </Pick>
+          </>
+        )}
         {"   0 또는 /q : 대화방"}
       </div>
       {exitErr && <div className="sys">{EXIT_FAILED}</div>}

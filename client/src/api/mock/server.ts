@@ -107,6 +107,9 @@ export class MockApiClient implements ApiClient {
         }
         return res;
       }
+      case "letter_edit":
+        // 받은 편지만. 위반 판정과 편지가 남는지는 실서버가 정한다 (흉내 내지 않는다)
+        return { accepted: s.letters.includes(action.version), events: [] };
       case "change_handle": {
         // 실서버처럼 접속 중에만. 대화방이면 회원 목록의 내 이름도 바뀐다
         const handle = action.handle.trim();
