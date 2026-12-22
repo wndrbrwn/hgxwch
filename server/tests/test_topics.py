@@ -23,6 +23,8 @@ def content():
         ("필히 인사하라는 말투 아저씨 같은데", "tell_oldword"),
         ("※ 이거 누가 쓰는 표시야", "tell_kome"),
         ("아니였다면 이거 맞춤법 틀렸잖아", "tell_spelling"),
+        ("０２：２２에 누가 들어와요?", "time_222"),
+        ("００００한테 쪽지 보냈다며", "britpop_message"),
     ],
 )
 def test_clear_phrases_hit(text, topic):
