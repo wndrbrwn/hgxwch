@@ -28,6 +28,7 @@ from app.content.schemas import (
     FallbackLines,
     LeakTerms,
     RulesFile,
+    SmallTalk,
     Truth,
 )
 
@@ -118,6 +119,8 @@ class ContentBundle:
     logs: dict[str, list[str]] = field(default_factory=dict)
     # 대화방 수다 줄기 (chatter/*.yaml). 파일 이름 순, 적힌 순서대로
     chatter: list[ChatterThread] = field(default_factory=list)
+    # 잡담 대사 (smalltalk.yaml). npc_id → 주제 → 문장
+    smalltalk: dict[str, dict[str, list[str]]] = field(default_factory=dict)
 
 
 def default_content_dir() -> Path:
@@ -239,6 +242,11 @@ def validate_content(root: Path | None = None) -> tuple[ContentBundle | None, Re
             report.error("act_id_filename", rel, f"id {act.id!r}와 파일 이름이 다름")
         acts[act.id] = act
 
+    smalltalk = SmallTalk()
+    path = root / "smalltalk.yaml"
+    if path.exists():
+        data = _read_yaml(root, path, report)
+        smalltalk = _parse(SmallTalk, {"by_npc": data or {}}, _rel(root, path), report) or smalltalk
     fallback: dict[str, FallbackLines] = {}
     for path in sorted((root / "fallback").glob("*.yaml")):
         rel = _rel(root, path)
@@ -292,6 +300,7 @@ def validate_content(root: Path | None = None) -> tuple[ContentBundle | None, Re
         characters=characters,
         acts=acts,
         fallback=fallback,
+        smalltalk=smalltalk.by_npc,
         bbs=bbs,
         leak_terms=leak_terms or LeakTerms(),
         logs=logs,

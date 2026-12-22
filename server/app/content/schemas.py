@@ -399,6 +399,8 @@ class Event(Strict):
     effects: list[Step] = []
     max_npc_turns: int | None = None
     description: str | None = None
+    # 이 이벤트 뒤에 회원들이 아는 것 (npc id 또는 all → 문장, NPC 프롬프트용). 이유·정체는 적지 않는다
+    known: dict[str, str] = {}
     pacing: str | None = None
     hint: str | None = None
     optional_first_person: str | None = None
@@ -489,6 +491,7 @@ class Endings(Strict):
 class Act(Strict):
     id: str = Field(pattern=r"^act\d+$")
     title: str
+    situation: str | None = None  # 막이 시작될 때 회원들이 아는 것 (NPC 프롬프트용)
     night: Night | None = None
     nights: list[Night] = []
     topics: list[str]
@@ -606,6 +609,13 @@ class ChatterThread(Strict):
 
 class ChatterFile(Strict):
     threads: list[ChatterThread]
+
+
+class SmallTalk(BaseModel):
+    """npc_id → 잡담 주제 → 대사 목록 (smalltalk.yaml). 주제 이름은 game/topics.py SMALL_TALK."""
+
+    model_config = ConfigDict(frozen=True)
+    by_npc: dict[str, dict[str, Annotated[list[str], Field(min_length=1)]]] = {}
 
 
 class FallbackLines(BaseModel):

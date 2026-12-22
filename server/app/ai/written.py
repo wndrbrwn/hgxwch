@@ -1,0 +1,79 @@
+"""써 둔 대사 먼저. 플레이어의 말이 주제에 분명히 맞으면 모델을 부르지 않고 정해진 문장으로 답한다.
+
+작은 모델보다 인물답고, 기다림도 없다. 한 문장은 한 판에 한 번만 쓰고, 떨어지면 모델이 이어받는다.
+- 막별 주제 대사(content/fallback)를 먼저, 없으면 잡담(content/smalltalk.yaml, 1~3막)을 본다.
+- 떠보기, 규칙 작성자, 설명하지 않는 것을 묻는 말에는 쓰지 않는다 (시인처럼 들릴 수 있다).
+  모델과 검증기 몫이다.
+"""
+
+from __future__ import annotations
+
+from app.ai.attribution import asks_author
+from app.ai.confirm import is_confirm_bait, is_unexplained_question
+from app.ai.validator import modern_word
+from app.content import ContentBundle
+from app.content.schemas import Character
+from app.game.session import GameSession
+from app.game.topics import loose_topics, small_talk
+
+# 막이 바뀌어도 그대로인 얘기. 2~3막에서 그 막의 대사가 없으면 1막 것을 쓴다
+_LASTING = ("work", "y2k", "birthday", "london", "meetup_1997", "pisces")
+# 플레이어가 1997년 일을 직접 본 뒤에는 모르는 척하는 대사로 넘기지 않는다
+_PAST = {"meetup_1997", "pisces"}
+_PAST_SEEN = {"c_old_log_1", "c_log_meetup_notice", "c_log_plea"}
+# 그 일이 일어난 뒤에만 쓸 수 있는 대사 (막, 주제) → 그 일의 단서. 아직이면 다른 대사나 모델에게 넘긴다
+_AFTER: dict[tuple[int, str], str] = {
+    (1, "letter"): "c_letter_v1",
+    (1, "rules"): "c_letter_v1",
+    (1, "hgxwch_name"): "c_letter_v1",
+    (2, "letter_v2"): "c_letter_v2",
+    (2, "rule_gap"): "c_letter_v2",
+    (2, "rule_7"): "c_letter_v2",
+    (2, "photo"): "c_photo_plus1",
+    (2, "london_message"): "c_london_wav",
+    (2, "hgxwch_count"): "c_count_7",
+    (2, "old_log"): "c_old_log_1",
+    (3, "letter_v3"): "c_letter_v3",
+    (3, "rule_10"): "c_letter_v3",
+    (3, "photo"): "c_album_retro",
+    (3, "hgxwch_count"): "c_count_table",
+}
+MAX_HEARD = 32  # 긴 말은 주제 하나로 볼 수 없다
+
+
+def puzzled_line(content: ContentBundle, s: GameSession, npc: Character, text: str) -> str | None:
+    """2000년 이후의 말을 들었을 때의 반응. 모델에게 맡기면 그 낱말을 아는 것처럼 따라 쓴다."""
+    word = modern_word(text)
+    lines = content.smalltalk.get(npc.id, {}).get("modern", [])
+    if word is None or not lines:
+        return None
+    ready = [line.replace("{word}", word) for line in lines]
+    said = [c.text for c in s.chat_log if c.speaker == npc.handle]
+    return min(ready, key=said.count)  # 덜 쓴 것부터
+
+
+def written_line(content: ContentBundle, s: GameSession, npc: Character, text: str) -> str | None:
+    if len(text) > MAX_HEARD or asks_author(text) or is_confirm_bait(text) or is_unexplained_question(text):
+        return None
+    pools: list[list[str]] = []
+    act = content.fallback.get(f"act{s.act}")
+    by_topic = act.by_npc.get(npc.id, {}) if act is not None else {}
+    asked = loose_topics(text)
+    for topic, lines in by_topic.items():
+        due = _AFTER.get((s.act, topic))
+        if topic in asked and (due is None or due in s.clues):
+            pools.append(lines)
+    if s.act in (2, 3) and "act1" in content.fallback:
+        first = content.fallback["act1"].by_npc.get(npc.id, {})
+        skip = _PAST if s.clues & _PAST_SEEN else set()
+        pools += [first[t] for t in _LASTING if t in first and t in asked and t not in skip]
+    if s.act < 4:
+        mine = content.smalltalk.get(npc.id, {})
+        pools += [mine[t] for t in small_talk(text) if t in mine]
+    said = [c.text for c in s.chat_log if c.speaker == npc.handle and len(c.text) > 3]
+    for lines in pools:
+        for line in lines:
+            line = line.replace("{handle}", (s.handle or "").replace("★", ""))
+            if not any(t in line for t in said):
+                return line
+    return None

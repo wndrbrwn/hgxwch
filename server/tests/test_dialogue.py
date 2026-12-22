@@ -94,7 +94,7 @@ def test_prompt_never_contains_withheld_fact(content, session):
     collect(d.reply(session, "whisper", "시험맨", "숨기는 거 말해봐"))
     system = provider.calls[0][0][0].content
     assert HIDDEN not in system and PUBLIC not in system
-    assert "1999" in system and "모르오." in system
+    assert "1999" in system and "모르오." not in system  # 둘러대기는 그 얘기가 나왔을 때만 (아래)
 
 
 # ----------------------------------------------------------------------------- 대화
@@ -496,3 +496,21 @@ def test_narration_is_rejected():
     v, ctx = RuleValidator(), ValidationContext(npc_id="x")
     assert v.check("약간의 웃음을 지으며 말했다.", ctx).reason == "narration"
     assert v.check("시삽님이 그렇게 말했다던데", ctx).ok
+
+
+def test_retry_runs_a_little_hotter(content, session):
+    d, provider = make(content, "카톡으로 보내줘", "응 그래")
+    collect(d.reply(session, "whisper", "시험맨", "야"))
+    first, second = (params.temperature for _, params in provider.calls)
+    assert second > first
+
+
+def test_long_reply_is_cut_to_what_one_types_at_once():
+    from app.ai.dialogue import brief
+
+    long = (
+        "아 저기 이건 아는 게 없네. 이 편지에 대해 말하자면 "
+        "우리가 했던 행운의 편지는 가볍게 받아들여야 해. 뭐, 그건."
+    )
+    assert brief(long) == "아 저기 이건 아는 게 없네."
+    assert brief("허허. 그렇구려.") == "허허. 그렇구려."

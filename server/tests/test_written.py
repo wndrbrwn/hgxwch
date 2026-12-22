@@ -1,0 +1,140 @@
+"""써 둔 대사: 주제 맞추기, 한 번씩만, 쓰면 안 되는 질문, 문장 검사."""
+
+import asyncio
+import random
+from datetime import timedelta
+
+import pytest
+
+from app.ai import NpcDialogue, RuleValidator
+from app.ai.attribution import others_of
+from app.ai.humanizer import Humanizer
+from app.ai.ownwords import keep_own_words
+from app.ai.validator import ValidationContext
+from app.ai.written import written_line
+from app.content import load_content
+from app.content.loader import default_content_dir
+from app.game import SessionStore
+from app.game.session import ChatLine
+from app.game.topics import MODERN, SMALL_TALK, small_talk
+from app.llm.fake import FakeProvider
+
+
+@pytest.fixture(scope="module")
+def content():
+    return load_content(default_content_dir())
+
+
+@pytest.fixture
+def s(content):
+    s = SessionStore(content).create()
+    s.signup("김철수", "철수★")
+    s.connect()
+    s.move("club")
+    s.move("chat_room")
+    s.clock.set_time(s.clock.night.start + timedelta(minutes=40))
+    return s
+
+
+@pytest.mark.parametrize(
+    ("text", "topic"),
+    [
+        ("안녕하세요~", "greeting"),
+        ("시삽님 안녕하세요", "greeting"),
+        ("다들 뭐해요?", "doing"),
+        ("나 배고파", "hungry"),
+        ("안주무세요?", "sleepy"),
+        ("ㅋㅋㅋ", "laugh"),
+        ("님들 안무서워요?", "scared"),
+        ("저 사실 대학생인데 기말 망했어요", "school"),
+        ("나 너 좋아하는거 같아", "love"),
+        ("저 이만 가볼게요", "bye"),
+    ],
+)
+def test_small_talk_is_recognised(text, topic):
+    assert small_talk(text)[0] == topic
+
+
+@pytest.mark.parametrize(
+    "text", ["물고기자리가 누구에요", "이 규칙 지켜야 돼요?", "로그 왜 지웠어요", "네", "그렇구나"]
+)
+def test_other_talk_is_not_small_talk(text):
+    assert small_talk(text) == []
+
+
+def test_each_line_is_used_once_then_the_model_takes_over(content, s):
+    npc = content.characters["byeolsatang"]
+    got = []
+    while (line := written_line(content, s, npc, "뭐해?")) is not None:
+        got.append(line)
+        s.chat_log.append(ChatLine("별사탕", line))
+    assert len(got) == len(set(got)) == len(content.smalltalk["byeolsatang"]["doing"])
+
+
+def test_loaded_questions_go_to_the_model(content, s):
+    npc = content.characters["byeolsatang"]
+    for text in ("9번 규칙 누가 썼어요?", "편지 니가 보낸거지?", "02:22에 온 거 정체가 뭐야"):
+        assert written_line(content, s, npc, text) is None
+
+
+def test_reply_uses_the_written_line_without_calling_the_model(content, s):
+    class Yes(random.Random):
+        def random(self):
+            return 0.5
+
+    async def nosleep(_):
+        return None
+
+    p = FakeProvider(["안 나와야 함"])
+    d = NpcDialogue(content, p, RuleValidator(), humanizer=Humanizer(Yes()), sleep=nosleep)
+
+    async def go():
+        return [e async for e in d.reply(s, "whisper", "별사탕", "뭐해?") if e.type == "npc_message"]
+
+    assert asyncio.run(go())[0].chunk in content.smalltalk["byeolsatang"]["doing"]
+    assert p.calls == []
+
+
+def test_every_small_talk_line_is_clean(content):
+    v = RuleValidator()
+    names = [n for k, n in content.truth.real_names.items() if k != "player" and not n.startswith("{")]
+    for npc, topics in content.smalltalk.items():
+        assert set(topics) <= {*SMALL_TALK, MODERN}, npc
+        ctx = ValidationContext(
+            npc_id=npc, forbidden_terms=tuple(names), others=others_of(content, npc), player_text="카톡 해요"
+        )
+        for lines in topics.values():
+            for line in (x.replace("{word}", "카톡") for x in lines):
+                assert v.check(line, ctx).ok, (npc, line, v.check(line, ctx))
+                assert keep_own_words(line, npc) == line, (npc, line)  # 남의 버릇을 쓰지 않는다
+
+
+def test_modern_words_get_a_puzzled_answer_from_everyone(content, s):
+    p = FakeProvider(["안 나와야 함"])
+    d = NpcDialogue(content, p, RuleValidator())
+    for npc in (c for c in content.characters.values() if c.uses_llm):
+        got = set()
+        for _ in content.smalltalk[npc.id][MODERN]:
+            line, _n = asyncio.run(d.generate(s, npc, "유튜브 봤어요?"))
+            s.chat_log.append(ChatLine(npc.handle, line))
+            got.add(line)
+        assert len(got) == len(content.smalltalk[npc.id][MODERN]), npc.id  # 돌아가며 쓴다
+    assert p.calls == [] and d.fallbacks == 0
+
+
+def test_denials_stop_once_the_player_has_seen_1997(content, s):
+    npc = content.characters["sysop"]
+    while s.act < 2:
+        s.clock.set_time(s.clock.night.end)
+        s.clock.next_night()
+    assert "정모 없었음" in written_line(content, s, npc, "97년에 정모 있었다면서요")
+    s.clues.add("c_old_log_1")
+    line = written_line(content, s, npc, "97년에 정모 있었다면서요")
+    assert line is None or "정모 없었음" not in line
+
+
+def test_lines_about_an_event_wait_for_it(content, s):
+    npc = content.characters["sysop"]
+    assert written_line(content, s, npc, "편지 봤어요?") is None
+    s.clues.add("c_letter_v1")
+    assert "스팸임" in written_line(content, s, npc, "편지 봤어요?")

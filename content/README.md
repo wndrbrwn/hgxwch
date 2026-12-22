@@ -20,6 +20,7 @@
 
 ## 조건·효과 문법 요약
 - 조건: `all`, `any`, `not`, `clue`, `flag`, `trust_gte/lte`, `time_gte/lte`, `act_gte`, `topic_asked`, `topic_said`, `event_done`, `read_post`, `view_page`, `rule_violated`, `rule_note_author`, `counter_gte` (`{이름: n}`), `letters_sent_*`
+- `known`(이벤트), `situation`(막): 회원들이 그 일에 대해 아는 것. NPC 프롬프트에 들어가므로 이유·정체·진상은 적지 않는다
 - 효과: `unlock_clue`, `set_flag`, `trust`, `give_letter`, `trigger`, `schedule`, `unlock_area`, `set_npc_mode`, `set_star` (회원 대화명에 ★), `set_scene`, `system_msg`, `audio_duck`, `audio_release`, `fx_ramp`, `mirror_typing`, `input_prefill`, `set_counter` (`{이름: "+1"}` 더하기, `{이름: 3}` 값)
 - 트리거 조건 (`when`): `on`(플레이어 행동·사건 이름, 예: `player_action`, `rule_violation`, `player_talks_to`)과 그 매개변수 `action`·`target`·`region`·`command`·`value`·`rules`·`month`(서버 로그 달). `after`(앞 이벤트가 끝난 뒤)
 - 그 밖의 조건: `messages_sent_gte`(플레이어가 보낸 말 수), `entity_online`(02:22의 그것이 접속 중), `rule_note_mark_unknown`(규칙 노트에서 그 규칙들을 '모름'으로 표시), `rule_note_perfect`(작성자 지목 전부 맞힘), `violations_total_gte`(위반 누적, 값은 `difficulty.*` 참조 가능), `choice`(자정 선택지 id)
@@ -38,3 +39,4 @@
 - 비밀은 되도록 `fact:`(사실 id)로 적는다. `knows`에 있는 사실도 그 사실을 가리는 비밀이 열리기 전에는 프롬프트에 들어가지 않고 검증기가 누설로 본다.
 - `text:`로만 적은 비밀도 열리기 전에는 검증기가 그 문장과의 겹침을 막는다.
 - `leak_terms: [..]`: 비밀이 열리기 전에는 대사에 한 낱말이라도 나오면 안 되는 말 (예: 출근중의 `해고`). 사실 문장과의 겹침 검사로는 한 낱말 누설을 못 잡아서 둔다.
+- `smalltalk.yaml`: 인물별 잡담 대사. 주제가 맞으면 모델 대신 한 번씩만 나간다. 주제 이름은 `server/app/game/topics.py`의 `SMALL_TALK`

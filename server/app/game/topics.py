@@ -82,6 +82,7 @@ _LOOSE: dict[str, tuple[str, ...]] = {
     "eunhasu": (r"은하수", r"하수"),
     "meetup_place": (r"번개", r"장소", r"어디서"),
     "meetup_1997": (r"정모", r"97년", r"1997"),
+    "pisces": (r"물고기자리",),
     "y2k": (r"y2k", r"밀레니엄", r"2000년"),
     "birthday": (r"생일",),
     "work": (r"회사", r"알바", r"출근"),
@@ -108,6 +109,34 @@ def loose_topics(text: str) -> set[str]:
     found = classify(text)
     found |= {topic for topic, pats in _LOOSE.items() if any(re.search(p, t) for p in pats)}
     return found
+
+
+MODERN = "modern"  # 잡담이 아니라 요즘 말을 들었을 때 (ai/written.py puzzled_line)
+# 잡담 주제 (content/smalltalk.yaml). 말 전체가 그 얘기일 때만 맞게 좁게 잡는다. 앞에 적힌 것이 먼저다
+SMALL_TALK: dict[str, str] = {
+    "bye": r"(잘자|안녕히|이만가|먼저가|나갈게|나가볼|자러갈|내일봐|갈게요?$|들어가볼)",
+    "greeting": r"^(여러분|다들|님들|모두|\S{1,6}(님|아저씨|오빠|언니|누나|형)?)?"
+    r"(안녕|하이|방가|ㅎㅇ|헬로|반가|하이루|계세요|저왔)",
+    "love": r"(좋아해|좋아하는거같|사랑해|사귀자|사귈래|고백할)",
+    "thanks": r"(고마워|고맙|감사해|감사합|땡큐)",
+    "doing": r"(뭐해|뭐하|머해|모해|뭐하고)",
+    "hungry": r"(배고프|배고파|배고픈|밥먹|저녁먹|저녁드|야식|출출|뭐먹)",
+    "sleepy": r"(졸리|졸려|잠온|잠와|안자|안주무|피곤)",
+    "bored": r"(심심|지루|할거없|할게없)",
+    "weather": r"(추워|춥|눈와|눈온|눈오|날씨|비와|비온)",
+    "holiday": r"(새해|연말|크리스마스|성탄|밀레니엄때|떡국)",
+    "age": r"(몇살|나이가|나이는|나이어떻)",
+    "music": r"(노래|음악|테크노|가수|콘서트)",
+    "scared": r"(무서|무섭|소름|겁나|오싹)",
+    "school": r"(기말|중간고사|시험망|학점|수강|과제|방학)",
+    "laugh": r"^[ㅋㅎ]{2,}$",
+}
+
+
+def small_talk(text: str) -> list[str]:
+    """이 말이 건드리는 잡담 주제 (SMALL_TALK 순서)."""
+    t = _squash(text).rstrip("~!.?^")
+    return [topic for topic, pat in SMALL_TALK.items() if re.search(pat, t)]
 
 
 def _squash(text: str) -> str:

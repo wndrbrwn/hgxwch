@@ -124,3 +124,69 @@ def test_first_words_of_the_night_are_always_answered(content, s):
 
 async def _nosleep(_):
     return None
+
+
+def test_slow_machine_skips_the_chain_reply(content, s):
+    now = [0.0]
+
+    class Slow(FakeProvider):
+        async def stream(self, *a, **kw):
+            now[0] += 20
+            async for x in super().stream(*a, **kw):
+                yield x
+
+    p = Slow(["브릿팝 오빠 커피 마셨어용", "안 마셨는데"])
+    d = NpcDialogue(content, p, RuleValidator(), clock=lambda: now[0])
+    assert {e.handle for e in say(d, s, "room", None, "별사탕 안녕")} == {"별사탕"}
+
+
+@pytest.mark.parametrize(
+    ("said", "leaks"),
+    [
+        ("은하수님 편지 보냈어.", True),
+        ("그 편지 하수가 보낸 거임", True),
+        ("하수가 편지 보낸 거 아니에용?", False),
+        ("하수 편지 안 보냈다던데", False),
+        ("하수도 편지 받았어용", False),
+    ],
+)
+def test_nobody_states_who_sent_the_letter(said, leaks):
+    from app.ai.confirm import names_the_sender
+
+    assert names_the_sender(said) is leaks
+
+
+def test_confirm_bait_without_a_question_mark():
+    from app.ai.confirm import is_confirm_bait
+
+    assert is_confirm_bait("이거 니가 보낸거지ㅋㅋ")
+    assert not is_confirm_bait("오늘 춥지ㅋㅋ")
+
+
+def test_members_know_what_just_happened(content, s):
+    d, p = make(content, "아까 그 쪽지용?")
+    say(d, s, "whisper", "별사탕", "뭐해")
+    assert "HGXWCH라는 처음 보는 사람" not in p.calls[-1][0][0].content
+    s.events_done.add("ev_hgxwch_first_join")
+    say(d, s, "whisper", "별사탕", "이 편지 뭐임")
+    system = p.calls[-1][0][0].content
+    assert "HGXWCH라는 처음 보는 사람" in system and "이틀째 안 보인다" in system
+
+
+def test_a_lie_is_offered_only_when_the_subject_comes_up(content, s):
+    d, p = make(content, "그랬어용?")
+    say(d, s, "whisper", "별사탕", "사진 봤어")
+    assert "평소처럼 얘기했어용" not in user_of(p)
+    say(d, s, "whisper", "별사탕", "은하수랑 무슨 얘기 했어")
+    assert "평소처럼 얘기했어용" in user_of(p)
+    say(d, s, "whisper", "출근중", "회사는 어때요")
+    assert "Y2K 때문에 바쁘오" in user_of(p)
+
+
+def test_the_quiet_one_answers_when_spoken_to(content, s):
+    """새벽세시는 1~2막에 잠수 중이다. 먼저 말하지 않지만 말을 걸면 대답한다."""
+    d, _ = make(content, "...네")
+    s.clock.set_time(s.clock.night.start + timedelta(minutes=100))
+    assert d.choose_responder(s, "whisper", "새벽세시", "안 주무세요?").id == "dawn3am"
+    assert d.choose_responder(s, "room", None, "새벽세시님 계세요?").id == "dawn3am"
+    assert "dawn3am" not in {n.id for n in d.present_npcs(s)}

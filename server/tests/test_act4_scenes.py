@@ -168,3 +168,22 @@ def test_whole_path_to_each_ending(content):
         reached[want] = judge.choose(s, choice, to, "나 왔어")
         assert judge.scene(want, s) and judge.epilogue(want)
     assert reached == {k: k for k in "ABCD"}
+
+
+def _screens(content, s):
+    s.events_done |= {"ev_confront_eunhasu"}
+    s.clock.set_time(s.clock.night.start.replace(hour=23, minute=10))
+    s.events_done |= {e.id for e in content.acts["act4"].events if e.id not in ("ev_monitors",)}
+    return [e.text for e in EventRunner(content).poll(s) if getattr(e, "step", "") == "screen_insert"]
+
+
+def test_monitors_show_what_the_player_erased(content, s):
+    for text in ("은하수 님 좋아해요", "밥", "사실 대학생 아닌데", "내 번호 010-1234-5678", "음 그냥"):
+        s.traces.record("n2", 2, text)
+    got = _screens(content, s)
+    assert len(got) == 3 and "사실 대학생 아닌데" in got and "은하수 님 좋아해요" in got
+    assert not any("010" in t for t in got)  # 개인정보는 되돌리지 않는다
+
+
+def test_monitors_stay_dark_when_nothing_was_erased(content, s):
+    assert _screens(content, s) == []

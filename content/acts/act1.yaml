@@ -8,7 +8,10 @@ id: act1
 title: 평범한 밤
 night: { id: n1, start: "1999-12-27T23:00", end: "1999-12-28T04:00" }
 
-topics: [eunhasu_missing, letter, rules, hgxwch_name, time_222, y2k, birthday, london, work, meetup_1997]
+topics: [eunhasu_missing, letter, rules, hgxwch_name, time_222, y2k, birthday, london, work, meetup_1997, pisces]
+
+# 이 막이 시작될 때 회원들이 아는 것 (NPC 프롬프트용). 이벤트의 known은 그 이벤트가 끝난 뒤 더해진다
+situation: "은하수가 이틀째 안 보인다. 다들 조금 걱정하지만 대수롭지 않게 여긴다."
 
 presence:
   - { npc: sysop, join: "23:00", leave: "03:30" }
@@ -70,6 +73,7 @@ events:
 
   # --- 편지 ---
   - id: ev_hgxwch_first_join
+    known: { all: "조금 전 HGXWCH라는 처음 보는 사람이 들어와 모두에게 행운의 편지 쪽지를 보내고 바로 나갔다. 규칙이 여섯 개 적혀 있다. 다들 장난 편지로 여긴다." }
     # 플레이테스트 피드백(2026-12-21): 편지가 너무 늦다. 23:20(말을 8번 했으면 23:10)에 오고, 시계는 00:00으로 넘어간다.
     # force_clock은 그대로 둔다. 96시간 카운트다운이 1/1 00:00에 끝나야 한다.
     when: { any: [ { time_gte: "23:20" }, { all: [ { messages_sent_gte: 8 }, { time_gte: "23:10" } ] } ] }
@@ -89,6 +93,7 @@ events:
 
   # --- 02:22 ---
   - id: ev_222
+    known: { all: "02:22에 은하수 아이디가 들어와 '너 본명이 뭐야' 한마디를 하고 나갔다. 평소 은하수 말투가 아니었다. 누군지는 모른다." }
     when: { time_gte: "02:22" }
     force_clock: "02:22"
     tests_rules: [r3, r4]

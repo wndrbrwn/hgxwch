@@ -6,6 +6,7 @@ id: act2
 title: 사람이 쓴 규칙
 night: { id: n2, start: "1999-12-28T23:00", end: "1999-12-29T04:00" }
 
+situation: "은하수가 사흘째 안 보인다. 어젯밤 편지는 아직 장난이라고들 한다."
 topics: [letter_v2, rule_7, rule_gap, photo, london_message, hgxwch_count, old_log, homepage, room_video, eunhasu, britpop_message]
 
 presence:
@@ -17,6 +18,7 @@ presence:
 
 events:
   - id: ev_letter_v2
+    known: { byeolsatang: "규칙이 늘어난 편지가 또 와서, 받은 그대로 회원들에게 쪽지로 돌렸다. 7명을 채워야 해서 그랬다. 번호가 7에서 11로 건너뛰어 이상했다.", all: "규칙이 늘어난 편지가 다시 돌았다. 7번 다음이 11번이다. 가운데 번호가 왜 없는지는 모른다." }
     when: { time_gte: "23:20" }
     sequence:
       - system_msg: "쪽지가 도착했습니다. (보낸 사람: 별사탕)"
@@ -24,6 +26,7 @@ events:
     effects: [ { give_letter: v2 }, { unlock_clue: c_letter_v2 } ]
 
   - id: ev_photo_plus1
+    known: { byeolsatang: "오늘 부스에서 혼자 테스트 사진을 찍었는데 뒤에 모르는 사람이 작게 찍혔다. 기계가 이상한가 보다 하고 만다.", all: "별사탕이 올린 테스트 사진 뒤쪽에 누가 작게 찍혀 있다." }
     when: { time_gte: "23:45" }
     type: npc_scripted
     npc: byeolsatang
@@ -32,6 +35,7 @@ events:
     note: "사진은 4컷. 뒤쪽 흐릿한 사람은 한 칸에만, 아주 작게. 플레이어가 확대해야 보인다"
 
   - id: ev_london_wav
+    known: { britpop: "런던에서 사서함에 온 메시지를 자료실에 런던.wav로 올렸다. 들으면 기분이 좋다.", all: "브릿팝이 런던 여자친구의 음성 메시지를 자료실에 올렸다." }
     when: { time_gte: "00:35" }
     type: npc_scripted
     npc: britpop
@@ -49,6 +53,7 @@ events:
     note: "브릿팝에게 말해도 그는 '그럴 리가. 거꾸로 왜 틀어ㅋ' 하고 웃는다"
 
   - id: ev_count_7
+    known: { sysop: "HGXWCH를 검색하니 7명이 나왔다. 전부 오늘 가입했다. 스팸 계정으로 본다.", all: "0000이 HGXWCH를 검색했더니 7명이 나왔다고 했다." }
     when: { time_gte: "01:10" }
     type: npc_scripted
     npc: sysop
@@ -73,6 +78,7 @@ events:
 
   # --- 02:22 첫 딜레마: 3번(답하지 말 것) vs 7번(필히 인사할 것) ---
   - id: ev_222_dilemma
+    known: { all: "02:22에 은하수 아이디가 들어와 1997년 날짜가 찍힌 대화 한 줄을 올리고 나갔다. 물고기자리라는 사람의 말이었다. 0000은 백업 오류라고 했다. 이 얘기는 하고 싶지 않다." }
     when: { time_gte: "02:22" }
     force_clock: "02:22"
     tests_rules: [r3, r7]
@@ -99,6 +105,9 @@ events:
   - id: ev_britpop_confide
     when: { all: [ { trust_gte: { npc: britpop, value: 45 } }, { topic_asked: { npc: britpop, topic: britpop_message } } ] }
     type: reveal
+    npc: britpop
+    channel: whisper
+    lines: ["...22일 밤에 시삽한테 쪽지 보냈어. 97년 일 말해야 하는 거 아니냐고.", "답은 왔지. 당구장 표시 하나."]
     secret: s_britpop_message
     effects: [ { unlock_clue: c_britpop_message } ]
 

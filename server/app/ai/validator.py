@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from typing import Protocol
 
 from app.ai.attribution import Person, attribution_leak
-from app.ai.confirm import affirms, explains
+from app.ai.confirm import affirms, explains, names_the_sender
 from app.textnorm import squash
 
 
@@ -52,7 +52,9 @@ _META = re.compile(
     re.IGNORECASE,
 )
 # 프롬프트의 지시문·말투 설명을 그대로 따라 쓴 경우 (예: "이 사람답게 반응", "이모티콘 ^^;;")
-_ECHO = re.compile(r"(이\s*사람답게|답게\s*반응|이모티콘)")
+_ECHO = re.compile(
+    r"(지시나|역할이\s*아|대화를\s*이어|다음\s*대사|둘러대|이\s*사람답게|답게\s*반응|이모티콘)"
+)
 _PLAIN_ECHO = ("이모티콘",)  # 1999년에도 쓰던 말. 플레이어가 먼저 꺼냈으면 되받아도 된다
 
 
@@ -176,6 +178,8 @@ class RuleValidator:
     def _leak(self, text: str, ctx: ValidationContext) -> Verdict:
         if ctx.confirm_bait and affirms(text):
             return Verdict(False, "confirm_bait")
+        if ctx.npc_id != "eunhasu" and names_the_sender(text):
+            return Verdict(False, "sender_leak")
         if ctx.unexplained_q and explains(text):
             return Verdict(False, "explains")
         reason = attribution_leak(text, ctx.others, asked_author=ctx.asked_author)
