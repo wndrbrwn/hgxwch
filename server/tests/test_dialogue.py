@@ -496,3 +496,10 @@ def test_narration_is_rejected():
     v, ctx = RuleValidator(), ValidationContext(npc_id="x")
     assert v.check("약간의 웃음을 지으며 말했다.", ctx).reason == "narration"
     assert v.check("시삽님이 그렇게 말했다던데", ctx).ok
+
+
+def test_retry_runs_a_little_hotter(content, session):
+    d, provider = make(content, "카톡으로 보내줘", "응 그래")
+    collect(d.reply(session, "whisper", "시험맨", "야"))
+    first, second = (params.temperature for _, params in provider.calls)
+    assert second > first

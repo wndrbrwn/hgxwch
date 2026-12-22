@@ -65,6 +65,7 @@ RETRY_NUDGES: dict[str, str] = {
     "explains": "왜 그런지, 누가 그랬는지는 모른다. 단정하지 말고 모르겠다는 듯, 꺼림칙하다는 듯 짧게.",
 }
 REPLY_TOKENS = 64
+RETRY_TEMPERATURE = 0.9
 RAG_TOP_K = 1  # NPC 프롬프트에 넣는 게시글 수
 RAG_CHARS = 80  # 글당 최대 글자 수
 RAG_MIN_SCORE = 4.5  # 이보다 낮으면 흔한 어미만 겹친 글이다 ('다들 뭐해요' ↔ '다들 힘내시오')
@@ -425,11 +426,17 @@ class NpcDialogue:
             if h.score >= RAG_MIN_SCORE  # 검색어가 없으면('ㅋㅋㅋ') 최신 글이 점수 0으로 온다
         ]
 
-    async def _complete(self, session: GameSession, messages: list[ChatMessage], key: str | None) -> str:
+    async def _complete(
+        self, session: GameSession, messages: list[ChatMessage], key: str | None, *, retry: bool = False
+    ) -> str:
+        # 첫 답은 차분하게, 재시도는 조금 흩뜨린다. 온도가 낮으면 막힌 말을 그대로 되풀이한다
+        params = self._params
+        if retry:
+            params = params.model_copy(update={"temperature": max(params.temperature, RETRY_TEMPERATURE)})
         if isinstance(self._provider, LLMGateway):
-            done = await self._provider.run("npc", session.session_id, messages, self._params, key=key)
+            done = await self._provider.run("npc", session.session_id, messages, params, key=key)
         else:
-            done = await complete(self._provider, messages, self._params)
+            done = await complete(self._provider, messages, params)
         return _whole(done.text) if done.stats.finish_reason == "length" else done.text
 
     def _cache_key(self, session: GameSession, npc: Character, text: str) -> str | None:
@@ -511,7 +518,9 @@ class NpcDialogue:
             attempts += 1
             try:
                 # 재시도는 캐시를 쓰지 않는다 (같은 원문이 또 나오므로)
-                raw = await self._complete(session, prompt, key if attempts == 1 else None)
+                raw = await self._complete(
+                    session, prompt, key if attempts == 1 else None, retry=attempts > 1
+                )
                 reply = keep_own_words(_clean(raw, npc.handle), npc.id, text)
             except LLMError as e:
                 reasons.append(f"llm:{type(e).__name__}")
