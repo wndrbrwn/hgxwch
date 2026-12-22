@@ -15,8 +15,8 @@ STEPS = int(os.environ.get("FINISH_STEPS", "60"))
 
 
 class _Player:
-    def __init__(self, client, clock, rng, content):
-        self.client, self.clock, self.rng, self.content = client, clock, rng, content
+    def __init__(self, client, clock, rng, bundle):
+        self.client, self.clock, self.rng, self.content = client, clock, rng, bundle
         made = client.post("/api/sessions", json={"difficulty": rng.choice(["story", "normal", "nightmare"])})
         body = made.json()
         self.base = f"/api/sessions/{body['session_id']}"
@@ -92,7 +92,7 @@ class _Player:
 
 
 @pytest.mark.parametrize("seed", range(SEEDS))
-def test_any_mess_can_still_be_finished(play, content, seed):  # noqa: F811
+def test_any_mess_can_still_be_finished(play, content, seed):  # noqa: F811 (픽스처)
     client, clock = play
     rng = random.Random(1000 + seed)
     p = _Player(client, clock, rng, content)
