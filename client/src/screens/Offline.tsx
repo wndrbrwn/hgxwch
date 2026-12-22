@@ -1,9 +1,9 @@
 // 오프라인 장면 (4막 PC방). VHS로 찍은 화면 위에 날짜·재생 표시, 형광등, 노트북, 대화창이 얹힌다.
 // 정전은 조용히: 형광등은 하나씩 꺼지고, 소리·번쩍임·부드러운 전환은 없다 (horror_direction).
-import { type CSSProperties, useCallback, useEffect, useState } from "react";
+import { type CSSProperties, type ReactNode, useCallback, useEffect, useState } from "react";
 import { PcbangWalk } from "../fx/PcbangWalk";
 import { useGame } from "../game/GameProvider";
-import { PHONE_STILL, STILL_ZOOM } from "../game/stills";
+import { PHONE_STILL, STILL_ZOOM, TURN_STILL } from "../game/stills";
 import type { Stage } from "../game/state";
 import { Line } from "./ChatRoom";
 import { Letter } from "./Letter";
@@ -58,6 +58,40 @@ function Turn({ turn }: { turn: NonNullable<Stage["turn"]> }) {
   );
 }
 
+/** 23번 자리 고개 돌리기 단계 수. 한 단계씩 끊어 움직인다 (부드럽게 돌지 않는다) */
+export const TURN_STEPS = 8;
+/** 끝까지 가도 이만큼만 돈다. 귀와 턱 윤곽까지, 얼굴은 보이지 않는다 */
+export const TURN_MAX = 0.7;
+
+/** 단계 i(0~TURN_STEPS)에서 돈 정도 */
+export function turnAt(i: number): number {
+  return (Math.min(TURN_STEPS, Math.max(0, i)) / TURN_STEPS) * TURN_MAX;
+}
+
+/**
+ * 23번 자리 정지 화면(seat_23_back) 위에 얹는 고개. 뒤통수(그림 속 160,148)의 오른쪽에 귀가 드러나고,
+ * 반 넘게 돌면 뺨 가장자리 선만 희미하게 생긴다. 눈·코·입은 그리지 않는다.
+ */
+export function TurnHead({ p }: { p: number }) {
+  const ear = { cx: 186 - 7 * p, rx: 1.5 + 3 * p };
+  return (
+    <svg className="of-still-over" viewBox="0 0 320 240" aria-hidden="true">
+      <ellipse cx={ear.cx} cy={150} rx={ear.rx} ry={7} fill="#2a221d" />
+      {p > 0.35 && <path d={`M${186 - 4 * p},134 Q${190 - 2 * p},156 ${180 - 6 * p},178`} fill="none" stroke="#2f2722" strokeWidth={1 + 2 * p} />}
+    </svg>
+  );
+}
+
+function TurnOnStill({ turn }: { turn: NonNullable<Stage["turn"]> }) {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    setI(0);
+    const id = setInterval(() => setI((v) => Math.min(TURN_STEPS, v + 1)), (turn.sec * 1000) / TURN_STEPS);
+    return () => clearInterval(id);
+  }, [turn]);
+  return <TurnHead p={turnAt(i)} />;
+}
+
 function Laptop({ laptop }: { laptop: Stage["laptop"] }) {
   const to = laptop.shift?.to ?? "blue";
   return (
@@ -92,7 +126,7 @@ export function stillDimStyle(lights: Stage["lights"]): CSSProperties | undefine
     : { animation: "of-still-dim 0.01s steps(1) forwards" };
 }
 
-export function Still({ id, lights = null }: { id: string; lights?: Stage["lights"] }) {
+export function Still({ id, lights = null, children }: { id: string; lights?: Stage["lights"]; children?: ReactNode }) {
   const [missing, setMissing] = useState(false);
   const style = stillDimStyle(lights);
   return (
@@ -102,6 +136,7 @@ export function Still({ id, lights = null }: { id: string; lights?: Stage["light
       ) : (
         <img src={`${STILL_DIR}/${encodeURIComponent(id)}.png`} alt="" style={style} onError={() => setMissing(true)} />
       )}
+      {children && <div style={{ position: "absolute", inset: 0, ...style }}>{children}</div>}
       <span className="of-still-osd">❚❚ STILL</span>
     </div>
   );
@@ -263,8 +298,12 @@ export function Offline() {
       <div className="dim">{`▶ PLAY  SP   ${(s?.game_clock ?? "").replace("T", " ").slice(0, 16)}${place ? `   ${place}` : ""}`}</div>
       {left != null && <div className="hi">{`남은 시간 ${fmtCountdown(left)}`}</div>}
       <Lights lights={stage.lights} />
-      {stage.turn && <Turn turn={stage.turn} />}
-      {walking ? <PcbangWalk fx={timing.fx} onDone={endWalk} /> : stage.still && <Still key={stage.still.n} id={stage.still.id} lights={stage.lights} />}
+      {stage.turn && stage.still?.id !== TURN_STILL && <Turn turn={stage.turn} />}
+      {walking ? <PcbangWalk fx={timing.fx} onDone={endWalk} /> : stage.still && (
+          <Still key={stage.still.n} id={stage.still.id} lights={stage.lights}>
+            {stage.turn && stage.still.id === TURN_STILL && <TurnOnStill turn={stage.turn} />}
+          </Still>
+        )}
       {zoomRegion && !stage.choice && (
         <div className="dim">
           <Pick input="확대" onPick={submit}>

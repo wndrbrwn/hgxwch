@@ -387,6 +387,13 @@ body,
   object-fit: cover;
   image-rendering: pixelated;
 }
+/* 정지 화면 위에 얹는 그림 (23번 자리 고개) */
+.of-still-over {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
 .of-still-osd {
   position: absolute;
   top: 6px;

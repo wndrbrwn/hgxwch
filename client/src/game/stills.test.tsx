@@ -98,3 +98,22 @@ describe("정전과 정지 화면", () => {
     expect(stillDimStyle({ oneByOne: false, overSec: 0, n: 1 })?.animation).toContain("steps(1)");
   });
 });
+
+describe("23번 자리 고개", () => {
+  it("단계는 0에서 TURN_MAX까지만 간다 (끝까지 돌지 않는다)", async () => {
+    const { turnAt, TURN_MAX, TURN_STEPS } = await import("../screens/Offline");
+    expect(turnAt(0)).toBe(0);
+    expect(turnAt(TURN_STEPS)).toBe(TURN_MAX);
+    expect(turnAt(TURN_STEPS + 5)).toBe(TURN_MAX);
+    expect(TURN_MAX).toBeLessThan(1);
+  });
+
+  it("고개 그림에는 귀와 뺨 선만 있다 (얼굴 부위를 그리지 않는다)", async () => {
+    const { render } = await import("@testing-library/react");
+    const { TurnHead } = await import("../screens/Offline");
+    const { container } = render(<TurnHead p={0.7} />);
+    expect(container.querySelectorAll("ellipse")).toHaveLength(1);
+    expect(container.querySelectorAll("path")).toHaveLength(1);
+    expect(container.querySelectorAll("circle")).toHaveLength(0);
+  });
+});
