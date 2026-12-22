@@ -6,6 +6,7 @@ import { useGame } from "../game/GameProvider";
 import type { NoteItem } from "../game/state";
 import { Pick } from "./Pick";
 import { Prompt } from "./Prompt";
+import { padCells } from "./Menu";
 
 export type NoteCmd = { kind: "read"; no: number } | { kind: "delete"; no: number } | { kind: "back" } | null;
 
@@ -57,7 +58,7 @@ export function NoteBox({ onExit }: { onExit: () => void }) {
           {notes.length === 0 && <div className="dim">받은 쪽지가 없습니다.</div>}
           {notes.map((x, i) => (
             <Pick key={x.n} block input={String(i + 1)} onPick={submit}>
-              {`${String(i + 1).padStart(2)}. ${x.read ? "  " : "N "}${x.handle.padEnd(6, " ")} ${x.at ?? "--:--"}  ${cut(x.text, 24)}`}
+              {`${String(i + 1).padStart(2)}. ${x.read ? "  " : "N "}${padCells(x.handle, 12)} ${x.at ?? "--:--"}  ${cut(x.text, 24)}`}
             </Pick>
           ))}
         </div>
