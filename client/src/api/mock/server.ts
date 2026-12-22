@@ -107,6 +107,15 @@ export class MockApiClient implements ApiClient {
         }
         return res;
       }
+      case "change_handle": {
+        // 실서버처럼 접속 중에만. 대화방이면 회원 목록의 내 이름도 바뀐다
+        const handle = action.handle.trim();
+        if (!s.connected || !handle || [...handle].length > 12) return { accepted: false, events: [] };
+        s.handle = handle;
+        if (!s.room) return { accepted: true, events: [] };
+        s.room = { ...s.room, members: [handle, ...s.room.members.slice(1)] };
+        return { accepted: true, events: [{ type: "state_patch", patch: { room: structuredClone(s.room) } }] };
+      }
       case "password": {
         // 판정은 서버 몫이다. mock은 임시 값으로만 흉내 낸다.
         if (action.target === "dawn_archive") {

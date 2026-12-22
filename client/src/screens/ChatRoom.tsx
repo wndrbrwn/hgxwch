@@ -40,6 +40,16 @@ export function parseWhisper(t: string): { to: string; text: string } | null {
   return m ? { to: m[1]!, text: m[2]!.trim() } : null;
 }
 
+/** 대화명 바꾸기: "/대화명 새대화명" (또는 /nick). 띄어쓰기 없이 12자까지. 규칙 판정(★)은 서버가 한다 */
+export const HANDLE_MAX = 12;
+export function parseHandleChange(t: string): string | null | undefined {
+  const m = /^\/(?:대화명|nick)(?:\s+(.*))?$/i.exec(t.trim());
+  if (!m) return undefined; // 대화명 명령이 아니다
+  const h = (m[1] ?? "").trim();
+  return h && !/\s/.test(h) && [...h].length <= HANDLE_MAX ? h : null; // null: 형식이 틀렸다
+}
+export const HANDLE_HELP = "대화명 바꾸기 : /대화명 새대화명 (띄어쓰기 없이 12자까지, ★ 은 ㅁ 을 치고 한자 키)";
+
 /** 지금 동작하는 명령어만 적는다. /저장로그·/정보는 아직 대화방에서 보내지 않는다. */
 export const ROOM_HELP = [
   "──── 대화방 명령어 ────",
@@ -47,6 +57,7 @@ export const ROOM_HELP = [
   "/편지        받은 편지 보기",
   "/규칙        규칙 노트",
   "/쪽지        쪽지함 (읽기, 지우기)",
+  "/대화명 이름 대화명 바꾸기",
   "/나가기, /q  대화방 나가기",
 ];
 
@@ -81,7 +92,7 @@ export function Line({ line }: { line: LogLine }) {
 }
 
 export function ChatRoom() {
-  const { state, move, say, whisper, trace, timing } = useGame();
+  const { state, move, say, whisper, trace, timing, act, refresh } = useGame();
   const tracer = useRef<InputTracer | null>(null);
   useEffect(() => {
     tracer.current = new InputTracer(trace, Date.now());
@@ -94,6 +105,14 @@ export function ChatRoom() {
   const [help, setHelp] = useState(false);
   const [whisperHelp, setWhisperHelp] = useState(false);
   const [noteBox, setNoteBox] = useState(false);
+  // 대화명 바꾸기 안내·결과 한 줄 (화면에만)
+  const [handleMsg, setHandleMsg] = useState<string | null>(null);
+  const changeHandle = async (h: string) => {
+    const res = await act({ type: "change_handle", handle: h });
+    if (!res?.accepted) return setHandleMsg("*** 대화명을 바꿀 수 없습니다 ***");
+    await refresh();
+    setHandleMsg(`*** 대화명이 ${h}(으)로 바뀌었습니다 ***`);
+  };
   // 플레이어가 치는 동안 같이 켜지고 꺼진다. 소리 없음.
   /** 명령어면 처리하고 true. 누른 명령과 친 명령이 같은 길을 탄다. */
   const command = (t: string): boolean => {
@@ -142,6 +161,7 @@ export function ChatRoom() {
         </div>
       )}
       {whisperHelp && <div className="sys">귓속말 : /w 대화명 할 말</div>}
+      {handleMsg && <div className="sys">{handleMsg}</div>}
       {typers.length > 0 && <div className="dim">{`${typers.join(", ")}님이 입력 중…`}</div>}
       <Prompt
         prefill={state.stage.prefill}
@@ -154,6 +174,10 @@ export function ChatRoom() {
         onSubmit={(t) => {
           tracer.current?.send(Date.now());
           setWhisperHelp(false);
+          setHandleMsg(null);
+          const h = parseHandleChange(t);
+          if (h === null) return void setHandleMsg(HANDLE_HELP);
+          if (h) return void changeHandle(h);
           const w = parseWhisper(t);
           if (w) return void whisper(w.to, w.text);
           if (/^\/(?:w|귓)\b/.test(t.trim())) return void setWhisperHelp(true);
