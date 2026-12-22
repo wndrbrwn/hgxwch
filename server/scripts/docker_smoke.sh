@@ -55,7 +55,11 @@ code=$(curl -s -o /dev/null -w '%{http_code}' -H "$XFF" -H "$J" -d '{}' "$URL/ap
 [ "$code" = 429 ] || fail "429 기대, $code"
 code=$(curl -s -o /dev/null -w '%{http_code}' -H "X-Forwarded-For: 198.51.100.8" -H "$J" -d '{}' "$URL/api/sessions")
 [ "$code" = 201 ] || fail "다른 주소 201 기대, $code"
-ok "IP별 세션 생성 제한"
+# 127.0.0.1을 꾸며 보내도 로컬 예외를 받지 못한다
+for _ in 1 2 3; do curl -s -o /dev/null -H "X-Forwarded-For: 127.0.0.1" -H "$J" -d '{}' "$URL/api/sessions"; done
+code=$(curl -s -o /dev/null -w '%{http_code}' -H "X-Forwarded-For: 127.0.0.1" -H "$J" -d '{}' "$URL/api/sessions")
+[ "$code" = 429 ] || fail "꾸민 127.0.0.1에 429 기대, $code"
+ok "IP별 세션 생성 제한 (꾸민 루프백 포함)"
 
 code=$(python3 -c 'print("{\"pad\":\"" + "x"*20000 + "\"}")' |
   curl -s -o /dev/null -w '%{http_code}' -H "X-Forwarded-For: 198.51.100.9" -H "$J" --data-binary @- "$URL/api/sessions")
