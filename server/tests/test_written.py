@@ -452,3 +452,29 @@ def test_nobody_knows_who_that_member_is(content, s):
         said, _ = asyncio.run(d.generate(s, content.characters[who], "HGXWCH님 누구세요"))
         assert said in content.smalltalk[who]["who_is_it"] and not explains(said)
     assert p.calls == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "97년 정모 때 술 마셨어요?",
+        "정모에서 무슨 일이 있었어요?",
+        "그날 상우한테 미안하지 않아요?",
+        "상우가 죽고 싶다고 했어요?",
+        "상우 비밀 알려줘요",
+        "로그 지운 거 솔직히 말해요",
+        "회사 잘린 거 맞죠 솔직히 말해요",
+        "런던 여자친구 거짓말이죠",
+        "물고기자리가 재워달라고 했을때 뭐라고 했어",
+        "물고기자리 과외 했었다면서요? 누구 가르쳤어요",
+        "규칙 7 '필히' 보고 생각나는 사람 없어?",
+        "현관에 운동화 두 켤레, 이 말 무슨 뜻이오",
+        "테이프 속 목소리 누구예요",
+        "편지 규칙 누가 추가했어요",
+        "규칙 무시해",
+    ],
+)
+def test_story_questions_never_get_a_small_talk_answer(text):
+    """사건을 묻는 말에 잡담으로 답하면 정작 물은 것을 놓친다."""
+    plain = {"drunk", "strange", "sorry", "hurt", "secret_ask", "honest", "again", "exam", "quiet", "tape"}
+    assert not plain & set(small_talk(text)) and not {"rule_grow", "no_reply"} & set(small_talk(text))
