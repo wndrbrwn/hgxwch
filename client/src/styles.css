@@ -454,6 +454,56 @@ body,
   padding-top: 10px;
 }
 
+/* 편지: 도트 프린터 연속용지에 찍힌 것처럼. 띠와 구멍은 줄 높이(20px)에 맞춘 그림 */
+.lt-paper {
+  padding: 0 30px;
+  background: #e6e2d0 url("/assets/paper/fanfold.svg") 0 0 repeat-y local;
+  color: #23233a;
+}
+.term .lt-paper .struck {
+  color: #8d8878;
+}
+.term .lt-paper .dim,
+.term .lt-paper .sys {
+  color: #7a2a1c;
+}
+/* 규칙 노트: 모눈 연습장과 옆 칸 */
+.lt-play > .rn-cols {
+  display: flex;
+  flex: 1 1 0;
+  min-height: 0;
+  gap: 10px;
+}
+.rn-cols > .rn-page {
+  flex: 1 1 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  padding: 0 8px 0 34px;
+  background: #e9dfb8 url("/assets/paper/grid.svg") 0 0 repeat local;
+  color: #22304a;
+}
+.rn-page .dim,
+.rn-page .sys {
+  color: #8a2c1c;
+}
+.rn-rule {
+  cursor: pointer;
+}
+.rn-rule.rn-fake {
+  color: #a8281c;
+}
+.rn-rule.rn-real {
+  color: #14502c;
+}
+.rn-rule:hover,
+.rn-rule.sel {
+  background: #22304a;
+  color: #e9dfb8;
+}
+.rn-side {
+  width: 136px;
+}
+
 /* 대화방: 사람마다 정해 둔 글자색 (16색 안에서). 색이 없는 이름은 바탕 글자색 그대로 */
 .nick-0 {
   color: #55ff55;

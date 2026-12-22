@@ -170,7 +170,7 @@ export function Letter({ onExit }: { onExit?: () => void } = {}) {
       </div>
       <div>{HR}</div>
       {/* 머리줄과 아래 안내는 고정, 편지 본문만 이 칸에서 스크롤한다 (긴 편지에서 머리줄이 밀려 올라가지 않게) */}
-      <ScrollPane className="lt-body">
+      <ScrollPane className={`lt-body${letter ? " lt-paper" : ""}`}>
         {versions.length === 0 && <div className="dim">받은 편지가 없습니다.</div>}
         {err && <div className="sys">{err}</div>}
         {letter && <LetterBody key={letter.version} letter={letter} cps={timing.typeCps * 4} />}

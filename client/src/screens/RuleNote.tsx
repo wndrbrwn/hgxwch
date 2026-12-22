@@ -8,7 +8,11 @@ import { Pick } from "./Pick";
 import { Prompt } from "./Prompt";
 import { ScrollPane } from "../fx/Monitor";
 import { EXIT_FAILED, EXIT_HINT, EXIT_INPUTS } from "./Letter";
+import { nickClass } from "./ChatRoom";
 import { applyNoteCommand, diffLetters, parseAccuse, STATUS_LABEL } from "./ruleNote";
+
+/** 옆 칸에서 고를 수 있는 이름. 순서는 회원 목록 순서일 뿐이다 */
+export const SUSPECTS = ["0000", "별사탕", "브릿팝", "출근중", "새벽세시", "은하수", "없음"] as const;
 
 /** onExit이 있으면 나갈 때 대화방으로 옮기지 않고 그것을 부른다 (4막 PC방에서 겹쳐 열 때) */
 export function RuleNote({ onExit }: { onExit?: () => void } = {}) {
@@ -62,6 +66,10 @@ export function RuleNote({ onExit }: { onExit?: () => void } = {}) {
     void act({ type: "rule_note", entry });
   };
 
+  // 눌러서 고른 규칙. 옆 칸에서 진짜·가짜와 쓴 사람을 고른다 (치는 명령과 같은 길)
+  const [sel, setSel] = useState<number | null>(null);
+  const cur = rules.find((r) => r.no === sel);
+  const curNote = notes.find((x) => x.rule_no === sel);
   return (
     <div className="lt-play">
       <div className="hi">[규칙 노트]</div>
@@ -72,13 +80,19 @@ export function RuleNote({ onExit }: { onExit?: () => void } = {}) {
       </div>
       <div>{HR}</div>
       {/* 머리줄과 아래 안내는 고정, 규칙·알게 된 것·결과 줄만 스크롤 (규칙이 늘어도 머리줄이 밀려 올라가지 않게) */}
-      <ScrollPane className="lt-body">
+      <div className="rn-cols">
+      <ScrollPane className="lt-body rn-page">
         {rules.length === 0 && <div className="dim">받은 편지가 없습니다.</div>}
         {rules.map((r) => {
           const n = notes.find((x) => x.rule_no === r.no);
           const guess = n?.author_guess ? (n.author_guess === "none" ? "없음" : n.author_guess) : "-";
           return (
-            <div key={r.no} className={r.struck ? "struck" : undefined}>
+            <div
+              key={r.no}
+              className={`rn-rule rn-${n?.status ?? "unknown"}${r.struck ? " struck" : ""}${sel === r.no ? " sel" : ""}`}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => setSel(sel === r.no ? null : r.no)}
+            >
               {`${r.no}. ${r.text} [${STATUS_LABEL[n?.status ?? "unknown"]}] 작성자:${guess}${n?.accused ? " (지목함)" : ""}${n?.memo ? ` / ${n.memo}` : ""}`}
             </div>
           );
@@ -100,6 +114,33 @@ export function RuleNote({ onExit }: { onExit?: () => void } = {}) {
           </div>
         ))}
       </ScrollPane>
+      <div className="rn-side" role="group" aria-label="고른 규칙">
+        {cur ? (
+          <>
+            <div className="hi">{`${cur.no}번`}</div>
+            {(["진짜", "가짜", "모름"] as const).map((k) => (
+              <Pick key={k} block input={`${cur.no} ${k}`} onPick={submit}>
+                {`${STATUS_LABEL[curNote?.status ?? "unknown"] === k ? "●" : "○"} ${k}`}
+              </Pick>
+            ))}
+            <div className="dim">누가 썼나</div>
+            {SUSPECTS.map((h) => (
+              <Pick key={h} block input={`${cur.no} 작성자 ${h}`} onPick={submit}>
+                {(curNote?.author_guess === "none" ? "없음" : curNote?.author_guess) === h ? "▶ " : "  "}
+                <span className={nickClass(h)}>{h === "없음" ? "아무도 아님" : h}</span>
+              </Pick>
+            ))}
+            {state.session?.act === 4 && curNote?.author_guess && !curNote.accused && (
+              <Pick block input={`${cur.no} 지목 ${curNote.author_guess === "none" ? "없음" : curNote.author_guess}`} onPick={submit}>
+                <span className="sys">[ 지목한다 ]</span>
+              </Pick>
+            )}
+          </>
+        ) : (
+          <div className="dim">{"규칙을 누르면\n여기서 고를 수\n있습니다."}</div>
+        )}
+      </div>
+      </div>
       <div className="dim">
         {"번호 진짜|가짜|모름 · 번호 작성자 대화명|없음 · 번호 메모 글 · /비교 · "}
         <Pick input="/단서" onPick={submit}>
