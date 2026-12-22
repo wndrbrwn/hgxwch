@@ -357,6 +357,7 @@ body,
 }
 .vhs-frame .room-scene {
   display: block;
+  image-rendering: pixelated;
   width: 100%;
   height: 100%;
 }
@@ -494,6 +495,15 @@ body,
 .of-top > .of-still {
   flex: none;
 }
+/* PC방 안을 찍은 화면은 옆 칸이 비면 가로로 넓게 */
+.of-top > .of-still.shot {
+  flex: 1 1 320px;
+  width: auto;
+  height: 250px;
+}
+.of-side:empty {
+  display: none;
+}
 .of-side {
   flex: 1;
   min-width: 0;
@@ -531,13 +541,33 @@ body,
 }
 .of-still .room-scene {
   display: block;
+  image-rendering: pixelated;
   width: 100%;
   height: 100%;
 }
 .of-walk-skip {
   position: absolute;
-  bottom: 6px;
-  right: 8px;
+  bottom: 14px;
+  right: 18px;
+  color: #a8a8a8;
+}
+/* 걷는 동안에는 모니터 유리 전체가 그 장면이다 (.bezel이 기준이라 fixed가 유리를 채운다) */
+.of-walk {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  background: #000;
+  cursor: pointer;
+}
+.of-walk .of-still-osd {
+  top: 14px;
+  left: 18px;
+}
+.of-walk-scene {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
 }
 /* 자료실 사진: 320x240 틀 안에서 확대 영역만 픽셀 그대로 */
 .photo {
@@ -578,7 +608,7 @@ body,
   align-items: flex-end;
 }
 .rv-top .vhs-frame {
-  width: 320px;
+  width: 400px;
   flex: none;
 }
 .rv-play > .rv-log {
