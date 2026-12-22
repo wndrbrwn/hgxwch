@@ -77,6 +77,14 @@ describe("reduce", () => {
     expect(s.session?.room).toBeNull();
   });
 
+  it("모뎀 화면(지난 밤 독백)을 지나 메인 메뉴로 가면 독백 줄을 비운다", () => {
+    let s = reduce(withSession, { type: "sse", event: { type: "state_patch", patch: { screen: "modem" } } });
+    s = reduce(s, { type: "sse", event: { type: "event", event_id: "e", step: "monologue", lines: ["행운의 편지라니."] } as never });
+    expect(s.log.length).toBeGreaterThan(0);
+    s = reduce(s, { type: "sse", event: { type: "state_patch", patch: { screen: "main_menu" } } });
+    expect(s.log).toEqual([]);
+  });
+
   it("편지함·규칙 노트에 갔다 와도 대화 줄은 남고, 그동안 인원 표시는 비운다", () => {
     let s = reduce(withSession, { type: "sse", event: { type: "system", text: "x" } });
     for (const screen of ["letter", "rule_note"] as const) {

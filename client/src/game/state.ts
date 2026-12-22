@@ -209,7 +209,9 @@ function reduceEvent(state: GameState, e: SseEvent): GameState {
       // 대화방을 나가면 대화 줄과 입력 중 표시를 비운다. 편지함·규칙 노트는 대화방 위에 잠깐 여는 화면이라 남긴다.
       const leftRoom =
         state.session.screen === "chat_room" && session.screen !== "chat_room" && !ROOM_OVERLAYS.has(session.screen);
-      return { ...state, session, ...(leftRoom ? { log: [], typing: [] } : {}) };
+      // 모뎀 화면은 지난 밤 끝 독백을 보여 주고 끝난다. 접속한 뒤(자료실의 동생방.avi 등)에 그 줄이 다시 보이지 않게 비운다
+      const leftModem = state.session.screen === "modem" && session.screen !== "modem";
+      return { ...state, session, ...(leftRoom || leftModem ? { log: [], typing: [] } : {}) };
     }
     case "system":
       return { ...state, log: pushLog(state.log, { kind: "system", text: e.text }) };
