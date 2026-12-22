@@ -88,6 +88,11 @@ it("접속 종료가 가로막히면 대화방으로 돌아와 있다", async ()
     override async advance(): Promise<never> {
       throw new ApiError(409, { code: "quit_interrupted", message: "" });
     }
+    override async action(a: GameAction): Promise<ActionResult> {
+      const res = await super.action(a);
+      if (a.type !== "move" || a.screen !== "club") return res;
+      return { ...res, events: [...res.events, { type: "event", event_id: "ev_222", step: "system_msg", text: "*** 은하수 님이 입장하셨습니다 ***" }] };
+    }
   }
   const { MainMenu } = await import("../screens/MainMenu");
   function Screen() {
@@ -98,6 +103,7 @@ it("접속 종료가 가로막히면 대화방으로 돌아와 있다", async ()
         <button onClick={() => void send({ type: "signup", real_name: "김철수", handle: "철수" }).then(() => move("main_menu"))}>in</button>
         {s === "main_menu" && <MainMenu />}
         <span data-testid="s">{s}</span>
+        <span data-testid="log">{state.log.map((l) => ("text" in l ? l.text : "")).join("|")}</span>
       </div>
     );
   }
@@ -111,6 +117,7 @@ it("접속 종료가 가로막히면 대화방으로 돌아와 있다", async ()
   await waitFor(() => expect(screen.getByTestId("s").textContent).toBe("main_menu"));
   await act(async () => screen.getByText(/0\. 접속 종료/).click());
   await waitFor(() => expect(screen.getByTestId("s").textContent).toBe("chat_room"));
+  expect(screen.getByTestId("log").textContent).toContain("은하수 님이 입장하셨습니다");
 });
 
 it("모뎀에서 접속하지 못하면 BUSY를 보이고 다시 건다", async () => {

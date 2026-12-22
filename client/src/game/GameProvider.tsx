@@ -284,6 +284,8 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
           if (at && at !== "chat_room" && !LOCAL_SCREENS.has(at)) {
             try {
               const via = await api.action({ type: "move", screen: "club" });
+              // 막힌 순간의 첫 단계(입장 줄, 소리 빼기)가 이 응답에 실려 온다
+              feed(via.events);
               if (via.accepted) await move("chat_room");
             } catch (e) {
               console.error(e);
@@ -297,7 +299,7 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
       dispatch({ type: "system", text: CONN_ERROR });
       return "no";
     }
-  }, [api, move]);
+  }, [api, feed, move]);
 
   const value = useMemo(
     () => ({ state, timing, settings, setSettings, move, choose, act, say, whisper, refresh, trace, getLetter, getHomepage, searchBbs, clearSfx, markActSeen, readNote, deleteNote, showStill, endFinale, advance }),
