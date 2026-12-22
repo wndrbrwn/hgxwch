@@ -281,6 +281,36 @@ describe("PC방 입구 1인칭 걷기", () => {
   });
 });
 
+it("통신이 다시 이어져 같은 선택지가 또 와도, 받는 사람을 적던 글과 단계가 그대로다", async () => {
+  const api = new MockApiClient({ delayMs: 0, random: () => 0 });
+  const create = api.createSession.bind(api);
+  vi.spyOn(api, "createSession").mockImplementation(async (req) => {
+    const res = await create(req);
+    return { ...res, state: { ...res.state, connected: true, screen: "offline" } };
+  });
+  const choice = () => ({ type: "event", event_id: "c", step: "choice", options: [{ id: "mc_send", label: "편지를 보낸다" }, { id: "mc_keep", label: "보내지 않는다" }] }) as never;
+  let again: () => void = () => undefined;
+  vi.spyOn(api, "events").mockImplementation(async function* () {
+    yield choice();
+    await new Promise<void>((r) => (again = r));
+    yield choice();
+    yield { type: "event", event_id: "x", step: "narration", text: "다시 왔다." } as never;
+    await new Promise<void>(() => undefined);
+  });
+  render(
+    <GameProvider api={api} timing={{ modemMs: 0, typeCps: 0, fx: 0 }}>
+      <Offline />
+    </GameProvider>,
+  );
+  fireEvent.click(await screen.findByText("1. 편지를 보낸다"));
+  await screen.findByText(/받는 사람의 대화명/);
+  fireEvent.change(screen.getByLabelText("입력"), { target: { value: "별사탕, 00" } });
+  await act(async () => again());
+  await screen.findByText("다시 왔다.");
+  expect(screen.getByText(/받는 사람의 대화명/)).toBeTruthy();
+  expect((screen.getByLabelText("입력") as HTMLInputElement).value).toBe("별사탕, 00");
+});
+
 describe("현관과 걷기는 세션마다 한 번", () => {
   let n = 0;
   const mount = (sid: string, hallway: boolean) => {

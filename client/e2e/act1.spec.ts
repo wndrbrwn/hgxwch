@@ -55,7 +55,8 @@ test("게시판 실서버: 목록에서 글을 열고 찾기로 거른다", asyn
       async () => {
         const text = (await bbs.textContent()) ?? "";
         if (text.includes("대필 알바")) return true;
-        const no = ((await row.textContent()) ?? "").trim().split(" ")[0] ?? "";
+        // 그사이 글이 열렸으면 목록 줄이 없다. 기다리지 않고 다시 본다
+        const no = (await row.textContent({ timeout: 500 }).catch(() => "") ?? "").trim().split(" ")[0] ?? "";
         if (text.includes("찾기") && no) await type(page, no);
         return false;
       },

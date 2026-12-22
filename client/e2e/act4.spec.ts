@@ -12,6 +12,12 @@ test("4막 실서버: 집에서 PC방으로, 자정 노트북 선택지에서 �
   // 자정: 노트북 선택지
   await expect(page.locator("main")).toContainText("보내지 않는다", { timeout: 180_000 });
   await expect(page.locator("main")).toContainText("SAMPLE NAMES");
+  // 고르기 전에 창을 새로 고쳐도 이어서 접속하면 선택지가 그대로 있다
+  await page.reload();
+  await expect(page.locator("[data-screen=title] img.title-logo")).toBeVisible();
+  await page.keyboard.press("Space");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("[data-screen=offline]")).toContainText("보내지 않는다", { timeout: 30_000 });
   const keep = ((await page.locator("main").getByText(/\d\. 보내지 않는다/).textContent()) ?? "").split(".")[0]!;
   await type(page, keep.trim());
   // 고른 뒤의 장면이 한 줄씩 나오고, 아무 키로 넘기면 2007년 공지로 간다

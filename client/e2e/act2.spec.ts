@@ -25,7 +25,8 @@ test("2막 실서버: 다음 밤에 별사탕 글을 읽으면 GO HOME ~galaxy�
       async () => {
         const text = (await bbs.textContent()) ?? "";
         if (text.includes("1004 찍어줘")) return true;
-        const no = ((await row.textContent()) ?? "").trim().split(" ")[0] ?? "";
+        // 그사이 글이 열렸으면 목록 줄이 없다. 기다리지 않고 다시 본다
+        const no = (await row.textContent({ timeout: 500 }).catch(() => "") ?? "").trim().split(" ")[0] ?? "";
         if (no) await type(page, no);
         return false;
       },
