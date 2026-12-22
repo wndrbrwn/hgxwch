@@ -3,7 +3,8 @@ import { signup, towardRoom, type } from "./helpers";
 
 async function signupAndConnect(page: Page) {
   await signup(page);
-  await expect(page.locator("[data-screen=modem]")).toBeVisible();
+  // 서버와 vite를 막 띄운 첫 테스트는 느리다
+  await expect(page.locator("[data-screen=modem]")).toBeVisible({ timeout: 20_000 });
 }
 
 test("1막 실서버: 대화방에서 00:00, 02:22 입장을 차례로 보고 밤이 끝나면 방(VHS)으로 간다", async ({ page }) => {
