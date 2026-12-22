@@ -74,3 +74,14 @@ def test_letter_endpoint_hides_server_only_fields(content):
     assert res.status_code == 200
     text = res.text
     assert "author" not in text and "tell" not in text and "origin" not in text
+
+
+def test_rule10_text_stays_the_same_after_more_chat(content, s):
+    from app.game.session import ChatLine
+
+    s.letters += ["v3", "v4"]
+    first = next(x.text for x in build_letter(content, s, "v3").lines if x.no == 10)
+    s.chat_log += [ChatLine(s.handle or "손님", f"말{i}ㅠㅠ", "room", None) for i in range(20)]
+    again = next(x.text for x in build_letter(content, s, "v3").lines if x.no == 10)
+    later = next((x.text for x in build_letter(content, s, "v4").lines if x.no == 10), first)
+    assert first == again == later

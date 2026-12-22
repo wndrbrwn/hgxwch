@@ -130,7 +130,7 @@ class Humanizer:
         p = persona.whisper_p if channel == "whisper" else persona.room_p
         if npc.handle in text:
             p += 0.3
-        if "?" in text or "?" in text:
+        if "?" in text or "？" in text:  # 전각 물음표도
             p += 0.1
         p = min(0.98, max(0.05, p))
         # 연달아 씹히면 답답하므로 귓속말은 한 번, 단체방은 두 번까지만 무시한다

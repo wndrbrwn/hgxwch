@@ -1,4 +1,4 @@
-"""API 경로 (명세 v0 초안). 핸들러는 아직 구현하지 않았다 (501).
+"""API 경로 (명세 v0). 판정은 전부 여기서 부르는 코드가 하고, LLM은 대사만 만든다.
 
 architecture.md 6장 표의 8개 경로 + 제안 2개(x-proposal: true):
 - GET /events: 시계로 일어나는 일(02:22 입장, NPC 입퇴장, 쪽지)을 서버가 먼저 보내는 SSE
@@ -10,11 +10,12 @@ from __future__ import annotations
 import asyncio
 import time
 from collections.abc import AsyncIterator
-from typing import Annotated, Any, NoReturn
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Body, Header, HTTPException, Path, Query, Request
+from fastapi import APIRouter, Body, Depends, Header, HTTPException, Path, Query, Request
 from fastapi.responses import StreamingResponse
 
+from app.api.limits import enforce_rate_limit
 from app.api.models import (
     AccuseAction,
     Action,
@@ -63,14 +64,26 @@ from app.game.homepage import read_page
 from app.game.letters import build_letter
 from app.game.live import LiveRules
 from app.game.server_logs import view_server_logs
+from app.game.session import SENT_MSGS_KEEP, SentMessage
 from app.game.tells import TellUnlocker
 from app.game.topics import TopicTracker
+from app.textnorm import nfkc
 
 BBS_PAGE_SIZE = 10
 
 
+# 이벤트가 없을 때 보내는 SSE 주석 줄 간격(초). 프록시가 조용한 연결을 끊지 않게 한다.
+# 클라이언트는 ':' 줄을 무시한다
+HEARTBEAT_SEC = 15.0
+HEARTBEAT = ": ping\n\n"
+
+
 class SseResponse(StreamingResponse):
     media_type = "text/event-stream"
+
+    def __init__(self, content: AsyncIterator[str]) -> None:
+        # 프록시(Render, nginx)가 스트림을 모아 두지 않게 한다
+        super().__init__(content, headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
 SSE_REF = {"$ref": "#/components/schemas/SseEvent"}
@@ -88,14 +101,12 @@ COMMON_ERRORS: dict[int | str, dict[str, Any]] = {
     429: {"model": ErrorBody, "description": "요청 제한"},
 }
 
-router = APIRouter(prefix="/api", responses=COMMON_ERRORS)
+# 경로 함수는 모두 async def다. 동기 def는 스레드풀에서 돌아 SSE 스트림(이벤트 루프)과 같은 세션을
+# 동시에 바꿀 수 있다. async면 세션 상태는 루프 한 줄에서만 바뀌고 await 사이에서만 끼어든다.
+router = APIRouter(prefix="/api", responses=COMMON_ERRORS, dependencies=[Depends(enforce_rate_limit)])
 
 SessionId = Annotated[str, Path(description="세션 id")]
 Token = Annotated[str, Header(alias="X-Session-Token", description="세션 생성 때 받은 토큰")]
-
-
-def _not_implemented() -> NoReturn:
-    raise HTTPException(status_code=501, detail="not implemented")
 
 
 def _find(request: Request, session_id: str, token: str) -> GameSession:
@@ -213,6 +224,30 @@ def _tell_events(request: Request, s: GameSession) -> list[StoryClueStep]:
     return [StoryClueStep(event_id="tell_unlock", clue_id=c) for c in unlocker.sync(s)]
 
 
+def _check_handle(request: Request, handle: str) -> None:
+    """빈 대화명과 이미 있는 사람(등장인물)의 대화명은 쓸 수 없다. 공백·대소문자는 무시하고 비교한다."""
+    key = _handle_key(handle)
+    if not key:
+        raise GameError("handle_blank")
+    if any(_handle_key(c.handle) == key for c in request.app.state.content.characters.values()):
+        raise GameError("handle_taken")
+
+
+_ZERO_WIDTH = dict.fromkeys(map(ord, "\u200b\u200c\u200d\u2060\ufeff"))
+
+
+def _canonical_to(request: Request, to: str) -> str:
+    """귓속말 대상: 등장인물 대화명과 전각·공백·대소문자만 다르면 그 대화명으로."""
+    key = _handle_key(to)
+    handles = (c.handle for c in request.app.state.content.characters.values())
+    return next((h for h in handles if _handle_key(h) == key), to.strip())
+
+
+def _handle_key(handle: str) -> str:
+    """대화명 비교용: 전각·공백·대소문자만 무시한다 (★ 같은 기호는 대화명의 일부)."""
+    return "".join(nfkc(handle).split()).casefold()
+
+
 def _end_night_if_over(s: GameSession) -> list[StatePatchEvent]:
     if s.connected and s.clock.night_over:
         s.connected = False
@@ -221,14 +256,17 @@ def _end_night_if_over(s: GameSession) -> list[StatePatchEvent]:
 
 
 @router.post("/sessions", response_model=CreateSessionResponse, status_code=201, tags=["session"])
-def create_session(request: Request, body: CreateSessionRequest) -> CreateSessionResponse:
+async def create_session(request: Request, body: CreateSessionRequest) -> CreateSessionResponse:
     """새 게임 시작."""
-    s = request.app.state.sessions.create(body.difficulty, body.record_input)
+    try:
+        s = request.app.state.sessions.create(body.difficulty, body.record_input)
+    except GameError as e:  # 세션이 가득 찼다 (쓰고 있는 세션은 지우지 않는다)
+        raise HTTPException(status_code=429, detail=e.code, headers={"Retry-After": "600"}) from e
     return CreateSessionResponse(session_id=s.session_id, token=s.token, state=_state(request, s))
 
 
 @router.get("/sessions/{session_id}/state", response_model=SessionState, tags=["session"])
-def get_state(request: Request, session_id: SessionId, token: Token) -> SessionState:
+async def get_state(request: Request, session_id: SessionId, token: Token) -> SessionState:
     """현재 상태 (클라이언트에 보여도 되는 것만)."""
     s = _find(request, session_id, token)
     _sync_clock(request, s)
@@ -242,34 +280,67 @@ def get_state(request: Request, session_id: SessionId, token: Token) -> SessionS
     response_class=SseResponse,
     tags=["chat"],
 )
-def send_message(
+async def send_message(
     request: Request, session_id: SessionId, token: Token, body: SendMessageRequest
 ) -> SseResponse:
     """대화방/귓속말/오프라인 메시지 전송. 응답은 이 메시지에 대한 반응 SSE 스트림."""
-    app_state = request.app.state
     session = _find(request, session_id, token)
+    _sync_clock(request, session)  # 시각이 걸린 규칙(02:22 등)은 지금 시각으로 판정한다
     # 4막 PC방(오프라인 장면)에서는 같은 자리 사람들에게 오프라인 채널로 말한다
     offline_ok = body.channel == "offline" and session.screen == "offline" and session.scene == "sc_pcbang"
     if not session.connected or (session.screen not in ("chat_room", "club") and not offline_ok):
         raise HTTPException(status_code=409, detail="not_in_chat")
     if body.channel == "whisper" and not body.to:
         raise HTTPException(status_code=422, detail="whisper_requires_to")
+    if body.to:  # '/귓 ００００'도 그 사람에게 간다
+        body = body.model_copy(update={"to": _canonical_to(request, body.to)})
+    # 판정·분류는 전각(ＡＩ, ０２：２２)을 보통 글자로 바꾼 말로 한다. 한글은 그대로다
+    body = body.model_copy(update={"text": nfkc(body.text)})
+    if not body.text.translate(
+        _ZERO_WIDTH
+    ).strip():  # 공백만 보낸 말은 판정도 대답도 하지 않는다 ('...'은 말이다)
+        raise HTTPException(status_code=422, detail="empty_text")
+    sent = session.sent_msgs.get(body.client_msg_id)
+    if sent is not None:
+        # 재전송: 판정은 되풀이하지 않는다. 앞 스트림이 읽혔으면 낸 줄을 다시 보내고,
+        # 연결이 먼저 끊겨 안 읽혔으면 대답을 지금 만든다
+        if sent.started:
+            return SseResponse(_replay(list(sent.lines)))
+        return SseResponse(_answer(request, session, body, sent))
     session.messages_sent += 1
     # 규칙 판정이 먼저다 (코드). 위반 반응이 NPC 대답보다 앞에 나간다
     judged = _live(request).on_message(session, body.channel, body.text, body.to)
     # 주제 분류(코드)는 NPC 대답 전에. 이 말로 풀리는 이벤트·단서는 다음 events 폴링과 디렉터가 처리한다
     _topics(request).hear(session, body.channel, body.to, body.text)
     judged += [*_tell_events(request, session), *_story_tick(request, session), *session.room_patch()]
+    sent = SentMessage(
+        judged=[f"data: {e.model_dump_json(by_alias=True, exclude_none=True)}\n\n" for e in judged]
+    )
+    session.sent_msgs[body.client_msg_id] = sent
+    while len(session.sent_msgs) > SENT_MSGS_KEEP:
+        session.sent_msgs.popitem(last=False)
+    return SseResponse(_answer(request, session, body, sent))
 
-    async def stream() -> AsyncIterator[str]:
-        for event in judged:
-            yield f"data: {event.model_dump_json(by_alias=True, exclude_none=True)}\n\n"
-        if not session.connected:  # 강제 종료·배드 엔딩이면 아무도 대답하지 않는다
-            return
-        async for event in app_state.dialogue.reply(session, body.channel, body.to, body.text):
-            yield f"data: {event.model_dump_json()}\n\n"
 
-    return SseResponse(stream())
+async def _answer(
+    request: Request, session: GameSession, body: SendMessageRequest, sent: SentMessage
+) -> AsyncIterator[str]:
+    """판정 줄을 내고 NPC 대답을 스트리밍한다. 낸 줄은 재전송에 대비해 sent에 남긴다."""
+    sent.started = True
+    for line in sent.judged:
+        sent.lines.append(line)
+        yield line
+    if session.connected:  # 강제 종료·배드 엔딩이면 아무도 대답하지 않는다
+        async for event in request.app.state.dialogue.reply(session, body.channel, body.to, body.text):
+            line = f"data: {event.model_dump_json()}\n\n"
+            sent.lines.append(line)
+            yield line
+    sent.done = True
+
+
+async def _replay(lines: list[str]) -> AsyncIterator[str]:
+    for line in lines:
+        yield line
 
 
 @router.get(
@@ -280,20 +351,30 @@ def send_message(
     tags=["chat"],
     openapi_extra={"x-proposal": True},
 )
-def stream_events(request: Request, session_id: SessionId, token: Token) -> SseResponse:
+async def stream_events(request: Request, session_id: SessionId, token: Token) -> SseResponse:
     """[제안] 서버가 먼저 보내는 이벤트 SSE. 접속 중 계속 열어 두고, 밤이 끝나면 닫는다."""
     s = _find(request, session_id, token)
     runner = request.app.state.events
     live = _live(request)
     interval: float = request.app.state.events_interval
 
+    # 재연결하면 새 스트림만 이벤트를 받는다. 끊긴 줄 모르는 옛 스트림이 이벤트를 가져가 잃어버리지 않게
+    s.stream_gen += 1
+    gen = s.stream_gen
+
     async def stream() -> AsyncIterator[str]:
-        while s.connected:
+        last_sent = time.monotonic()
+        while s.connected and s.stream_gen == gen:
+            request.app.state.sessions.touch(s.session_id)  # 스트림을 열어 둔 동안은 쉬는 세션이 아니다
             _sync_clock(request, s)
             polled = runner.poll(s)
             ticked = [*polled, *live.tick(s, polled), *_story_tick(request, s)]
             for event in [*ticked, *_end_night_if_over(s)]:
                 yield f"data: {event.model_dump_json(by_alias=True, exclude_none=True)}\n\n"
+                last_sent = time.monotonic()
+            if time.monotonic() - last_sent >= HEARTBEAT_SEC:
+                yield HEARTBEAT
+                last_sent = time.monotonic()
             if not s.connected or await request.is_disconnected():
                 return
             await asyncio.sleep(interval)
@@ -302,7 +383,7 @@ def stream_events(request: Request, session_id: SessionId, token: Token) -> SseR
 
 
 @router.post("/sessions/{session_id}/actions", response_model=ActionResult, tags=["play"])
-def do_action(
+async def do_action(
     request: Request, session_id: SessionId, token: Token, body: Annotated[Action, Body()]
 ) -> ActionResult:
     """조사 행동. 판정은 전부 서버. 1막은 signup, move까지 (나머지는 이후 작업)."""
@@ -310,6 +391,7 @@ def do_action(
     _sync_clock(request, s)
     try:
         if isinstance(body, SignupAction):
+            _check_handle(request, body.handle)
             s.signup(body.real_name, body.handle)
         elif isinstance(body, MoveAction):
             if s.screen == "modem" and body.screen == "main_menu":
@@ -336,7 +418,8 @@ def do_action(
             ok, events = request.app.state.puzzle.submit(s, body.target, body.value)
             return ActionResult(accepted=ok, events=events)
         elif isinstance(body, RuleNoteAction):
-            s.rule_notes[body.entry.rule_no] = body.entry
+            if not _endings(request).write_note(s, body.entry):
+                return ActionResult(accepted=False)
             return ActionResult(accepted=True, events=_tell_events(request, s))
         elif isinstance(body, AccuseAction):
             result = _endings(request).accuse(s, body.rule_no, body.accused_handle)
@@ -358,6 +441,7 @@ def do_action(
         elif isinstance(body, ChangeHandleAction):
             if not s.connected:
                 raise GameError("not_connected")
+            _check_handle(request, body.handle)
             return ActionResult(accepted=True, events=_live(request).on_handle(s, body.handle))
         elif isinstance(body, OpenLogAction):
             log, clue_steps = open_log(request.app.state.content, s, body.log_id)
@@ -390,7 +474,7 @@ def do_action(
     tags=["play"],
     openapi_extra={"x-proposal": True},
 )
-def get_letter(
+async def get_letter(
     request: Request, session_id: SessionId, token: Token, version: Annotated[str, Path()]
 ) -> LetterView:
     """[제안] 받은 편지 본문. 받지 않은 버전은 404."""
@@ -402,7 +486,7 @@ def get_letter(
 
 
 @router.get("/sessions/{session_id}/bbs/search", response_model=BbsSearchResponse, tags=["play"])
-def search_bbs(
+async def search_bbs(
     request: Request,
     session_id: SessionId,
     token: Token,
@@ -430,7 +514,7 @@ def search_bbs(
 
 
 @router.get("/sessions/{session_id}/homepage/{page}", response_model=HomepagePage, tags=["play"])
-def get_homepage(
+async def get_homepage(
     request: Request, session_id: SessionId, token: Token, page: Annotated[str, Path()]
 ) -> HomepagePage:
     """홈페이지 페이지. 잠긴 페이지는 403."""
@@ -444,7 +528,7 @@ def get_homepage(
 
 
 @router.post("/sessions/{session_id}/advance", response_model=AdvanceResponse, tags=["session"])
-def advance(request: Request, session_id: SessionId, token: Token) -> AdvanceResponse:
+async def advance(request: Request, session_id: SessionId, token: Token) -> AdvanceResponse:
     """접속 종료, 다음 밤으로. 마지막 밤이거나 엔딩 뒤에는 409."""
     s = _find(request, session_id, token)
     if s.ending is not None:
@@ -465,7 +549,9 @@ def advance(request: Request, session_id: SessionId, token: Token) -> AdvanceRes
 
 
 @router.post("/sessions/{session_id}/choices", response_model=ChoiceResponse, tags=["session"])
-def make_choice(request: Request, session_id: SessionId, token: Token, body: ChoiceRequest) -> ChoiceResponse:
+async def make_choice(
+    request: Request, session_id: SessionId, token: Token, body: ChoiceRequest
+) -> ChoiceResponse:
     """막 결정·엔딩 선택. 보이지 않는 선택지를 보내면 409."""
     s = _find(request, session_id, token)
     try:

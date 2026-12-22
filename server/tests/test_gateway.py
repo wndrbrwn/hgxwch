@@ -91,6 +91,37 @@ def test_daily_cost_limit_switches_to_fallback_mode():
     assert g.session_cost("s") > 0
 
 
+def test_daily_cost_resets_when_the_utc_day_changes():
+    day = ["1999-12-24"]
+    cfg = GatewayConfig(daily_cost_limit_usd=0.001, price_in_per_1k=1.0, price_out_per_1k=1.0)
+    g = LLMGateway([FakeProvider(["응", "응"])], cfg, today=lambda: day[0])
+    run(g.run("npc", "s", MSG))
+    assert g.fallback_mode
+    day[0] = "1999-12-25"
+    assert not g.fallback_mode and g.spent_usd == 0
+    run(g.run("npc", "s", MSG))
+
+
+def test_spent_today_carries_over_a_restart():
+    cfg = GatewayConfig(daily_cost_limit_usd=0.5, price_in_per_1k=1.0)
+    g = LLMGateway([FakeProvider(["응"])], cfg, spent_today=0.5)
+    assert g.fallback_mode
+
+
+def test_sink_gets_every_record_and_its_errors_do_not_break_calls():
+    got = []
+    g = LLMGateway([FakeProvider(["응"])], sink=got.append)
+    run(g.run("npc", "s", MSG, key="k"))
+    run(g.run("npc", "s", MSG, key="k"))  # 캐시
+    assert [r.cached for r in got] == [False, True]
+
+    def broken(_):  # type: ignore[no-untyped-def]
+        raise OSError("disk full")
+
+    g2 = LLMGateway([FakeProvider(["응"])], sink=broken)
+    assert run(g2.run("npc", "s", MSG)).text == "응"
+
+
 def test_free_provider_never_hits_limit_even_with_zero_limit():
     g = LLMGateway([FakeProvider(["응"])], GatewayConfig(daily_cost_limit_usd=0))
     for _ in range(5):
@@ -134,3 +165,15 @@ def test_settings_from_env_and_create_gateway():
     g = create_gateway(s)
     assert g.config.session_call_limit == 5 and g.config.daily_cost_limit_usd == 1.5
     assert g.config.model_by_task["classify"] == "tiny" and len(g._providers) == 2
+
+
+def test_session_call_counts_do_not_pile_up(monkeypatch):
+    from app.llm import gateway
+
+    monkeypatch.setattr(gateway, "SESSION_CALLS_KEEP", 3)
+    g = LLMGateway([FakeProvider(["응"] * 10)])
+    for sid in ("a", "b", "c", "d", "a"):
+        run(g.run("npc", sid, MSG))
+    assert len(g._session_calls) == 3
+    assert g.session_calls("a") == 1  # 'a'는 밀려났다가 다시 셌다
+    assert g.session_calls("b") == 0 and g.session_calls("d") == 1

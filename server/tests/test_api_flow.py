@@ -1,5 +1,6 @@
 """1막 흐름을 HTTP로: 가입 → 접속 → 이벤트 스트림(HGXWCH 편지, 02:22) → 밤 끝."""
 
+import itertools
 import json
 from datetime import timedelta
 
@@ -90,6 +91,21 @@ def test_event_stream_plays_whole_night(client):
     assert state["countdown_seconds"] is not None
 
 
+def test_event_stream_heartbeat_and_no_buffering_headers(client, monkeypatch):
+    from app.api import routes
+
+    monkeypatch.setattr(routes, "HEARTBEAT_SEC", 0.0)
+    base, h = _start(client)
+    _play_in(client, base, h)
+    for screen in ("club", "chat_room"):
+        client.post(f"{base}/actions", headers=h, json={"type": "move", "screen": screen})
+    with client.stream("GET", f"{base}/events", headers=h) as res:
+        assert res.headers["cache-control"] == "no-cache" and res.headers["x-accel-buffering"] == "no"
+        lines = list(res.iter_lines())
+    assert ": ping" in lines
+    assert any(line.startswith("data: ") for line in lines)
+
+
 def test_move_to_club_after_connect(client):
     base, h = _start(client)
     _play_in(client, base, h)
@@ -146,7 +162,7 @@ def test_quit_before_222_is_interrupted_by_222(client):
     base, h = _start(client)
     _play_in(client, base, h)
     res = client.post(f"{base}/advance", headers=h)
-    assert res.status_code == 409 and res.json()["detail"] == "quit_interrupted"
+    assert res.status_code == 409 and res.json()["code"] == "quit_interrupted"
     s = _session(client, base, h)
     assert s.connected and "ev_222" in s.events_running | s.events_done
     assert s.clock.now.strftime("%H:%M") == "02:22"
@@ -174,7 +190,7 @@ def test_advance_walks_every_night_then_409_on_last(client):
         _finish_night(client, base, h)
         res = client.post(f"{base}/advance", headers=h)
         if res.status_code == 409:
-            assert res.json()["detail"] == "last_night"
+            assert res.json()["code"] == "last_night"
             return
         assert res.status_code == 200, res.json()
         back = client.post(f"{base}/actions", headers=h, json={"type": "move", "screen": "main_menu"})
@@ -258,6 +274,46 @@ def test_pcbang_accepts_offline_messages(client):
     assert res.status_code == 200
 
 
+def test_resent_message_is_not_judged_or_answered_twice(client):
+    base, h = _start(client)
+    _play_in(client, base, h)
+    for screen in ("club", "chat_room"):
+        client.post(f"{base}/actions", headers=h, json={"type": "move", "screen": screen})
+    s = _session(client, base, h)
+    provider = FakeProvider(["네."] * 5)
+    client.app.state.dialogue = NpcDialogue(client.app.state.content, provider, RuleValidator())
+    msg = {"channel": "room", "text": "안녕하세요", "client_msg_id": "dup1"}
+    first = client.post(f"{base}/messages", headers=h, json=msg)
+    calls = len(provider.calls)
+    again = client.post(f"{base}/messages", headers=h, json=msg)
+    assert first.status_code == again.status_code == 200
+    assert "data:" in first.text and again.text == first.text  # 낸 줄을 그대로 다시 보낸다
+    assert s.messages_sent == 1 and len(provider.calls) == calls
+    other = client.post(f"{base}/messages", headers=h, json={**msg, "client_msg_id": "dup2"})
+    assert "data:" in other.text and s.messages_sent == 2
+
+
+def test_resent_message_whose_first_stream_was_never_read_gets_an_answer(client):
+    """연결이 먼저 끊겨 첫 스트림이 안 읽혔으면, 재전송 때 판정은 되풀이하지 않고 대답만 만든다."""
+    from app.game.session import SentMessage
+
+    base, h = _start(client)
+    _play_in(client, base, h)
+    for screen in ("club", "chat_room"):
+        client.post(f"{base}/actions", headers=h, json={"type": "move", "screen": screen})
+    s = _session(client, base, h)
+    provider = FakeProvider(["네."] * 5)
+    client.app.state.dialogue = NpcDialogue(client.app.state.content, provider, RuleValidator())
+    s.sent_msgs["lost1"] = SentMessage(judged=[])  # 판정까지 하고 스트림은 안 읽힌 상태
+    res = client.post(
+        f"{base}/messages",
+        headers=h,
+        json={"channel": "room", "text": "안녕하세요", "client_msg_id": "lost1"},
+    )
+    assert "npc_message" in res.text and len(provider.calls) >= 1
+    assert s.messages_sent == 0 and s.sent_msgs["lost1"].done
+
+
 def test_pcbang_cast_is_present_and_eunhasu_after_arrival(client):
     content = client.app.state.content
     d = NpcDialogue(content, None, RuleValidator())  # type: ignore[arg-type]
@@ -289,3 +345,119 @@ def test_talking_to_pcbang_counter_runs_counter_event(client):
     lines = [e.get("line") for e in res.json()["events"] if e.get("step") == "chat"]
     assert lines == ["전화? 저기 카운터 거 써. 시내만 돼."]
     assert "counter_phone" in s.areas
+
+
+def test_message_judged_at_current_clock(client):
+    """이벤트 스트림을 안 열어 둬도 메시지를 보낼 때 게임 시계가 지금 시각으로 흐른다."""
+    base, h = _start(client)
+    _play_in(client, base, h)
+    for screen in ("club", "chat_room"):
+        client.post(f"{base}/actions", headers=h, json={"type": "move", "screen": screen})
+    s = _session(client, base, h)
+    client.app.state.dialogue = NpcDialogue(
+        client.app.state.content, FakeProvider(["네."] * 5), RuleValidator()
+    )
+    client.app.state.clock_scale = 1.0
+    s.last_wall -= 600  # 실제 10분 전에 마지막으로 시계를 맞췄다
+    before = s.clock.now
+    client.post(
+        f"{base}/messages", headers=h, json={"channel": "room", "text": "안녕", "client_msg_id": "t1"}
+    )
+    assert s.clock.now - before >= timedelta(minutes=9)
+
+
+@pytest.mark.parametrize("handle", ["별사탕", "hgxwch", " 0000 ", "   "])
+def test_signup_rejects_blank_or_character_handle(client, handle):
+    base, h = _start(client)
+    res = client.post(
+        f"{base}/actions", headers=h, json={"type": "signup", "real_name": "김철수", "handle": handle}
+    )
+    assert res.status_code == 409
+    assert res.json()["code"] in ("handle_taken", "handle_blank")
+    assert client.get(f"{base}/state", headers=h).json()["screen"] == "member_check"  # 다시 입력할 수 있다
+
+
+def test_change_handle_rejects_character_handle(client):
+    base, h = _start(client)
+    _play_in(client, base, h)
+    res = client.post(f"{base}/actions", headers=h, json={"type": "change_handle", "handle": "은하수"})
+    assert res.status_code == 409 and res.json()["code"] == "handle_taken"
+    ok = client.post(f"{base}/actions", headers=h, json={"type": "change_handle", "handle": "철수★"})
+    assert ok.json()["accepted"] is True
+
+
+def test_whisper_target_is_matched_loosely(client):
+    from types import SimpleNamespace
+
+    from app.api.routes import _canonical_to
+
+    req = SimpleNamespace(app=client.app)
+    assert _canonical_to(req, "００００") == "0000"
+    assert _canonical_to(req, " 별사탕 ") == "별사탕"
+    assert _canonical_to(req, "hgxwch") == "HGXWCH"
+    assert _canonical_to(req, "모르는사람") == "모르는사람"
+
+
+def test_signup_allows_star_variant_of_own_handle(client):
+    base, h = _start(client)
+    res = client.post(
+        f"{base}/actions", headers=h, json={"type": "signup", "real_name": "김철수", "handle": "철수★"}
+    )
+    assert res.status_code == 200
+    taken = client.post(
+        f"{base}/actions", headers=h, json={"type": "change_handle", "handle": "ＨＧＸＷＣＨ"}
+    )
+    assert taken.status_code == 409  # 접속 전이라 not_connected일 수도, 접속 후면 handle_taken
+
+
+def test_reopened_event_stream_closes_the_old_one(client, monkeypatch):
+    """재연결하면 옛 스트림은 닫힌다 (끊긴 줄 모르는 옛 연결이 이벤트를 가져가지 않게)."""
+    from app.api import routes
+
+    monkeypatch.setattr(routes, "HEARTBEAT_SEC", 0.0)
+    client.app.state.clock_scale = 0.0  # 밤이 끝나지 않는다
+    base, h = _start(client)
+    _play_in(client, base, h)
+    for screen in ("club", "chat_room"):
+        client.post(f"{base}/actions", headers=h, json={"type": "move", "screen": screen})
+    with client.stream("GET", f"{base}/events", headers=h) as old:
+        old_lines = old.iter_lines()
+        next(old_lines)
+        with client.stream("GET", f"{base}/events", headers=h) as new:
+            assert next(new.iter_lines()) is not None
+            # 새 스트림이 열렸으니 옛 스트림은 끝난다 (안 끝나면 ping이 끝없이 와서 200줄을 채운다)
+            rest = list(itertools.islice(old_lines, 200))
+            assert len(rest) < 200
+
+
+def test_non_ascii_token_is_401_not_500(client):
+    base, _ = _start(client)
+    res = client.get(f"{base}/state", headers={"X-Session-Token": "t\u00e9st".encode("latin-1")})
+    assert res.status_code == 401
+
+
+def test_message_text_is_normalized_before_judging(client):
+    base, h = _start(client)
+    _play_in(client, base, h)
+    for screen in ("club", "chat_room"):
+        client.post(f"{base}/actions", headers=h, json={"type": "move", "screen": screen})
+    s = _session(client, base, h)
+    client.app.state.dialogue = NpcDialogue(
+        client.app.state.content, FakeProvider(["네."] * 5), RuleValidator()
+    )
+    msg = {"channel": "room", "text": "너 ＡＩ야? ０２：２２", "client_msg_id": "n1"}
+    client.post(f"{base}/messages", headers=h, json=msg)
+    assert any(c.text == "너 AI야? 02:22" for c in s.chat_log)
+
+
+@pytest.mark.parametrize("text", ["   ", "\u200b", " \u3000 "])
+def test_blank_message_is_refused(client, text):
+    base, h = _start(client)
+    _play_in(client, base, h)
+    for screen in ("club", "chat_room"):
+        client.post(f"{base}/actions", headers=h, json={"type": "move", "screen": screen})
+    s = _session(client, base, h)
+    res = client.post(
+        f"{base}/messages", headers=h, json={"channel": "room", "text": text, "client_msg_id": "b"}
+    )
+    assert res.status_code == 422 and s.messages_sent == 0

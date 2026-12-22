@@ -14,6 +14,7 @@ from typing import Protocol
 
 from app.ai.attribution import Person, attribution_leak
 from app.ai.confirm import affirms, explains
+from app.textnorm import squash
 
 
 @dataclass(frozen=True)
@@ -60,7 +61,7 @@ def _echo(text: str, player_text: str) -> bool:
 
 
 _MODERN = re.compile(
-    r"(스마트폰|스포티파이|아이폰|아이패드|구글|페북|틱톡|인플루언서|유튜버|스트리머|이모지|스마트\s*워치|카톡|카카오|와이파이|wifi|셀카|인싸|아싸|ㄹㅇ|레알|갑분싸|유튜브|인스타|"
+    r"(스마트폰|스포티파이|아이폰|아이패드|구글|페북|틱톡|인플루언서|유튜버|스트리머|이모지|스마트\s*워치|카톡|카카오톡|카카오|와이파이|wifi|셀카|인싸|아싸|ㄹㅇ|레알|갑분싸|유튜브|인스타|"
     r"페이스북|트위터|넷플릭스|어플|애플리케이션|SNS|DM|ㅇㅈ|존맛|꿀잼|핵노잼|킹받)",
     re.IGNORECASE,
 )
@@ -73,11 +74,16 @@ _PUZZLED_TAIL = re.compile(
 )
 
 
+# 같은 문장 안에서 몇 글자 뒤 바로 묻는 꼴 ('인싸라 하시오?', '인싸들 구려?')
+_PUZZLED_SHORT = re.compile(r"[^.!?\n]{0,8}\?")
+
+
 def _modern_used(text: str, player_text: str) -> bool:
     """2000년 이후 낱말을 썼나. 플레이어가 먼저 꺼낸 낱말을 바로 되묻는 것은 그 시대 사람의 반응이라 통과."""
     said = player_text.lower()
     for m in _MODERN.finditer(text):
-        if m.group(0).lower() in said and _PUZZLED_TAIL.match(text, m.end()):
+        puzzled = _PUZZLED_TAIL.match(text, m.end()) or _PUZZLED_SHORT.match(text, m.end())
+        if m.group(0).lower() in said and puzzled:
             continue
         return True
     return False
@@ -97,6 +103,9 @@ _AI_TONE = re.compile(
 # 영어로만 대답한 응답 (영어 단어를 섞어 쓰는 건 브릿팝 말투라 통과). 한글이 없고 영어 단어가 셋 이상
 _LATIN_WORD = re.compile(r"[A-Za-z]{2,}")
 _HANGUL = re.compile(r"[가-힣ㄱ-ㅎ]")
+# 작은 모델이 내는 깨진 글자: 한자, 한글 바로 뒤에 붙은 영어 소문자 조각 ('차riages', '안知는다').
+# 'PC방', 'HGXWCH가'처럼 영어 대문자 뒤 한글은 통과
+_GARBLED = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]|[가-힣][a-z]{2,}")
 _FORMAT = re.compile(r"(^\s*([-*•]|\d+[.)])\s)|(\*\*)|(`)|(^#+\s)|(\[[^\]]*\]\([^)]*\))|(^>\s)", re.MULTILINE)
 _EMOJI = re.compile("[\U0001f000-\U0001faff\u2600-\u27bf\u2b00-\u2bff\ufe0f]")
 _STAGE_DIR = re.compile(r"^\s*[(（][^)）]{1,20}[)）]|[(（][^)）]{1,20}[)）]\s*$|^\s*\*[^*]+\*\s*$")
@@ -128,11 +137,6 @@ def _english_only(text: str) -> bool:
     return words >= 3 and len(_HANGUL.findall(text)) < words * 2
 
 
-def squash(text: str) -> str:
-    """공백·문장부호를 뺀 꼴. 띄어쓰기를 바꿔 피해 가는 누설도 잡는다."""
-    return re.sub(r"[\s.,!?…~'\"]+", "", text)
-
-
 def _words(text: str) -> set[str]:
     return set(_WORD.findall(text))
 
@@ -156,6 +160,8 @@ class RuleValidator:
             return Verdict(False, "anachronism")
         if _english_only(stripped):
             return Verdict(False, "english")
+        if _GARBLED.search(stripped):
+            return Verdict(False, "garbled")
         if _AI_TONE.search(stripped):
             return Verdict(False, "ai_tone")
         return self._leak(stripped, ctx)

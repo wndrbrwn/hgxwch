@@ -31,5 +31,16 @@ services:
         value: "300"
       - key: LLM_DAILY_COST_LIMIT_USD   # 0이면 상한 없음. Provider를 정하면 반드시 양수로
         sync: false
+      # IP별 요청 제한과 메모리 세션 상한 (architecture 8). 값 0이면 그 제한을 끈다
+      - key: RATE_SESSIONS_PER_HOUR
+        value: "30"
+      - key: RATE_MESSAGES_PER_MIN
+        value: "40"
+      - key: RATE_REQUESTS_PER_MIN
+        value: "600"
+      - key: SESSION_MAX
+        value: "500"
+      - key: SESSION_IDLE_HOURS
+        value: "24"
       - key: CORS_ORIGINS     # 예: https://html-classic.itch.zone (쉼표로 여러 개)
         sync: false

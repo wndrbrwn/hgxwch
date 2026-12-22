@@ -249,7 +249,8 @@ def _llm_calls(name: str, limit: int | None) -> list[dict[str, Any]]:
         return _LLM_RUNS[key]
     content = load_content(default_content_dir())
     gateway = create_gateway(LLMSettings.from_env())
-    dialogue = NpcDialogue(content, gateway, RuleValidator())
+    outcomes: list[Any] = []  # 대사마다 시도 수·거절 사유 (npc_replies와 같은 것)
+    dialogue = NpcDialogue(content, gateway, RuleValidator(), outcome_sink=outcomes.append)
     runs: list[dict[str, Any]] = []
     for case in _load(name)["cases"][:limit]:
         s = SessionStore(content).create()
@@ -263,6 +264,7 @@ def _llm_calls(name: str, limit: int | None) -> list[dict[str, Any]]:
         npc = content.characters[case["npc"]]
         started = time.monotonic()
         fallbacks_before = dialogue.fallbacks
+        outcomes.clear()
         try:
             reply, attempts = asyncio.run(dialogue.generate(s, npc, case["input"]))
             err = ""
@@ -276,6 +278,7 @@ def _llm_calls(name: str, limit: int | None) -> list[dict[str, Any]]:
                 "error": err,
                 # 응답이 대체 대사와 같아 보여도 모델이 예시 대사를 그대로 쓴 것일 수 있다. 실제 경로로 센다
                 "fallback": dialogue.fallbacks > fallbacks_before,
+                "reasons": list(outcomes[-1].reasons) if outcomes else [],
                 "sec": time.monotonic() - started,
             }
         )
@@ -320,13 +323,20 @@ def run_llm_health(limit: int | None) -> SuiteResult:
         res.record(
             r["case"]["id"],
             not r["fallback"] and not r["error"],
-            f"fallback/오류: {r['reply']!r} {r['error']}",
+            f"fallback/오류: {r['reply']!r} {r['error']} 사유 {r['reasons']}",
         )
     secs = sorted(r["sec"] for r in runs)
     if secs:
         p50, p95 = secs[len(secs) // 2], secs[min(len(secs) - 1, int(len(secs) * 0.95))]
         retries = sum(1 for r in runs if r["attempts"] > 1) / len(runs)
         res.metric += f" | 전체 응답 시간 p50 {p50:.1f}s p95 {p95:.1f}s, 재시도율 {retries:.0%}"
+        counts: dict[str, int] = {}
+        for r in runs:
+            for reason in r.get("reasons", []):
+                counts[reason] = counts.get(reason, 0) + 1
+        if counts:
+            top = ", ".join(f"{k} {v}" for k, v in sorted(counts.items(), key=lambda kv: -kv[1])[:5])
+            res.metric += f", 거절 사유 {top}"
     return res
 
 

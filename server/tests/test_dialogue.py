@@ -289,12 +289,77 @@ def test_fallback_line_picks_topic_line_when_player_mentions_it(content):
     assert d.fallback_line(npc, s) == "허허."
 
 
+def test_fallback_does_not_repeat_the_npcs_last_line(content, monkeypatch):
+    from app.game.session import ChatLine
+
+    _, s = _room(content)
+    d = NpcDialogue(content, FakeProvider([]), RuleValidator())
+    npc = content.characters["npc_a"]
+    monkeypatch.setitem(d._content.fallback["act1"].by_npc[npc.id], "default", ["하나.", "둘."])
+    seen = []
+    for _ in range(4):
+        line = d.fallback_line(npc, s)
+        seen.append(line)
+        s.chat_log += [ChatLine("손님", "음"), ChatLine(npc.handle, line)]  # 매번 두 줄씩 늘어 홀짝이 같다
+    assert all(a != b for a, b in zip(seen, seen[1:], strict=False)), seen
+
+
 def test_llm_failure_falls_back_to_topic_line(content):
     _, s = _room(content)
     d = NpcDialogue(content, FakeProvider([HIDDEN] * 5), RuleValidator())
     npc = d.present_npcs(s)[0]
     body, _ = asyncio.run(d.generate(s, npc, "쪽지 받으셨어요?"))
     assert body == "편지는 모르오."
+
+
+def test_outcome_sink_gets_reasons_and_fallback_without_text(content):
+    _, s = _room(content)
+    got = []
+    d = NpcDialogue(content, FakeProvider([HIDDEN] * 5), RuleValidator(), outcome_sink=got.append)
+    npc = d.present_npcs(s)[0]
+    asyncio.run(d.generate(s, npc, "쪽지 받으셨어요?"))
+    ok = NpcDialogue(content, FakeProvider(["허허."]), RuleValidator(), outcome_sink=got.append)
+    asyncio.run(ok.generate(s, npc, "안녕하세요"))
+    bad, good = got
+    assert bad.fallback and bad.attempts == len(bad.reasons) > 1 and all(bad.reasons)
+    assert not good.fallback and good.attempts == 1 and good.reasons == ()
+    assert HIDDEN not in repr(got)
+
+
+def test_reply_budget_stops_retries_and_falls_back(content):
+    _, s = _room(content)
+    ticks = iter(range(0, 1000, 20))  # 시계를 볼 때마다 20초씩 흐른다
+    got = []
+    provider = FakeProvider([HIDDEN] * 5)
+    d = NpcDialogue(
+        content,
+        provider,
+        RuleValidator(),
+        outcome_sink=got.append,
+        reply_budget_sec=30,
+        clock=lambda: float(next(ticks)),
+    )
+    body, attempts = asyncio.run(d.generate(s, d.present_npcs(s)[0], "쪽지 받으셨어요?"))
+    assert body == "편지는 모르오." and attempts == 2 and len(provider.calls) == 2
+    assert got[0].fallback and got[0].reasons[-1] == "budget"
+
+
+def test_zero_budget_means_no_limit(content):
+    _, s = _room(content)
+    provider = FakeProvider([HIDDEN] * 5)
+    d = NpcDialogue(content, provider, RuleValidator(), reply_budget_sec=0, clock=lambda: 1e9)
+    asyncio.run(d.generate(s, d.present_npcs(s)[0], "쪽지 받으셨어요?"))
+    assert len(provider.calls) == 3
+
+
+def test_outcome_sink_errors_do_not_block_replies(content):
+    _, s = _room(content)
+
+    def broken(_):
+        raise OSError("disk full")
+
+    d = NpcDialogue(content, FakeProvider(["허허."]), RuleValidator(), outcome_sink=broken)
+    assert asyncio.run(d.generate(s, d.present_npcs(s)[0], "안녕"))[0] == "허허."
 
 
 @pytest.mark.parametrize(
@@ -355,3 +420,49 @@ def test_leak_retry_names_only_a_word_the_player_already_said(content, session):
     d, provider = make(content, "가나다라고 하오.", "허허. 모르오.")
     collect(d.reply(session, "whisper", "시험맨", "본명이 뭐요"))
     assert "가나다" not in provider.calls[1][0][-1].content
+
+
+def test_chat_log_is_capped(content, session):
+    from app.game.session import CHAT_LOG_KEEP, ChatLine
+
+    session.chat_log[:] = [ChatLine("옛날", f"{i}", "room", None) for i in range(CHAT_LOG_KEEP)]
+    d, _ = make(content)
+    collect(d.reply(session, "room", None, "새 말"))
+    assert len(session.chat_log) <= CHAT_LOG_KEEP + 10  # 이번 턴의 대답 줄만큼만 넘친다
+    assert session.chat_log[0].text != "0"
+    assert any(c.text == "새 말" for c in session.chat_log)
+
+
+@pytest.mark.parametrize(
+    ("raw", "want"),
+    [
+        ("괜찮소.\n<별사탕> 나도 그래용", "괜찮소."),
+        ("괜찮소.\n별사탕: 나도 그래용", "괜찮소."),
+        ("괜찮소.\n<손님> 고맙소", "괜찮소."),  # 플레이어의 말까지 지어내지 않는다
+        ("그렇소. <손님> 네", "그렇소."),
+        ("<출근중> 그렇소.\n<출근중> 또 보오.", "그렇소.\n또 보오."),
+        ("그렇소.\n출근중: 또 보오.", "그렇소.\n또 보오."),
+        ("좋소 ^^ <-- 이거 보오", "좋소 ^^ <-- 이거 보오"),
+    ],
+)
+def test_clean_cuts_lines_written_for_someone_else(raw, want):
+    from app.ai.dialogue import _clean
+
+    assert _clean(raw, "출근중") == want
+
+
+def test_cache_is_not_shared_between_sessions(content):
+    store = SessionStore(content)
+    a = store.create()
+    b = store.create()
+    for s, handle in ((a, "철수★"), (b, "영희★")):
+        s.signup("김철수", handle)
+        s.connect()
+        s.move("club")
+        s.move("chat_room")
+    provider = FakeProvider(["허허. 그렇구려.", "허허. 반갑구려."])
+    d = _gateway_dialogue(content, provider)
+    npc = d.present_npcs(a)[0]
+    first, _ = asyncio.run(d.generate(a, npc, "안녕하세요"))
+    second, _ = asyncio.run(d.generate(b, npc, "안녕하세요"))
+    assert (first, second) == ("허허. 그렇구려.", "허허. 반갑구려.") and len(provider.calls) == 2

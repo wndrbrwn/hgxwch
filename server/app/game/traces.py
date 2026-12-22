@@ -10,6 +10,8 @@ import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 
+from app.textnorm import nfkc
+
 MIN_DELETED_LEN = 2
 MAX_KEPT = 50  # 세션당 보관하는 지운 문장 수 상한
 
@@ -29,7 +31,7 @@ _ADDRESS = re.compile(
 )
 _URL = re.compile(r"(https?://|www\.)\S+", re.I)
 _LONG_DIGITS = 9  # 구분자를 빼고 숫자가 이만큼 이어지면 번호로 본다
-_DIGIT_RUN = re.compile(r"\d[\d\s\-_.]*\d")  # 숫자와 구분자만으로 이어진 덩어리 ('1999년 12월'은 끊긴다)
+_DIGIT_RUN = re.compile(r"\d[\d\s\-_./,()]*\d")  # 숫자와 구분자만으로 이어진 덩어리 ('1999년 12월'은 끊긴다)
 
 # 욕설·혐오 표현. 초성·변형까지 넓게 잡는다 (과차단은 괜찮고 미차단은 안 된다).
 _PROFANITY = (
@@ -84,6 +86,23 @@ _PROFANITY = (
     "nigger",
     "faggot",
 )
+# 한글로 읽은 숫자 (공일공 일이삼사). 세 글자 이상 이어질 때만 숫자로 바꾼다 (과차단 쪽)
+_KO_DIGIT = {
+    "공": "0",
+    "영": "0",
+    "빵": "0",
+    "일": "1",
+    "이": "2",
+    "삼": "3",
+    "사": "4",
+    "오": "5",
+    "육": "6",
+    "륙": "6",
+    "칠": "7",
+    "팔": "8",
+    "구": "9",
+}
+_KO_DIGIT_RUN = re.compile(f"[{''.join(_KO_DIGIT)}]{{3,}}")
 _ZERO_WIDTH = re.compile(r"[\u200b-\u200f\u2060\ufeff]")
 _SEP = re.compile(r"[\s.\-_,~*^'\"`!?]+")
 
@@ -105,7 +124,10 @@ class PiiFilter:
         t = _ZERO_WIDTH.sub("", text)
         if not t.strip():
             return PiiVerdict(False, "empty")
-        t = self._strip_own_name(t, own_name).replace("공일공", "010").replace("공일일", "011")
+        t = self._strip_own_name(t, own_name)
+        # 전각 숫자·기호(０１０－, ＠)는 반각으로, 한글로 읽은 숫자는 숫자로 바꿔 본다
+        t = nfkc(t)
+        t = _KO_DIGIT_RUN.sub(lambda m: "".join(_KO_DIGIT[c] for c in m.group()), t)
         if _URL.search(t):
             return PiiVerdict(False, "url")
         if _EMAIL.search(t) or _EMAIL_AT.search(t):
@@ -127,7 +149,8 @@ class PiiFilter:
     @staticmethod
     def _strip_own_name(text: str, own_name: str | None) -> str:
         # 본명은 본인이 입력한 것만 허용하므로 검사 전에 가린다 (본명이 주소·욕설 패턴에 걸리지 않게)
-        if own_name and len(own_name) >= 2:
+        # 숫자·@가 섞인 '본명'은 이름이 아니다. 가리면 번호 일부가 사라져 검사를 빠져나간다
+        if own_name and len(own_name) >= 2 and not re.search(r"[\d@＠]", nfkc(own_name)):
             return text.replace(own_name, "○")
         return text
 

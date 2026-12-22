@@ -24,11 +24,14 @@ from app.content import ContentBundle
 from app.game.rules import RuleEngine
 from app.game.session import GameError, GameSession
 from app.game.traces import PiiFilter
+from app.textnorm import nfkc, squash
 
 EndingId = Literal["A", "B", "C", "D", "bad"]
 Verdict = Literal["acknowledged", "denied", "confused"]
 
 TOTAL_LETTERS = 7
+NOTE_MEMO_MAX = 200  # 규칙 노트 메모 글자 수 상한 (다른 입력창과 같은 200자)
+NOTE_GUESS_MAX = 12  # 작성자 추측은 대화명 길이까지
 # 규칙 5는 단서 이름이 따로 없는 흔적 단서도 근거가 된다 (common.yaml rule_note.act4_accusation)
 _EXTRA_EVIDENCE: dict[int, tuple[str, ...]] = {5: ("c_rule5_trace",)}
 _BLANK = "…"
@@ -53,6 +56,8 @@ class EndingJudge:
         self._pii = pii or PiiFilter()
         self._rules = {r.no: r for r in content.rules.rules}
         self._by_handle = {c.handle: c.id for c in content.characters.values() if c.controlled_by != "script"}
+        # 입력한 대화명을 등장인물 대화명 그대로의 표기로 (전각·공백·대소문자 차이를 없앤다)
+        self._canon = {squash(h): h for h in self._by_handle}
         self._evidence = self._collect_evidence()
         self._epilogues: dict[str, str] = {}
         self._notice: str | None = None
@@ -85,6 +90,33 @@ class EndingJudge:
     def has_evidence(self, s: GameSession, rule_no: int) -> bool:
         return bool(self._evidence.get(rule_no, set()) & s.clues)
 
+    # ------------------------------------------------------------------ 규칙 노트
+
+    def write_note(self, s: GameSession, entry: RuleNoteEntry) -> bool:
+        """플레이어가 적은 노트를 저장한다. 없는 규칙이나 너무 긴 글은 받지 않는다.
+
+        accused(지목 1회)는 서버만 바꾼다. 노트를 고쳐도 지목 기록은 그대로 둔다.
+        """
+        if entry.rule_no not in self._rules:
+            return False
+        if len(entry.memo) > NOTE_MEMO_MAX or len(entry.author_guess or "") > NOTE_GUESS_MAX:
+            return False
+        prev = s.rule_notes.get(entry.rule_no)
+        accused = prev.accused if prev is not None else False
+        guess = self.canonical_handle(entry.author_guess) if entry.author_guess else entry.author_guess
+        s.rule_notes[entry.rule_no] = entry.model_copy(update={"accused": accused, "author_guess": guess})
+        return True
+
+    def canonical_handle(self, handle: str) -> str:
+        """'００００', ' 별사탕 '처럼 적어도 등장인물 대화명으로 본다.
+
+        'none'(작성자 없음)과 모르는 이름은 그대로 둔다.
+        """
+        key = squash(handle)
+        if key == "none":
+            return "none"
+        return self._canon.get(key, handle.strip())
+
     # ------------------------------------------------------------------ 지목
 
     def accuse(self, s: GameSession, rule_no: int, handle: str) -> AccuseResult:
@@ -100,6 +132,7 @@ class EndingJudge:
         if handle == "none":
             # 작성자 없음 지목은 NPC 인정 대상이 아니다. 기록만 남긴다
             return AccuseResult("confused", rule_no)
+        handle = self.canonical_handle(handle)
         npc = self._by_handle.get(handle)
         if rule.author is None:
             # 아무도 쓰지 않은 규칙 (또는 원본 규칙): 지목당한 쪽이 조용히 당황한다
@@ -168,7 +201,8 @@ class EndingJudge:
             ending = "D"
             self._record_reply(s, reply_text)
         elif choice == "mc_send":
-            names = {r.strip() for r in (recipients or []) if r.strip()}
+            # 같은 사람을 전각·띄어쓰기·대소문자만 바꿔 두 번 셀 수 없다
+            names = {"".join(nfkc(r).split()).casefold() for r in (recipients or [])} - {""}
             if s.letters_sent + len(names) != TOTAL_LETTERS:
                 raise GameError("recipients_mismatch")
             s.letters_sent += len(names)

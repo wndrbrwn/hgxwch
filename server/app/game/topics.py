@@ -12,6 +12,7 @@ import re
 
 from app.content import ContentBundle
 from app.game.session import GameSession
+from app.textnorm import nfkc
 
 # 주제 → 이 중 하나라도 맞으면 그 주제 (정규식, 공백 무시하고 비교)
 _TOPICS: dict[str, tuple[str, ...]] = {
@@ -87,7 +88,8 @@ def loose_topics(text: str) -> set[str]:
 
 
 def _squash(text: str) -> str:
-    return re.sub(r"\s+", "", text)
+    # 전각(０２：２２)도 같은 주제로 본다. 기호는 패턴에 쓰이므로(※, ★, :) 공백만 뺀다
+    return re.sub(r"\s+", "", nfkc(text))
 
 
 def classify(text: str) -> set[str]:
@@ -116,7 +118,9 @@ class TopicTracker:
             return [npc] if npc else []
         if channel == "offline":
             act = self._c.acts.get(f"act{s.act}")
-            return [k for k in (act.offline_cast if act else {}) if k in self._c.characters]
+            cast = [k for k in (act.offline_cast if act else {}) if k in self._c.characters]
+            # 은하수는 도착(ev_eunhasu) 뒤에야 같은 자리에 있다 (NpcDialogue._pcbang_cast와 같은 조건)
+            return [k for k in cast if k != "eunhasu" or "ev_eunhasu" in s.events_done]
         return [self._by_handle[h] for h in sorted(s.live.room) if h in self._by_handle]
 
     def hear(self, s: GameSession, channel: str, to: str | None, text: str) -> set[str]:

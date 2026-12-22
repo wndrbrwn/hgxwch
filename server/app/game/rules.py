@@ -18,6 +18,7 @@ from typing import Literal
 from app.ai.conditions import _clock_key
 from app.content import ContentBundle
 from app.content.schemas import Penalty
+from app.textnorm import squash
 
 IMPLEMENTED: tuple[str, ...] = ("r1", "r2", "r3", "r4", "r7", "r9", "r11")
 MAX_LETTERS = 7
@@ -150,13 +151,9 @@ class RuleState:
 # ----------------------------------------------------------------------------- 엔진
 
 
-def _squash(text: str) -> str:
-    return "".join(text.split())
-
-
 def name_forms(real_name: str) -> tuple[str, ...]:
     """r4가 찾는 본명 표기: 성 포함 전체, 그리고 이름만(3자 이상일 때)."""
-    full = _squash(real_name)
+    full = squash(real_name)
     forms = [full] if full else []
     if len(full) >= 3:
         forms.append(full[1:])
@@ -211,7 +208,7 @@ class RuleEngine:
                     if ch == "room" or (to is not None and to in state.late_entrants):
                         hit.append("r3")
                 if "r4" in active and real_name:
-                    squashed = _squash(text)
+                    squashed = squash(text)
                     if any(form in squashed for form in name_forms(real_name)):
                         hit.append("r4")
                 if "r9" in active and ch == "whisper" and to is not None and to not in state.starred:

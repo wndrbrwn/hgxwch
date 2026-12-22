@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import os
 import secrets
+import time
+from collections import OrderedDict
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -84,6 +87,20 @@ class LiveState:
     room_sent: RoomView | None = None  # 마지막으로 state_patch로 보낸 대화방 인원 (바뀔 때만 다시 보낸다)
 
 
+@dataclass
+class SentMessage:
+    """받은 메시지 하나의 응답 스트림 기록 (재전송 처리용). 본문은 SSE data 줄 그대로."""
+
+    judged: list[str]  # 규칙 판정 등 코드가 먼저 낸 줄 (재전송 때 다시 판정하지 않는다)
+    lines: list[str] = field(default_factory=list)  # 지금까지 스트림으로 낸 줄
+    started: bool = False  # 스트림을 읽기 시작했나 (안 읽혔으면 재전송 때 대답을 그때 만든다)
+    done: bool = False
+
+
+SENT_MSGS_KEEP = 64
+CHAT_LOG_KEEP = 2000  # 대화 기록 상한. 넘치면 오래된 줄부터 버린다 (말투 흉내는 최근 줄로 충분)
+
+
 @dataclass(frozen=True)
 class ChatLine:
     """대화방·귓속말 한 줄. speaker는 대화명."""
@@ -108,6 +125,8 @@ class GameSession:
     scene: str | None = None
     ending: str | None = None
     letters: list[str] = field(default_factory=list)
+    # 규칙 id → 흔적으로 만든 편지 줄 (처음 펼칠 때 굳힘)
+    letter_lines: dict[str, str] = field(default_factory=dict)
     letters_sent: int = 0  # 지금까지 보낸 편지 수 (엔딩 A는 7통)
     live: LiveState = field(default_factory=LiveState)
     rule_state: RuleState = field(default_factory=lambda: _new_rule_state())  # 위반 기록 (배드 엔딩 판정)
@@ -122,6 +141,7 @@ class GameSession:
     events_running: set[str] = field(default_factory=set)  # 연출 중인 이벤트 (끝나면 events_done)
     playbacks: list[Any] = field(default_factory=list)  # 진행 중인 연출 (EventRunner가 관리)
     night_started: bool = False  # 이 밤의 대화방에 처음 앉은 뒤부터 밤 시계가 흐른다
+    stream_gen: int = 0  # 이벤트 스트림 세대. 새로 열면 늘고, 옛 스트림은 다음 바퀴에 닫는다
     read_posts: set[str] = field(default_factory=set)  # 열어 본 게시글 id
     seen: set[str] = field(default_factory=set)  # 본 것 토큰 (letter:r3, post:id, log:id, chat:id)
     rule_notes: dict[int, RuleNoteEntry] = field(default_factory=dict)  # 규칙 번호 → 플레이어가 적은 노트
@@ -131,6 +151,9 @@ class GameSession:
     areas: set[str] = field(default_factory=set)  # 열린 영역 (홈페이지, 비밀 게시판 등)
     wrong_passwords: dict[str, int] = field(default_factory=dict)  # 대상별 틀린 횟수
     messages_sent: int = 0
+    # 최근에 받은 메시지 (client_msg_id → 낸 이벤트).
+    # 같은 메시지가 다시 오면(재전송) 판정·대답을 되풀이하지 않는다
+    sent_msgs: OrderedDict[str, SentMessage] = field(default_factory=OrderedDict)
     # NPC 메시지 앞 날짜 표시 (set_npc_mode timestamp, 예: 새벽세시 → "97/12/21"). 밤이 바뀌어도 남는다
     npc_stamps: dict[str, str] = field(default_factory=dict)
     # 콘텐츠 set_counter·counter_gte (예: room_video_views)
@@ -271,9 +294,70 @@ class GameSession:
 class SessionStore:
     """메모리 세션 저장소. 토큰으로만 접근한다."""
 
-    def __init__(self, content: ContentBundle, clock_factory: Callable[[], GameClock] | None = None) -> None:
+    def __init__(
+        self,
+        content: ContentBundle,
+        clock_factory: Callable[[], GameClock] | None = None,
+        *,
+        max_sessions: int = 0,
+        idle_ttl_sec: float = 0.0,
+        pressure_idle_sec: float = 1800.0,
+        now: Callable[[], float] = time.monotonic,
+    ) -> None:
+        """max_sessions·idle_ttl_sec가 0이면 제한 없음 (테스트 기본값)."""
         self._clock_factory = clock_factory or (lambda: build_clock(content))
-        self._sessions: dict[str, GameSession] = {}
+        # 마지막으로 쓴 순서대로 (앞이 가장 오래 안 쓴 세션)
+        self._sessions: OrderedDict[str, GameSession] = OrderedDict()
+        self._last_seen: dict[str, float] = {}
+        self.max_sessions = max_sessions
+        self.idle_ttl_sec = idle_ttl_sec
+        self.pressure_idle_sec = pressure_idle_sec  # 가득 찼을 때 이만큼 안 쓴 세션은 버려도 된다
+        self._now = now
+
+    @classmethod
+    def from_env(cls, content: ContentBundle) -> SessionStore:
+        """공개 서버용. 세션은 메모리에만 있으므로 수와 유휴 시간을 묶어 둔다."""
+        return cls(
+            content,
+            max_sessions=int(os.environ.get("SESSION_MAX", "500")),
+            idle_ttl_sec=float(os.environ.get("SESSION_IDLE_HOURS", "24")) * 3600,
+            pressure_idle_sec=float(os.environ.get("SESSION_PRESSURE_IDLE_MIN", "30")) * 60,
+        )
+
+    def __len__(self) -> int:
+        return len(self._sessions)
+
+    def _touch(self, sid: str) -> None:
+        self._sessions.move_to_end(sid)
+        self._last_seen[sid] = self._now()
+
+    def _drop(self, sid: str) -> None:
+        self._sessions.pop(sid, None)
+        self._last_seen.pop(sid, None)
+
+    def touch(self, session_id: str) -> None:
+        """열려 있는 이벤트 스트림처럼 요청 없이 쓰고 있는 세션을 '사용 중'으로 표시한다."""
+        if session_id in self._sessions:
+            self._touch(session_id)
+
+    def _evict(self) -> None:
+        """유휴 시간이 지난 세션을 버린다. 그래도 가득하면 한동안 안 쓴 세션만 오래된 것부터 버리고,
+        그래도 자리가 없으면 새 세션을 받지 않는다 (쓰고 있는 세션은 지우지 않는다)."""
+        now = self._now()
+        if self.idle_ttl_sec > 0:
+            self._drop_idle_since(now - self.idle_ttl_sec)
+        if self.max_sessions > 0 and len(self._sessions) >= self.max_sessions:
+            self._drop_idle_since(now - self.pressure_idle_sec, keep=self.max_sessions - 1)
+            if len(self._sessions) >= self.max_sessions:
+                raise GameError("server_full")
+
+    def _drop_idle_since(self, cutoff: float, keep: int = 0) -> None:
+        """cutoff 전부터 안 쓴 세션을 오래된 것부터 버린다. keep 개수까지 줄면 멈춘다."""
+        while len(self._sessions) > keep:
+            sid = next(iter(self._sessions))
+            if self._last_seen[sid] > cutoff:
+                break
+            self._drop(sid)
 
     def create(self, difficulty: Difficulty = "normal", record_input: bool = True) -> GameSession:
         sid = secrets.token_urlsafe(9)
@@ -285,15 +369,21 @@ class SessionStore:
             clock=self._clock_factory(),
             traces=PlayerTraces(enabled=record_input),
         )
+        self._evict()
         self._sessions[sid] = s
+        self._touch(sid)
         return s
 
     def get(self, session_id: str, token: str) -> GameSession:
         s = self._sessions.get(session_id)
         if s is None:
             raise GameError("session_not_found")
-        if not secrets.compare_digest(s.token, token):
+        if not secrets.compare_digest(s.token.encode(), token.encode()):  # 비ASCII 토큰도 500 없이 거절
             raise GameError("invalid_token")
+        if self.idle_ttl_sec > 0 and self._now() - self._last_seen[session_id] > self.idle_ttl_sec:
+            self._drop(session_id)
+            raise GameError("session_not_found")
+        self._touch(session_id)
         return s
 
 

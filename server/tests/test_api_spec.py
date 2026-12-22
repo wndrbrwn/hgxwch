@@ -111,3 +111,33 @@ def test_unknown_action_type_rejected() -> None:
     client = TestClient(create_app())
     res = client.post("/api/sessions/x/actions", headers={"X-Session-Token": "t"}, json={"type": "set_flag"})
     assert res.status_code == 422
+
+
+def test_errors_use_error_body_shape() -> None:
+    """HTTP 오류는 명세의 ErrorBody {code, message}로 나간다."""
+    from app.api.models import ErrorBody
+    from app.content import load_content
+    from app.content.loader import default_content_dir
+    from app.game import SessionStore
+
+    app = create_app()
+    app.state.sessions = SessionStore(load_content(default_content_dir()))
+    client = TestClient(app)
+    res = client.get("/api/sessions/nope/state", headers={"X-Session-Token": "t"})
+    assert res.status_code == 404
+    assert ErrorBody.model_validate(res.json()).code == "session_not_found"
+
+
+def test_api_routes_run_on_the_event_loop() -> None:
+    """동기 경로 함수는 스레드풀에서 돌아 SSE 스트림과 세션 상태를 동시에 바꿀 수 있다."""
+    import inspect
+
+    from fastapi.routing import APIRoute
+
+    from app.api.limits import enforce_rate_limit
+    from app.api.routes import router
+
+    routes = [r for r in router.routes if isinstance(r, APIRoute)]
+    assert routes
+    assert [r.path for r in routes if not inspect.iscoroutinefunction(r.endpoint)] == []
+    assert inspect.iscoroutinefunction(enforce_rate_limit)

@@ -2,24 +2,33 @@
 
 from __future__ import annotations
 
+import logging
 import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import TypeAdapter
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app.api.models import PLAIN_SSE_EVENTS, StoryEvent
+from app.api.limits import BodySizeLimit, RateLimiter
+from app.api.models import PLAIN_SSE_EVENTS, ErrorBody, StoryEvent
 from app.api.routes import router
 
 API_VERSION = "0.1.0"
+log = logging.getLogger(__name__)
 
 
 def create_app() -> FastAPI:
     app = FastAPI(title="HGXWCH", version=API_VERSION, lifespan=_lifespan)
     app.include_router(router)
+    # 요청 본문 상한 (바이트). 가장 긴 입력(쪽지 400자)도 수 KB면 충분하다.
+    # CORS보다 안쪽이라 413에도 CORS 헤더가 붙는다
+    app.add_middleware(BodySizeLimit, max_bytes=int(os.environ.get("MAX_BODY_BYTES", "16384")))
+
     # 클라이언트(itch.io 정적 업로드)는 다른 출처에서 부른다. 허용 출처는 환경변수로만 연다 (쉼표 구분)
     origins = [o.strip() for o in os.environ.get("CORS_ORIGINS", "").split(",") if o.strip()]
     if origins:
@@ -30,6 +39,16 @@ def create_app() -> FastAPI:
             allow_headers=["Content-Type", "X-Session-Token"],
         )
 
+    @app.exception_handler(StarletteHTTPException)
+    async def http_error(request: Request, exc: StarletteHTTPException) -> JSONResponse:
+        """오류 응답을 명세의 ErrorBody {code, message} 모양으로 맞춘다."""
+        code = exc.detail if isinstance(exc.detail, str) else "http_error"
+        return JSONResponse(
+            ErrorBody(code=code, message=code).model_dump(),
+            status_code=exc.status_code,
+            headers=getattr(exc, "headers", None),
+        )
+
     @app.get("/healthz", include_in_schema=False)
     def healthz() -> dict[str, str]:
         return {"status": "ok"}
@@ -37,6 +56,8 @@ def create_app() -> FastAPI:
     # 게임 시계 배속(게임 분/실제 초)과 이벤트 스트림 확인 간격. 테스트가 바꿀 수 있다
     app.state.clock_scale = float(os.environ.get("CLOCK_SCALE", "0.2"))
     app.state.events_interval = 1.0
+    # IP별 요청 제한 (architecture 8). 환경변수 값 0이면 그 제한을 끈다
+    app.state.limits = RateLimiter.from_env()
     app.openapi = lambda: build_openapi(app)  # type: ignore[method-assign]
     return app
 
@@ -92,21 +113,29 @@ def _wire_game(app: FastAPI) -> None:
     from app.game import EventRunner, PuzzleJudge, SessionStore
     from app.game.tells import TellUnlocker
     from app.llm import LLMSettings, create_gateway
+    from app.llm.calllog import CallLog
 
     content = load_content()
+    settings = LLMSettings.from_env()
+    for warning in settings.deploy_warnings():
+        log.warning("설정 확인: %s", warning)
+    if settings.provider != "ollama" and not os.environ.get("CORS_ORIGINS", "").strip():
+        log.warning("설정 확인: CORS_ORIGINS가 비어 있다 (다른 출처의 클라이언트가 부를 수 없다)")
+    call_log = CallLog.from_env()  # DATABASE_URL(sqlite)이 있을 때만 llm_calls·npc_replies 기록
     app.state.content = content
-    app.state.sessions = SessionStore(content)
+    app.state.sessions = SessionStore.from_env(content)
     app.state.events = EventRunner(content)
     app.state.puzzle = PuzzleJudge(content, app.state.events)
     app.state.tells = TellUnlocker(content)
     app.state.bbs = BbsIndex(content.bbs)
     app.state.dialogue = NpcDialogue(
         content,
-        create_gateway(LLMSettings.from_env()),
+        create_gateway(settings, call_log=call_log),
         RuleValidator(),
         chars_per_sec=8.0,
         humanizer=Humanizer(),
         bbs_index=app.state.bbs,
+        outcome_sink=call_log.reply if call_log else None,
     )
 
 

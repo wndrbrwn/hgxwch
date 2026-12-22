@@ -177,6 +177,13 @@ def test_secret_board_opens_once(content):
     assert judge.submit(s, "homepage_secret", "1004") == (True, [])
 
 
+def test_full_width_digits_open_the_secret_board(content):
+    s, _, judge = _act2_session(content)
+    s.areas.add("homepage_galaxy")
+    ok, _ = judge.submit(s, "homepage_secret", "１００４")
+    assert ok and "homepage_secret" in s.areas
+
+
 def test_dawn_archive_password(content):
     s, _, judge = _act2_session(content)
     assert judge.submit(s, "dawn_archive", "0412")[0] is False  # 자료실이 열리기 전

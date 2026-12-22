@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import date
 
 from app.ai.facts import PublicFacts
@@ -78,6 +79,14 @@ def member_lines(characters: dict[str, Character], npc_id: str) -> list[str]:
     return out
 
 
+_CONTROL = re.compile(r"[\x00-\x1f\x7f\u2028\u2029\u0085]+")
+
+
+def _line(text: str) -> str:
+    """대화 한 줄은 한 줄로. 줄바꿈을 넣어 다른 사람의 말이나 지시처럼 꾸미지 못하게 한다."""
+    return " ".join(_CONTROL.sub(" ", text).split())
+
+
 def build_messages(
     npc: Character,
     facts: PublicFacts,
@@ -93,8 +102,9 @@ def build_messages(
 ) -> list[ChatMessage]:
     """최근 대화는 한 덩어리 데이터로 넣고, 플레이어 말은 마지막 user 메시지에 인용 형태로 둔다."""
     recent = history[-HISTORY_LINES:]
-    log = "\n".join(f"<{h.speaker}> {h.text}" for h in recent) or "(아직 대화 없음)"
-    user = f"[최근 대화]\n{log}\n\n<{player_handle}> {player_text}\n\n{npc.handle}의 다음 대사만 쓴다."
+    log = "\n".join(f"<{_line(h.speaker)}> {_line(h.text)}" for h in recent) or "(아직 대화 없음)"
+    said = f"<{_line(player_handle)}> {_line(player_text)}"
+    user = f"[최근 대화]\n{log}\n\n{said}\n\n{npc.handle}의 다음 대사만 쓴다."
     return [
         ChatMessage(
             role="system",

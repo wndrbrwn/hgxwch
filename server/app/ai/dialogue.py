@@ -10,10 +10,12 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import re
+import time
 import uuid
 from collections.abc import AsyncIterator, Callable
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from typing import Any
 
 from app.ai.attribution import asks_author, others_of
@@ -29,7 +31,7 @@ from app.api.models import Channel, NpcMessageEvent, NpcTypingEvent, SseEvent
 from app.content import ContentBundle
 from app.content.schemas import Character
 from app.game.memory import classify
-from app.game.session import ChatLine, GameSession
+from app.game.session import CHAT_LOG_KEEP, ChatLine, GameSession
 from app.game.topics import loose_topics
 from app.llm import ChatMessage, GenerationParams, LLMError, LLMGateway, LLMProvider, complete
 from app.llm.gateway import cache_key
@@ -51,6 +53,7 @@ RETRY_NUDGES: dict[str, str] = {
         "영어 문장은 쓰지 않는다. 반드시 한국어 문장으로 짧게 대답하고, "
         "영어는 Hi나 whatever 같은 낱말 하나만 섞는다."
     ),
+    "garbled": "한글로만 쓴다. 한자나 영어 조각을 낱말에 섞지 않는다.",
     "ai_tone": "친구에게 치듯 짧고 무심하게. 정중한 설명투는 쓰지 않는다.",
     "explains": "왜 그런지, 누가 그랬는지는 모른다. 단정하지 말고 모르겠다는 듯, 꺼림칙하다는 듯 짧게.",
 }
@@ -72,7 +75,31 @@ def _clean(text: str, handle: str) -> str:
         text = text[m.end() :]  # 그것뿐이면 빈 응답이 되어 다시 생성한다
     if text.startswith(f"{handle}:") or text.startswith(f"{handle} :"):
         text = text.split(":", 1)[1]
-    return _CLEAN.sub("", text, count=1).strip() if text.lstrip().startswith("<") else text.strip()
+    text = _CLEAN.sub("", text, count=1).strip() if text.lstrip().startswith("<") else text.strip()
+    return _own_lines(text, handle)
+
+
+_TAG = re.compile(r"<([^<>\n]{1,12})>")
+_LINE_SPEAKER = re.compile(r"^\s*([^\s:<>]{1,12})\s*:\s")
+
+
+def _own_lines(text: str, handle: str) -> str:
+    """모델이 대화를 이어 써서 다른 사람(플레이어 포함)의 줄까지 만들면 그 앞에서 자른다.
+
+    다음 줄에 붙은 자기 대화명 머리말('<출근중> ')은 떼고 이어 쓴다.
+    """
+    kept: list[str] = []
+    for i, line in enumerate(text.split("\n")):
+        tag = _TAG.search(line)
+        if tag is not None and tag.group(1).strip() != handle:
+            kept.append(line[: tag.start()])
+            break
+        if i > 0 and (m := _LINE_SPEAKER.match(line)) and m.group(1) != handle:
+            break
+        kept.append(_TAG.sub("", line) if tag is not None else line)
+        if i > 0 and line.lstrip().startswith(f"{handle}:"):
+            kept[-1] = line.split(":", 1)[1]
+    return "\n".join(part.strip() for part in kept if part.strip())
 
 
 def _echoed_term(reply: str, player_text: str, vctx: ValidationContext) -> str | None:
@@ -92,6 +119,17 @@ def leak_terms_for(facts: PublicFacts, player_text: str) -> tuple[str, ...]:
     return (*facts.withheld_terms, *(t for t in facts.unknown_terms if squash(t) not in said))
 
 
+@dataclass(frozen=True)
+class ReplyOutcome:
+    """NPC 대사 한 번의 결과. 본문은 담지 않는다."""
+
+    session_id: str
+    npc_id: str
+    attempts: int
+    reasons: tuple[str, ...]  # 검증 거절 사유(또는 llm:오류 이름), 시도 순서대로
+    fallback: bool
+
+
 class NpcDialogue:
     def __init__(
         self,
@@ -104,6 +142,9 @@ class NpcDialogue:
         bbs_index: BbsIndex | None = None,
         sleep: Callable[[float], asyncio.Future[None] | None] | None = None,
         humanizer: Humanizer | None = None,
+        outcome_sink: Callable[[ReplyOutcome], None] | None = None,
+        reply_budget_sec: float | None = None,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._content = content
         self._provider = provider
@@ -115,6 +156,24 @@ class NpcDialogue:
         self._group = GroupOrchestrator()
         self._human = humanizer
         self.fallbacks = 0  # 대체 대사를 낸 횟수 (평가·로그용. 게임 상태에는 쓰지 않는다)
+        # 대답 하나에 쓰는 시간 상한. 넘으면 남은 재시도 대신 대체 대사 (느린 CPU에서 수십 초 기다리지 않게)
+        self._budget = (
+            reply_budget_sec
+            if reply_budget_sec is not None
+            else float(os.environ.get("REPLY_BUDGET_SEC", "30"))
+        )
+        self._clock = clock
+        self._outcome_sink = outcome_sink  # npc_replies 기록 (architecture 7: 검증 결과·재시도 수)
+
+    def _report(
+        self, session: GameSession, npc: Character, attempts: int, reasons: list[str], ok: bool
+    ) -> None:
+        if self._outcome_sink is None:
+            return
+        try:
+            self._outcome_sink(ReplyOutcome(session.session_id, npc.id, attempts, tuple(reasons), not ok))
+        except Exception:  # 기록 실패로 대사가 막히면 안 된다
+            log.exception("npc_replies 기록 실패")
 
     # ------------------------------------------------------------------ 누가 말하나
 
@@ -198,7 +257,13 @@ class NpcDialogue:
             # content에 적힌 순서대로 첫 주제를 고른다 (매번 같은 답이 나오게)
             lines = next((v for k, v in by_topic.items() if k != "default" and k in asked and v), [])
         lines = lines or by_topic.get("default") or ["..."]
-        return lines[len(session.chat_log) % len(lines)]
+        i = len(session.chat_log) % len(lines)
+        # 이 NPC가 바로 전에 한 말과 같으면 다음 줄로 (LLM이 느릴 때 같은 대체 대사가 연달아 나오지 않게)
+        # 대사가 여러 줄로 나뉘어 나갈 수 있어 마지막 줄이 후보의 일부여도 같은 말로 본다
+        last = next((c.text for c in reversed(session.chat_log) if c.speaker == npc.handle), "")
+        if len(lines) > 1 and last and (last in lines[i] or lines[i] in last):
+            i = (i + 1) % len(lines)
+        return lines[i]
 
     def _forbidden_terms(self, npc: Character) -> tuple[str, ...]:
         """never_say의 real_names.* 를 본명 목록으로. 자유 문장은 설명용이라 검사하지 않는다."""
@@ -253,7 +318,9 @@ class NpcDialogue:
         if not isinstance(self._provider, LLMGateway):
             return None
         trust = session.trust_of(npc.id, npc.trust_initial) // 10
+        # 세션 단위 캐시. 대답에는 그 플레이어의 대화명·최근 대화가 섞이므로 다른 플레이어에게 주지 않는다
         state = [
+            session.session_id,
             f"act{session.act}",
             session.night,
             f"trust{trust}",
@@ -301,20 +368,28 @@ class NpcDialogue:
         )
         key = self._cache_key(session, npc, text)
         attempts = 0
+        reasons: list[str] = []
         prompt = messages
+        started = self._clock()
         for _ in range(1 + MAX_RETRIES):
+            if attempts and self._budget > 0 and self._clock() - started >= self._budget:
+                reasons.append("budget")
+                break
             attempts += 1
             try:
                 # 재시도는 캐시를 쓰지 않는다 (같은 원문이 또 나오므로)
                 raw = await self._complete(session, prompt, key if attempts == 1 else None)
                 reply = _clean(raw, npc.handle)
-            except LLMError:
+            except LLMError as e:
+                reasons.append(f"llm:{type(e).__name__}")
                 break  # 상한 초과, Provider 장애 등. 같은 방법으로 다시 불러도 소용없다. 바로 fallback
             verdict = self._validator.check(reply, vctx)
             if verdict.ok:
                 if hint is not None:
                     session.pending_hint = None
+                self._report(session, npc, attempts, reasons, ok=True)
                 return reply, attempts
+            reasons.append(verdict.reason or "rejected")
             # 원문은 남기지 않는다 (플레이어 말이 섞일 수 있다). 사유와 길이만
             log.info(
                 "reply rejected npc=%s attempt=%d reason=%s len=%d",
@@ -335,6 +410,7 @@ class NpcDialogue:
             if key is not None and isinstance(self._provider, LLMGateway):
                 self._provider.invalidate(key)  # 검증을 못 넘은 원문은 캐시에 남기지 않는다
         self.fallbacks += 1
+        self._report(session, npc, attempts, reasons, ok=False)
         log.info("fallback npc=%s attempts=%d", npc.id, attempts)
         return self.fallback_line(npc, session, text), attempts
 
@@ -342,6 +418,8 @@ class NpcDialogue:
         self, session: GameSession, channel: Channel, to: str | None, text: str
     ) -> AsyncIterator[SseEvent]:
         player = session.handle or "손님"
+        if len(session.chat_log) >= CHAT_LOG_KEEP:  # 오래 열어 둔 세션도 기록이 끝없이 늘지 않게
+            del session.chat_log[: len(session.chat_log) - CHAT_LOG_KEEP + 1]
         session.chat_log.append(ChatLine(player, text, channel, to))
         npc = self.choose_responder(session, channel, to, text)
         if npc is None:

@@ -44,6 +44,22 @@ class LLMSettings(BaseModel):
                 raise ValueError(f"LLM_PROVIDER=openai_compatible이면 필요: {names}")
         return self
 
+    def deploy_warnings(self) -> list[str]:
+        """시작은 되지만 배포에서 문제가 될 설정. 서버 시작 때 로그로 남긴다 (값은 찍지 않는다)."""
+        out: list[str] = []
+        paid = self.price_in_per_1k > 0 or self.price_out_per_1k > 0
+        if self.provider == "fake":
+            out.append("LLM_PROVIDER=fake: NPC가 실제로 대답하지 않는다")
+        if self.provider == "openai_compatible" and self.api_key is None:
+            out.append("LLM_API_KEY가 비어 있다 (키 없는 주소가 아니면 모든 대사가 대체 대사가 된다)")
+        if paid and self.daily_cost_limit_usd == 0:
+            out.append("LLM_PRICE_*가 있는데 LLM_DAILY_COST_LIMIT_USD=0: 첫 유료 호출 뒤 바로 대체 대사 모드")
+        if self.provider == "openai_compatible" and not paid:
+            out.append("LLM_PRICE_*가 0: 비용을 세지 않아 하루 상한이 작동하지 않는다 (무료 Provider면 무시)")
+        if self.fallback_provider == "openai_compatible" and self.fallback_api_key is None:
+            out.append("LLM_FALLBACK_API_KEY가 비어 있다")
+        return out
+
     @property
     def resolved_base_url(self) -> str:
         return self.base_url or OLLAMA_DEFAULT_URL
