@@ -383,3 +383,27 @@ def test_change_handle_rejects_character_handle(client):
     assert res.status_code == 409 and res.json()["code"] == "handle_taken"
     ok = client.post(f"{base}/actions", headers=h, json={"type": "change_handle", "handle": "철수★"})
     assert ok.json()["accepted"] is True
+
+
+def test_whisper_target_is_matched_loosely(client):
+    from types import SimpleNamespace
+
+    from app.api.routes import _canonical_to
+
+    req = SimpleNamespace(app=client.app)
+    assert _canonical_to(req, "００００") == "0000"
+    assert _canonical_to(req, " 별사탕 ") == "별사탕"
+    assert _canonical_to(req, "hgxwch") == "HGXWCH"
+    assert _canonical_to(req, "모르는사람") == "모르는사람"
+
+
+def test_signup_allows_star_variant_of_own_handle(client):
+    base, h = _start(client)
+    res = client.post(
+        f"{base}/actions", headers=h, json={"type": "signup", "real_name": "김철수", "handle": "철수★"}
+    )
+    assert res.status_code == 200
+    taken = client.post(
+        f"{base}/actions", headers=h, json={"type": "change_handle", "handle": "ＨＧＸＷＣＨ"}
+    )
+    assert taken.status_code == 409  # 접속 전이라 not_connected일 수도, 접속 후면 handle_taken

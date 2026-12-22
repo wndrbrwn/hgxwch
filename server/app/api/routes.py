@@ -67,6 +67,7 @@ from app.game.server_logs import view_server_logs
 from app.game.session import SENT_MSGS_KEEP, SentMessage
 from app.game.tells import TellUnlocker
 from app.game.topics import TopicTracker
+from app.textnorm import nfkc
 
 BBS_PAGE_SIZE = 10
 
@@ -236,8 +237,16 @@ def _check_handle(request: Request, handle: str) -> None:
         raise GameError("handle_taken")
 
 
+def _canonical_to(request: Request, to: str) -> str:
+    """귓속말 대상: 등장인물 대화명과 전각·공백·대소문자만 다르면 그 대화명으로."""
+    key = _handle_key(to)
+    handles = (c.handle for c in request.app.state.content.characters.values())
+    return next((h for h in handles if _handle_key(h) == key), to.strip())
+
+
 def _handle_key(handle: str) -> str:
-    return "".join(handle.split()).casefold()
+    """대화명 비교용: 전각·공백·대소문자만 무시한다 (★ 같은 기호는 대화명의 일부)."""
+    return "".join(nfkc(handle).split()).casefold()
 
 
 def _end_night_if_over(s: GameSession) -> list[StatePatchEvent]:
@@ -284,6 +293,8 @@ async def send_message(
         raise HTTPException(status_code=409, detail="not_in_chat")
     if body.channel == "whisper" and not body.to:
         raise HTTPException(status_code=422, detail="whisper_requires_to")
+    if body.to:  # '/귓 ００００'도 그 사람에게 간다
+        body = body.model_copy(update={"to": _canonical_to(request, body.to)})
     sent = session.sent_msgs.get(body.client_msg_id)
     if sent is not None:
         # 재전송: 판정은 되풀이하지 않는다. 앞 스트림이 읽혔으면 낸 줄을 다시 보내고,
