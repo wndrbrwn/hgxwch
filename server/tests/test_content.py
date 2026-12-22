@@ -64,9 +64,9 @@ def test_sample_content_passes() -> None:
     assert bundle.rules.versions[0].received.from_ == "script_x"
 
 
-def test_sample_only_undocumented_grammar_warnings() -> None:
+def test_sample_has_no_grammar_warnings() -> None:
     _, report = validate_content(FIXTURE)
-    assert {i.code for i in report.warnings} == {"undocumented_condition_key"}
+    assert not {i.code for i in report.warnings if i.code.startswith("undocumented_")}
 
 
 def test_load_content_returns_bundle() -> None:
@@ -171,10 +171,26 @@ def test_unknown_step_key_is_error(content: Path) -> None:
     assert has(content, "unknown_step_key", "sytem_msg")
 
 
-def test_undocumented_effect_key_is_warning(content: Path) -> None:
-    edit_yaml(content, "acts/act1.yaml", lambda d: d["events"][0]["effects"].append({"start_countdown": 96}))
+def test_undocumented_effect_key_is_warning(content: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.content import grammar
+
+    monkeypatch.setattr(grammar, "EXTENDED_EFFECTS", frozenset({"new_effect"}))
+    edit_yaml(content, "acts/act1.yaml", lambda d: d["events"][0]["effects"].append({"new_effect": 96}))
     assert codes(content) == []
-    assert has(content, "undocumented_effect_key", "start_countdown", severity="warning")
+    assert has(content, "undocumented_effect_key", "new_effect", severity="warning")
+
+
+def test_undocumented_condition_key_is_warning(content: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.content import grammar
+
+    monkeypatch.setattr(grammar, "EXTENDED_CONDITIONS", frozenset({"new_cond"}))
+    edit_yaml(content, "acts/act1.yaml", lambda d: d["act_complete_when"]["all"].append({"new_cond": 1}))
+    assert has(content, "undocumented_condition_key", "new_cond", severity="warning")
+
+
+def test_real_content_uses_only_documented_grammar() -> None:
+    _, report = validate_content(default_content_dir())
+    assert not [i for i in report.warnings if i.code.startswith("undocumented_")]
 
 
 def test_unknown_field_rejected(content: Path) -> None:

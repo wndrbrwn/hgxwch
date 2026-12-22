@@ -1,8 +1,8 @@
 """조건·효과·연출 단계의 어휘와 참조 추출.
 
 - DOCUMENTED_*: content/README.md '조건·효과 문법 요약'에 적힌 키
-- EXTENDED_*: content에 실제로 쓰였지만 README에는 없는 키. 허용하되 경고로 보고한다
-  (README에 올릴지 content를 바꿀지는 사람이 정한다)
+- EXTENDED_*: content에 새로 쓰였지만 README에는 아직 없는 키. 허용하되 경고로 보고한다
+  (README에 올리면 DOCUMENTED로 옮긴다. 2026-12-22 그때까지 쓰인 키는 전부 README에 올림)
 - 둘 다 아닌 키는 오타로 보고 오류
 """
 
@@ -19,22 +19,18 @@ DOCUMENTED_CONDITIONS = frozenset(
         "all", "any", "not", "clue", "flag", "trust_gte", "trust_lte", "time_gte", "time_lte",
         "act_gte", "topic_asked", "topic_said", "event_done", "read_post", "view_page",
         "rule_violated", "rule_note_author", "counter_gte",
-    }
-)  # fmt: skip
-DOCUMENTED_CONDITION_PREFIXES = ("letters_sent_",)
-
-EXTENDED_CONDITIONS = frozenset(
-    {
-        # 트리거: '이 일이 일어났을 때'
-        "on", "after",
-        # 트리거 매개변수 (on과 같은 사전에 함께 쓰임)
-        "command", "action", "target", "region", "value", "rules", "month",
-        # 기타 관찰된 판정
+        # 트리거: '이 일이 일어났을 때' (on)와 그 매개변수, 앞 이벤트 (after)
+        "on", "after", "command", "action", "target", "region", "value", "rules", "month",
+        # 그 밖의 판정 (연출 결과, 엔딩, 단서)
         "messages_sent_gte", "player_sent", "not_violated", "player_left_room_before",
         "entity_online", "rule_note_mark_unknown", "violations_total_gte", "choice",
         "rule_note_perfect",
     }
 )  # fmt: skip
+DOCUMENTED_CONDITION_PREFIXES = ("letters_sent_",)
+
+# content에 새로 쓰였지만 README에는 아직 없는 키. 허용하되 경고한다 (README에 올리면 위로 옮긴다)
+EXTENDED_CONDITIONS: frozenset[str] = frozenset()
 
 # ----------------------------------------------------------------------------- 효과
 
@@ -43,12 +39,11 @@ DOCUMENTED_EFFECTS = frozenset(
         "unlock_clue", "set_flag", "trust", "give_letter", "trigger", "schedule", "unlock_area",
         "set_npc_mode", "set_scene", "system_msg", "audio_duck", "audio_release", "fx_ramp",
         "mirror_typing", "input_prefill",
+        "start_countdown", "set_counter", "count", "compute", "unlock_action", "advance_clock_to",
     }
 )  # fmt: skip
 
-EXTENDED_EFFECTS = frozenset(
-    {"start_countdown", "set_counter", "count", "compute", "unlock_action", "advance_clock_to"}
-)
+EXTENDED_EFFECTS: frozenset[str] = frozenset()
 
 # ----------------------------------------------------------------------------- 연출 단계 (sequence/after)
 # 클라이언트 연출 지시. README 문법 대상이 아니므로 경고하지 않지만 오타는 막는다.
