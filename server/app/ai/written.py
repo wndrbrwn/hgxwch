@@ -10,11 +10,12 @@ from __future__ import annotations
 
 from app.ai.attribution import asks_author
 from app.ai.confirm import is_confirm_bait, is_unexplained_question
-from app.ai.validator import modern_word
+from app.ai.validator import given_name_hit, modern_word
 from app.content import ContentBundle
 from app.content.schemas import Character
 from app.game.session import GameSession
-from app.game.topics import loose_topics, small_talk
+from app.game.topics import REAL_NAME, loose_topics, small_talk
+from app.textnorm import squash
 
 # 막이 바뀌어도 그대로인 얘기. 2~3막에서 그 막의 대사가 없으면 1막 것을 쓴다
 _LASTING = ("work", "y2k", "birthday", "london", "meetup_1997", "pisces")
@@ -47,9 +48,29 @@ def puzzled_line(content: ContentBundle, s: GameSession, npc: Character, text: s
     lines = content.smalltalk.get(npc.id, {}).get("modern", [])
     if word is None or not lines:
         return None
-    ready = [line.replace("{word}", word) for line in lines]
+    return _least_said(s, npc, [line.replace("{word}", word) for line in lines])
+
+
+def _least_said(s: GameSession, npc: Character, lines: list[str]) -> str:
     said = [c.text for c in s.chat_log if c.speaker == npc.handle]
-    return min(ready, key=said.count)  # 덜 쓴 것부터
+    return min(lines, key=said.count)  # 덜 쓴 것부터
+
+
+def real_name_line(content: ContentBundle, s: GameSession, npc: Character, text: str) -> str | None:
+    """플레이어가 회원의 본명을 꺼냈을 때 (1~3막). 아는지 모르는지 드러내지 않고, 본명은 안 부른다고만 한다.
+
+    모델에게 맡기면 그 이름을 되뇌거나 누구인지 짚는다. 플레이어와 이름이 같으면 자기 얘기로 본다.
+    """
+    lines = content.smalltalk.get(npc.id, {}).get(REAL_NAME, [])
+    if s.act >= 4 or not lines:
+        return None
+    own = s.real_name or ""
+    names = [n for k, n in content.truth.real_names.items() if k != "player" and not n.startswith("{")]
+    others = [n for n in names if n[1:] != own[1:]]
+    full = any(n in squash(text) for n in others)
+    if not full and given_name_hit(text, tuple(n[1:] for n in others if len(n) == 3)) is None:
+        return None
+    return _least_said(s, npc, lines)
 
 
 def written_line(content: ContentBundle, s: GameSession, npc: Character, text: str) -> str | None:

@@ -514,3 +514,16 @@ def test_long_reply_is_cut_to_what_one_types_at_once():
     )
     assert brief(long) == "아 저기 이건 아는 게 없네."
     assert brief("허허. 그렇구려.") == "허허. 그렇구려."
+
+
+def test_reply_that_calls_someone_else_is_generated_again():
+    from app.content.loader import default_content_dir
+
+    real = load_content(default_content_dir())
+    _, s = _room(real)
+    d, p = make(real, "은하수야 이거^^;;", "하수야 어디갔어", "무슨 사진이용?")
+    npc = real.characters["byeolsatang"]
+    said, tries = asyncio.run(d.generate(s, npc, "이거 봤어?", channel="whisper"))
+    assert (said, tries) == ("무슨 사진이용?", 3)
+    d, _ = make(real, "브릿팝 오빠 말은 반만 믿어용^^")
+    assert asyncio.run(d.generate(s, npc, "이거 봤어?", channel="whisper"))[1] == 1

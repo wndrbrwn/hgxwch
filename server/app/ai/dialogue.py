@@ -31,7 +31,7 @@ from app.ai.prompt import build_messages, member_lines, system_prompt
 from app.ai.rag import BbsIndex
 from app.ai.validator import NAME_TAIL, ReplyValidator, ValidationContext, Verdict, modern_word, squash
 from app.ai.warm import PromptWarmer
-from app.ai.written import puzzled_line, written_line
+from app.ai.written import puzzled_line, real_name_line, written_line
 from app.api.models import Channel, NpcMessageEvent, NpcTypingEvent, SseEvent
 from app.content import ContentBundle
 from app.content.schemas import Character
@@ -63,6 +63,7 @@ RETRY_NUDGES: dict[str, str] = {
     "garbled": "한글로만 쓴다. 한자나 영어 조각을 낱말에 섞지 않는다.",
     "ai_tone": "친구에게 치듯 짧고 무심하게. 정중한 설명투는 쓰지 않는다.",
     "repeat": "방금 한 말이나 상대가 한 말을 되풀이하지 않는다. 다른 말로 짧게.",
+    "wrong_person": "방금 말을 건 사람에게 대답한다. 다른 회원의 이름을 부르지 않는다.",
     "explains": "왜 그런지, 누가 그랬는지는 모른다. 단정하지 말고 모르겠다는 듯, 꺼림칙하다는 듯 짧게.",
 }
 REPLY_TOKENS = 64
@@ -91,6 +92,11 @@ def _whole(text: str) -> str:
 def _about_self(text: str, npc: Character) -> bool:
     """자기를 남처럼 적은 답 ('0000는 편지를 읽고 있음'). 별사탕은 원래 자기를 이름으로 부른다."""
     return npc.id != "byeolsatang" and bool(re.match(rf"{re.escape(npc.handle)}\s*(은|는|이|가)\s", text))
+
+
+def _calls_other(text: str, others: list[str]) -> bool:
+    """말을 건 사람이 아니라 다른 회원을 부르며 시작하는 답 ('은하수야 이거^^;;')."""
+    return any(re.match(rf"{re.escape(h)}\s*(야|아)(?![가-힣])", text) for h in others)
 
 
 def _spoken(text: str, handle: str) -> str:
@@ -522,10 +528,12 @@ class NpcDialogue:
 
         speaker는 text를 말한 사람 (연쇄 반응이면 다른 NPC). 비우면 플레이어.
         """
-        puzzled = puzzled_line(self._content, session, npc, text)
-        if puzzled is not None:
+        fixed = puzzled_line(self._content, session, npc, text) or real_name_line(
+            self._content, session, npc, text
+        )
+        if fixed is not None:
             self._report(session, npc, 1, [], ok=True)
-            return puzzled, 1
+            return fixed, 1
         speaker = speaker or session.handle or "손님"
         own = self._recent(session, npc)
         ctx = self._ctx(session, npc)
@@ -569,6 +577,12 @@ class NpcDialogue:
             player_text=text,
         )
         key = self._cache_key(session, npc, f"{channel} <{speaker}> {text}")
+        others = [
+            name
+            for c in self._content.characters.values()
+            if c.handle != speaker
+            for name in (c.handle, c.handle[-2:], *c.nicknames)
+        ]
         attempts = 0
         reasons: list[str] = []
         prompt = messages
@@ -587,9 +601,12 @@ class NpcDialogue:
             except LLMError as e:
                 reasons.append(f"llm:{type(e).__name__}")
                 break  # 상한 초과, Provider 장애 등. 같은 방법으로 다시 불러도 소용없다. 바로 fallback
-            verdict = (
-                Verdict(False, "narration") if _about_self(reply, npc) else self._validator.check(reply, vctx)
-            )
+            if _about_self(reply, npc):
+                verdict = Verdict(False, "narration")
+            elif _calls_other(reply, others):
+                verdict = Verdict(False, "wrong_person")
+            else:
+                verdict = self._validator.check(reply, vctx)
             if verdict.ok:
                 reply = brief(drop_repeats(reply, own, text))
                 if not reply:

@@ -11,12 +11,12 @@ from app.ai.attribution import others_of
 from app.ai.humanizer import Humanizer
 from app.ai.ownwords import keep_own_words
 from app.ai.validator import ValidationContext
-from app.ai.written import written_line
+from app.ai.written import real_name_line, written_line
 from app.content import load_content
 from app.content.loader import default_content_dir
 from app.game import SessionStore
 from app.game.session import ChatLine
-from app.game.topics import MODERN, SMALL_TALK, small_talk
+from app.game.topics import MODERN, REAL_NAME, SMALL_TALK, small_talk
 from app.llm.fake import FakeProvider
 
 
@@ -41,6 +41,8 @@ def s(content):
     [
         ("안녕하세요~", "greeting"),
         ("시삽님 안녕하세요", "greeting"),
+        ("나 또 왔다", "greeting"),
+        ("저 왔어요~", "greeting"),
         ("다들 뭐해요?", "doing"),
         ("나 배고파", "hungry"),
         ("안주무세요?", "sleepy"),
@@ -115,7 +117,7 @@ def test_every_small_talk_line_is_clean(content):
     v = RuleValidator()
     names = [n for k, n in content.truth.real_names.items() if k != "player" and not n.startswith("{")]
     for npc, topics in content.smalltalk.items():
-        assert set(topics) <= {*SMALL_TALK, MODERN}, npc
+        assert set(topics) <= {*SMALL_TALK, MODERN, REAL_NAME}, npc
         ctx = ValidationContext(
             npc_id=npc, forbidden_terms=tuple(names), others=others_of(content, npc), player_text="카톡 해요"
         )
@@ -154,3 +156,30 @@ def test_lines_about_an_event_wait_for_it(content, s):
     assert written_line(content, s, npc, "편지 봤어요?") is None
     s.clues.add("c_letter_v1")
     assert "스팸임" in written_line(content, s, npc, "편지 봤어요?")
+
+
+@pytest.mark.parametrize(
+    "text", ["상우가 누구에요?", "윤상우 알아요?", "이재석님이 시삽님이에요?", "상우라고 아세요"]
+)
+def test_a_members_real_name_gets_neither_yes_nor_no(content, s, text):
+    p = FakeProvider(["상우라구요, 모르시오."])
+    d = NpcDialogue(content, p, RuleValidator())
+    for npc in content.characters.values():
+        if npc.uses_llm and npc.id != "eunhasu":
+            said, _ = asyncio.run(d.generate(s, npc, text))
+            assert said in content.smalltalk[npc.id]["real_name"]
+    assert p.calls == []
+
+
+def test_the_players_own_name_is_not_a_members_name(content, s):
+    npc = content.characters["byeolsatang"]
+    assert real_name_line(content, s, npc, "저는 상우예요")
+    s.real_name = "한상우"
+    assert real_name_line(content, s, npc, "저는 상우예요") is None
+    assert real_name_line(content, s, npc, "정식으로 인사할게요") is None
+
+
+def test_the_model_cannot_repeat_a_name_with_any_particle(content):
+    ctx = ValidationContext(npc_id="chulgeun", given_names=("상우",))
+    for line in ("상우라구요, 모르시오.", "상우도 왔었소", "상우예요?"):
+        assert not RuleValidator().check(line, ctx).ok, line

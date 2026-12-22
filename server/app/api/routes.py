@@ -53,6 +53,7 @@ from app.api.models import (
     SseEvent,
     StatePatchEvent,
     StoryClueStep,
+    StorySystemMsgStep,
     ViewServerLogsAction,
 )
 from app.game import GameError, GameSession, room_tape, tells
@@ -284,6 +285,12 @@ def _canonical_to(request: Request, to: str) -> str:
     return next((h for h in handles if _handle_key(h) == key), to.strip())
 
 
+def _is_online(request: Request, s: GameSession, handle: str) -> bool:
+    """귓속말을 받을 수 있나: 대화방에 있거나(스크립트 입장 포함), 일정상 접속해 있거나, 플레이어 자신."""
+    here = {c.handle for c in request.app.state.dialogue.present_npcs(s, lurkers=True)}
+    return handle in here | s.live.room or _handle_key(handle) == _handle_key(s.handle or "")
+
+
 def _handle_key(handle: str) -> str:
     """대화명 비교용: 전각·공백·대소문자와 ★을 무시한다 (★은 이름이 아니라 붙였다 뗐다 하는 표시다)."""
     return "".join(nfkc(handle).replace("★", "").split()).casefold()
@@ -365,6 +372,9 @@ async def send_message(
     # 주제 분류(코드)는 NPC 대답 전에. 이 말로 풀리는 이벤트·단서는 다음 events 폴링과 디렉터가 처리한다
     _topics(request).hear(session, body.channel, body.to, body.text)
     judged += [*_tell_events(request, session), *_story_tick(request, session), *session.room_patch()]
+    if body.channel == "whisper" and body.to and not _is_online(request, session, body.to):
+        text = f"*** {body.to[:12]} 님은 접속해 있지 않습니다 ***"
+        judged.append(StorySystemMsgStep(event_id="whisper_absent", text=text))
     sent = SentMessage(
         judged=[
             f"data: {e.model_dump_json(by_alias=True, exclude_none=True)}\n\n"
