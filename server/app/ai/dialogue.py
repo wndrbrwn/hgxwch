@@ -127,6 +127,8 @@ def _spoken(text: str, handle: str) -> str:
 
 
 def _clean(text: str, handle: str) -> str:
+    if len(re.findall(r"['‘’]", text)) == 1:  # 열기만 하고 닫지 않은 따옴표
+        text = text.strip().lstrip("'‘")
     # 자기 머리말: '<별사탕> ', '별사탕> ', '별사탕★: '. 3막에서 ★이 붙어도 같은 사람이다
     head = rf"^\s*(<\s*{re.escape(handle)}★?\s*>|{re.escape(handle)}★?\s*[>:])\s*"
     text = re.sub(head, "", text.strip(), count=1)

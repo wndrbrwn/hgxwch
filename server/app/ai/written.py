@@ -121,9 +121,13 @@ def author_line(
 
 
 def hour_line(content: ContentBundle, s: GameSession, npc: Character, text: str) -> str | None:
-    """02:22를 물었을 때 (1~3막). 못 봤거나 모른다고만 한다. 새벽세시는 자기 대사가 따로 있다."""
-    lines = content.smalltalk.get(npc.id, {}).get(HOUR, [])
-    if s.act >= 4 or not lines or len(text) > MAX_HEARD or HOUR not in classify(text):
+    """02:22를 물었을 때. 못 봤거나 모른다고만 한다. 새벽세시는 자기 대사가 따로 있다."""
+    if s.act >= 4:  # 마주 앉은 자리의 대사
+        act4 = content.fallback.get("act4")
+        lines = act4.by_npc.get(npc.id, {}).get(HOUR, []) if act4 is not None else []
+    else:
+        lines = content.smalltalk.get(npc.id, {}).get(HOUR, [])
+    if not lines or len(text) > MAX_HEARD or HOUR not in classify(text):
         return None
     return _least_said(s, npc, lines)
 
@@ -139,14 +143,23 @@ def who_line(content: ContentBundle, s: GameSession, npc: Character, text: str) 
     return _least_said(s, npc, lines)
 
 
+def one_more_line(content: ContentBundle, s: GameSession, npc: Character, text: str) -> str | None:
+    """인원이 한 명 많다는 말 (1~3막). 봤다고도 하고 못 본 척도 하지만 누구인지는 말하지 않는다."""
+    lines = content.smalltalk.get(npc.id, {}).get("one_more", [])
+    if s.act >= 4 or not lines or len(text) > MAX_HEARD or "one_more" not in small_talk(text):
+        return None
+    return _least_said(s, npc, lines)
+
+
 def unknown_line(
     content: ContentBundle, s: GameSession, npc: Character, text: str, opened: Collection[str] = ()
 ) -> str | None:
-    """설명하지 않는 것을 물었을 때의 대사: 규칙 작성자, 02:22, HGXWCH."""
+    """설명하지 않는 것을 물었을 때의 대사: 규칙 작성자, 02:22, HGXWCH, 한 명 많은 인원."""
     return (
         author_line(content, s, npc, text, opened)
         or hour_line(content, s, npc, text)
         or who_line(content, s, npc, text)
+        or one_more_line(content, s, npc, text)
     )
 
 
