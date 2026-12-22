@@ -10,7 +10,9 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import re
+import time
 import uuid
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass, replace
@@ -116,6 +118,8 @@ class NpcDialogue:
         sleep: Callable[[float], asyncio.Future[None] | None] | None = None,
         humanizer: Humanizer | None = None,
         outcome_sink: Callable[[ReplyOutcome], None] | None = None,
+        reply_budget_sec: float | None = None,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._content = content
         self._provider = provider
@@ -127,6 +131,13 @@ class NpcDialogue:
         self._group = GroupOrchestrator()
         self._human = humanizer
         self.fallbacks = 0  # 대체 대사를 낸 횟수 (평가·로그용. 게임 상태에는 쓰지 않는다)
+        # 대답 하나에 쓰는 시간 상한. 넘으면 남은 재시도 대신 대체 대사 (느린 CPU에서 수십 초 기다리지 않게)
+        self._budget = (
+            reply_budget_sec
+            if reply_budget_sec is not None
+            else float(os.environ.get("REPLY_BUDGET_SEC", "30"))
+        )
+        self._clock = clock
         self._outcome_sink = outcome_sink  # npc_replies 기록 (architecture 7: 검증 결과·재시도 수)
 
     def _report(
@@ -332,7 +343,11 @@ class NpcDialogue:
         attempts = 0
         reasons: list[str] = []
         prompt = messages
+        started = self._clock()
         for _ in range(1 + MAX_RETRIES):
+            if attempts and self._budget > 0 and self._clock() - started >= self._budget:
+                reasons.append("budget")
+                break
             attempts += 1
             try:
                 # 재시도는 캐시를 쓰지 않는다 (같은 원문이 또 나오므로)

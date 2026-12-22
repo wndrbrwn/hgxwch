@@ -24,6 +24,7 @@ LLM 없이 돈다 (닿지 않는 주소 → 대체 대사). 비용이 들지 않
 | `RATE_REQUESTS_PER_MIN` / `RATE_SESSIONS_PER_HOUR` / `RATE_MESSAGES_PER_MIN` | 600 / 30 / 40 | IP별 제한. 0이면 끔 |
 | `SESSION_MAX` / `SESSION_IDLE_HOURS` | 500 / 24 | 메모리 세션 상한 |
 | `MAX_BODY_BYTES` | 16384 | 요청 본문 상한 |
+| `REPLY_BUDGET_SEC` | 30 | NPC 대답 하나의 시간 상한. 넘으면 남은 재시도 대신 대체 대사. 0이면 끔 |
 | `DATABASE_URL` | | `sqlite:///...`이면 llm_calls·npc_replies 기록. 디스크가 없는 Render 무료에서는 비워 둔다 |
 | `FORWARDED_ALLOW_IPS` | `*` (이미지) | 믿을 프록시 주소. 아래 4번 참고 |
 

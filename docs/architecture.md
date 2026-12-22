@@ -254,6 +254,7 @@ state_patch     {partial_state}
 - 모든 LLM 호출을 `llm_calls` 테이블에 기록: 작업 종류, 모델, 토큰, 지연, 비용, 검증 결과, 재시도 수
   - 구현(`server/app/llm/calllog.py`, 표준 sqlite3): 작업, Provider, 모델, 토큰, 첫 조각·전체 지연, 비용, 캐시, 오류. 본문은 남기지 않는다. `DATABASE_URL`(sqlite)이 있을 때만 켜지고, 재시작해도 오늘(UTC) 비용을 이어받는다. 요약: `uv run python -m app.llm.calllog --days 7`. 검증 결과·재시도 수는 `npc_replies` 테이블(대사 한 번마다 시도 수, 거절 사유, 대체 대사 여부)
 - 하루 비용 상한은 UTC 날짜가 바뀌면 다시 센다
+- NPC 대답 하나의 시간 상한 `REPLY_BUDGET_SEC`(30초): 넘으면 남은 재시도 대신 대체 대사 (`npc_replies` 사유 `budget`). 대체 대사는 그 NPC가 바로 전에 한 말을 되풀이하지 않는다
 - 간단한 관리자 대시보드 (로컬 전용): 비용, 지연, 검증 실패율, 규칙 판정 분포
 - 선택: Langfuse 셀프호스트
 

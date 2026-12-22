@@ -326,6 +326,32 @@ def test_outcome_sink_gets_reasons_and_fallback_without_text(content):
     assert HIDDEN not in repr(got)
 
 
+def test_reply_budget_stops_retries_and_falls_back(content):
+    _, s = _room(content)
+    ticks = iter(range(0, 1000, 20))  # 시계를 볼 때마다 20초씩 흐른다
+    got = []
+    provider = FakeProvider([HIDDEN] * 5)
+    d = NpcDialogue(
+        content,
+        provider,
+        RuleValidator(),
+        outcome_sink=got.append,
+        reply_budget_sec=30,
+        clock=lambda: float(next(ticks)),
+    )
+    body, attempts = asyncio.run(d.generate(s, d.present_npcs(s)[0], "쪽지 받으셨어요?"))
+    assert body == "편지는 모르오." and attempts == 2 and len(provider.calls) == 2
+    assert got[0].fallback and got[0].reasons[-1] == "budget"
+
+
+def test_zero_budget_means_no_limit(content):
+    _, s = _room(content)
+    provider = FakeProvider([HIDDEN] * 5)
+    d = NpcDialogue(content, provider, RuleValidator(), reply_budget_sec=0, clock=lambda: 1e9)
+    asyncio.run(d.generate(s, d.present_npcs(s)[0], "쪽지 받으셨어요?"))
+    assert len(provider.calls) == 3
+
+
 def test_outcome_sink_errors_do_not_block_replies(content):
     _, s = _room(content)
 
