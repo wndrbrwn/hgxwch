@@ -58,6 +58,9 @@ def s(content):
         ("전화비 또 많이 나왔다", "phonebill"),
         ("요즘 볼만한 영화 있어요?", "movie"),
         ("컴퓨터 새로 샀어요", "computer"),
+        ("방금 노크 소리 났어요", "noise"),
+        ("다들 게임 뭐 해요?", "game"),
+        ("보통 몇 시에 자요?", "bedtime"),
     ],
 )
 def test_small_talk_is_recognised(text, topic):
@@ -74,6 +77,8 @@ def test_small_talk_is_recognised(text, topic):
         "그렇구나",
         "HGXWCH 대화명 뜻이 뭐에요",
         "거기 뭐하는 사람이에요",
+        "스타일 좋네요",
+        "이거 무슨 소리예요",
     ],
 )
 def test_other_talk_is_not_small_talk(text):
