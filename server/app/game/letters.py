@@ -43,13 +43,17 @@ def build_letter(
             rule = present[no]
             text = rule.text
             if rule.generated:
-                mine = [c.text for c in s.chat_log if c.speaker == s.handle and c.channel == "room"]
-                text = (
-                    selector.for_rule10(s.traces, s.real_name)
-                    or style_mimic(mine, s.real_name, selector.pii)
-                    or rule.fallback_if_none
-                    or _BLANK_RULE_10
-                )
+                # 처음 펼친 때의 문장으로 굳힌다. 받은 편지는 다시 열어도 같은 글이다
+                key = rule.id  # 같은 규칙은 다음 버전 편지에서도 같은 문장
+                if key not in s.letter_lines:
+                    mine = [c.text for c in s.chat_log if c.speaker == s.handle and c.channel == "room"]
+                    s.letter_lines[key] = (
+                        selector.for_rule10(s.traces, s.real_name)
+                        or style_mimic(mine, s.real_name, selector.pii)
+                        or rule.fallback_if_none
+                        or _BLANK_RULE_10
+                    )
+                text = s.letter_lines[key]
             lines.append(LetterLine(no=no, text=text))
         else:
             lines.append(LetterLine(no=no, text=None))

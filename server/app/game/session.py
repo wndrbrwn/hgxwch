@@ -125,6 +125,8 @@ class GameSession:
     scene: str | None = None
     ending: str | None = None
     letters: list[str] = field(default_factory=list)
+    # 규칙 id → 흔적으로 만든 편지 줄 (처음 펼칠 때 굳힘)
+    letter_lines: dict[str, str] = field(default_factory=dict)
     letters_sent: int = 0  # 지금까지 보낸 편지 수 (엔딩 A는 7통)
     live: LiveState = field(default_factory=LiveState)
     rule_state: RuleState = field(default_factory=lambda: _new_rule_state())  # 위반 기록 (배드 엔딩 판정)
