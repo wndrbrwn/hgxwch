@@ -198,7 +198,7 @@ describe("2~4막 연출 step (쪽지·끼운 글·스틸·이름 목록·자동 
     ]);
     s = reduce(s, e({ step: "vhs_still", still: "pcbang_entrance" }));
     s = reduce(s, e({ step: "vhs_still", still: "chulgeun_seat" }));
-    expect(s.stage.still).toEqual({ id: "chulgeun_seat", n: 2 });
+    expect(s.stage.still).toEqual({ id: "chulgeun_seat", n: 2, logAt: 2 });
     s = reduce(s, e({ step: "list_reveal", title: "SAMPLE NAMES", names: ["가", "나"] }));
     expect(s.stage.list).toEqual({ title: "SAMPLE NAMES", names: ["가", "나"], n: 1 });
     s = reduce(s, e({ step: "input_prefill", text: "지운 문장", typing: "slow" }));

@@ -243,7 +243,11 @@ describe("PC방 입구 1인칭 걷기", () => {
       return { ...res, state: { ...res.state, connected: true, screen: "offline", scene: "sc_pcbang" } };
     });
     vi.spyOn(api, "events").mockImplementation(async function* () {
+      // ev_arrive 순서 그대로, 사이 간격 없이 한꺼번에 온다
       yield { type: "event", event_id: "ev_arrive", step: "vhs_still", still: "pcbang_entrance" } as never;
+      yield { type: "event", event_id: "ev_arrive", step: "narration", text: "간판 아래로 옛 호프집 간판 자국이 남아 있다." } as never;
+      yield { type: "event", event_id: "ev_arrive", step: "vhs_still", still: "chulgeun_seat" } as never;
+      yield { type: "event", event_id: "ev_arrive", step: "narration", text: "한 자리가 비어 있다." } as never;
     });
     render(
       <GameProvider api={api} timing={{ modemMs: 0, typeCps: 0, fx }}>
@@ -252,16 +256,22 @@ describe("PC방 입구 1인칭 걷기", () => {
     );
   };
 
-  it("입구 정지 화면이 처음 오면 그 자리에 걷기 장면, 스페이스로 건너뛰면 정지 화면", async () => {
+  it("빈자리 정지 화면이 오면 걷기 장면을 먼저. 걷는 동안 입구 글만 보이고, 끝나면 빈자리 화면과 그 뒤 글", async () => {
     setup(1);
     await screen.findByRole("img", { name: "PC방 통로" });
+    await screen.findByText("간판 아래로 옛 호프집 간판 자국이 남아 있다.");
+    expect(screen.queryByText("한 자리가 비어 있다.")).toBeNull();
+    expect(screen.queryByLabelText("정지 화면")).toBeNull();
     fireEvent.keyDown(window, { key: " " });
-    await screen.findByLabelText("정지 화면");
+    const still = await screen.findByLabelText("정지 화면");
+    expect(still.querySelector("img")?.getAttribute("src")).toContain("chulgeun_seat");
+    expect(screen.getByText("한 자리가 비어 있다.")).toBeTruthy();
     expect(screen.queryByRole("img", { name: "PC방 통로" })).toBeNull();
   });
 
-  it("효과를 끄면 걷지 않고 바로 정지 화면", async () => {
+  it("효과를 끄면 걷지 않고 바로 정지 화면과 글이 모두 나온다", async () => {
     setup(0);
+    await screen.findByText("한 자리가 비어 있다.");
     await screen.findByLabelText("정지 화면");
     expect(screen.queryByRole("img", { name: "PC방 통로" })).toBeNull();
   });

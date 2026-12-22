@@ -25,7 +25,8 @@ export interface Stage {
   /** 동생 방 영상 한 번 재생. 길이·카메라는 서버가 정한다. n은 재생마다 올라 같은 값이어도 다시 튼다. */
   roomTape: { durationSec: number; camera: "center" | "toward_door" | "at_door"; doorLight: boolean; n: number } | null;
   /** 오프라인 장면의 VHS 정지 화면 id (vhs_still) */
-  still: { id: string; n: number } | null;
+  /** logAt: 이 정지 화면이 왔을 때의 로그 줄 수 (그 앞 글과 뒤 글을 가르는 경계) */
+  still: { id: string; n: number; logAt: number } | null;
   /** 이름 목록이 한 줄씩 드러난다 (list_reveal, 예: 트래커 샘플 이름 칸) */
   list: { title: string; names: string[]; n: number } | null;
   /** 입력창에 글자가 스스로 쳐진다 (input_prefill). 보내지는 않는다 */
@@ -365,7 +366,7 @@ function reduceStory(state: GameState, e: StoryEvent): GameState {
     case "text_insert":
       return { ...state, log: pushLog(state.log, { kind: "insert", text: e.text }) };
     case "vhs_still":
-      return { ...state, stage: { ...state.stage, still: { id: e.still, n: (state.stage.still?.n ?? 0) + 1 } } };
+      return { ...state, stage: { ...state.stage, still: { id: e.still, n: (state.stage.still?.n ?? 0) + 1, logAt: state.log.length } } };
     case "list_reveal":
       return { ...state, stage: { ...state.stage, list: { title: e.title, names: e.names, n: (state.stage.list?.n ?? 0) + 1 } } };
     case "input_prefill":

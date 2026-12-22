@@ -183,8 +183,11 @@ function Choices({ options }: { options: { id: string; label: string }[] }) {
   );
 }
 
-/** 이 정지 화면이 처음 오면 그 자리에 입구에서 자리까지 걷는 장면을 먼저 보여준다 (act4 ev_arrive) */
-export const WALK_STILL = "pcbang_entrance";
+/**
+ * 빈자리 정지 화면이 처음 오면 그 자리에 입구에서 자리까지 걷는 장면을 먼저 보여준다 (act4 ev_arrive).
+ * 걷는 동안에는 그 정지 화면 앞의 글(입구 나레이션)만 보이고, 뒤의 글(빈자리 나레이션)은 걷기가 끝난 뒤에 나온다.
+ */
+export const WALK_STILL = "chulgeun_seat";
 // 세션마다 한 번만 걷는다 (다시 들어와도 되풀이하지 않는다)
 const walked = new Set<string>();
 
@@ -213,14 +216,17 @@ export function Offline() {
     void say(t, "offline");
   };
   const sid = s?.session_id ?? "";
-  const [walking, setWalking] = useState(false);
+  // 걷는 중이면 보여 줄 로그 줄 수 (정지 화면이 온 자리까지)
+  const [walkLogAt, setWalkLogAt] = useState<number | null>(null);
+  const walking = walkLogAt !== null;
   useEffect(() => {
     if (stage.still?.id === WALK_STILL && !walked.has(sid)) {
       walked.add(sid);
-      setWalking(true);
+      if (timing.fx > 0) setWalkLogAt(stage.still.logAt);
     }
-  }, [stage.still, sid]);
-  const endWalk = useCallback(() => setWalking(false), []);
+  }, [stage.still, sid, timing.fx]);
+  const endWalk = useCallback(() => setWalkLogAt(null), []);
+  const shownLog = walkLogAt === null ? state.log : state.log.slice(0, walkLogAt);
   const [left, setLeft] = useState<number | null>(s?.countdown_seconds ?? null);
   useEffect(() => {
     setLeft(s?.countdown_seconds ?? null);
@@ -271,7 +277,7 @@ export function Offline() {
       </div>
       <div>{"─".repeat(60)}</div>
       <div role="log">
-        {state.log.map((l, i) => (
+        {shownLog.map((l, i) => (
           <Line key={l.kind === "npc" ? l.id : `${l.kind}-${i}`} line={l} />
         ))}
       </div>
