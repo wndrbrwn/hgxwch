@@ -89,3 +89,12 @@ describe("오프라인 정지 화면 고르기", () => {
     }
   });
 });
+
+describe("정전과 정지 화면", () => {
+  it("하나씩 꺼지면 등 수만큼 계단으로, 한꺼번에면 바로 어두워진다", async () => {
+    const { stillDimStyle } = await import("../screens/Offline");
+    expect(stillDimStyle(null)).toBeUndefined();
+    expect(stillDimStyle({ oneByOne: true, overSec: 6, n: 1 })?.animation).toBe("of-still-dim 7.2s steps(6, start) forwards");
+    expect(stillDimStyle({ oneByOne: false, overSec: 0, n: 1 })?.animation).toContain("steps(1)");
+  });
+});

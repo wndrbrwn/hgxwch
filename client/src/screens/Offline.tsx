@@ -1,6 +1,6 @@
 // 오프라인 장면 (4막 PC방). VHS로 찍은 화면 위에 날짜·재생 표시, 형광등, 노트북, 대화창이 얹힌다.
 // 정전은 조용히: 형광등은 하나씩 꺼지고, 소리·번쩍임·부드러운 전환은 없다 (horror_direction).
-import { useCallback, useEffect, useState } from "react";
+import { type CSSProperties, useCallback, useEffect, useState } from "react";
 import { PcbangWalk } from "../fx/PcbangWalk";
 import { useGame } from "../game/GameProvider";
 import { PHONE_STILL, STILL_ZOOM } from "../game/stills";
@@ -83,14 +83,24 @@ export const ZOOM_INPUTS = new Set(["확대", "/확대"]);
 /** 그 자리 사람에게 말을 거는 명령 (서버 TALK_COMMAND와 같다) */
 export const TALK_COMMAND = "/말걸기";
 
-export function Still({ id }: { id: string }) {
+/** 형광등이 꺼지는 만큼 그림도 계단식으로 어두워진다 (등 하나에 한 단계, 부드럽게 번지지 않는다) */
+export function stillDimStyle(lights: Stage["lights"]): CSSProperties | undefined {
+  if (!lights) return undefined;
+  return lights.oneByOne
+    ? // 등 i가 overSec*i/(LIGHTS-1)초에 꺼지므로, 한 칸 길이가 그 간격인 LIGHTS 계단 (첫 칸은 0초에)
+      { animation: `of-still-dim ${Math.max(0.01, (lights.overSec * LIGHTS) / (LIGHTS - 1))}s steps(${LIGHTS}, start) forwards` }
+    : { animation: "of-still-dim 0.01s steps(1) forwards" };
+}
+
+export function Still({ id, lights = null }: { id: string; lights?: Stage["lights"] }) {
   const [missing, setMissing] = useState(false);
+  const style = stillDimStyle(lights);
   return (
     <div className="of-still" aria-label="정지 화면">
       {missing ? (
-        <img src="/assets/vhs/noise_03.png" alt="" />
+        <img src="/assets/vhs/noise_03.png" alt="" style={style} />
       ) : (
-        <img src={`${STILL_DIR}/${encodeURIComponent(id)}.png`} alt="" onError={() => setMissing(true)} />
+        <img src={`${STILL_DIR}/${encodeURIComponent(id)}.png`} alt="" style={style} onError={() => setMissing(true)} />
       )}
       <span className="of-still-osd">❚❚ STILL</span>
     </div>
@@ -254,7 +264,7 @@ export function Offline() {
       {left != null && <div className="hi">{`남은 시간 ${fmtCountdown(left)}`}</div>}
       <Lights lights={stage.lights} />
       {stage.turn && <Turn turn={stage.turn} />}
-      {walking ? <PcbangWalk fx={timing.fx} onDone={endWalk} /> : stage.still && <Still key={stage.still.n} id={stage.still.id} />}
+      {walking ? <PcbangWalk fx={timing.fx} onDone={endWalk} /> : stage.still && <Still key={stage.still.n} id={stage.still.id} lights={stage.lights} />}
       {zoomRegion && !stage.choice && (
         <div className="dim">
           <Pick input="확대" onPick={submit}>

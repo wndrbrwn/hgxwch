@@ -263,6 +263,12 @@ body,
   animation: of-off 0.01s steps(1) forwards;
   animation-fill-mode: both;
 }
+/* 정전: 정지 화면이 등 하나 꺼질 때마다 한 단계씩 어두워진다 (steps, 번쩍임 없음) */
+@keyframes of-still-dim {
+  to {
+    filter: brightness(0.12);
+  }
+}
 @keyframes of-off {
   to {
     color: #202020;
