@@ -12,7 +12,7 @@ import re
 
 from app.content import ContentBundle
 from app.game.session import GameSession
-from app.textnorm import nfkc
+from app.textnorm import is_question, nfkc
 
 # 주제 → 이 중 하나라도 맞으면 그 주제 (정규식, 공백 무시하고 비교)
 _TOPICS: dict[str, tuple[str, ...]] = {
@@ -167,6 +167,7 @@ MODERN = "modern"  # 잡담이 아니라 요즘 말을 들었을 때 (ai/written
 REAL_NAME = "real_name"  # 회원의 본명을 들었을 때 (ai/written.py real_name_line)
 HOUR = "time_222"  # 02:22를 물었을 때 모른다고만 하는 말 (ai/written.py hour_line)
 WHO = "who_is_it"  # HGXWCH가 누구냐는 말. 모른다고만 한다 (ai/written.py who_line)
+LISTEN = "listen"  # 플레이어가 자기 얘기를 했는데 맞는 주제가 없을 때의 맞장구
 HURT = "hurt"  # 죽고 싶다는 말. 무엇보다 먼저 보고, 다른 처리를 하지 않는다 (ai/written.py hurt_line)
 AUTHOR = "author"  # 규칙을 누가 썼냐고 물었을 때 (ai/written.py author_line)
 # 잡담 주제 (content/smalltalk.yaml). 말 전체가 그 얘기일 때만 맞게 좁게 잡는다. 앞에 적힌 것이 먼저다
@@ -174,6 +175,7 @@ AUTHOR = "author"  # 규칙을 누가 썼냐고 물었을 때 (ai/written.py aut
 # '편지 안 보내면 어떻게 돼요'에 편지 감상으로, '컴퓨터가 멈췄어요'에 타자 얘기로 답하지 않게
 POINTED: dict[str, str] = {
     "hurt": r"(죽고싶|죽어버리|살기싫|살고싶지않|자살|사라지고싶|없어지고싶|손목을?그|그만살)",
+    "grief": r"(돌아가셨|장례|입원|수술|응급실|사고(가|를)?(났|당))",
     "my_name": r"^(?!.*(누구누구|규칙)).*(제|내|저의|나의)(본명|이름)(을|이|도)?(어떻게|왜|알|불|있"
     r"|나와|나왔|적|써|썼)",
     "dark": r"(불이?(다|갑자기)?(꺼|나갔|깜빡)|정전|두꺼비집|창(문|밖)에?누)",
@@ -330,10 +332,26 @@ _STORY = re.compile(
 _PLAIN = frozenset(
     "drunk strange honest trust_me help stay until again crush secret_ask keep_secret sorry "
     "funny jobless dream ghost exam power_off quiet what_now praise insult no_reply photo_ask "
-    "gift family_home sick tomorrow song leave_room hobby hiding worry".split()
+    "gift family_home sick tomorrow song leave_room hobby hiding worry grief".split()
 )
 # 죽고 싶다는 말은 남의 말을 옮길 때만 뺀다. 애매하면 플레이어의 말로 듣는다
 _NOT_ME = re.compile(r"(상우|물고기자리).*(다고|다는|댔|대요|대$)")
+
+
+_PAST_TENSE = "".join(chr(0xAC00 + i * 28 + 20) for i in range(399))  # 받침이 ㅆ인 글자 (갔, 췄, 었 ...)
+_OWN_STORY = re.compile(
+    r"^(저|나|전|난|제|내|우리|오늘|어제|아까|방금|친구|집에|학교|회사|길에서|지하철|버스|옆집|동생)"
+    rf"|[{_PAST_TENSE}](어|어요|음|다|는데|는데요|거든요|네요)$"
+)
+_HEAVY = re.compile(r"죽|병원|맞았|때렸|때려|이혼|유산|협박|납치|자해|아프|아파")
+
+
+def own_story(text: str) -> bool:
+    """사건과 상관없는 플레이어 자신의 이야기인가 (묻는 말, 무거운 말은 빼고)."""
+    t = _squash(text).rstrip("~!.^ㅋㅎㅠㅜ")
+    if not 6 <= len(t) <= 40 or is_question(text) or _STORY.search(t) or _HEAVY.search(t):
+        return False
+    return not (loose_topics(text) or small_talk(text) or classify(text)) and bool(_OWN_STORY.search(t))
 
 
 def small_talk(text: str) -> list[str]:

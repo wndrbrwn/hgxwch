@@ -571,3 +571,13 @@ def test_names_inside_a_line_stay():
     from app.ai.dialogue import _clean
 
     assert _clean("별사탕은 내 별명이에용", "별사탕") == "별사탕은 내 별명이에용"
+
+
+def test_false_news_that_eunhasu_came_is_thrown_away_unless_she_is_in_the_room(content):
+    _, s = _room(content)
+    d, _ = make(content, "은하수가 왔소.", "그렇소.")
+    npc = d.present_npcs(s)[0]
+    assert asyncio.run(d.generate(s, npc, "음료수가 떨어졌네"))[0] == "그렇소."
+    s.live.room.add("은하수")
+    d2, _ = make(content, "은하수가 왔소.", "그렇소.")
+    assert asyncio.run(d2.generate(s, npc, "음료수가 떨어졌네"))[0] == "은하수가 왔소."

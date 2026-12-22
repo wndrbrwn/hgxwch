@@ -30,7 +30,7 @@ from app.ai.ownwords import keep_own_words
 from app.ai.prompt import build_messages, member_lines, system_prompt
 from app.ai.rag import BbsIndex
 from app.ai.style import NUDGES as STYLE_NUDGES
-from app.ai.style import broken, off_style
+from app.ai.style import broken, false_arrival, off_style
 from app.ai.validator import NAME_TAIL, ReplyValidator, ValidationContext, Verdict, modern_word, squash
 from app.ai.warm import PromptWarmer
 from app.ai.written import (
@@ -70,6 +70,7 @@ RETRY_NUDGES: dict[str, str] = {
         "영어 문장은 쓰지 않는다. 반드시 한국어 문장으로 짧게 대답하고, "
         "영어는 Hi나 whatever 같은 낱말 하나만 섞는다."
     ),
+    "false_arrival": "은하수는 지금 접속해 있지 않다. 왔다고 말하지 않는다. 상대의 말에만 답한다.",
     "broken": "상대의 말에 맞는 문장 하나를 끝까지 쓴다. 시각이나 조각난 낱말만 쓰지 않는다.",
     "garbled": "한글로만 쓴다. 한자나 영어 조각을 낱말에 섞지 않는다.",
     "ai_tone": "친구에게 치듯 짧고 무심하게. 정중한 설명투는 쓰지 않는다.",
@@ -646,6 +647,8 @@ class NpcDialogue:
                 reply = brief(drop_repeats(reply, own, text))
                 if not reply:
                     verdict = Verdict(False, "repeat")
+                elif session.act < 4 and "은하수" not in session.live.room and false_arrival(reply):
+                    verdict = Verdict(False, "false_arrival")
                 elif broken(reply, npc.id, text):
                     verdict = Verdict(False, "broken")
                 elif spare is None and not self._slow and off_style(reply, npc.id):

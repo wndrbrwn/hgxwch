@@ -67,3 +67,19 @@ def broken(text: str, npc_id: str, player_text: str = "") -> bool:
     # 브릿팝만 영어를 섞는다. 플레이어가 먼저 쓴 낱말은 괜찮다
     said = player_text.lower()
     return npc_id != "britpop" and any(w not in said for w in _LOWER_LATIN.findall(t))
+
+
+_CAME = re.compile(
+    r"하수(님|언니|누나|씨|야)?(가|이|도|는)?(지금|방금|막|드디어|다시)*(왔(?!던|었|다갔|다가|을)|들어왔(?!던|었|다갔|다가|을)|입장|접속중|여기있)"
+)
+_PAST_VISIT = re.compile(r"어제|그제|새벽|2:22|2시22분|그때|아까|밤에|안왔|안들어")
+
+
+def false_arrival(text: str) -> bool:
+    """은하수가 지금 왔다고 하는 답. 없는 사람을 왔다고 하면 사건 정보가 틀린다 (지난 새벽 얘기는 괜찮다)."""
+    t = re.sub(r"\s+", "", text)
+    return (
+        bool(_CAME.search(t))
+        and not _PAST_VISIT.search(t)
+        and not re.search(r"(왔|있|들어왔)[가-힣]{0,3}\?", t)
+    )

@@ -5,7 +5,7 @@ import asyncio
 import pytest
 
 from app.ai import NpcDialogue, RuleValidator
-from app.ai.style import NUDGES, broken, off_style
+from app.ai.style import NUDGES, broken, false_arrival, off_style
 from app.content import load_content
 from app.content.loader import default_content_dir
 from app.game import SessionStore
@@ -100,3 +100,24 @@ def test_no_written_line_is_broken(content):
     pools = [content.smalltalk, *(act.by_npc for act in content.fallback.values())]
     lines = [(npc, line) for p in pools for npc, topics in p.items() for ls in topics.values() for line in ls]
     assert [x for x in lines if "{" not in x[1] and broken(x[1], x[0])] == []
+
+
+@pytest.mark.parametrize(
+    "reply", ["은하수가 왔어용^^;;", "02시 03분 05초... 은하수가 왔다.", "하수 방금 들어왔어"]
+)
+def test_nobody_says_eunhasu_is_here_now(reply):
+    assert false_arrival(reply)
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "하수 어제 새벽에 왔었어용",
+        "은하수님 안 왔어요",
+        "하수 왔어용?",
+        "은하수가 02:22에 들어왔음 ※",
+        "하수 보고 싶다",
+    ],
+)
+def test_talk_about_past_visits_is_fine(reply):
+    assert not false_arrival(reply)

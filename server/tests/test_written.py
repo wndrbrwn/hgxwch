@@ -16,7 +16,7 @@ from app.content import load_content
 from app.content.loader import default_content_dir
 from app.game import SessionStore
 from app.game.session import ChatLine
-from app.game.topics import AUTHOR, HOUR, MODERN, REAL_NAME, SMALL_TALK, WHO, small_talk
+from app.game.topics import AUTHOR, HOUR, LISTEN, MODERN, REAL_NAME, SMALL_TALK, WHO, small_talk
 from app.llm.fake import FakeProvider
 
 
@@ -120,7 +120,7 @@ def test_every_small_talk_line_is_clean(content):
     v = RuleValidator()
     names = [n for k, n in content.truth.real_names.items() if k != "player" and not n.startswith("{")]
     for npc, topics in content.smalltalk.items():
-        assert set(topics) <= {*SMALL_TALK, MODERN, REAL_NAME, AUTHOR, HOUR, WHO}, npc
+        assert set(topics) <= {*SMALL_TALK, MODERN, REAL_NAME, AUTHOR, HOUR, WHO, LISTEN}, npc
         ctx = ValidationContext(
             npc_id=npc, forbidden_terms=tuple(names), others=others_of(content, npc), player_text="카톡 해요"
         )
@@ -504,3 +504,27 @@ def test_everyone_takes_the_returned_log_seriously(content, s):
     for who in ("byeolsatang", "britpop", "sysop", "chulgeun", "dawn3am"):
         said = written_line(content, s, content.characters[who], "물고기자리? 재워달라는게 뭐에요")
         assert said in content.fallback["act2"].by_npc[who]["old_log"]
+
+
+@pytest.mark.parametrize(
+    "text", ["어제 버스 놓쳐서 걸어왔어요", "안경 새로 맞췄어요", "친구가 돈을 안 갚아요"]
+)
+def test_the_players_own_story_gets_a_listener(content, s, text):
+    for who in ("byeolsatang", "britpop", "sysop", "chulgeun", "dawn3am"):
+        assert written_line(content, s, content.characters[who], text) in content.smalltalk[who]["listen"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "할머니가 돌아가셨어요",
+        "어제 상우를 만났어요",
+        "우리 개가 죽었어요",
+        "저 편지 받았어요",
+        "어제 뭐 했어요?",
+        "아빠가 때렸어요",
+    ],
+)
+def test_heavy_talk_the_case_and_questions_never_get_a_light_listener(content, s, text):
+    for who in ("byeolsatang", "britpop", "sysop", "chulgeun", "dawn3am"):
+        assert written_line(content, s, content.characters[who], text) not in content.smalltalk[who]["listen"]
