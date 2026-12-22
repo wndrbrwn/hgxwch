@@ -94,6 +94,8 @@ const KEYMAP: Readonly<Record<string, readonly ["forward" | "side" | "turn", num
   KeyW: ["forward", 1], ArrowUp: ["forward", 1], KeyS: ["forward", -1], ArrowDown: ["forward", -1],
   KeyA: ["side", -1], KeyD: ["side", 1], ArrowLeft: ["turn", -1], ArrowRight: ["turn", 1],
 };
+/** 손가락으로 하는 사람에게 보이는 걷기 버튼. 누르고 있는 동안 그 키를 누른 것과 같다 */
+const PAD = [["◀", "ArrowLeft", "왼쪽 보기"], ["▲", "KeyW", "앞으로"], ["▼", "KeyS", "뒤로"], ["▶", "ArrowRight", "오른쪽 보기"]] as const;
 const USE_KEYS = new Set(["KeyE", "Space", "Enter", "NumpadEnter"]);
 
 /** onSleep: 이부자리에 누웠다. 밤이 끝났으면 true, 아직 잘 수 없으면 false */
@@ -105,6 +107,8 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
   onSleep.current = props.onSleep;
   const [away, setAway] = useState(false);
   const [ready, setReady] = useState(false);
+  // 마지막으로 만진 것이 손가락인가. 자판이 없으면 버튼이 있어야 걷고 다시 앉는다
+  const [touch, setTouch] = useState(false);
   const [hud, setHud] = useState<{ label: string | null; line: string | null }>({ label: null, line: null });
   const world = useRef({
     mode: "desk" as Mode, t0: 0, from: STAND as Camera, cam: STAND as Camera, keys: new Set<string>(), room: newNight(), spot: null as SpotId | null,
@@ -228,6 +232,7 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
     const blur = () => world.current.keys.clear();
     // 모니터 바깥(책상, 벽)을 누르면 일어난다
     const outside = (e: PointerEvent) => {
+      setTouch(e.pointerType === "touch");
       const el = e.target;
       if (world.current.mode === "desk" && el instanceof Element && el.classList.contains("monitor")) stand();
     };
@@ -472,6 +477,7 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
   }, [away]);
 
   const drag = useRef(false);
+  const finger = useRef({ x: 0, y: 0 });
   return (
     <div className={`room3d${ready && !elsewhere ? " room-on" : ""}`} data-away={away || undefined}>
       <canvas
@@ -480,6 +486,12 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
         aria-hidden="true"
         onPointerDown={(e) => {
           if (world.current.mode !== "walk") return;
+          if (e.pointerType === "touch") {
+            // 손가락은 끌어서 보기만 한다. 만지기는 버튼으로 (볼 때마다 물건을 건드리지 않게)
+            drag.current = true;
+            finger.current = { x: e.clientX, y: e.clientY };
+            return;
+          }
           if (document.pointerLockElement === e.currentTarget) return interact();
           drag.current = true;
           interact();
@@ -491,8 +503,16 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
           }
         }}
         onPointerUp={() => (drag.current = false)}
+        onPointerCancel={() => (drag.current = false)}
         onPointerMove={(e) => {
           const w = world.current;
+          if (e.pointerType === "touch") {
+            // 손가락은 movementX가 오지 않는 브라우저가 있다
+            const { x, y } = finger.current;
+            finger.current = { x: e.clientX, y: e.clientY };
+            if (w.mode === "walk" && drag.current) w.cam = look(w.cam, x - e.clientX, y - e.clientY);
+            return;
+          }
           if (w.mode === "walk" && (drag.current || document.pointerLockElement === e.currentTarget)) w.cam = look(w.cam, e.movementX, e.movementY);
         }}
       />
@@ -512,13 +532,41 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
           </div>
           <div className="room-osd room-osd-date">{osdClock(props.info.clock)}</div>
           <div className="room-dot" />
-          {hud.label && <div className="room-label">[E] {hud.label}</div>}
+          {hud.label && <div className="room-label">{touch ? hud.label : `[E] ${hud.label}`}</div>}
           {hud.line && (
             <div className="room-line" role="status">
               {hud.line}
             </div>
           )}
-          <div className="room-keys">이동 W A S D · 둘러보기 마우스/←→ · 앉기 F2</div>
+          {touch ? (
+            <div className="room-pad">
+              {PAD.map(([mark, code, name]) => (
+                <button
+                  key={code}
+                  type="button"
+                  aria-label={name}
+                  onPointerDown={(e) => {
+                    if (e.currentTarget.hasPointerCapture?.(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+                    world.current.keys.add(code);
+                  }}
+                  onPointerUp={() => world.current.keys.delete(code)}
+                  onPointerLeave={() => world.current.keys.delete(code)}
+                  onPointerCancel={() => world.current.keys.delete(code)}
+                  onContextMenu={(e) => e.preventDefault()}
+                >
+                  {mark}
+                </button>
+              ))}
+              <button type="button" onClick={interact}>
+                만지기
+              </button>
+              <button type="button" onClick={sit}>
+                앉기
+              </button>
+            </div>
+          ) : (
+            <div className="room-keys">이동 W A S D · 둘러보기 마우스/←→ · 앉기 F2</div>
+          )}
         </div>
       )}
     </div>
