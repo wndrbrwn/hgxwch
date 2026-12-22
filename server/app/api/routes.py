@@ -241,7 +241,10 @@ def _end_night_if_over(s: GameSession) -> list[StatePatchEvent]:
 @router.post("/sessions", response_model=CreateSessionResponse, status_code=201, tags=["session"])
 async def create_session(request: Request, body: CreateSessionRequest) -> CreateSessionResponse:
     """새 게임 시작."""
-    s = request.app.state.sessions.create(body.difficulty, body.record_input)
+    try:
+        s = request.app.state.sessions.create(body.difficulty, body.record_input)
+    except GameError as e:  # 세션이 가득 찼다 (쓰고 있는 세션은 지우지 않는다)
+        raise HTTPException(status_code=429, detail=e.code, headers={"Retry-After": "600"}) from e
     return CreateSessionResponse(session_id=s.session_id, token=s.token, state=_state(request, s))
 
 
@@ -311,6 +314,7 @@ async def stream_events(request: Request, session_id: SessionId, token: Token) -
     async def stream() -> AsyncIterator[str]:
         last_sent = time.monotonic()
         while s.connected:
+            request.app.state.sessions.touch(s.session_id)  # 스트림을 열어 둔 동안은 쉬는 세션이 아니다
             _sync_clock(request, s)
             polled = runner.poll(s)
             ticked = [*polled, *live.tick(s, polled), *_story_tick(request, s)]

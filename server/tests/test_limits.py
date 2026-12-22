@@ -105,21 +105,34 @@ def test_default_app_has_limits() -> None:
 # ----------------------------------------------------------------------------- SessionStore
 
 
-def test_store_evicts_least_recently_used_when_full(content) -> None:  # type: ignore[no-untyped-def]
+def test_full_store_drops_only_long_idle_sessions(content) -> None:  # type: ignore[no-untyped-def]
     clock = FakeTime()
-    store = SessionStore(content, max_sessions=2, now=clock)
+    store = SessionStore(content, max_sessions=2, pressure_idle_sec=600, now=clock)
     a = store.create()
     clock.t += 1
     b = store.create()
     clock.t += 1
     store.get(a.session_id, a.token)  # a를 다시 쓴다 → b가 가장 오래 안 쓴 세션
-    clock.t += 1
-    c = store.create()
+    # 둘 다 방금 썼다: 지우지 않고 새 세션을 거절한다
+    with pytest.raises(GameError, match="server_full"):
+        store.create()
     assert len(store) == 2
-    assert store.get(a.session_id, a.token) is a
-    assert store.get(c.session_id, c.token) is c
+    clock.t += 601
+    store.touch(a.session_id)  # a는 스트림을 열어 둔 채다
+    c = store.create()  # b만 오래 쉬었다
+    assert store.get(a.session_id, a.token) is a and store.get(c.session_id, c.token) is c
     with pytest.raises(GameError, match="session_not_found"):
         store.get(b.session_id, b.token)
+
+
+def test_api_full_store_answers_429(content) -> None:  # type: ignore[no-untyped-def]
+    app = create_app()
+    app.state.content = content
+    app.state.sessions = SessionStore(content, max_sessions=1)
+    c = TestClient(app)
+    assert c.post("/api/sessions", json={}).status_code == 201
+    r = c.post("/api/sessions", json={})
+    assert r.status_code == 429 and r.json()["code"] == "server_full"
 
 
 def test_store_expires_idle_sessions(content) -> None:  # type: ignore[no-untyped-def]
@@ -193,3 +206,14 @@ def test_chunked_oversized_body_is_rejected() -> None:
 
     res = c.post("/api/sessions", content=chunks(), headers={"Content-Type": "application/json"})
     assert res.status_code == 413
+
+
+def test_forged_loopback_forwarded_for_is_still_limited(content) -> None:  # type: ignore[no-untyped-def]
+    app = create_app()
+    app.state.sessions = SessionStore(content)
+    app.state.limits = RateLimiter(limits={"request": (1, 60.0)})
+    # 프록시 헤더 처리 뒤 client.host가 127.0.0.1이 된 상황
+    c = TestClient(app, client=("127.0.0.1", 5000))
+    h = {"X-Session-Token": "t", "X-Forwarded-For": "127.0.0.1"}
+    codes = [c.get("/api/sessions/x/state", headers=h).status_code for _ in range(2)]
+    assert codes == [404, 429]

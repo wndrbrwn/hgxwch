@@ -283,6 +283,7 @@ class SessionStore:
         *,
         max_sessions: int = 0,
         idle_ttl_sec: float = 0.0,
+        pressure_idle_sec: float = 1800.0,
         now: Callable[[], float] = time.monotonic,
     ) -> None:
         """max_sessions·idle_ttl_sec가 0이면 제한 없음 (테스트 기본값)."""
@@ -292,6 +293,7 @@ class SessionStore:
         self._last_seen: dict[str, float] = {}
         self.max_sessions = max_sessions
         self.idle_ttl_sec = idle_ttl_sec
+        self.pressure_idle_sec = pressure_idle_sec  # 가득 찼을 때 이만큼 안 쓴 세션은 버려도 된다
         self._now = now
 
     @classmethod
@@ -301,6 +303,7 @@ class SessionStore:
             content,
             max_sessions=int(os.environ.get("SESSION_MAX", "500")),
             idle_ttl_sec=float(os.environ.get("SESSION_IDLE_HOURS", "24")) * 3600,
+            pressure_idle_sec=float(os.environ.get("SESSION_PRESSURE_IDLE_MIN", "30")) * 60,
         )
 
     def __len__(self) -> int:
@@ -314,18 +317,29 @@ class SessionStore:
         self._sessions.pop(sid, None)
         self._last_seen.pop(sid, None)
 
+    def touch(self, session_id: str) -> None:
+        """열려 있는 이벤트 스트림처럼 요청 없이 쓰고 있는 세션을 '사용 중'으로 표시한다."""
+        if session_id in self._sessions:
+            self._touch(session_id)
+
     def _evict(self) -> None:
-        """유휴 시간이 지난 세션을 버리고, 그래도 가득하면 가장 오래 안 쓴 세션부터 버린다."""
+        """유휴 시간이 지난 세션을 버린다. 그래도 가득하면 한동안 안 쓴 세션만 오래된 것부터 버리고,
+        그래도 자리가 없으면 새 세션을 받지 않는다 (쓰고 있는 세션은 지우지 않는다)."""
+        now = self._now()
         if self.idle_ttl_sec > 0:
-            cutoff = self._now() - self.idle_ttl_sec
-            while self._sessions:
-                sid = next(iter(self._sessions))
-                if self._last_seen[sid] > cutoff:
-                    break
-                self._drop(sid)
-        if self.max_sessions > 0:
-            while len(self._sessions) >= self.max_sessions:
-                self._drop(next(iter(self._sessions)))
+            self._drop_idle_since(now - self.idle_ttl_sec)
+        if self.max_sessions > 0 and len(self._sessions) >= self.max_sessions:
+            self._drop_idle_since(now - self.pressure_idle_sec, keep=self.max_sessions - 1)
+            if len(self._sessions) >= self.max_sessions:
+                raise GameError("server_full")
+
+    def _drop_idle_since(self, cutoff: float, keep: int = 0) -> None:
+        """cutoff 전부터 안 쓴 세션을 오래된 것부터 버린다. keep 개수까지 줄면 멈춘다."""
+        while len(self._sessions) > keep:
+            sid = next(iter(self._sessions))
+            if self._last_seen[sid] > cutoff:
+                break
+            self._drop(sid)
 
     def create(self, difficulty: Difficulty = "normal", record_input: bool = True) -> GameSession:
         sid = secrets.token_urlsafe(9)
