@@ -227,6 +227,19 @@ def _tell_events(request: Request, s: GameSession) -> list[StoryClueStep]:
     return [StoryClueStep(event_id="tell_unlock", clue_id=c) for c in unlocker.sync(s)]
 
 
+def _check_handle(request: Request, handle: str) -> None:
+    """빈 대화명과 이미 있는 사람(등장인물)의 대화명은 쓸 수 없다. 공백·대소문자는 무시하고 비교한다."""
+    key = _handle_key(handle)
+    if not key:
+        raise GameError("handle_blank")
+    if any(_handle_key(c.handle) == key for c in request.app.state.content.characters.values()):
+        raise GameError("handle_taken")
+
+
+def _handle_key(handle: str) -> str:
+    return "".join(handle.split()).casefold()
+
+
 def _end_night_if_over(s: GameSession) -> list[StatePatchEvent]:
     if s.connected and s.clock.night_over:
         s.connected = False
@@ -358,6 +371,7 @@ async def do_action(
     _sync_clock(request, s)
     try:
         if isinstance(body, SignupAction):
+            _check_handle(request, body.handle)
             s.signup(body.real_name, body.handle)
         elif isinstance(body, MoveAction):
             if s.screen == "modem" and body.screen == "main_menu":
@@ -407,6 +421,7 @@ async def do_action(
         elif isinstance(body, ChangeHandleAction):
             if not s.connected:
                 raise GameError("not_connected")
+            _check_handle(request, body.handle)
             return ActionResult(accepted=True, events=_live(request).on_handle(s, body.handle))
         elif isinstance(body, OpenLogAction):
             log, clue_steps = open_log(request.app.state.content, s, body.log_id)

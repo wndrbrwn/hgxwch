@@ -363,3 +363,23 @@ def test_message_judged_at_current_clock(client):
         f"{base}/messages", headers=h, json={"channel": "room", "text": "안녕", "client_msg_id": "t1"}
     )
     assert s.clock.now - before >= timedelta(minutes=9)
+
+
+@pytest.mark.parametrize("handle", ["별사탕", "hgxwch", " 0000 ", "   "])
+def test_signup_rejects_blank_or_character_handle(client, handle):
+    base, h = _start(client)
+    res = client.post(
+        f"{base}/actions", headers=h, json={"type": "signup", "real_name": "김철수", "handle": handle}
+    )
+    assert res.status_code == 409
+    assert res.json()["code"] in ("handle_taken", "handle_blank")
+    assert client.get(f"{base}/state", headers=h).json()["screen"] == "member_check"  # 다시 입력할 수 있다
+
+
+def test_change_handle_rejects_character_handle(client):
+    base, h = _start(client)
+    _play_in(client, base, h)
+    res = client.post(f"{base}/actions", headers=h, json={"type": "change_handle", "handle": "은하수"})
+    assert res.status_code == 409 and res.json()["code"] == "handle_taken"
+    ok = client.post(f"{base}/actions", headers=h, json={"type": "change_handle", "handle": "철수★"})
+    assert ok.json()["accepted"] is True
