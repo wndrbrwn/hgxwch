@@ -17,9 +17,12 @@ export const SPEAKER_STILLS: Readonly<Record<string, string>> = {
   "PC방 사장": "counter_desk",
 };
 
+/** 집을 나설 때의 현관 */
+export const HALLWAY = "home_hallway";
+
 /** screen step 이름 → 그 장면 그림 */
 export const SCREEN_STILLS: Readonly<Record<string, string>> = {
-  transition_to_vhs: "home_hallway",
+  transition_to_vhs: HALLWAY,
   laptop: "laptop_dark",
   // 0000이 노트북을 연다 (ev_mod_names). 샘플 이름 칸은 list_reveal이 띄운다
   tracker_view: "tracker_laptop",
