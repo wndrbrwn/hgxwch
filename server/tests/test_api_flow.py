@@ -530,3 +530,27 @@ def test_hanging_up_on_the_last_night_leaves_home_for_the_pcbang(client):
     notices = [e for e in seen if getattr(e, "step", "") == "system_msg" and "공지" in e.text]
     assert len(notices) <= 1
     assert client.post(f"{base}/advance", headers=h).json()["code"] == "last_night"
+
+
+def test_whisper_to_someone_offline_says_so(client):
+    base, h = _start(client)
+    _play_in(client, base, h)
+    s = _session(client, base, h)
+    client.app.state.dialogue = NpcDialogue(s_content(client), FakeProvider(["허허."]), RuleValidator())
+    for screen in ("club", "chat_room"):
+        client.post(f"{base}/actions", headers=h, json={"type": "move", "screen": screen})
+    client.app.state.clock_scale = 0
+
+    def whisper(to, mid):
+        body = {"channel": "whisper", "to": to, "text": "거기 있어요", "client_msg_id": mid}
+        return client.post(f"{base}/messages", headers=h, json=body).text
+
+    s.clock.set_time(s.clock.night.start + timedelta(minutes=5))
+    assert "은하수 님은 접속해 있지 않습니다" in whisper("은하수", "w1")
+    assert "접속해 있지" not in whisper("별 사탕", "w2")
+    s.live.room.add("은하수")  # 02:22에 들어왔다
+    assert "접속해 있지" not in whisper("은하수", "w3")
+
+
+def s_content(client):
+    return client.app.state.content
