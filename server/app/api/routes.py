@@ -291,6 +291,8 @@ async def send_message(
         raise HTTPException(status_code=422, detail="whisper_requires_to")
     if body.to:  # '/귓 ００００'도 그 사람에게 간다
         body = body.model_copy(update={"to": _canonical_to(request, body.to)})
+    # 판정·분류는 전각(ＡＩ, ０２：２２)을 보통 글자로 바꾼 말로 한다. 한글은 그대로다
+    body = body.model_copy(update={"text": nfkc(body.text)})
     sent = session.sent_msgs.get(body.client_msg_id)
     if sent is not None:
         # 재전송: 판정은 되풀이하지 않는다. 앞 스트림이 읽혔으면 낸 줄을 다시 보내고,

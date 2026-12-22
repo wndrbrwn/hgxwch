@@ -434,3 +434,17 @@ def test_non_ascii_token_is_401_not_500(client):
     base, _ = _start(client)
     res = client.get(f"{base}/state", headers={"X-Session-Token": "t\u00e9st".encode("latin-1")})
     assert res.status_code == 401
+
+
+def test_message_text_is_normalized_before_judging(client):
+    base, h = _start(client)
+    _play_in(client, base, h)
+    for screen in ("club", "chat_room"):
+        client.post(f"{base}/actions", headers=h, json={"type": "move", "screen": screen})
+    s = _session(client, base, h)
+    client.app.state.dialogue = NpcDialogue(
+        client.app.state.content, FakeProvider(["네."] * 5), RuleValidator()
+    )
+    msg = {"channel": "room", "text": "너 ＡＩ야? ０２：２２", "client_msg_id": "n1"}
+    client.post(f"{base}/messages", headers=h, json=msg)
+    assert any(c.text == "너 AI야? 02:22" for c in s.chat_log)
