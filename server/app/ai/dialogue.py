@@ -735,8 +735,8 @@ class NpcDialogue:
                 return
             opening = self._first_words(session, channel)
             gate = Gate("reply") if opening else self._human.gate(session, npc, channel, text)
-            # 이 동호회 얘기를 물었고 할 말이 써 있으면 못 본 척하지 않는다
-            if gate.kind == "ignore" and is_question(text):
+            # 이 동호회 얘기를 꺼냈고 할 말이 써 있으면 못 본 척하지 않는다 ("사진에 뒤에 사람 있는데")
+            if gate.kind == "ignore" and (is_question(text) or loose_topics(text)):
                 if written_line(self._content, session, npc, text) or unknown_line(
                     self._content, session, npc, text
                 ):

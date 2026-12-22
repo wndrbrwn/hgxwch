@@ -640,3 +640,44 @@ def test_something_eerie_is_taken_as_eerie(content, s, text):
 
 def test_a_karaoke_room_is_not_a_greeting():
     assert "greeting" not in small_talk("노래방 가면 뭐 불러요?") and "greeting" in small_talk("방가방가")
+
+
+def test_a_remark_about_the_photo_is_not_ignored(content, s):
+    class Shy(random.Random):
+        def random(self):
+            return 0.99  # 평소라면 무시한다
+
+    async def nosleep(_):
+        return None
+
+    while s.act < 2:
+        s.clock.set_time(s.clock.night.end)
+        s.clock.next_night()
+    s.clock.set_time(s.clock.night.end - timedelta(hours=2))
+    s.clues.add("c_photo_plus1")
+    d = NpcDialogue(content, FakeProvider([]), RuleValidator(), humanizer=Humanizer(Shy()), sleep=nosleep)
+
+    async def go():
+        return [
+            e
+            async for e in d.reply(s, "room", None, "별사탕님 사진에 뒤에 사람 있는데")
+            if e.type == "npc_message"
+        ]
+
+    d._first_words = lambda *_: False
+    assert asyncio.run(go())
+
+
+def test_asking_about_the_plea_in_act_3_gets_an_evasion(content, s):
+    while s.act < 3:
+        s.clock.set_time(s.clock.night.end)
+        s.clock.next_night()
+    for who in ("byeolsatang", "britpop", "sysop", "dawn3am"):
+        said = written_line(content, s, content.characters[who], "그날 왜 아무도 안 재워줬어요")
+        assert said in content.fallback["act3"].by_npc[who]["pisces"]
+
+
+def test_plans_get_a_listener(content, s):
+    for who in ("byeolsatang", "britpop", "sysop", "chulgeun", "dawn3am"):
+        said = chat_line(content, s, content.characters[who], "저 내일 이사 가요")
+        assert said in content.smalltalk[who]["listen"]
