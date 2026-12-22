@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import secrets
 import time
-from collections import OrderedDict, deque
+from collections import OrderedDict
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -87,6 +87,19 @@ class LiveState:
     room_sent: RoomView | None = None  # 마지막으로 state_patch로 보낸 대화방 인원 (바뀔 때만 다시 보낸다)
 
 
+@dataclass
+class SentMessage:
+    """받은 메시지 하나의 응답 스트림 기록 (재전송 처리용). 본문은 SSE data 줄 그대로."""
+
+    judged: list[str]  # 규칙 판정 등 코드가 먼저 낸 줄 (재전송 때 다시 판정하지 않는다)
+    lines: list[str] = field(default_factory=list)  # 지금까지 스트림으로 낸 줄
+    started: bool = False  # 스트림을 읽기 시작했나 (안 읽혔으면 재전송 때 대답을 그때 만든다)
+    done: bool = False
+
+
+SENT_MSGS_KEEP = 64
+
+
 @dataclass(frozen=True)
 class ChatLine:
     """대화방·귓속말 한 줄. speaker는 대화명."""
@@ -134,8 +147,9 @@ class GameSession:
     areas: set[str] = field(default_factory=set)  # 열린 영역 (홈페이지, 비밀 게시판 등)
     wrong_passwords: dict[str, int] = field(default_factory=dict)  # 대상별 틀린 횟수
     messages_sent: int = 0
-    # 최근에 받은 메시지의 client_msg_id. 같은 메시지가 다시 오면(재전송) 판정·대답을 되풀이하지 않는다
-    recent_msg_ids: deque[str] = field(default_factory=lambda: deque(maxlen=64))
+    # 최근에 받은 메시지 (client_msg_id → 낸 이벤트).
+    # 같은 메시지가 다시 오면(재전송) 판정·대답을 되풀이하지 않는다
+    sent_msgs: OrderedDict[str, SentMessage] = field(default_factory=OrderedDict)
     # NPC 메시지 앞 날짜 표시 (set_npc_mode timestamp, 예: 새벽세시 → "97/12/21"). 밤이 바뀌어도 남는다
     npc_stamps: dict[str, str] = field(default_factory=dict)
     # 콘텐츠 set_counter·counter_gte (예: room_video_views)

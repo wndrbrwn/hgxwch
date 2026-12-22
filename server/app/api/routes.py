@@ -64,6 +64,7 @@ from app.game.homepage import read_page
 from app.game.letters import build_letter
 from app.game.live import LiveRules
 from app.game.server_logs import view_server_logs
+from app.game.session import SENT_MSGS_KEEP, SentMessage
 from app.game.tells import TellUnlocker
 from app.game.topics import TopicTracker
 
@@ -105,11 +106,6 @@ router = APIRouter(prefix="/api", responses=COMMON_ERRORS, dependencies=[Depends
 
 SessionId = Annotated[str, Path(description="세션 id")]
 Token = Annotated[str, Header(alias="X-Session-Token", description="세션 생성 때 받은 토큰")]
-
-
-async def _empty_stream() -> AsyncIterator[str]:
-    return
-    yield  # 비동기 생성기로 만든다
 
 
 def _not_implemented() -> NoReturn:
@@ -267,7 +263,6 @@ async def send_message(
     request: Request, session_id: SessionId, token: Token, body: SendMessageRequest
 ) -> SseResponse:
     """대화방/귓속말/오프라인 메시지 전송. 응답은 이 메시지에 대한 반응 SSE 스트림."""
-    app_state = request.app.state
     session = _find(request, session_id, token)
     # 4막 PC방(오프라인 장면)에서는 같은 자리 사람들에게 오프라인 채널로 말한다
     offline_ok = body.channel == "offline" and session.screen == "offline" and session.scene == "sc_pcbang"
@@ -275,25 +270,47 @@ async def send_message(
         raise HTTPException(status_code=409, detail="not_in_chat")
     if body.channel == "whisper" and not body.to:
         raise HTTPException(status_code=422, detail="whisper_requires_to")
-    if body.client_msg_id in session.recent_msg_ids:
-        return SseResponse(_empty_stream())  # 재전송: 이미 처리한 메시지. 아무 일도 다시 일어나지 않는다
-    session.recent_msg_ids.append(body.client_msg_id)
+    sent = session.sent_msgs.get(body.client_msg_id)
+    if sent is not None:
+        # 재전송: 판정은 되풀이하지 않는다. 앞 스트림이 읽혔으면 낸 줄을 다시 보내고,
+        # 연결이 먼저 끊겨 안 읽혔으면 대답을 지금 만든다
+        if sent.started:
+            return SseResponse(_replay(list(sent.lines)))
+        return SseResponse(_answer(request, session, body, sent))
     session.messages_sent += 1
     # 규칙 판정이 먼저다 (코드). 위반 반응이 NPC 대답보다 앞에 나간다
     judged = _live(request).on_message(session, body.channel, body.text, body.to)
     # 주제 분류(코드)는 NPC 대답 전에. 이 말로 풀리는 이벤트·단서는 다음 events 폴링과 디렉터가 처리한다
     _topics(request).hear(session, body.channel, body.to, body.text)
     judged += [*_tell_events(request, session), *_story_tick(request, session), *session.room_patch()]
+    sent = SentMessage(
+        judged=[f"data: {e.model_dump_json(by_alias=True, exclude_none=True)}\n\n" for e in judged]
+    )
+    session.sent_msgs[body.client_msg_id] = sent
+    while len(session.sent_msgs) > SENT_MSGS_KEEP:
+        session.sent_msgs.popitem(last=False)
+    return SseResponse(_answer(request, session, body, sent))
 
-    async def stream() -> AsyncIterator[str]:
-        for event in judged:
-            yield f"data: {event.model_dump_json(by_alias=True, exclude_none=True)}\n\n"
-        if not session.connected:  # 강제 종료·배드 엔딩이면 아무도 대답하지 않는다
-            return
-        async for event in app_state.dialogue.reply(session, body.channel, body.to, body.text):
-            yield f"data: {event.model_dump_json()}\n\n"
 
-    return SseResponse(stream())
+async def _answer(
+    request: Request, session: GameSession, body: SendMessageRequest, sent: SentMessage
+) -> AsyncIterator[str]:
+    """판정 줄을 내고 NPC 대답을 스트리밍한다. 낸 줄은 재전송에 대비해 sent에 남긴다."""
+    sent.started = True
+    for line in sent.judged:
+        sent.lines.append(line)
+        yield line
+    if session.connected:  # 강제 종료·배드 엔딩이면 아무도 대답하지 않는다
+        async for event in request.app.state.dialogue.reply(session, body.channel, body.to, body.text):
+            line = f"data: {event.model_dump_json()}\n\n"
+            sent.lines.append(line)
+            yield line
+    sent.done = True
+
+
+async def _replay(lines: list[str]) -> AsyncIterator[str]:
+    for line in lines:
+        yield line
 
 
 @router.get(

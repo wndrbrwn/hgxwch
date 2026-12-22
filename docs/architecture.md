@@ -263,9 +263,9 @@ state_patch     {partial_state}
 
 - API 키는 서버 환경변수에만. 클라이언트에 절대 포함하지 않음
 - 세션 토큰(게스트) + IP별 요청 제한 (`server/app/api/limits.py`: 모든 /api 요청 600/분, 세션 생성 30/시간, 메시지 40/분. 넘치면 429 `rate_limited` + Retry-After. 127.0.0.1·::1은 제외. 환경변수 `RATE_*`, 0이면 끔)
-- 같은 `client_msg_id`가 다시 오면(재전송) 빈 SSE로 끝내고 규칙 판정·NPC 대답을 되풀이하지 않는다 (세션마다 최근 64개)
+- 같은 `client_msg_id`가 다시 오면(재전송) 규칙 판정을 되풀이하지 않는다. 앞 스트림이 읽혔으면 낸 줄을 다시 보내고, 안 읽혔으면 대답을 그때 만든다 (세션마다 최근 64개)
 - 경로 함수는 모두 `async def` (동기 함수는 스레드풀에서 SSE 스트림과 같은 세션을 동시에 바꿀 수 있다)
-- 메모리 세션 상한: `SESSION_MAX`(500)개를 넘으면 가장 오래 안 쓴 세션부터, `SESSION_IDLE_HOURS`(24) 동안 안 쓴 세션은 버린다 → 404 `session_not_found`
+- 메모리 세션 상한: `SESSION_IDLE_HOURS`(24) 동안 안 쓴 세션은 버린다 → 404 `session_not_found`. `SESSION_MAX`(500)개가 차면 `SESSION_PRESSURE_IDLE_MIN`(30) 넘게 쉰 세션만 버리고, 그래도 차 있으면 새 세션을 429 `server_full`로 거절한다. 이벤트 스트림을 열어 둔 세션은 쉬는 세션이 아니다
 - 플레이어 입력 길이 제한 (필드별 max_length + 요청 본문 상한 `MAX_BODY_BYTES` 16KB, 넘치면 413 `body_too_large`), 프롬프트 인젝션 방어 (시스템 지시 분리, 입력은 데이터로 취급, 검증기 통과 필수)
 - 플레이어 대화 로그는 익명 세션 단위로만 저장, 개인정보 수집 안 함
 

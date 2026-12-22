@@ -286,10 +286,31 @@ def test_resent_message_is_not_judged_or_answered_twice(client):
     calls = len(provider.calls)
     again = client.post(f"{base}/messages", headers=h, json=msg)
     assert first.status_code == again.status_code == 200
-    assert "data:" in first.text and again.text == ""
+    assert "data:" in first.text and again.text == first.text  # 낸 줄을 그대로 다시 보낸다
     assert s.messages_sent == 1 and len(provider.calls) == calls
     other = client.post(f"{base}/messages", headers=h, json={**msg, "client_msg_id": "dup2"})
     assert "data:" in other.text and s.messages_sent == 2
+
+
+def test_resent_message_whose_first_stream_was_never_read_gets_an_answer(client):
+    """연결이 먼저 끊겨 첫 스트림이 안 읽혔으면, 재전송 때 판정은 되풀이하지 않고 대답만 만든다."""
+    from app.game.session import SentMessage
+
+    base, h = _start(client)
+    _play_in(client, base, h)
+    for screen in ("club", "chat_room"):
+        client.post(f"{base}/actions", headers=h, json={"type": "move", "screen": screen})
+    s = _session(client, base, h)
+    provider = FakeProvider(["네."] * 5)
+    client.app.state.dialogue = NpcDialogue(client.app.state.content, provider, RuleValidator())
+    s.sent_msgs["lost1"] = SentMessage(judged=[])  # 판정까지 하고 스트림은 안 읽힌 상태
+    res = client.post(
+        f"{base}/messages",
+        headers=h,
+        json={"channel": "room", "text": "안녕하세요", "client_msg_id": "lost1"},
+    )
+    assert "npc_message" in res.text and len(provider.calls) >= 1
+    assert s.messages_sent == 0 and s.sent_msgs["lost1"].done
 
 
 def test_pcbang_cast_is_present_and_eunhasu_after_arrival(client):
