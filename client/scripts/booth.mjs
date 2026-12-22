@@ -53,10 +53,7 @@ export const shoot = (tab, cells) =>
         heads.push(E.multiply(root, head));
       });
       const eng = E.createEngine(cv, atlas);
-      cv.width = cell.w;
-      cv.height = cell.h;
-      const gl = cv.getContext("webgl");
-      gl.viewport(0, 0, cell.w, cell.h);
+      eng.resize(cell.w * 4, cell.h * 4); // 크게 찍어 줄여 붙인다
       const y = cell.y ?? 1.06;
       const camera = { pos: [0, y, -(cell.zoom ?? 1.05)], yaw: Math.PI, pitch: 0, fov: 0.72 };
       const vp = E.viewProjection(camera, cell.w / cell.h);
@@ -69,6 +66,7 @@ export const shoot = (tab, cells) =>
           ],
           ambient: [0.42, 0.4, 0.42],
           fog: { color: [1, 1, 1], near: 30, far: 40 },
+          ink: 0.12,
           time: 0,
         },
         jobs.map((j) => ({ mesh: eng.mesh(j.b), model: j.m })),

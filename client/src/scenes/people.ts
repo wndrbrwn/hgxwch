@@ -15,11 +15,13 @@ export function loft(b: MeshBuilder, rings: readonly Ring[], tile: Tile, o: Face
     const a = (i / n) * Math.PI * 2;
     return [cx + Math.cos(a) * rx, y, cz + Math.sin(a) * rz];
   };
+  b.smooth(() => {
   for (let k = 0; k + 1 < rings.length; k++)
     for (let i = 0; i < n; i++) b.quad(p(rings[k + 1]!, i + 1), p(rings[k + 1]!, i), p(rings[k]!, i), p(rings[k]!, i + 1), tile, { cell: 9, ...o });
   const top = rings[rings.length - 1]!;
   const c: V3 = [top[4] ?? 0, top[0], top[3] ?? 0];
   for (let i = 0; i < n; i++) b.quad(c, c, p(top, i + 1), p(top, i), tile, { cell: 9, ...o });
+  }, 70);
 }
 
 /** 두 점을 잇는 가는 통 (팔, 다리, 끈) */
@@ -38,12 +40,14 @@ export function tube(b: MeshBuilder, from: V3, to: V3, r0: number, r1: number, t
     const [x, y] = [Math.cos(s) * r, Math.sin(s) * r];
     return [c[0] + u[0] * x + v[0] * y, c[1] + u[1] * x + v[1] * y, c[2] + u[2] * x + v[2] * y];
   };
+  b.smooth(() => {
   for (let i = 0; i < n; i++) {
     b.quad(p(to, r1, i + 1), p(to, r1, i), p(from, r0, i), p(from, r0, i + 1), tile, { cell: 9, ...o });
     // 양 끝을 막는다 (어깨, 손목에서 속이 보이지 않게)
     b.quad(to, to, p(to, r1, i), p(to, r1, i + 1), tile, { cell: 9, ...o });
     b.quad(from, from, p(from, r0, i + 1), p(from, r0, i), tile, { cell: 9, ...o });
   }
+  }, 70);
 }
 
 // ---------------------------------------------------------------- 누구인가
@@ -227,7 +231,8 @@ export function buildBody(b: MeshBuilder, l: Look, t: Skin): void {
       el = [s + 0.05, y(0.62), sz - 0.2];
       hand = [0.05, H + 0.09, sz - 0.36];
       for (let i = 0; i < 4; i++) tube(b, [0.012 + i * 0.024, H + 0.16, sz - 0.41], [-0.004 + i * 0.034, H + 0.24, sz - 0.42], 0.0115, 0.009, t.skin, {}, 5);
-      b.box([0.004, H + 0.1, sz - 0.42], [0.1, H + 0.17, sz - 0.395], t.skin);
+b.rbox([0.006, H + 0.085, sz - 0.42], [0.098, H + 0.172, sz - 0.39], 0.014, t.skin);
+      tube(b, [0.1, H + 0.1, sz - 0.405], [0.134, H + 0.155, sz - 0.41], 0.0125, 0.0095, t.skin, {}, 6); // 엄지
     } else if (l.hands === "album") {
       el = [x * (s + 0.055), y(0.5), sz - 0.13];
       hand = [x * 0.1, H + 0.0, sz - 0.18];
