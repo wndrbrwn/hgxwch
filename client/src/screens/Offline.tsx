@@ -9,7 +9,7 @@ import { notebook, NOTEBOOKS, RULE_NOTE } from "../scenes/notebook";
 import { LAPTOP_SHOTS, pcbang, SHOTS } from "../scenes/pcbang";
 import { SceneCanvas } from "../scenes/SceneCanvas";
 import { useGame } from "../game/GameProvider";
-import { HALLWAY, PHONE_STILL, RULE_NOTE_STILL, STILL_ZOOM, TURN_STILL } from "../game/stills";
+import { HALLWAY, PHONE_STILL, RULE_NOTE_STILL, SCREEN_STILLS, STILL_ZOOM, TURN_STILL } from "../game/stills";
 import { firstTime } from "../game/save";
 import type { Stage } from "../game/state";
 import { Line } from "./ChatRoom";
@@ -287,8 +287,13 @@ function Phone({ fx }: { fx: number }) {
 }
 
 function Choices({ options }: { options: { id: string; label: string }[] }) {
-  const { choose, timing, showStill } = useGame();
+  const { state, choose, timing, showStill } = useGame();
   const [step, setStep] = useState<Step>({ kind: "pick" });
+  // 전화를 걸다 말았으면(뒤로, 새로 고침) 다시 노트북 앞이다
+  const atPhone = state.stage.still?.id === PHONE_STILL;
+  useEffect(() => {
+    if (step.kind === "pick" && atPhone) showStill(SCREEN_STILLS.laptop!);
+  }, [step.kind, atPhone, showStill]);
   const [msg, setMsg] = useState<string | null>(null);
   const [to, setTo] = useState<string[]>([]);
   const send = async (req: Omit<Parameters<typeof choose>[0], "recipients"> & { recipients?: string[] }) => {

@@ -131,6 +131,16 @@ describe("자정 선택", () => {
     await type("여보세요");
     expect(choose).toHaveBeenCalledWith({ choice: "mc_page", recipients: [], reply_text: "여보세요" });
   });
+
+  it("전화를 걸다 뒤로 가면 다시 노트북 그림이다", async () => {
+    const { type } = await setup([{ id: "mc_page", label: "카운터 전화로 그 번호를 누른다" }]);
+    await screen.findByText(/카운터 전화/);
+    await type("1");
+    const src = () => screen.getByLabelText("정지 화면").querySelector("img")?.getAttribute("src");
+    expect(src()).toContain("counter_phone");
+    await act(async () => void fireEvent.click(screen.getByText("◀ 뒤로")));
+    expect(src()).toContain("laptop_dark");
+  });
 });
 
 it("받는 사람 목록은 7명까지만", () => {
