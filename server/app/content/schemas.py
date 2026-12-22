@@ -611,6 +611,13 @@ class ChatterFile(Strict):
     threads: list[ChatterThread]
 
 
+class SmallTalk(BaseModel):
+    """npc_id → 잡담 주제 → 대사 목록 (smalltalk.yaml). 주제 이름은 game/topics.py SMALL_TALK."""
+
+    model_config = ConfigDict(frozen=True)
+    by_npc: dict[str, dict[str, Annotated[list[str], Field(min_length=1)]]] = {}
+
+
 class FallbackLines(BaseModel):
     """npc_id → topic → 대사 목록. default는 필수."""
 

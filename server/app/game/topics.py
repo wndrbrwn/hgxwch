@@ -110,6 +110,33 @@ def loose_topics(text: str) -> set[str]:
     return found
 
 
+# 잡담 주제 (content/smalltalk.yaml). 말 전체가 그 얘기일 때만 맞게 좁게 잡는다. 앞에 적힌 것이 먼저다
+SMALL_TALK: dict[str, str] = {
+    "bye": r"(잘자|안녕히|이만가|먼저가|나갈게|나가볼|자러갈|내일봐|갈게요?$|들어가볼)",
+    "greeting": r"^(여러분|다들|님들|모두|\S{1,6}(님|아저씨|오빠|언니|누나|형)?)?"
+    r"(안녕|하이|방가|ㅎㅇ|헬로|반가|하이루|계세요|저왔)",
+    "love": r"(좋아해|좋아하는거같|사랑해|사귀자|사귈래|고백할)",
+    "thanks": r"(고마워|고맙|감사해|감사합|땡큐)",
+    "doing": r"(뭐해|뭐하|머해|모해|뭐하고)",
+    "hungry": r"(배고프|배고파|배고픈|밥먹|저녁먹|저녁드|야식|출출|뭐먹)",
+    "sleepy": r"(졸리|졸려|잠온|잠와|안자|안주무|피곤)",
+    "bored": r"(심심|지루|할거없|할게없)",
+    "weather": r"(추워|춥|눈와|눈온|눈오|날씨|비와|비온)",
+    "holiday": r"(새해|연말|크리스마스|성탄|밀레니엄때|떡국)",
+    "age": r"(몇살|나이가|나이는|나이어떻)",
+    "music": r"(노래|음악|테크노|가수|콘서트)",
+    "scared": r"(무서|무섭|소름|겁나|오싹)",
+    "school": r"(기말|중간고사|시험망|학점|수강|과제|방학)",
+    "laugh": r"^[ㅋㅎ]{2,}$",
+}
+
+
+def small_talk(text: str) -> list[str]:
+    """이 말이 건드리는 잡담 주제 (SMALL_TALK 순서)."""
+    t = _squash(text).rstrip("~!.?^")
+    return [topic for topic, pat in SMALL_TALK.items() if re.search(pat, t)]
+
+
 def _squash(text: str) -> str:
     # 전각(０２：２２)도 같은 주제로 본다. 기호는 패턴에 쓰이므로(※, ★, :) 공백만 뺀다
     return re.sub(r"\s+", "", nfkc(text))

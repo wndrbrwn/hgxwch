@@ -31,6 +31,7 @@ from app.ai.prompt import build_messages, member_lines, system_prompt
 from app.ai.rag import BbsIndex
 from app.ai.validator import NAME_TAIL, ReplyValidator, ValidationContext, Verdict, modern_word, squash
 from app.ai.warm import PromptWarmer
+from app.ai.written import written_line
 from app.api.models import Channel, NpcMessageEvent, NpcTypingEvent, SseEvent
 from app.content import ContentBundle
 from app.content.schemas import Character
@@ -655,8 +656,13 @@ class NpcDialogue:
         if channel == "room":
             session.human.greeted_night = session.night
         mark = len(session.chat_log)
-        async for ev in self._speak(session, npc, channel, to, text, player):
-            yield ev
+        ready = written_line(self._content, session, npc, text) if self._human is not None else None
+        if ready is not None:  # 써 둔 대사가 있으면 모델을 부르지 않는다
+            async for ev in self._emit(session, npc, channel, to, [ready], human=True):
+                yield ev
+        else:
+            async for ev in self._speak(session, npc, channel, to, text, player):
+                yield ev
         # 연쇄 반응: 단체방에서만, 한 턴에 한 번. 첫 발화 전체를 보고 이어 말할 사람을 고른다
         first = " ".join(line.text for line in session.chat_log[mark:] if line.speaker == npc.handle)
         if channel == "room" and first:
