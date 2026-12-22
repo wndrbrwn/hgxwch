@@ -1,5 +1,6 @@
 """1막 흐름을 HTTP로: 가입 → 접속 → 이벤트 스트림(HGXWCH 편지, 02:22) → 밤 끝."""
 
+import itertools
 import json
 from datetime import timedelta
 
@@ -407,3 +408,23 @@ def test_signup_allows_star_variant_of_own_handle(client):
         f"{base}/actions", headers=h, json={"type": "change_handle", "handle": "ＨＧＸＷＣＨ"}
     )
     assert taken.status_code == 409  # 접속 전이라 not_connected일 수도, 접속 후면 handle_taken
+
+
+def test_reopened_event_stream_closes_the_old_one(client, monkeypatch):
+    """재연결하면 옛 스트림은 닫힌다 (끊긴 줄 모르는 옛 연결이 이벤트를 가져가지 않게)."""
+    from app.api import routes
+
+    monkeypatch.setattr(routes, "HEARTBEAT_SEC", 0.0)
+    client.app.state.clock_scale = 0.0  # 밤이 끝나지 않는다
+    base, h = _start(client)
+    _play_in(client, base, h)
+    for screen in ("club", "chat_room"):
+        client.post(f"{base}/actions", headers=h, json={"type": "move", "screen": screen})
+    with client.stream("GET", f"{base}/events", headers=h) as old:
+        old_lines = old.iter_lines()
+        next(old_lines)
+        with client.stream("GET", f"{base}/events", headers=h) as new:
+            assert next(new.iter_lines()) is not None
+            # 새 스트림이 열렸으니 옛 스트림은 끝난다 (안 끝나면 ping이 끝없이 와서 200줄을 채운다)
+            rest = list(itertools.islice(old_lines, 200))
+            assert len(rest) < 200

@@ -353,9 +353,13 @@ async def stream_events(request: Request, session_id: SessionId, token: Token) -
     live = _live(request)
     interval: float = request.app.state.events_interval
 
+    # 재연결하면 새 스트림만 이벤트를 받는다. 끊긴 줄 모르는 옛 스트림이 이벤트를 가져가 잃어버리지 않게
+    s.stream_gen += 1
+    gen = s.stream_gen
+
     async def stream() -> AsyncIterator[str]:
         last_sent = time.monotonic()
-        while s.connected:
+        while s.connected and s.stream_gen == gen:
             request.app.state.sessions.touch(s.session_id)  # 스트림을 열어 둔 동안은 쉬는 세션이 아니다
             _sync_clock(request, s)
             polled = runner.poll(s)

@@ -139,6 +139,7 @@ class GameSession:
     events_running: set[str] = field(default_factory=set)  # 연출 중인 이벤트 (끝나면 events_done)
     playbacks: list[Any] = field(default_factory=list)  # 진행 중인 연출 (EventRunner가 관리)
     night_started: bool = False  # 이 밤의 대화방에 처음 앉은 뒤부터 밤 시계가 흐른다
+    stream_gen: int = 0  # 이벤트 스트림 세대. 새로 열면 늘고, 옛 스트림은 다음 바퀴에 닫는다
     read_posts: set[str] = field(default_factory=set)  # 열어 본 게시글 id
     seen: set[str] = field(default_factory=set)  # 본 것 토큰 (letter:r3, post:id, log:id, chat:id)
     rule_notes: dict[int, RuleNoteEntry] = field(default_factory=dict)  # 규칙 번호 → 플레이어가 적은 노트
