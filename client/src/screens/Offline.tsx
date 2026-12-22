@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { PcbangWalk } from "../fx/PcbangWalk";
 import { useGame } from "../game/GameProvider";
+import { STILL_ZOOM } from "../game/stills";
 import type { Stage } from "../game/state";
 import { Line } from "./ChatRoom";
 import { Letter } from "./Letter";
@@ -74,10 +75,10 @@ function Laptop({ laptop }: { laptop: Stage["laptop"] }) {
 /**
  * VHS 정지 화면. 그림은 /assets/vhs/stills/<id>.png (사람이 나중에 찍어 넣는다, AI_TELLS.md).
  * 파일이 없으면 테이프 잡음 화면으로 대신한다. id는 화면에 쓰지 않는다.
+ * 어떤 그림을 띄울지는 서버 vhs_still이 먼저, 그 사이는 game/stills.ts가 고른다.
  */
 export const STILL_DIR = "/assets/vhs/stills";
-/** 확대해 볼 수 있는 정지 화면 → 서버에 보낼 확대 부위. 확대 결과(단서)는 서버가 정한다 */
-export const STILL_ZOOM: Readonly<Record<string, string>> = { notebook_page: "corner" };
+export { STILL_ZOOM };
 export const ZOOM_INPUTS = new Set(["확대", "/확대"]);
 /** 그 자리 사람에게 말을 거는 명령 (서버 TALK_COMMAND와 같다) */
 export const TALK_COMMAND = "/말걸기";
@@ -192,14 +193,17 @@ export const WALK_STILL = "chulgeun_seat";
 const walked = new Set<string>();
 
 export function Offline() {
-  const { state, say, timing, act } = useGame();
+  const { state, say, timing, act, showStill } = useGame();
   const s = state.session;
   const stage = state.stage;
-  const zoomRegion = stage.still ? STILL_ZOOM[stage.still.id] : undefined;
+  // 확대할 수 있는 그림을 한 번 받았으면, 다른 그림이 떠 있어도 다시 펴서 확대할 수 있다
+  const zoomTarget = stage.zoom;
+  const zoomRegion = zoomTarget ? STILL_ZOOM[zoomTarget] : undefined;
   const [zoomed, setZoomed] = useState<string | null>(null);
   const zoom = async () => {
-    if (!stage.still || !zoomRegion) return;
-    const res = await act({ type: "media", action: "zoom", target: stage.still.id, region: zoomRegion });
+    if (!zoomTarget || !zoomRegion) return;
+    if (stage.still?.id !== zoomTarget) showStill(zoomTarget);
+    const res = await act({ type: "media", action: "zoom", target: zoomTarget, region: zoomRegion });
     const found = (res?.events ?? []).some((e) => "step" in e && e.step === "clue");
     setZoomed(found ? "모서리에 작은 숫자가 적혀 있다." : "더 보이는 것이 없다.");
   };

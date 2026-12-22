@@ -1,6 +1,7 @@
 // 클라이언트 쪽 게임 상태. 서버 상태(SessionState)를 그대로 비추고,
 // 화면에 찍힌 줄(log)만 클라이언트가 따로 갖는다.
 import type { Screen, SessionState, SessionStatePatch, SseEvent } from "../api/types";
+import { SCREEN_STILLS, showStill, speakerStill, STILL_ZOOM, TURN_STILL } from "./stills";
 
 export type LogLine =
   | { kind: "system"; text: string }
@@ -27,6 +28,8 @@ export interface Stage {
   /** 오프라인 장면의 VHS 정지 화면 id (vhs_still) */
   /** logAt: 이 정지 화면이 왔을 때의 로그 줄 수 (그 앞 글과 뒤 글을 가르는 경계) */
   still: { id: string; n: number; logAt: number } | null;
+  /** 서버가 보낸 정지 화면 중 마지막으로 확대할 수 있던 것 (다른 그림이 떠 있어도 다시 펴서 확대한다) */
+  zoom: string | null;
   /** 이름 목록이 한 줄씩 드러난다 (list_reveal, 예: 트래커 샘플 이름 칸) */
   list: { title: string; names: string[]; n: number } | null;
   /** 입력창에 글자가 스스로 쳐진다 (input_prefill). 보내지는 않는다 */
@@ -42,6 +45,7 @@ export const initialStage: Stage = {
   choice: null,
   roomTape: null,
   still: null,
+  zoom: null,
   list: null,
   prefill: null,
   focus: null,
@@ -104,6 +108,8 @@ export type GameMsg =
   | { type: "act_seen"; act: number }
   | { type: "note_read"; n: number }
   | { type: "note_delete"; n: number }
+  /** 정지 화면을 다시 띄운다 (확대하려고 수첩을 다시 펼 때) */
+  | { type: "still_show"; id: string }
   /** 선택을 보냈다. 선택지를 걷고 서버가 준 세션 상태로 맞춘다. */
   | { type: "chose"; session: SessionState };
 
@@ -165,6 +171,8 @@ export function reduce(state: GameState, msg: GameMsg): GameState {
       return { ...state, notes: state.notes.map((x) => (x.n === msg.n ? { ...x, read: true } : x)) };
     case "note_delete":
       return { ...state, notes: state.notes.filter((x) => x.n !== msg.n) };
+    case "still_show":
+      return { ...state, stage: showStill(state.stage, msg.id, state.log.length) };
     case "act_seen": {
       return { ...state, actSeen: msg.act };
     }
@@ -218,7 +226,8 @@ function reduceEvent(state: GameState, e: SseEvent): GameState {
           stamp: e.stamp ?? null,
           ...(e.channel === "whisper" ? { whisper: true } : {}),
         };
-        return { ...state, typing, log: pushLog(state.log, line) };
+        const stage = state.session?.screen === "offline" ? speakerStill(state.stage, e.handle, state.log.length) : state.stage;
+        return { ...state, typing, stage, log: pushLog(state.log, line) };
       }
       const log = state.log.slice();
       const prev = log[i];
@@ -290,6 +299,7 @@ function reduceStory(state: GameState, e: StoryEvent): GameState {
         ...state,
         speaker: handle,
         typing: state.typing.filter((h) => h !== handle),
+        stage: state.session?.screen === "offline" ? speakerStill(state.stage, handle, state.log.length) : state.stage,
         log: pushLog(state.log, line),
       };
     }
@@ -319,7 +329,9 @@ function reduceStory(state: GameState, e: StoryEvent): GameState {
     case "screen": {
       const screen = STORY_SCREENS[e.name];
       if (!screen || !state.session) return state;
-      const stage = e.name === "laptop" || e.name === "tracker_view" ? { ...state.stage, laptop: { ...state.stage.laptop, on: true } } : state.stage;
+      let stage = e.name === "laptop" || e.name === "tracker_view" ? { ...state.stage, laptop: { ...state.stage.laptop, on: true } } : state.stage;
+      const still = SCREEN_STILLS[e.name];
+      if (still) stage = showStill(stage, still, state.log.length);
       return { ...state, stage, session: { ...state.session, screen } };
     }
     case "letter": {
@@ -344,7 +356,7 @@ function reduceStory(state: GameState, e: StoryEvent): GameState {
     case "screen_insert":
       return { ...state, log: pushLog(state.log, { kind: "system", text: e.text }) };
     case "slow_turn":
-      return { ...state, stage: { ...state.stage, turn: { target: e.target, sec: Math.max(3, e.duration_sec) } } };
+      return { ...state, stage: showStill({ ...state.stage, turn: { target: e.target, sec: Math.max(3, e.duration_sec) } }, TURN_STILL, state.log.length) };
     case "room_vhs_play":
       return {
         ...state,
@@ -366,7 +378,15 @@ function reduceStory(state: GameState, e: StoryEvent): GameState {
     case "text_insert":
       return { ...state, log: pushLog(state.log, { kind: "insert", text: e.text }) };
     case "vhs_still":
-      return { ...state, stage: { ...state.stage, still: { id: e.still, n: (state.stage.still?.n ?? 0) + 1, logAt: state.log.length } } };
+      // 서버가 보낸 그림은 같은 id여도 다시 띄운다 (걷기 장면 경계가 이 시점이다)
+      return {
+        ...state,
+        stage: {
+          ...state.stage,
+          still: { id: e.still, n: (state.stage.still?.n ?? 0) + 1, logAt: state.log.length },
+          zoom: STILL_ZOOM[e.still] ? e.still : state.stage.zoom,
+        },
+      };
     case "list_reveal":
       return { ...state, stage: { ...state.stage, list: { title: e.title, names: e.names, n: (state.stage.list?.n ?? 0) + 1 } } };
     case "input_prefill":
