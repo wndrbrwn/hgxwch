@@ -420,3 +420,14 @@ def test_leak_retry_names_only_a_word_the_player_already_said(content, session):
     d, provider = make(content, "가나다라고 하오.", "허허. 모르오.")
     collect(d.reply(session, "whisper", "시험맨", "본명이 뭐요"))
     assert "가나다" not in provider.calls[1][0][-1].content
+
+
+def test_chat_log_is_capped(content, session):
+    from app.game.session import CHAT_LOG_KEEP, ChatLine
+
+    session.chat_log[:] = [ChatLine("옛날", f"{i}", "room", None) for i in range(CHAT_LOG_KEEP)]
+    d, _ = make(content)
+    collect(d.reply(session, "room", None, "새 말"))
+    assert len(session.chat_log) <= CHAT_LOG_KEEP + 10  # 이번 턴의 대답 줄만큼만 넘친다
+    assert session.chat_log[0].text != "0"
+    assert any(c.text == "새 말" for c in session.chat_log)

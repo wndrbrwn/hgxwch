@@ -31,7 +31,7 @@ from app.api.models import Channel, NpcMessageEvent, NpcTypingEvent, SseEvent
 from app.content import ContentBundle
 from app.content.schemas import Character
 from app.game.memory import classify
-from app.game.session import ChatLine, GameSession
+from app.game.session import CHAT_LOG_KEEP, ChatLine, GameSession
 from app.game.topics import loose_topics
 from app.llm import ChatMessage, GenerationParams, LLMError, LLMGateway, LLMProvider, complete
 from app.llm.gateway import cache_key
@@ -392,6 +392,8 @@ class NpcDialogue:
         self, session: GameSession, channel: Channel, to: str | None, text: str
     ) -> AsyncIterator[SseEvent]:
         player = session.handle or "손님"
+        if len(session.chat_log) >= CHAT_LOG_KEEP:  # 오래 열어 둔 세션도 기록이 끝없이 늘지 않게
+            del session.chat_log[: len(session.chat_log) - CHAT_LOG_KEEP + 1]
         session.chat_log.append(ChatLine(player, text, channel, to))
         npc = self.choose_responder(session, channel, to, text)
         if npc is None:

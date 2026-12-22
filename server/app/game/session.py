@@ -98,6 +98,7 @@ class SentMessage:
 
 
 SENT_MSGS_KEEP = 64
+CHAT_LOG_KEEP = 2000  # 대화 기록 상한. 넘치면 오래된 줄부터 버린다 (말투 흉내는 최근 줄로 충분)
 
 
 @dataclass(frozen=True)
