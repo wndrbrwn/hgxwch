@@ -522,7 +522,8 @@ def test_hanging_up_on_the_last_night_leaves_home_for_the_pcbang(client):
     assert (first.status_code, first.json()["code"]) == (409, "quit_interrupted")
     assert s.night_started
     client.app.state.clock_scale = 1.0
-    seen = []
+    seen = list(client.app.state.events.poll(s))
+    assert any("어디 가니" in getattr(e, "text", "") or "공지" in getattr(e, "text", "") for e in seen)
     for _ in range(200):
         s.show_sec = (s.show_sec or 0) + 5
         seen += client.app.state.events.poll(s)
@@ -531,7 +532,8 @@ def test_hanging_up_on_the_last_night_leaves_home_for_the_pcbang(client):
     assert s.scene == "sc_pcbang" and s.clock.now.strftime("%H:%M") == "21:00"
     assert "c_notice_author" in s.clues
     notices = [e for e in seen if getattr(e, "step", "") == "system_msg" and "공지" in e.text]
-    assert len(notices) <= 1
+    assert len(notices) == 1
+    assert [e for e in seen if getattr(e, "step", "") == "offscreen_voice" and e.text == "어디 가니."]
     assert client.post(f"{base}/advance", headers=h).json()["code"] == "last_night"
 
 
@@ -581,6 +583,10 @@ def test_replies_not_written_yet_are_not_shown():
     assert "23:02" not in body_at(post, at) and "23:30" not in body_at(post, at)
     later = body_at(post, at.replace(minute=10))
     assert "23:02" in later and "23:30" not in later
+    index = BbsIndex(posts)
+    found = {h.post.meta.id for h in index.search("적어둘게용", at)}
+    assert post.meta.id not in found
+    assert post.meta.id in {h.post.meta.id for h in index.search("적어둘게용", at.replace(minute=10))}
     end = datetime(2000, 1, 1)
     assert all(body_at(p, end) == p.body for p in posts.values())
     first = min(posts.values(), key=lambda p: p.meta.date)

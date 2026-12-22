@@ -118,8 +118,13 @@ class BbsIndex:
 
     # ------------------------------------------------------------------ 검색
 
-    def _bm25(self, pid: str, q: list[str]) -> float:
+    def _bm25(self, post: BbsPost, q: list[str], now: datetime) -> float:
+        pid = post.meta.id
         tf, ln = self._tf[pid], self._len[pid]
+        body = body_at(post, now)
+        if body != post.body:  # 아직 달리지 않은 꼬리말의 낱말로는 걸리지 않는다
+            tf = Counter(tokenize(post.title) * _TITLE_BOOST + tokenize(body))
+            ln = tf.total()
         s = 0.0
         for t in set(q):
             f = tf.get(t, 0)
@@ -152,7 +157,7 @@ class BbsIndex:
         qvec = self._embedder.embed([query])[0] if self._embedder and self._vecs else None
         scored: list[Hit] = []
         for p in cands:
-            s = self._bm25(p.meta.id, q)
+            s = self._bm25(p, q, now)
             if qvec is not None:
                 s += self._semantic(p.meta.id, qvec)
             if s > 0:

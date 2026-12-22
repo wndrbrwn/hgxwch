@@ -84,6 +84,7 @@ Session
 2. 프롬프트 = [시스템: 바뀌지 않는 앞부분] 형식 규칙(모두 같음) → 공개 소개·말투 예시 → 회원 한 줄 소개 → 아는 사실 → 거짓말 목록 → 기억 요약 / [사용자: 이번 말] 최근 대화(3~5줄, 묶음으로 민다) → 떠오른 게시글 1개 → 힌트 → 날짜·시각 → 들은 말. 남의 귓속말은 넣지 않는다
    - 로컬 CPU에서는 프롬프트 읽기가 응답 시간의 대부분이다(토큰당 40~60ms). 가입·밤 넘기기 때 그 밤에 나올 사람의 앞부분을 미리 읽혀 둔다(`server/app/ai/warm.py`, Ollama에서만, `LLM_WARMUP=0`이면 끔). 모두 같은 앞부분이 절반을 넘으면 llama.cpp가 앞 사람 캐시를 덮어쓰므로 규칙만 공유한다
    - 모델을 부르기 전에 써 둔 대사를 먼저 본다(`server/app/ai/written.py`): 막별 주제 대사(`content/fallback`)와 잡담(`content/smalltalk.yaml`). 한 문장은 한 판에 한 번만
+   - 잡담 표에는 두 가지 특별한 열쇠가 있다. `modern`은 2000년 이후의 말을 들었을 때, `real_name`은 플레이어가 회원의 본명을 꺼냈을 때(1~3막) 쓴다. 둘 다 모델을 부르지 않는다. 본명을 아는지 모르는지는 드러내지 않는다.
    - 회원들은 요즘 있었던 일을 안다: 막의 `situation`과 끝난 이벤트의 `known`(최근 3개)을 시스템 프롬프트 끝에 넣는다
    - 남의 버릇 표기(필히, 몇일, 아니였, ※)는 코드로 고친다(`server/app/ai/ownwords.py`). 같은 말 되풀이는 빼거나 다시 만든다
    - 순서를 지키는 이유: 로컬 모델은 앞부분이 같으면 계산을 재사용한다. 이 PC(CPU, qwen2.5:3b)에서 885토큰을 처음 읽는 데 50초, 재사용하면 0.1초다.
@@ -209,6 +210,10 @@ NPC 대사가 "AI 게임" 티를 내지 않도록 생성 앞뒤에 붙는 층. �
 | GET | `/api/sessions/{id}/homepage/{page}` | 홈페이지 페이지 |
 | POST | `/api/sessions/{id}/advance` | 접속 종료, 다음 밤으로 |
 | POST | `/api/sessions/{id}/choices` | 막 결정·엔딩 선택 |
+
+- 접속해 있지 않은 사람에게 귓속말하면 `/messages` 스트림에 `system_msg`(event_id `whisper_absent`)가 온다.
+- `/advance`가 409 `quit_interrupted`면 연출이 시작된 것이다. 첫 단계부터 `/events` 스트림으로 온다. 마지막 밤에도 집에서 끊으면 PC방으로 가는 장면이 시작된다.
+- `read_post` 본문과 검색에는 지금 게임 시각까지 달린 꼬리말만 들어간다.
 
 - `messages`의 `channel: offline`은 4막 PC방(화면 `offline`, 장면 `sc_pcbang`)에서만 받는다. 그 자리 사람들(`offline_cast`, 은하수는 `ev_eunhasu` 뒤)이 대답한다.
 - `actions`의 `command`: `/정보` + `target: <편지 버전>_sender`는 보낸 사람 조회(4막 v4), `/말걸기` + `target`은 그 자리 사람에게 말 걸기(`player_talks_to`, 4막 카운터).
