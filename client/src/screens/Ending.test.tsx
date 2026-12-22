@@ -72,12 +72,12 @@ it("효과가 켜져 있으면 크레딧 줄이 하나씩 늘어난다", async (
   const { act, render: r } = await import("@testing-library/react");
   const { Credits, CREDIT_LINES, CREDIT_STEP_MS } = await import("./Credits");
   const { container } = r(<Credits fx={1} />);
-  expect(container.querySelectorAll(".credits > div")).toHaveLength(0);
+  expect(container.querySelectorAll(".credits-text > div")).toHaveLength(0);
   const step = () => act(() => void vi.advanceTimersByTime(CREDIT_STEP_MS));
   step();
   step();
-  expect(container.querySelectorAll(".credits > div")).toHaveLength(2);
+  expect(container.querySelectorAll(".credits-text > div")).toHaveLength(2);
   for (let i = 0; i < CREDIT_LINES.length; i++) step();
-  expect(container.querySelectorAll(".credits > div")).toHaveLength(CREDIT_LINES.length);
+  expect(container.querySelectorAll(".credits-text > div")).toHaveLength(CREDIT_LINES.length);
   vi.useRealTimers();
 });

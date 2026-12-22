@@ -20,7 +20,22 @@ export function alleyCamera(t: number) {
   };
 }
 
-export function alley(): SceneDef {
+/** 2007년에 남은 것. 엔딩마다 다르고, 왜인지는 말하지 않는다 */
+export interface Later {
+  /** 반지하 창: 꺼짐 / 모니터 빛 / 방 불 */
+  window: "dark" | "screen" | "lamp";
+  booth: "gone" | "empty" | "someone";
+}
+export const LATER: Readonly<Record<string, Later>> = {
+  A: { window: "screen", booth: "gone" },
+  B: { window: "dark", booth: "gone" },
+  C: { window: "lamp", booth: "gone" },
+  D: { window: "lamp", booth: "empty" },
+  bad: { window: "dark", booth: "someone" },
+};
+
+/** later가 없으면 1999년 눈 오는 밤, 있으면 2007년 같은 자리의 새벽 */
+export function alley(later?: Later): SceneDef {
   const T: Record<string, Tile> = {};
   return {
     prepaint(a: Atlas) {
@@ -60,6 +75,18 @@ export function alley(): SceneDef {
         for (let x = 0; x < w; x += 12) c.fillRect(x, 0, 2, h);
         c.fillRect(0, h / 2, w, 1);
       });
+      if (later && later.window !== "screen")
+        a.repaint(T.window, (c, w, h) => {
+          grain(later.window === "lamp" ? "#c79f5c" : "#14161c", 0.12, 9)(c, w, h);
+          c.fillStyle = later.window === "lamp" ? "#9c7840" : "#1b1e26";
+          c.fillRect(0, 0, 17, h);
+          c.fillRect(76, 0, 20, h);
+          c.fillStyle = "#101010";
+          c.fillRect(0, 0, w, 2);
+          c.fillRect(0, h - 2, w, 2);
+          for (let x = 0; x < w; x += 12) c.fillRect(x, 0, 2, h);
+          c.fillRect(0, h / 2, w, 1);
+        });
       T.lit = a.add(48, 48, (c, w, h) => {
         grain("#c9a35a", 0.1, 12)(c, w, h);
         c.fillStyle = "#a57f3f";
@@ -104,6 +131,24 @@ export function alley(): SceneDef {
         c.fillRect(8, 78, 58, 18);
         text(c, "라면입하", 5, 79, "#8a1f1a", 16);
       });
+      if (later) {
+        // 내려진 셔터와 임대 종이, 불 꺼진 간판
+        a.repaint(T.shop, (c, w, h) => {
+          grain("#6d7276", 0.1, 15)(c, w, h);
+          for (let y = 0; y < h; y += 5) {
+            c.fillStyle = "#4c5054";
+            c.fillRect(0, y, w, 1);
+          }
+          stains(16, 12, "rgba(70,40,20,.22)")(c, w, h);
+          c.fillStyle = "#e8e2cc";
+          c.fillRect(66, 26, 72, 40);
+          text(c, "임대", 86, 28, "#a02020", 16);
+          text(c, "문의환영", 70, 46, "#202020", 16);
+        });
+        a.repaint(T.shopSign, sign("초록슈퍼", "#2b4a38", "#8f9484", 32));
+        a.repaint(T.road, layers(grain("#3f4146", 0.18, 11), stains(12, 5)));
+        a.repaint(T.snow, grain("#5a5a58", 0.12, 21));
+      }
       T.booth = a.add(48, 96, (c, w, h) => {
         grain("#9fb3b8", 0.06, 17)(c, w, h);
         c.fillStyle = "#2f5f7a";
@@ -151,10 +196,10 @@ export function alley(): SceneDef {
       b.quad([L, 5.5, 6], [L, 5.5, -8], [L, 0, -8], [L, 0, 6], t.brick!, { size: 1.6, cell: 0.7 });
       b.quad([L, 5.5, -8], [L - 3, 5.5, -8], [L - 3, 0, -8], [L, 0, -8], t.brick!, { size: 1.6 });
       b.box([L - 0.02, 0.16, -1.35], [L + 0.05, 0.84, 0.15], { right: null, all: t.metal! });
-      b.quad([L + 0.052, 0.8, 0.1], [L + 0.052, 0.8, -1.3], [L + 0.052, 0.2, -1.3], [L + 0.052, 0.2, 0.1], t.window!, { glow: 1, cell: 2 });
+      b.quad([L + 0.052, 0.8, 0.1], [L + 0.052, 0.8, -1.3], [L + 0.052, 0.2, -1.3], [L + 0.052, 0.2, 0.1], t.window!, { glow: later?.window === "dark" ? 0.2 : 1, cell: 2 });
       for (const [z, lit] of [[1.6, 0], [-1.2, 0], [-4, 0], [-6.6, 1]] as const)
         for (const y of [2.1, 4.1]) {
-          const on = lit === 1 && y < 3;
+          const on = lit === 1 && y < 3 && !later;
           b.quad([L + 0.02, y + 1, z + 0.55], [L + 0.02, y + 1, z - 0.55], [L + 0.02, y, z - 0.55], [L + 0.02, y, z + 0.55], on ? t.lit! : t.unlit!, { glow: on ? 0.9 : 0 });
           b.box([L, y - 0.1, z - 0.62], [L + 0.12, y - 0.02, z + 0.62], t.snow!, { size: 1 });
         }
@@ -163,8 +208,8 @@ export function alley(): SceneDef {
       b.quad([L + 0.02, 1.62, -2.6], [L + 0.02, 1.62, -3.25], [L + 0.02, 1.12, -3.25], [L + 0.02, 1.12, -2.6], t.poster!);
       // 오른쪽: 슈퍼. 형광등만 켜져 있다
       const sx = 2.5;
-      b.quad([sx, 2.15, -6.2], [sx, 2.15, -1.6], [sx, 0.1, -1.6], [sx, 0.1, -6.2], t.shop!, { glow: 1, cell: 1.2 });
-      b.quad([sx - 0.25, 2.75, -6.4], [sx - 0.25, 2.75, -1.4], [sx - 0.25, 2.15, -1.4], [sx - 0.25, 2.15, -6.4], t.shopSign!, { glow: 0.85, cell: 1.2 });
+      b.quad([sx, 2.15, -6.2], [sx, 2.15, -1.6], [sx, 0.1, -1.6], [sx, 0.1, -6.2], t.shop!, { glow: later ? 0 : 1, cell: 1.2 });
+      b.quad([sx - 0.25, 2.75, -6.4], [sx - 0.25, 2.75, -1.4], [sx - 0.25, 2.15, -1.4], [sx - 0.25, 2.15, -6.4], t.shopSign!, { glow: later ? 0 : 0.85, cell: 1.2 });
       b.box([sx - 0.25, 2.12, -6.4], [R + 2, 2.8, -1.4], { left: null, all: t.wall! }, { size: 1.2 });
       b.box([sx - 0.3, 2.8, -6.4], [R + 2, 2.88, -1.4], t.snow!, { size: 1 });
       b.box([sx, 2.8, -6.4], [R + 2, 6, -1.4], t.wall!, { size: 1.6, cell: 0.8, tint: [0.6, 0.6, 0.66] });
@@ -172,21 +217,26 @@ export function alley(): SceneDef {
       b.box([sx, 0, -6.4], [R + 2, 2.2, -6.2], t.wall!, { size: 1.4 });
       for (let i = 0; i < 3; i++) b.box([sx - 0.5, i * 0.27, -2.3], [sx - 0.06, i * 0.27 + 0.25, -1.85], t.crate!);
       // 세로 간판
-      b.box([1.95, 3, -6.75], [2.5, 4.5, -6.6], { all: t.pcbang! }, { glow: 0.7, cell: 1 });
+      b.box([1.95, 3, -6.75], [2.5, 4.5, -6.6], { all: t.pcbang! }, { glow: later ? 0 : 0.7, cell: 1 });
       // 길 끝 벽과 공중전화 (안쪽이 밝다)
       b.quad([L - 3, 5, far], [R + 3, 5, far], [R + 3, 0, far], [L - 3, 0, far], t.wall!, { size: 2, cell: 1, tint: [0.5, 0.5, 0.58] });
       const bx = -0.75;
       const bz = -9.4;
+      if (later?.booth !== "gone") {
       b.quad([bx - 0.5, 2.1, bz - 0.9], [bx + 0.5, 2.1, bz - 0.9], [bx + 0.5, 0.08, bz - 0.9], [bx - 0.5, 0.08, bz - 0.9], t.booth!, { glow: 0.85, cell: 1 });
       b.quad([bx - 0.5, 2.1, bz], [bx - 0.5, 2.1, bz - 0.9], [bx - 0.5, 0.08, bz - 0.9], [bx - 0.5, 0.08, bz], t.booth!, { glow: 0.6 });
       b.quad([bx + 0.5, 2.1, bz - 0.9], [bx + 0.5, 2.1, bz], [bx + 0.5, 0.08, bz], [bx + 0.5, 0.08, bz - 0.9], t.booth!, { glow: 0.6 });
       b.box([bx - 0.55, 2.1, bz - 0.95], [bx + 0.55, 2.38, bz + 0.05], { front: t.boothSign!, all: t.metal! }, { glow: 0.8, cell: 2 });
       b.box([bx - 0.57, 2.38, bz - 0.97], [bx + 0.57, 2.46, bz + 0.07], t.snow!);
       for (const x of [bx - 0.53, bx + 0.48]) b.box([x, 0, bz - 0.02], [x + 0.05, 2.1, bz + 0.03], t.metal!, { tint: [0.4, 0.7, 1] });
+      } else {
+        // 부스가 있던 자리만 바닥이 밝다
+        b.quad([bx - 0.55, 0.01, bz - 0.95], [bx + 0.55, 0.01, bz - 0.95], [bx + 0.55, 0.01, bz + 0.05], [bx - 0.55, 0.01, bz + 0.05], t.wall!, { tint: [1.3, 1.3, 1.3] });
+      }
       // 전봇대와 전선, 가로등
       b.cylinder(1.55, 0, -7.6, 0.13, 0.1, 6, t.metal!, null, {}, 6);
       b.box([0.9, 3.55, -7.62], [1.6, 3.6, -7.56], t.metal!);
-      b.box([0.75, 3.46, -7.7], [1.05, 3.56, -7.48], { bottom: t.sky!, all: t.dark! }, { glow: 1, tint: [1, 0.72, 0.4] });
+      b.box([0.75, 3.46, -7.7], [1.05, 3.56, -7.48], { bottom: later ? t.dark! : t.sky!, all: t.dark! }, { glow: later ? 0 : 1, tint: [1, 0.72, 0.4] });
       for (const [y, x] of [[4.7, -2.2], [4.9, -2.2], [5.1, 3.4]] as const)
         b.quad([Math.min(1.55, x), y + 0.012, -7.6 + (x < 0 ? 5 : 0)], [Math.max(1.55, x), y + 0.012, -7.6 + (x < 0 ? 0 : 6)], [Math.max(1.55, x), y - 0.012, -7.6 + (x < 0 ? 0 : 6)], [Math.min(1.55, x), y - 0.012, -7.6 + (x < 0 ? 5 : 0)], t.dark!, { cell: 9 });
       const world = mesh(b);
@@ -218,6 +268,20 @@ export function alley(): SceneDef {
         { pos: [bx, 1.8, bz + 0.3], color: [0.6, 0.78, 0.9], radius: 1.3 },
         { pos: [1.5, 4.5, 5], color: [0.5, 0.54, 0.75], radius: 6 },
       ];
+      if (later) {
+        const win = { dark: [0, 0, 0], screen: [0.4, 0.62, 2.1], lamp: [1.3, 0.9, 0.4] } as const;
+        const dawn: Light[] = [
+          { pos: [1.5, 5.5, 3], color: [0.62, 0.72, 0.95], radius: 9 },
+          { pos: [-0.5, 5, -11], color: [0.5, 0.6, 0.85], radius: 7 },
+          { pos: [-1.75, 0.5, -0.6], color: win[later.window], radius: 1.6 },
+          { pos: [bx, 1.8, bz + 0.3], color: later.booth === "gone" ? [0, 0, 0] : [0.6, 0.78, 0.9], radius: 1.3 },
+        ];
+        const items = [{ mesh: world }, ...(later.booth === "someone" ? [{ mesh: person, model: place(bx, 0, bz - 0.35) }] : [])];
+        return (time) => ({
+          scene: { camera: alleyCamera(time), lights: dawn, ambient: [0.2, 0.23, 0.32], fog: { color: [0.2, 0.24, 0.33], near: 4, far: 26 }, time },
+          items,
+        });
+      }
       return (time) => {
         const fall = (time * 0.42) % VOLUME.y;
         const sway = Math.sin(time * 0.6) * 0.12;

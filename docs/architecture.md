@@ -280,3 +280,9 @@ state_patch     {partial_state}
 | 서버 | Docker 이미지 → Render 무료 플랜 또는 Oracle 무료 VM (순서·환경변수: `docs/deploy.md`) |
 | 콜드 스타트 | Render 슬립 대응: 첫 접속을 "모뎀 접속 중" 연출로 가림 |
 | LLM | 개발: Ollama / 배포: 무료 한도 있는 빠른 API, 상한 초과 시 fallback |
+
+## 3D 장면과 이어하기 (2026-12-22)
+
+- `client/src/room3d/engine.ts`: 의존성 없는 WebGL1 로우폴리 엔진(세로 240줄, 꼭짓점 격자, 15비트 디더). `room3d/`는 플레이어 방, `client/src/scenes/`는 나머지 장면(타이틀 골목, 4막 PC방, 동생 방, 밤 끝 방, 2007년 골목)이다. 새 장면은 `SceneDef`(prepaint → build → frame)로 만들고 `SceneCanvas`로 그린다. WebGL이 없으면 예전 그림이나 빈 화면으로 대신한다.
+- 회원끼리 떠드는 대사는 `content/chatter/act*.yaml` 대본을 서버(`game/chatter.py`)가 재생한다. LLM을 쓰지 않는다.
+- 이어서 접속: 클라이언트가 세션 id·토큰과 장면·자정 선택지를 localStorage에, 대화 줄·쪽지를 sessionStorage에 둔다(`client/src/game/save.ts`). 서버 세션은 아직 메모리에만 있어서 서버를 다시 켜면 처음부터 한다.

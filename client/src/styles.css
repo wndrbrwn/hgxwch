@@ -347,7 +347,7 @@ body,
 .title-sticker {
   position: absolute;
   right: 0;
-  bottom: 88px;
+  bottom: 152px;
   width: 15vh;
   transform: rotate(5deg);
 }
@@ -620,6 +620,15 @@ body,
   z-index: 2;
   background: #000;
   cursor: pointer;
+}
+.credits {
+  cursor: default;
+}
+.credits-text {
+  position: absolute;
+  left: 24px;
+  bottom: 24px;
+  color: #e8e8e0;
 }
 .of-walk .of-still-osd {
   top: 14px;
