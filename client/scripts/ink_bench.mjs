@@ -21,7 +21,8 @@ vec3 c=t.rgb*vC.rgb*mix(l,uGlow,vC.a);c=mix(c,uFog,clamp((length(uEye-vW)-uFr.x)
   const PV=`#version 300 es
 in vec2 p;out vec2 v;void main(){v=p*.5+.5;gl_Position=vec4(p,0.,1.);}`;
   const PF=`#version 300 es
-precision highp float;in vec2 v;out vec4 o;uniform sampler2D uColor;uniform float uA;
+precision highp float;in vec2 v;out vec4 o;uniform sampler2D uColor,uDepth,uGeo;uniform mat4 uInvVP;uniform vec2 uPx;uniform float uA;
+vec3 worldAt(vec2 uv){vec4 p=uInvVP*vec4(vec3(uv,texture(uDepth,uv).r)*2.-1.,1.);return p.xyz/p.w;}
 ${INK_GLSL}
 void main(){vec3 c=texture(uColor,v).rgb;if(uA>=0.)c=inkPass(c,v,uA);o=vec4(c,1.);}`;
   function render(def,amount){
@@ -41,8 +42,8 @@ void main(){vec3 c=texture(uColor,v).rgb;if(uA>=0.)c=inkPass(c,v,uA);o=vec4(c,1.
     for(const it of items){gl.uniformMatrix4fv(u("uModel"),false,it.model??E.identity());gl.bindBuffer(gl.ARRAY_BUFFER,it.mesh.buffer);[["aPos",3,0],["aNrm",3,3],["aUv",2,6],["aTile",4,8],["aCol",4,12]].forEach(([n,c,o])=>{const l=gl.getAttribLocation(A,n);if(l<0)return;gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,c,gl.FLOAT,false,64,o*4);});gl.drawArrays(gl.TRIANGLES,0,it.mesh.count);}
     gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.useProgram(B);gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);for(let i=0;i<5;i++)gl.disableVertexAttribArray(i);
     const q=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,q);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);const l=gl.getAttribLocation(B,"p");gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,2,gl.FLOAT,false,0,0);
-    [["uColor",tc],["uDepth",td],["uNormal",tn]].forEach(([n,t],i)=>{gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,t);gl.uniform1i(gl.getUniformLocation(B,n),i);});
-    gl.uniformMatrix4fv(gl.getUniformLocation(B,"uInvVP"),false,inv(vp));gl.uniform2f(gl.getUniformLocation(B,"uInkRes"),W,H);gl.uniform1f(gl.getUniformLocation(B,"uA"),amount);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+    [["uColor",tc],["uDepth",td],["uGeo",tn]].forEach(([n,t],i)=>{gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,t);gl.uniform1i(gl.getUniformLocation(B,n),i);});
+    gl.uniformMatrix4fv(gl.getUniformLocation(B,"uInvVP"),false,inv(vp));gl.uniform2f(gl.getUniformLocation(B,"uPx"),1/W,1/H);gl.uniform1f(gl.getUniformLocation(B,"uA"),amount);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
     const im=new Image();im.src=cv.toDataURL();im.width=W;g.append(im);gl.getExtension("WEBGL_lose_context")?.loseContext();
   }
   const pc=id=>pcbang({camera:()=>SHOTS[id],turn:()=>1,off:()=>0,typed:()=>13});
