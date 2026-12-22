@@ -6,6 +6,7 @@ import type { GameAction } from "../api/types";
 import { useGame } from "../game/GameProvider";
 import { Pick } from "./Pick";
 import { Prompt } from "./Prompt";
+import { openPhoto, Photo, type PhotoView } from "./Photo";
 import { ServerLog } from "./ServerLog";
 import { VoicemailTape } from "./VoicemailTape";
 import { DAWN_AREA, DawnArchive } from "./DawnArchive";
@@ -55,6 +56,8 @@ export function Archive() {
   };
   useEffect(() => () => stopClip.current?.(0.5), []);
   const [logs, setLogs] = useState(false);
+  // 사진.jpg: 서버가 받은 뒤 열린 사진을 보인다 (보기 = 전체, 확대·뒤쪽 확대 = 그 부분)
+  const [photo, setPhoto] = useState<{ id: string; view: PhotoView } | null>(null);
   // 서버 로그는 3막부터 (shared ViewServerLogsAction). 파일 번호 다음 번호로 둔다.
   const actNo = state.session?.act ?? 0;
   const files = visibleFiles(actNo);
@@ -66,6 +69,7 @@ export function Archive() {
   const submit = (t: string) => {
     if (t === "0" || t === "/나가기") {
       setTape(null);
+      setPhoto(null);
       stopClip.current?.(0.5);
       stopClip.current = null;
       if (sel) return setSel(null);
@@ -81,7 +85,11 @@ export function Archive() {
       setTape((p) => ({ mode: verb, run: (p?.run ?? 0) + 1 }));
       clip({ reverse: verb === "reverse_play" });
     } else if (f?.voicemail && verb === "preview") clip({ duration: 3 });
-    void act(a);
+    const pid = f?.id === "photo_a3" ? openPhoto(state.session?.unlocked_areas) : null;
+    const view: PhotoView = a.type === "media" && a.region === "background" ? "background" : verb === "zoom" ? "zoom" : "full";
+    void act(a).then((res) => {
+      if (pid && res?.accepted) setPhoto({ id: pid, view });
+    });
   };
   const row = (input: string, text: string) => (
     <Pick key={input} block input={input} onPick={submit}>
@@ -112,6 +120,7 @@ export function Archive() {
               : []),
             ...Object.entries(f.verbs).map(([k, v]) => row(k, f.voicemail ? `${k}번 : ${v.label}` : `${k}. ${v.label}`)),
           ]}
+      {f && photo && <Photo key={`${photo.id}-${photo.view}`} id={photo.id} view={photo.view} />}
       {f?.voicemail && tape && <VoicemailTape mode={tape.mode} run={tape.run} fx={timing.fx} />}
       {f && state.log.slice(-6).map((l, i) => <div key={i}>{"text" in l ? l.text : ""}</div>)}
       <div className="dim">

@@ -168,6 +168,8 @@ export class MockApiClient implements ApiClient {
             ],
           };
         }
+        // 사진 보기·확대: 실서버처럼 받기만 한다 (단서 판정은 서버 몫이라 흉내 내지 않는다)
+        if (action.target === "photo_a3") return { accepted: true, events: [] };
         if (action.action !== "play_video" || action.target !== "vhs_room") return { accepted: false, events: [] };
         const n = ++this.roomViews;
         const [duration_sec, camera] = n === 1 ? [40, "center" as const] : n === 2 ? [55, "toward_door" as const] : [70, "at_door" as const];

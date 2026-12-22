@@ -390,6 +390,20 @@ body,
   bottom: 6px;
   right: 8px;
 }
+/* 자료실 사진: 320x240 틀 안에서 확대 영역만 픽셀 그대로 */
+.photo {
+  position: relative;
+  width: 320px;
+  height: 240px;
+  overflow: hidden;
+  border: 1px solid #555;
+  margin: 4px 0;
+  background: #000;
+}
+.photo img {
+  position: absolute;
+  image-rendering: pixelated;
+}
 .of-list {
   margin: 4px 0;
   padding: 2px 8px;

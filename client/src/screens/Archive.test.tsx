@@ -1,4 +1,5 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { SessionState } from "../api/types";
 import { MockApiClient } from "../api/mock/server";
 import { GameProvider } from "../game/GameProvider";
 import { Archive, FILES, toMedia, visibleFiles } from "./Archive";
@@ -40,4 +41,50 @@ it("파일을 고르면 명령 목록이 나온다", async () => {
     fireEvent.submit(input.closest("form")!);
   });
   expect(document.body.textContent).toContain("3번 : 거꾸로");
+});
+
+describe("사진.jpg 보기·확대", () => {
+  const setup = (unlocked: string[]) => {
+    const api = new MockApiClient({ delayMs: 0, random: () => 0 });
+    const create = api.createSession.bind(api);
+    vi.spyOn(api, "createSession").mockImplementation(async (req) => {
+      const res = await create(req);
+      (api as unknown as { state: SessionState }).state.unlocked_areas.push(...unlocked);
+      return { ...res, state: { ...res.state, unlocked_areas: [...res.state.unlocked_areas, ...unlocked] } };
+    });
+    render(<GameProvider api={api} timing={{ modemMs: 0, typeCps: 0, fx: 0 }}><Archive /></GameProvider>);
+    return async (t: string) => {
+      const input = await screen.findByLabelText("입력");
+      await act(async () => {
+        fireEvent.change(input, { target: { value: t } });
+        fireEvent.submit(input.closest("form")!);
+      });
+    };
+  };
+  const img = () => document.querySelector<HTMLImageElement>(".photo img");
+
+  it("3막 사진이 열렸으면 보기는 전체, 뒤쪽 확대는 왼쪽 위 구석을 키운다", async () => {
+    const type = setup(["photo_a2", "photo_a3"]);
+    await type("2");
+    await type("1");
+    await waitFor(() => expect(img()?.getAttribute("src")).toBe("/assets/photos/photo_a3.png"));
+    expect(img()!.style.width).toBe("320px");
+    await type("3");
+    await waitFor(() => expect(img()!.style.left).toBe("0px"));
+    expect(parseFloat(img()!.style.width)).toBeGreaterThan(700);
+    await type("0");
+    expect(img()).toBeNull();
+  });
+
+  it("2막 4컷만 열렸으면 그 사진, 아무것도 안 열렸으면 그림 없음", async () => {
+    const type = setup(["photo_a2"]);
+    await type("2");
+    await type("2");
+    await waitFor(() => expect(img()?.getAttribute("src")).toBe("/assets/photos/photo_a2.png"));
+    cleanup();
+    const type2 = setup([]);
+    await type2("2");
+    await type2("1");
+    expect(img()).toBeNull();
+  });
 });
