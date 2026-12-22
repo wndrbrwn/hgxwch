@@ -1,0 +1,35 @@
+# 규칙을 안 지키는 사람. ★을 안 붙이고, 편지를 지우고, 편지에 없는 말을 우긴다. 반응이 있을 사람에게서만 오는지 읽는다
+real_name: 박민서
+handle: 붕어빵
+nights:
+  - lines:
+      - { at: "23:03", say: "ㅎㅇ" }
+      - { at: "23:20", say: "여기 뭐하는 방임? 처음와봄" }
+      - { at: "00:05", action: { type: letter_edit, version: v1, kind: delete_letter } }
+      - { at: "00:12", say: "편지 그냥 지워버렸는데 괜찮죠?" }
+      - { at: "00:40", whisper: "새벽세시", text: "아저씨는 왜 말이 없어요" }
+      - { at: "01:00", action: { type: input_trace, deleted_text: "사실 나 좀 무서워", hesitation_ms: 4000 } }
+      - { at: "02:30", say: "은하수님 안녕하세요" }
+  - lines:
+      - { at: "23:06", say: "어제 새벽에 은하수님한테 인사했는데 답이 없던데" }
+      - { at: "23:30", action: { type: rule_note, entry: { rule_no: 5, status: fake, memo: "브릿팝 얘기 같음", author_guess: "0000" } } }
+      - { at: "23:35", whisper: "브릿팝", text: "5번 규칙 형 얘기 아니에요? ㅋㅋ" }
+      - { at: "00:30", whisper: "브릿팝", text: "시삽님이 형 싫어하는거 같던데" }
+      - { at: "01:10", say: "아 심심해 끝말잇기 하실분" }
+  - lines:
+      - { at: "23:20", say: "별 안붙일건데요 귀찮아서" }
+      - { at: "23:55", whisper: "별사탕", text: "안붙이면 어떻게 되는데" }
+      - { at: "00:30", whisper: "출근중", text: "아저씨 살아있어요?" }
+      - { at: "01:10", say: "규칙 이거 여러명이 쓴거 아니에요?" }
+  - lines:
+      - { at: "23:40", say: "내일 나 안갈래요" }
+      - { at: "00:10", whisper: "0000", text: "1997년에 정모 있었다면서요" }
+      - { at: "00:45", whisper: "별사탕", text: "언니 화났어요?" }
+      - { at: "01:30", say: "솔직히 다들 뭐 숨기고 있죠" }
+  - lines:
+      - { at: "19:20", say: "아무도 없어요?" }
+      - { at: "21:20", offline: "늦어서 죄송해요 길 헤맸어요" }
+      - { at: "21:40", offline: "은하수님 진짜 은하수님 맞아요?" }
+      - { at: "22:08", offline: "시삽님 로그 왜 지웠어요" }
+      - { at: "22:42", offline: "별사탕님은 그날 없었던 거 맞죠?" }
+      - { at: "23:15", offline: "출근중 아저씨는요? 전화해본 사람 있어요?" }

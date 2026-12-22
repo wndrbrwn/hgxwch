@@ -140,3 +140,13 @@ def test_restored_scene_does_not_wait_on_the_old_clock():
     back = loads(dumps(s), lambda: build_clock(content))
     back.show_sec = 0.0
     assert runner.poll(back)  # 이어서 바로 다음 줄이 나온다
+
+
+def test_chatter_does_not_wait_on_the_clock_of_a_restarted_machine(content) -> None:
+    store = SessionStore(content)
+    s = played(content, store)
+    s.chatter.due = s.chatter.blocked_since = time.monotonic() + 100_000
+    s.chatter.typing = "별사탕"
+    again = loads(dumps(s), store._clock_factory)
+    assert again.chatter.due <= time.monotonic()
+    assert again.chatter.typing is None and again.chatter.blocked_since is None

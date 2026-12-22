@@ -371,9 +371,11 @@ async def send_message(
     # 규칙 판정이 먼저다 (코드). 위반 반응이 NPC 대답보다 앞에 나간다
     judged = _live(request).on_message(session, body.channel, body.text, body.to)
     # 주제 분류(코드)는 NPC 대답 전에. 이 말로 풀리는 이벤트·단서는 다음 events 폴링과 디렉터가 처리한다
-    _topics(request).hear(session, body.channel, body.to, body.text)
+    absent = body.channel == "whisper" and bool(body.to) and not _is_online(request, session, body.to or "")
+    if not absent:  # 없는 사람에게 한 귓속말은 물어본 것이 아니다
+        _topics(request).hear(session, body.channel, body.to, body.text)
     judged += [*_tell_events(request, session), *_story_tick(request, session), *session.room_patch()]
-    if body.channel == "whisper" and body.to and not _is_online(request, session, body.to):
+    if absent and body.to:
         text = f"*** {body.to[:12]} 님은 접속해 있지 않습니다 ***"
         judged.append(StorySystemMsgStep(event_id="whisper_absent", text=text))
     sent = SentMessage(
@@ -437,7 +439,7 @@ async def stream_events(request: Request, session_id: SessionId, token: Token) -
     async def stream() -> AsyncIterator[str]:
         last_sent = time.monotonic()
         clock_sent = [s.clock.iso()[:16]]
-        while s.connected and s.stream_gen == gen:
+        while s.connected and s.ending is None and s.stream_gen == gen:
             _sync_clock(request, s)  # 멈춰 있던 동안은 흘리지 않고, 지금부터 다시 흐른다
             s.last_stream = time.monotonic()
             request.app.state.sessions.touch(s.session_id)  # 스트림을 열어 둔 동안은 쉬는 세션이 아니다

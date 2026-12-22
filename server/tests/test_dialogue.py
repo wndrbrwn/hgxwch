@@ -527,3 +527,19 @@ def test_reply_that_calls_someone_else_is_generated_again():
     assert (said, tries) == ("무슨 사진이용?", 3)
     d, _ = make(real, "브릿팝 오빠 말은 반만 믿어용^^")
     assert asyncio.run(d.generate(s, npc, "이거 봤어?", channel="whisper"))[1] == 1
+
+
+def test_reply_that_finishes_after_the_scene_changed_is_dropped(content, session):
+    """대답을 만드는 사이 자리가 바뀌면, 지난 자리의 대답을 새 자리에 찍지 않는다."""
+    d, _ = make(content)
+    made = d.generate
+
+    async def slow(*args, **kwargs):
+        out = await made(*args, **kwargs)
+        session.scene = "sc_pcbang"
+        return out
+
+    d.generate = slow
+    events = collect(d.reply(session, "room", None, "다들 뭐해요"))
+    assert [e.type for e in events] == ["npc_typing", "npc_typing"] and not events[-1].typing
+    assert [c.speaker for c in session.chat_log] == ["손님★"]

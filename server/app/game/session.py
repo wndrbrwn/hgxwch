@@ -199,6 +199,11 @@ class GameSession:
     def night(self) -> str:
         return self.clock.night.id
 
+    @property
+    def place(self) -> tuple[str, str | None, bool, bool]:
+        """지금 앉아 있는 자리. 대답을 만드는 사이에 바뀌었으면 그 대답은 버린다."""
+        return (self.night, self.scene, self.connected, self.ending is not None)
+
     def to_state(self) -> SessionState:
         return SessionState(
             session_id=self.session_id,
@@ -329,6 +334,7 @@ class GameSession:
         self.scene = None
         self.night_started = False
         self.last_stream = None
+        self.hint_anchor = None  # 밤 사이 낮 시간을 막힌 시간으로 세지 않는다
         self.playbacks.clear()
         self.outbox.clear()
         self.events_running.clear()

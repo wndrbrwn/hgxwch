@@ -268,6 +268,8 @@ class EventRunner:
         out: list[SseEvent] = []
         for ev in act.events:
             w = ev.when or {}
+            if ev.scene and ev.scene != s.scene:
+                continue
             if ev.id not in s.events_done and w.get("on") == on and str(w.get("value")) == value:
                 out += self._run(s, ev)
         return out
@@ -287,6 +289,8 @@ class EventRunner:
                 continue
             if (ev.night and ev.night != s.night) or not _mentions_on(ev.when):
                 continue
+            if ev.scene and ev.scene != s.scene:
+                continue  # PC방 이벤트는 집에서 명령어를 쳐도 풀리지 않는다
             try:
                 if not _holds(ev.when, s, s.events_done, ctx):
                     continue

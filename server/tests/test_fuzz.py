@@ -236,8 +236,10 @@ def test_random_player_never_breaks_the_server(play, content, seed):
         # 언제 저장해도 그대로 되살아난다
         back = loads(dumps(s), lambda: build_clock(content))
         for f in dataclasses.fields(s):
-            if f.name not in _TRANSIENT | {"clock", "live", "playbacks"}:
+            if f.name not in _TRANSIENT | {"clock", "live", "playbacks", "chatter"}:
                 assert getattr(back, f.name) == getattr(s, f.name), f.name
+        for name in ("done", "thread", "line", "events_at_start"):  # 나머지는 프로세스 시계라 다시 센다
+            assert getattr(back.chatter, name) == getattr(s.chatter, name), name
         assert (back.clock.now, back.night) == (s.clock.now, s.night)
         for line in s.chat_log[-6:]:
             if line.speaker in members:

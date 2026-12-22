@@ -313,6 +313,7 @@ def test_reverse_play_london_wav_in_act2(play):
 def test_notebook_corner_zoom_gives_pager_number_only_on_corner(play):
     s, runner = play
     _to_act(s, 4)
+    s.scene = "sc_pcbang"
     runner.act_on(s, "player_action", action="zoom", target="notebook_page", region="middle")
     assert "c_pager_number" not in s.clues
     runner.act_on(s, "player_action", action="zoom", target="notebook_page", region="corner")

@@ -36,6 +36,21 @@ threads:
       - { npc: britpop, text: "그래서 차장 되셨나 봄ㅋ", gap: 4 }
       - { npc: sysop, text: "7명이 7명한테 보내면 12번 만에 지구 인구를 넘음.", gap: 7 }
       - { npc: byeolsatang, text: "그럼 못받은 사람이 더 이상한거네용", gap: 5 }
+  # 인사가 들어 있어서 앞에 둔다. 조건이 맞는 줄기 중 먼저 적힌 것이 나온다
+  - id: ch_a1_disk
+    night: n1
+    when: { time_gte: "00:34" }
+    until: "02:00"
+    cast: [dawn3am, byeolsatang, sysop]
+    lines:
+      - { npc: byeolsatang, text: "앗 새벽세시님 왔당 방가방가~", gap: 3 }
+      - { npc: dawn3am, text: "...네", gap: 9 }
+      - { npc: byeolsatang, text: "오늘 순찰 다 돌았어용?", gap: 4 }
+      - { npc: dawn3am, text: "...00시 20분에 지하 2층까지요", gap: 10 }
+      - { npc: byeolsatang, text: "안무서워용?", gap: 3 }
+      - { npc: dawn3am, text: "...차가 한 대씩 줄어드는 건... 조금요", gap: 12 }
+      - { npc: sysop, text: "출차임.", gap: 4 }
+      - { npc: dawn3am, text: "...나가는 걸 본 적이 없어서요", gap: 14 }
   - id: ch_a1_love_letter
     night: n1
     when: { time_gte: "00:12" }
@@ -62,20 +77,6 @@ threads:
       - { npc: sysop, text: "집계 중복임. 안 푼다 1, 푼다 1, 기권 1. 과반 없음 ※", gap: 6 }
       - { npc: byeolsatang, text: "오빠는여", gap: 3 }
       - { npc: sysop, text: "생라면으로 먹음.", gap: 6 }
-  - id: ch_a1_disk
-    night: n1
-    when: { time_gte: "00:34" }
-    until: "02:00"
-    cast: [dawn3am, byeolsatang, sysop]
-    lines:
-      - { npc: byeolsatang, text: "앗 새벽세시님 왔당 방가방가~", gap: 3 }
-      - { npc: dawn3am, text: "...네", gap: 9 }
-      - { npc: byeolsatang, text: "오늘 순찰 다 돌았어용?", gap: 4 }
-      - { npc: dawn3am, text: "...00시 20분에 지하 2층까지요", gap: 10 }
-      - { npc: byeolsatang, text: "안무서워용?", gap: 3 }
-      - { npc: dawn3am, text: "...차가 한 대씩 줄어드는 건... 조금요", gap: 12 }
-      - { npc: sysop, text: "출차임.", gap: 4 }
-      - { npc: dawn3am, text: "...나가는 걸 본 적이 없어서요", gap: 14 }
   - id: ch_a1_y2k
     night: n1
     when: { time_gte: "00:50" }
