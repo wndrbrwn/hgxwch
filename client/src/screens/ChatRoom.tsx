@@ -68,9 +68,16 @@ export const ROOM_HELP = [
   "/나가기, /q  대화방 나가기",
 ];
 
+// 메시지마다 화면에 찍힌 글자 수. 쪽지함·편지를 보고 돌아와도 이미 나온 대사를 처음부터 다시 치지 않는다
+const typedSoFar = new Map<string, number>();
+
 function NpcLine({ line }: { line: Extract<LogLine, { kind: "npc" }> }) {
   const { timing } = useGame();
-  const body = useTypewriter(line.text, timing.typeCps);
+  const body = useTypewriter(line.text, timing.typeCps, typedSoFar.get(line.id) ?? 0);
+  useEffect(() => {
+    typedSoFar.set(line.id, body.length);
+    if (typedSoFar.size > 500) typedSoFar.delete(typedSoFar.keys().next().value!);
+  }, [line.id, body.length]);
   // 날짜가 찍힌 사람(예: 새벽세시 [97/12/21 01:15])은 서버가 준 날짜·시각을 그대로 앞에 붙인다
   const stamp = line.stamp ? `[${line.stamp}] ` : "";
   if (line.whisper) return <div className="whisper">{`${stamp}[${line.handle}님의 귓속말] ${body}`}</div>;
