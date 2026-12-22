@@ -328,8 +328,8 @@ class EventRunner:
         - 아니면 이 밤의 밤 끝 이벤트(ev_night_end_*)를 마무리해 효과를 적용한다.
           일찍 끊어도 밤을 끝낸 것으로 본다.
         """
-        if self.intercept_quit(s):
-            return True, []
+        if self.intercept_quit(s) and s.connected:
+            return True, []  # 규칙을 어겨 이미 끊겼으면 보여 줄 스트림이 없다. 아래에서 마무리하고 넘어간다
         act = self._content.acts.get(f"act{s.act}")
         if act is None:
             return False, []
