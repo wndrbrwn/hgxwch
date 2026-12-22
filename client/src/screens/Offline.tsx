@@ -252,9 +252,15 @@ function Reveal({ list, fx }: { list: NonNullable<Stage["list"]>; fx: number }) 
   );
 }
 
-/** 받는 사람 입력("a, b c")을 대화명 목록으로. 빈 값과 중복은 버리고 7명까지만 받는다. */
-export function parseRecipients(text: string): string[] {
-  return [...new Set(text.split(/[,\s]+/).map((t) => t.trim()).filter(Boolean))].slice(0, 7);
+/** 편지는 일곱 통이다. 서버도 꼭 일곱 명일 때만 받는다 */
+export const LETTERS = 7;
+/** 서버가 같은 사람으로 세는 이름 (전각·★·대소문자만 다른 것) */
+const sameName = (h: string) => h.normalize("NFKC").replace(/★/g, "").toLowerCase();
+/** 적어 둔 사람들(had)에 입력("a, b c")을 보탠다. 빈 값과 이미 적은 사람은 버리고 일곱까지만 */
+export function addRecipients(had: readonly string[], text: string): string[] {
+  const out = [...had];
+  for (const t of text.split(/[,\s]+/)) if (sameName(t) && out.length < LETTERS && !out.some((h) => sameName(h) === sameName(t))) out.push(t);
+  return out;
 }
 
 type Step = { kind: "pick" } | { kind: "send" } | { kind: "page" };
@@ -284,19 +290,25 @@ function Choices({ options }: { options: { id: string; label: string }[] }) {
   const { choose, timing, showStill } = useGame();
   const [step, setStep] = useState<Step>({ kind: "pick" });
   const [msg, setMsg] = useState<string | null>(null);
+  const [to, setTo] = useState<string[]>([]);
   const send = async (req: Omit<Parameters<typeof choose>[0], "recipients"> & { recipients?: string[] }) => {
     if (!(await choose({ recipients: [], ...req }))) setMsg("*** 통신 상태가 고르지 않습니다 ***");
   };
   const submit = (t: string) => {
     setMsg(null);
     if (step.kind === "send") {
-      const recipients = parseRecipients(t);
-      return void (recipients.length ? send({ choice: "mc_send", recipients }) : setMsg("대화명을 적어 주십시오."));
+      const recipients = addRecipients(to, t);
+      if (recipients.length === to.length && to.length < LETTERS) return setMsg(sameName(t.replace(/[,\s]/g, "")) ? "이미 적은 사람입니다." : "대화명을 적어 주십시오.");
+      setTo(recipients);
+      return recipients.length === LETTERS ? void send({ choice: "mc_send", recipients }) : undefined;
     }
     if (step.kind === "page") return void send({ choice: "mc_page", reply_text: t.slice(0, 200) });
     const o = options[Number(t) - 1];
     if (!o) return;
-    if (o.id === "mc_send") setStep({ kind: "send" });
+    if (o.id === "mc_send") {
+      setTo([]);
+      setStep({ kind: "send" });
+    }
     else if (o.id === "mc_page") {
       showStill(PHONE_STILL);
       setStep({ kind: "page" });
@@ -311,7 +323,12 @@ function Choices({ options }: { options: { id: string; label: string }[] }) {
             <Pick input={String(i + 1)} onPick={submit}>{`${i + 1}. ${o.label}`}</Pick>
           </div>
         ))}
-      {step.kind === "send" && <div className="dim">받는 사람의 대화명을 적어 주십시오. (최대 7명, 쉼표로 구분)</div>}
+      {step.kind === "send" && (
+        <>
+          <div className="dim">받는 사람 일곱 명의 대화명을 적어 주십시오.</div>
+          <div className="hi">{`${to.length}/${LETTERS}${to.length ? ` : ${to.join(", ")}` : ""}`}</div>
+        </>
+      )}
       {step.kind === "page" && <Phone fx={timing.fx} />}
       {msg && <div className="sys">{msg}</div>}
       <Prompt

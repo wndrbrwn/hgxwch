@@ -3,7 +3,7 @@ import type { SessionState, SseEvent } from "../api/types";
 import { MockApiClient } from "../api/mock/server";
 import { GameProvider } from "../game/GameProvider";
 import { initialGameState, reduce, type GameState } from "../game/state";
-import { fmtCountdown, HALLWAY_MS, lightOffDelay, Offline, parseRecipients } from "./Offline";
+import { addRecipients, fmtCountdown, HALLWAY_MS, lightOffDelay, Offline } from "./Offline";
 import { COVER_HINT } from "./Letter";
 
 afterEach(cleanup);
@@ -99,20 +99,26 @@ describe("자정 선택", () => {
   it("선택지는 눌러서도 고르고, 받는 사람 입력에서 뒤로 가면 다시 선택지로", async () => {
     const { choose } = await setup([{ id: "mc_send", label: "편지를 보낸다" }, { id: "mc_keep", label: "보내지 않는다" }]);
     fireEvent.click(await screen.findByText("1. 편지를 보낸다"));
-    await screen.findByText(/받는 사람의 대화명/);
+    await screen.findByText(/받는 사람 일곱 명/);
     fireEvent.click(screen.getByRole("button", { name: "◀ 뒤로" }));
     fireEvent.click(await screen.findByText("2. 보내지 않는다"));
     expect(choose).toHaveBeenCalledWith({ choice: "mc_keep", recipients: [] });
   });
 
-  it("편지를 보낸다: 받는 사람을 적어야 넘어가고, 중복은 한 번만", async () => {
+  it("편지를 보낸다: 한 명씩 적어 일곱을 채워야 떠난다. 같은 사람은 한 번만", async () => {
     const { choose, type } = await setup([{ id: "mc_send", label: "편지를 보낸다" }]);
     await screen.findByText("1. 편지를 보낸다");
     await type("1");
     await type(" , ");
     expect(choose).not.toHaveBeenCalled();
-    await type("별사탕, 0000 별사탕");
-    expect(choose).toHaveBeenCalledWith({ choice: "mc_send", recipients: ["별사탕", "0000"] });
+    await type("별사탕, 0000 별사탕★");
+    expect(screen.getByText("2/7 : 별사탕, 0000")).toBeTruthy();
+    await type("별사탕");
+    expect(screen.getByText("이미 적은 사람입니다.")).toBeTruthy();
+    await type("브릿팝 출근중 새벽세시 은하수");
+    expect(choose).not.toHaveBeenCalled(); // 여섯 명으로는 떠나지 않는다
+    await type("나그네");
+    expect(choose).toHaveBeenCalledWith({ choice: "mc_send", recipients: ["별사탕", "0000", "브릿팝", "출근중", "새벽세시", "은하수", "나그네"] });
   });
 
   it("전화 선택은 할 말을 그대로 기록용으로 보낸다", async () => {
@@ -127,7 +133,7 @@ describe("자정 선택", () => {
 });
 
 it("받는 사람 목록은 7명까지만", () => {
-  expect(parseRecipients("a b c d e f g h i")).toHaveLength(7);
+  expect(addRecipients([], "a b c d e f g h i")).toHaveLength(7);
 });
 
 it("선택을 보내면 선택지를 걷고 대화 기록을 비워 에필로그가 새로 시작한다", () => {
@@ -303,11 +309,11 @@ it("통신이 다시 이어져 같은 선택지가 또 와도, 받는 사람을 
     </GameProvider>,
   );
   fireEvent.click(await screen.findByText("1. 편지를 보낸다"));
-  await screen.findByText(/받는 사람의 대화명/);
+  await screen.findByText(/받는 사람 일곱 명/);
   fireEvent.change(screen.getByLabelText("입력"), { target: { value: "별사탕, 00" } });
   await act(async () => again());
   await screen.findByText("다시 왔다.");
-  expect(screen.getByText(/받는 사람의 대화명/)).toBeTruthy();
+  expect(screen.getByText(/받는 사람 일곱 명/)).toBeTruthy();
   expect((screen.getByLabelText("입력") as HTMLInputElement).value).toBe("별사탕, 00");
 });
 
