@@ -63,6 +63,6 @@ export function CrtOverlay(props: { intensity: number; scale?: number }) {
     return () => cancelAnimationFrame(raf);
   }, [on]);
 
-  // 내부 해상도 640x480 기준 (style-guide). 화면 상자(.screen) 안에 겹쳐 놓는다. 입력은 가리지 않는다.
-  return <canvas ref={ref} className="crt-overlay" width={SCREEN_W} height={SCREEN_H} aria-hidden="true" />;
+  // 화면 640x480과 바깥 줄 10px까지 유리 한 장으로 덮는다. 입력은 가리지 않는다.
+  return <canvas ref={ref} className="crt-overlay" width={SCREEN_W + 20} height={SCREEN_H + 20} aria-hidden="true" />;
 }

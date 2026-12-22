@@ -40,10 +40,14 @@ body,
   box-sizing: content-box;
   width: 640px;
   height: 480px;
-  padding: 16px;
-  background: #101010;
-  border: 1px solid #2a2a2a;
+  padding: 10px;
+  background: #000;
+  border: 6px solid #101010;
   transform-origin: center;
+}
+/* 통신 화면일 때는 유리 가장자리까지 파랗다 (글자가 없는 바깥 줄) */
+.bezel.lit {
+  background: var(--blue);
 }
 .screen {
   position: relative;
@@ -54,10 +58,10 @@ body,
 }
 .crt-overlay {
   position: absolute;
-  top: 16px;
-  left: 16px;
-  width: 640px;
-  height: 480px;
+  top: 0;
+  left: 0;
+  width: 660px;
+  height: 500px;
   pointer-events: none;
 }
 /* 위 메뉴 막대 (시험판과 같은 회색 줄) */
@@ -426,6 +430,47 @@ body,
 }
 .back-btn:active {
   border-style: inset;
+}
+
+/* 위 막대에 이미 [뒤로]가 있는 화면에서는 아래 단추를 접고 그 자리를 글에 준다 */
+.bar ~ .term .back-row {
+  display: none;
+}
+
+/* 메뉴 위 도트 그림: 312x62를 정확히 2배로 */
+.menu-art {
+  display: block;
+  width: 624px;
+  height: 124px;
+  margin-bottom: 8px;
+  image-rendering: pixelated;
+}
+.menu-cols {
+  display: flex;
+  gap: 16px;
+}
+.menu-side {
+  padding-top: 10px;
+}
+
+/* 대화방: 사람마다 정해 둔 글자색 (16색 안에서). 색이 없는 이름은 바탕 글자색 그대로 */
+.nick-0 {
+  color: #55ff55;
+}
+.nick-1 {
+  color: #ff55ff;
+}
+.nick-2 {
+  color: #55ffff;
+}
+.nick-3 {
+  color: #ffffff;
+}
+.nick-4 {
+  color: #a8a8a8;
+}
+.term .sys.quiet {
+  color: #a8a8a8;
 }
 
 /* 쪽지와 끼워 넣은 글 (note_from, text_insert) */

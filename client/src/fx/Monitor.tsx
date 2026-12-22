@@ -152,7 +152,7 @@ export function Monitor(props: { screen?: Screen | null; clock?: string | null; 
 
   return (
     <div className="monitor">
-      <div className="bezel" style={{ transform: `scale(${scale})` }}>
+      <div className={`bezel${title !== undefined ? " lit" : ""}`} style={{ transform: `scale(${scale})` }}>
         <div className="screen" style={curved ? { filter: `url(#${fid})` } : undefined}>
           {title !== undefined && (
             <div className="bar">
