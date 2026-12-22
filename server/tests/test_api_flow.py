@@ -381,6 +381,31 @@ def test_pcbang_counter_does_not_answer_at_home(client):
     assert "counter_phone" not in s.areas
 
 
+def test_midnight_choice_waits_and_comes_back_after_a_reload(client, monkeypatch):
+    """선택지를 두고 오래 있거나 새로고침해도 엔딩을 고를 수 있다."""
+    base, h = _start(client)
+    _play_in(client, base, h)
+    s = _session(client, base, h)
+    while s.act < 4:
+        s.clock.advance(10_000)
+        s.clock.next_night()
+    s.screen, s.scene, s.night_started = "offline", "sc_pcbang", True
+    act4 = client.app.state.content.acts["act4"]
+    s.events_done |= {e.id for e in act4.events if e.id != "ev_after_midnight"}
+    s.clock.set_time(s.clock.night.end - timedelta(minutes=20))
+    for _ in range(3):
+        s.last_wall = s.last_wall - 30  # 30초 = 이 테스트에서는 며칠
+        assert client.get(f"{base}/state", headers=h).json()["connected"]
+    assert not s.clock.night_over
+    monkeypatch.setattr(client.app.state.sessions, "touch", lambda _: setattr(s, "connected", False))
+    with client.stream("GET", f"{base}/events", headers=h) as r:
+        first = json.loads(next(ln for ln in r.iter_lines() if ln.startswith("data:"))[6:])
+    assert first["step"] == "choice" and [o["id"] for o in first["options"]] == ["mc_send", "mc_keep"]
+    res = client.post(f"{base}/choices", headers=h, json={"choice": "mc_keep"})
+    assert res.json()["ending"] == "B"
+    assert client.app.state.events.pending_choice(s) is None
+
+
 def test_event_stream_closes_after_an_ending(client):
     base, h = _start(client)
     _play_in(client, base, h)

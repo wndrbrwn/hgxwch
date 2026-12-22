@@ -552,6 +552,19 @@ class EventRunner:
             if o["id"] in visible
         ]
 
+    def pending_choice(self, s: GameSession) -> StoryChoiceStep | None:
+        """떠 있는데 아직 고르지 않은 자정 선택지. 새로고침하면 다시 보낸다 (안 보내면 엔딩을 못 본다)."""
+        act = self._content.acts.get(f"act{s.act}")
+        if act is None or s.ending is not None or s.scene != "sc_pcbang":
+            return None
+        for ev in act.events:
+            if ev.id not in s.events_done:
+                continue
+            for step in ev.sequence:
+                if "choice" in step:
+                    return StoryChoiceStep(event_id=ev.id, options=self._visible_options(s, step["choice"]))
+        return None
+
     @staticmethod
     def _fill_name(name: str, s: GameSession) -> str:
         """{player_real_name} 자리에 플레이어가 입력한 본명. 이 세션 플레이어 본인에게만 보인다."""

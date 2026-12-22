@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from app.ai.validator import RuleValidator, ValidationContext
+from app.ai.validator import RuleValidator, ValidationContext, modern_word
 
 SMOKE = Path(__file__).resolve().parents[2] / "evals" / "sets" / "validator_smoke.yaml"
 CASES = yaml.safe_load(SMOKE.read_text(encoding="utf-8"))["cases"]
@@ -156,3 +156,15 @@ def test_garbled_text_is_rejected(reply):
 )
 def test_capitals_glued_to_hangul_are_fine(reply):
     assert RuleValidator().check(reply, ValidationContext(npc_id="britpop")).ok
+
+
+@pytest.mark.parametrize(
+    "text", ["goodmorning~", "admin 아이디가 뭐예요", "DMZ 갔다 옴", "아싸 붙었다", "카카오 초콜릿"]
+)
+def test_words_people_used_in_1999_are_not_modern(text):
+    assert modern_word(text) is None
+
+
+@pytest.mark.parametrize("text", ["너 아싸임?", "DM 보내", "카카오 있어요?"])
+def test_words_from_after_2000_are_modern(text):
+    assert modern_word(text) is not None

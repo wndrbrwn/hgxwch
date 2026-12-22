@@ -99,7 +99,7 @@ threads:
     cast: [byeolsatang, britpop, sysop]
     lines:
       - { npc: byeolsatang, text: "번개당!! 다들 뭐 입고 와용?", gap: 6 }
-      - { npc: britpop, text: "코트. 안에 아무것도 안 입음", gap: 5 }
+      - { npc: britpop, text: "코트. 런던에서 산 거", gap: 5 }
       - { npc: byeolsatang, text: "ㅡㅡ", gap: 3 }
       - { npc: britpop, text: "안에 조끼 안 입는다고ㅋ 추위 안 탐", gap: 5 }
       - { npc: sysop, text: "좌석 24석 중 7석 예약함. 23번은 이미 예약돼 있었음.", gap: 8 }

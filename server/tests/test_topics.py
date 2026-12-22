@@ -5,7 +5,7 @@ import pytest
 from app.content import load_content
 from app.content.loader import default_content_dir
 from app.game import EventRunner, SessionStore
-from app.game.topics import TopicTracker, classify, confession_items
+from app.game.topics import TopicTracker, classify, confession_items, small_talk
 
 
 @pytest.fixture(scope="module")
@@ -144,6 +144,16 @@ def test_loose_topics_are_fallback_only():
         ("4번이 저예요", "doorstep"),
         ("찾아왔을 때 제가 거짓말했어요", "doorstep"),
         ("편지 뜯어서 읽었는데 모르는 척했어요", "doorstep"),
+        ("저 삼수해요 거짓말해서 미안해요", "student_lie"),
+        ("대학 다닌다고 거짓말했어요", "student_lie"),
+        ("나 학교 안 다녀", "student_lie"),
+        ("학번 얘기한 거 다 지어낸 거예요", "student_lie"),
+        ("하수님이 고쳐주는 게 좋아서 일부러 틀렸어요", "typo_log"),
+        ("그날 문 연 사람 저예요", "doorstep"),
+        ("제가 그 학생이에요", "doorstep"),
+        ("그때 모른다고 해서 미안해요", "doorstep"),
+        ("현관에서 그런 사람 없다고 했어요", "doorstep"),
+        ("저희 집에 오셨잖아요 98년에", "doorstep"),
     ],
 )
 def test_natural_confessions(text, item):
@@ -162,7 +172,22 @@ def test_natural_confessions(text, item):
         "나 대학생이야",
         "고쳐준 거 고마워요",
         "브릿팝은 대학 못 갔어요?",
+        "제 동생이 재수해요",
+        "저 편지 뜯어서 봤어요",
+        "저희 집 추워요",
+        "저 진짜 재수 없는 하루였어요",
+        "시삽님이 일부러 지웠죠",
+        "98년에 가입했어요",
+        "제 친구가 삼수하고 있어요",
     ],
 )
 def test_not_confessions(text):
     assert confession_items(text) == set()
+
+
+@pytest.mark.parametrize(
+    ("text", "topic"),
+    [("저 먼저 잘게요 다들 굿나잇", "bye"), ("수고하세요", "bye"), ("새해에 다들 뭐해요", "holiday")],
+)
+def test_small_talk_first_pick(text, topic):
+    assert small_talk(text)[0] == topic
