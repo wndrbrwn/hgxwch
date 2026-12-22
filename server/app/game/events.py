@@ -231,7 +231,8 @@ class EventRunner:
         act = self._content.acts.get(f"act{s.act}")
         if act is None or not s.connected:
             return []
-        out: list[SseEvent] = self._advance(s)
+        out: list[SseEvent] = [*s.outbox, *self._advance(s)]
+        s.outbox.clear()
         progressed = True
         while progressed:  # 이벤트 하나가 시계를 옮기면 같은 호출에서 뒤 이벤트도 본다
             progressed = False
@@ -355,7 +356,7 @@ class EventRunner:
             try:
                 if _holds(ev.when, s, s.events_done, ctx):
                     s.night_started = True  # 대화방에 앉기 전에 끊어도 연출은 흐른다
-                    self._start(s, ev)
+                    s.outbox += self._start(s, ev)
                     return True
             except _Unsupported:
                 continue

@@ -47,6 +47,30 @@ def post_time(post: BbsPost) -> datetime:
     return datetime.strptime(post.meta.date, "%Y-%m-%d %H:%M")
 
 
+_REPLY_AT = re.compile(r"\((\d\d)/(\d\d) (\d\d):(\d\d)\)\s*$")
+_REPLIES = "[꼬리말]"
+
+
+def body_at(post: BbsPost, now: datetime) -> str:
+    """now에 보이는 본문. 아직 달리지 않은 꼬리말은 뺀다 (글은 23:00에 읽는데 23:30 꼬리말이 보이지 않게)."""
+    head, mark, tail = post.body.partition(_REPLIES)
+    if not mark:
+        return post.body
+    wrote = post_time(post)
+    kept = []
+    for line in tail.split("\n"):
+        m = _REPLY_AT.search(line)
+        if m:
+            month, day, hour, minute = map(int, m.groups())
+            at = datetime(wrote.year + (month < wrote.month), month, day, hour, minute)  # 해를 넘긴 꼬리말
+            if at > now:
+                continue
+        kept.append(line)
+    if not any(line.strip() for line in kept):  # 아직 아무도 안 달았다
+        return head.rstrip().removesuffix("---").rstrip()
+    return head + mark + "\n".join(kept)
+
+
 @dataclass(frozen=True)
 class Hit:
     post: BbsPost
@@ -94,8 +118,13 @@ class BbsIndex:
 
     # ------------------------------------------------------------------ 검색
 
-    def _bm25(self, pid: str, q: list[str]) -> float:
+    def _bm25(self, post: BbsPost, q: list[str], now: datetime) -> float:
+        pid = post.meta.id
         tf, ln = self._tf[pid], self._len[pid]
+        body = body_at(post, now)
+        if body != post.body:  # 아직 달리지 않은 꼬리말의 낱말로는 걸리지 않는다
+            tf = Counter(tokenize(post.title) * _TITLE_BOOST + tokenize(body))
+            ln = tf.total()
         s = 0.0
         for t in set(q):
             f = tf.get(t, 0)
@@ -128,7 +157,7 @@ class BbsIndex:
         qvec = self._embedder.embed([query])[0] if self._embedder and self._vecs else None
         scored: list[Hit] = []
         for p in cands:
-            s = self._bm25(p.meta.id, q)
+            s = self._bm25(p, q, now)
             if qvec is not None:
                 s += self._semantic(p.meta.id, qvec)
             if s > 0:
