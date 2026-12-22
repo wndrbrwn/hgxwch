@@ -16,7 +16,7 @@ from app.content import load_content
 from app.content.loader import default_content_dir
 from app.game import SessionStore
 from app.game.session import ChatLine
-from app.game.topics import MODERN, REAL_NAME, SMALL_TALK, small_talk
+from app.game.topics import AUTHOR, MODERN, REAL_NAME, SMALL_TALK, small_talk
 from app.llm.fake import FakeProvider
 
 
@@ -123,7 +123,7 @@ def test_every_small_talk_line_is_clean(content):
     v = RuleValidator()
     names = [n for k, n in content.truth.real_names.items() if k != "player" and not n.startswith("{")]
     for npc, topics in content.smalltalk.items():
-        assert set(topics) <= {*SMALL_TALK, MODERN, REAL_NAME}, npc
+        assert set(topics) <= {*SMALL_TALK, MODERN, REAL_NAME, AUTHOR}, npc
         ctx = ValidationContext(
             npc_id=npc, forbidden_terms=tuple(names), others=others_of(content, npc), player_text="카톡 해요"
         )
@@ -285,3 +285,62 @@ def test_apologising_for_being_late_gets_a_written_answer(content, pcbang):
         assert written_line(content, pcbang, npc, "늦어서 죄송해요 길 헤맸어요") in lines[who]["late"]
         said = written_line(content, pcbang, npc, "출근중 아저씨 늦었네요")
         assert said not in lines[who]["late"]
+
+
+def test_asking_who_wrote_a_rule_names_nobody(content, s):
+    p = FakeProvider(["안 나와야 함"] * 20)
+    d = NpcDialogue(content, p, RuleValidator())
+    s.clues.add("c_letter_v1")
+    handles = [c.handle for c in content.characters.values()]
+    for text in ("세번째 규칙 누구 거예요", "규칙 5번 시삽님이 쓴 거 맞아요"):
+        for npc in content.characters.values():
+            if npc.uses_llm and npc.id != "eunhasu":
+                said, _ = asyncio.run(d.generate(s, npc, text))
+                assert said in content.smalltalk[npc.id]["author"]
+                assert not any(h in said for h in handles)
+    assert p.calls == []
+
+
+def test_someone_who_may_admit_their_rule_is_not_cut_off(content, s):
+    from app.ai.written import author_line
+
+    s.clues.add("c_letter_v1")
+    npc = content.characters["byeolsatang"]
+    secret = next(x.id for x in npc.secrets if x.rule_author)
+    assert author_line(content, s, npc, "9번 규칙 누가 썼어요", [])
+    assert author_line(content, s, npc, "9번 규칙 누가 썼어요", [secret]) is None
+
+
+def test_a_question_with_a_written_answer_is_never_ignored(content, s):
+    class Never(random.Random):
+        def random(self):
+            return 0.99  # 게이트는 무시를 고른다
+
+    async def nosleep(_):
+        return None
+
+    d = NpcDialogue(
+        content, FakeProvider(["네"]), RuleValidator(), humanizer=Humanizer(Never()), sleep=nosleep
+    )
+    s.screen = "chat_room"
+    s.live.room.add("별사탕")
+    s.chat_log.append(ChatLine("별사탕", "하이용~"))
+    s.human.greeted_night = s.night
+
+    async def go(text):
+        return [e async for e in d.reply(s, "room", None, text) if e.type == "npc_message"]
+
+    assert asyncio.run(go("은하수님은 왜 안 와요"))
+    assert asyncio.run(go("별사탕님은 무슨 일 하세요"))
+
+
+def test_before_the_album_a_photo_question_is_about_the_booth_photo(content, s):
+    npc = content.characters["byeolsatang"]
+    while s.act < 3:
+        s.clock.set_time(s.clock.night.end)
+        s.clock.next_night()
+    s.clues.add("c_photo_plus1")
+    ask = "사진에 이 사람 누구예요"
+    assert written_line(content, s, npc, ask) in content.fallback["act2"].by_npc["byeolsatang"]["photo"]
+    s.clues.add("c_album_retro")
+    assert written_line(content, s, npc, ask) in content.fallback["act3"].by_npc["byeolsatang"]["photo"]

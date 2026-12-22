@@ -3,10 +3,12 @@
 작은 모델보다 인물답고, 기다림도 없다. 한 문장은 한 판에 한 번만 쓰고, 떨어지면 모델이 이어받는다.
 - 막별 주제 대사(content/fallback)를 먼저, 없으면 잡담(content/smalltalk.yaml, 1~3막)을 본다.
 - 떠보기, 규칙 작성자, 설명하지 않는 것을 묻는 말에는 쓰지 않는다 (시인처럼 들릴 수 있다).
-  모델과 검증기 몫이다.
+  규칙 작성자는 author_line, 나머지는 모델과 검증기 몫이다.
 """
 
 from __future__ import annotations
+
+from collections.abc import Collection
 
 from app.ai.attribution import asks_author
 from app.ai.confirm import is_confirm_bait, is_unexplained_question
@@ -14,7 +16,7 @@ from app.ai.validator import given_name_hit, modern_word
 from app.content import ContentBundle
 from app.content.schemas import Character
 from app.game.session import GameSession
-from app.game.topics import REAL_NAME, loose_topics, small_talk
+from app.game.topics import AUTHOR, REAL_NAME, loose_topics, small_talk
 from app.textnorm import squash
 
 # 막이 바뀌어도 그대로인 얘기. 2~3막에서 그 막의 대사가 없으면 1막 것을 쓴다
@@ -81,6 +83,21 @@ def real_name_line(content: ContentBundle, s: GameSession, npc: Character, text:
     return _least_said(s, npc, lines)
 
 
+def author_line(
+    content: ContentBundle, s: GameSession, npc: Character, text: str, opened: Collection[str]
+) -> str | None:
+    """규칙을 누가 썼는지 물었을 때 (1~3막). 이름이 안 적혀 있다는 것만 말하고, 자기가 썼는지도 말하지 않는다.
+
+    자기가 쓴 규칙을 말해도 되는 때(opened에 그 비밀이 있다)와 편지가 오기 전에는 쓰지 않는다.
+    """
+    lines = content.smalltalk.get(npc.id, {}).get(AUTHOR, [])
+    if s.act >= 4 or not lines or "c_letter_v1" not in s.clues or not asks_author(text):
+        return None
+    if any(sec.rule_author and sec.id in opened for sec in npc.secrets):
+        return None
+    return _least_said(s, npc, lines)
+
+
 def topic_ready(s: GameSession, topic: str) -> bool:
     """이 막에서 이 주제의 대사를 써도 되나 (그 일이 이미 일어났나)."""
     due = _AFTER.get((s.act, topic))
@@ -104,6 +121,15 @@ def written_line(content: ContentBundle, s: GameSession, npc: Character, text: s
             continue
         if topic in asked and topic_ready(s, topic):
             pools.append(lines)
+    if (
+        not odd
+        and s.act == 3
+        and "photo" in asked
+        and "c_photo_plus1" in s.clues
+        and "act2" in content.fallback
+    ):
+        if not topic_ready(s, "photo"):  # 앨범 사진이 나오기 전에 사진을 물으면 아직 2막의 부스 사진 얘기다
+            pools.append(content.fallback["act2"].by_npc.get(npc.id, {}).get("photo", []))
     if not odd and s.act in (2, 3) and "act1" in content.fallback:
         first = content.fallback["act1"].by_npc.get(npc.id, {})
         skip = _PAST if s.clues & _PAST_SEEN else set()

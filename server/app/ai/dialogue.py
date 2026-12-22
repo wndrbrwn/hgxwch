@@ -33,7 +33,7 @@ from app.ai.style import NUDGES as STYLE_NUDGES
 from app.ai.style import off_style
 from app.ai.validator import NAME_TAIL, ReplyValidator, ValidationContext, Verdict, modern_word, squash
 from app.ai.warm import PromptWarmer
-from app.ai.written import puzzled_line, real_name_line, topic_ready, written_line
+from app.ai.written import author_line, puzzled_line, real_name_line, topic_ready, written_line
 from app.api.models import Channel, NpcMessageEvent, NpcTypingEvent, SseEvent
 from app.content import ContentBundle
 from app.content.schemas import Character
@@ -43,6 +43,7 @@ from app.game.session import CHAT_LOG_KEEP, ChatLine, GameSession
 from app.game.topics import loose_topics
 from app.llm import ChatMessage, GenerationParams, LLMError, LLMGateway, LLMProvider, complete
 from app.llm.gateway import cache_key
+from app.textnorm import is_question
 
 log = logging.getLogger(__name__)
 
@@ -116,6 +117,9 @@ def _spoken(text: str, handle: str) -> str:
 
 
 def _clean(text: str, handle: str) -> str:
+    # 자기 머리말: '<별사탕> ', '별사탕> ', '별사탕★: '. 3막에서 ★이 붙어도 같은 사람이다
+    head = rf"^\s*(<\s*{re.escape(handle)}★?\s*>|{re.escape(handle)}★?\s*[>:])\s*"
+    text = re.sub(head, "", text.strip(), count=1)
     text = _spoken(text.strip(), handle)
     # 모델이 자기 대화명에 어미만 붙여 첫 문장으로 쓰는 경우 ('출근중하오. 이런 때인가구려.')
     m = re.match(rf"{re.escape(handle)}[가-힣]{{0,3}}([.?!]+\s*|$)", text)
@@ -139,10 +143,10 @@ def _own_lines(text: str, handle: str) -> str:
     kept: list[str] = []
     for i, line in enumerate(text.split("\n")):
         tag = _TAG.search(line)
-        if tag is not None and tag.group(1).strip() != handle:
+        if tag is not None and tag.group(1).strip().rstrip("★") != handle:
             kept.append(line[: tag.start()])
             break
-        if i > 0 and (m := _LINE_SPEAKER.match(line)) and m.group(1) != handle:
+        if i > 0 and (m := _LINE_SPEAKER.match(line)) and m.group(1).rstrip("★") != handle:
             break
         kept.append(_TAG.sub("", line) if tag is not None else line)
         if i > 0 and line.lstrip().startswith(f"{handle}:"):
@@ -552,6 +556,11 @@ class NpcDialogue:
         own = self._recent(session, npc)
         ctx = self._ctx(session, npc)
         facts = assemble(self._content, npc, ctx)
+        if speaker == session.handle:
+            fixed = author_line(self._content, session, npc, text, facts.revealed_secret_ids)
+            if fixed is not None:
+                self._report(session, npc, 1, [], ok=True)
+                return fixed, 1
         posts = self.recall_posts(session, npc, text)
         facts = replace(facts, facts=[self._unname(t) for t in facts.facts])
         posts = [self._unname(t) for t in posts]
@@ -697,6 +706,10 @@ class NpcDialogue:
                 return
             opening = self._first_words(session, channel)
             gate = Gate("reply") if opening else self._human.gate(session, npc, channel, text)
+            # 이 동호회 얘기를 물었고 할 말이 써 있으면 못 본 척하지 않는다
+            if gate.kind == "ignore" and is_question(text):
+                if written_line(self._content, session, npc, text) is not None:
+                    gate = Gate("reply")
             if gate.kind != "reply":
                 if gate.line:
                     async for ev in self._emit(session, npc, channel, to, [gate.line], human=True):
