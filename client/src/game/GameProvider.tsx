@@ -2,6 +2,7 @@ import { createContext, useState, useCallback, useContext, useEffect, useMemo, u
 import { ApiError, type ApiClient } from "../api/client";
 import type { ActionResult, ChoiceRequest, GameAction, BbsSearchResponse, HomepagePage, LetterView, Screen, SseEvent } from "../api/types";
 import { loadSettings, saveSettings, fxIntensity, type Settings } from "./settings";
+import { clearSave, loadSave, writeSave } from "./save";
 import { initialGameState, reduce, type GameState } from "./state";
 
 export interface Timing {
@@ -66,7 +67,7 @@ const CONN_ERROR = "*** 통신 상태가 고르지 않습니다. 다시 시도�
 let msgSeq = 0;
 const newMsgId = () => `c${Date.now().toString(36)}-${(++msgSeq).toString(36)}`;
 
-export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; children: ReactNode }) {
+export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; resume?: boolean; children: ReactNode }) {
   const { api } = props;
   const [state, dispatch] = useReducer(reduce, initialGameState);
   const [settings, setSettingsState] = useState<Settings>(loadSettings);
@@ -77,6 +78,8 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
   // 설정의 화면 효과 단계가 기본이고, props.timing(테스트)이 있으면 그것이 우선한다
   const timing = useMemo<Timing>(() => ({ modemMs: 1800, typeCps: 40, fx: fxIntensity(settings.fx), ...props.timing }), [props.timing, settings.fx]);
   const started = useRef(false);
+  // 자정에 고른 뒤에는 에필로그만 보인다. 스트림에 남아 있던 PC방 줄이 2007년 화면 뒤에 붙지 않게
+  const chosen = useRef(false);
 
   const feed = useCallback((events: readonly SseEvent[]) => {
     for (const event of events) dispatch({ type: "sse", event });
@@ -88,6 +91,16 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
     started.current = true;
     void (async () => {
       try {
+        const save = props.resume ? loadSave() : null;
+        if (save && api.resume) {
+          try {
+            return dispatch({ type: "session", session: await api.resume(save.id, save.token) });
+          } catch (err) {
+            // 서버에서 사라진 세션이면 처음부터. 통신이 끊긴 것이면 저장을 지우지 않는다
+            if (!(err instanceof ApiError) || (err.status !== 404 && err.status !== 401 && err.status !== 403)) throw err;
+            clearSave();
+          }
+        }
         const res = await api.createSession({ difficulty: "normal", record_input: true });
         dispatch({ type: "session", session: res.state });
       } catch (err) {
@@ -95,7 +108,18 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
         dispatch({ type: "system", text: CONN_ERROR });
       }
     })();
+    // resume은 처음 한 번만 본다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api]);
+
+  // 가입한 뒤부터 이어서 접속할 수 있게 적어 둔다. 엔딩에 닿으면 지운다
+  const s0 = state.session;
+  useEffect(() => {
+    const c = api.credentials?.();
+    if (!c || !s0?.handle) return;
+    if (s0.ending || s0.screen === "ending") clearSave();
+    else writeSave({ ...c, handle: s0.handle, clock: s0.game_clock });
+  }, [api, s0?.handle, s0?.game_clock, s0?.ending, s0?.screen]);
 
   // 서버 이벤트 스트림은 접속 중일 때만 연다 (접속 전에는 서버가 바로 끝낸다)
   const connected = state.session?.connected ?? false;
@@ -104,7 +128,7 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
     const ctrl = new AbortController();
     void (async () => {
       try {
-        for await (const e of api.events(ctrl.signal)) dispatch({ type: "sse", event: e });
+        for await (const e of api.events(ctrl.signal)) if (!chosen.current) dispatch({ type: "sse", event: e });
       } catch (err) {
         if (!ctrl.signal.aborted) {
           console.error(err);
@@ -184,6 +208,7 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
     async (req: ChoiceRequest) => {
       try {
         const res = await api.choose(req);
+        chosen.current = true;
         dispatch({ type: "chose", session: res.state });
         feed(res.epilogue ?? []);
         return true;

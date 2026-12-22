@@ -57,8 +57,8 @@ function useBarrelMapUrl(k: number): string | null {
 }
 
 /** 내용이 늘어나면 맨 아래로 내린다. 사용자가 위로 올려 읽는 중이면 건드리지 않는다. */
-export function useStickToBottom(ref: React.RefObject<HTMLElement | null>) {
-  const pinned = useRef(true);
+export function useStickToBottom(ref: React.RefObject<HTMLElement | null>, start: "bottom" | "top" = "bottom") {
+  const pinned = useRef(start === "bottom");
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el || typeof MutationObserver === "undefined") return;
@@ -69,7 +69,7 @@ export function useStickToBottom(ref: React.RefObject<HTMLElement | null>) {
       if (pinned.current) el.scrollTop = el.scrollHeight;
     });
     // 처음 열 때 이미 있던 줄도 맨 아래부터 보여 준다 (밤 끝 독백 같은 마지막 줄이 가려지지 않게)
-    el.scrollTop = el.scrollHeight;
+    if (pinned.current) el.scrollTop = el.scrollHeight;
     el.addEventListener("scroll", onScroll);
     mo.observe(el, { childList: true, subtree: true, characterData: true });
     return () => {
@@ -93,7 +93,7 @@ function useWholeLines(ref: React.RefObject<HTMLElement | null>) {
     const el = ref.current;
     if (!el || typeof ResizeObserver === "undefined") return;
     const fit = () => {
-      const pinned = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+      const pinned = el.scrollTop > 0 && el.scrollHeight - el.scrollTop - el.clientHeight < 24;
       el.style.paddingBottom = `${wholeLinePad(el.clientHeight, parseFloat(getComputedStyle(el).lineHeight))}px`;
       if (pinned) el.scrollTop = el.scrollHeight;
     };
@@ -127,9 +127,9 @@ export function usePageKeys(ref: React.RefObject<HTMLElement | null>) {
 }
 
 /** 새 줄이 오면 맨 아래로 따라가는 스크롤 칸. 칸이 다시 그려질 때(겹친 화면을 닫고 돌아올 때) 함께 다시 붙는다 */
-export function ScrollPane(props: { className?: string; label?: string; role?: string; children: ReactNode }) {
+export function ScrollPane(props: { className?: string; label?: string; role?: string; start?: "bottom" | "top"; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
-  useStickToBottom(ref);
+  useStickToBottom(ref, props.start);
   useWholeLines(ref);
   usePageKeys(ref);
   return (

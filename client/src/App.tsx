@@ -112,9 +112,18 @@ function AudioLayer() {
 export function App(props: { api: ApiClient; timing?: Partial<Timing>; title?: boolean }) {
   // 타이틀은 실제 실행(main.tsx)에서만 켠다. 세션은 타이틀을 지나야 만든다
   const [started, setStarted] = useState(!props.title);
-  if (!started) return <Title onStart={() => setStarted(true)} />;
+  const [resume, setResume] = useState(false);
+  if (!started)
+    return (
+      <Title
+        onStart={(again) => {
+          setResume(again);
+          setStarted(true);
+        }}
+      />
+    );
   return (
-    <GameProvider api={props.api} timing={props.timing}>
+    <GameProvider api={props.api} timing={props.timing} resume={resume}>
       <GameMonitor>
         <ScreenRouter />
       </GameMonitor>

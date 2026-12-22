@@ -19,6 +19,10 @@ import type {
 export interface ApiClient {
   /** 새 게임. 이후 호출은 이 세션의 id·토큰을 쓴다. */
   createSession(req: CreateSessionRequest): Promise<CreateSessionResponse>;
+  /** 지난 세션으로 돌아간다. 서버에 없으면 ApiError. 이어하기가 없는 클라이언트(mock)는 두지 않는다 */
+  resume?(id: string, token: string): Promise<SessionState>;
+  /** 지금 세션의 id·토큰 (이어서 접속용) */
+  credentials?(): { id: string; token: string } | null;
   getState(): Promise<SessionState>;
   action(action: GameAction): Promise<ActionResult>;
   /** 메시지 전송. 반응 이벤트를 SSE로 받는다. */

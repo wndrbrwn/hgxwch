@@ -81,7 +81,7 @@ export function RuleNote({ onExit }: { onExit?: () => void } = {}) {
       <div>{HR}</div>
       {/* 머리줄과 아래 안내는 고정, 규칙·알게 된 것·결과 줄만 스크롤 (규칙이 늘어도 머리줄이 밀려 올라가지 않게) */}
       <div className="rn-cols">
-      <ScrollPane className="lt-body rn-page">
+      <ScrollPane className="lt-body rn-page" start="top">
         {rules.length === 0 && <div className="dim">받은 편지가 없습니다.</div>}
         {rules.map((r) => {
           const n = notes.find((x) => x.rule_no === r.no);

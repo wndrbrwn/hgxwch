@@ -37,6 +37,22 @@ export class HttpApiClient implements ApiClient {
     return out;
   }
 
+  async resume(id: string, token: string): Promise<SessionState> {
+    this.sessionId = id;
+    this.token = token;
+    try {
+      return await this.getState();
+    } catch (err) {
+      this.sessionId = null;
+      this.token = null;
+      throw err;
+    }
+  }
+
+  credentials(): { id: string; token: string } | null {
+    return this.sessionId && this.token ? { id: this.sessionId, token: this.token } : null;
+  }
+
   async getState(): Promise<SessionState> {
     const res = await this.request(this.path("/state"), { method: "GET" });
     return (await res.json()) as SessionState;
