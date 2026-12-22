@@ -312,6 +312,11 @@ export interface components {
              */
             epilogue?: components["schemas"]["StoryEvent"][];
             state: components["schemas"]["SessionState"];
+            /**
+             * Scene
+             * @description 엔딩 장면. 고른 직후, 2007년 공지(epilogue) 전에 한 줄씩 보여 준다. 한꺼번에 오므로 읽을 시간은 클라이언트가 둔다
+             */
+            scene?: components["schemas"]["StoryEvent"][];
         };
         /** ClueUnlockedEvent */
         ClueUnlockedEvent: {

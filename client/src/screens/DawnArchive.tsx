@@ -13,10 +13,11 @@ export const DAWN_AREA = "dawn_archive";
 /** log_971221_0115 → "971221_0115.LOG", 일상 로그 log_f_980305 → "980305.LOG" (당시 파일 이름 모양) */
 export const logFileName = (id: string) => `${id.replace(/^log_(?:f_)?/, "").toUpperCase()}.LOG`;
 
-/** "물고기자리: 다들 잘 들어갔어?" → "[물고기자리] 다들 잘 들어갔어?" */
+/** "[97/11/18 00:33] 물고기자리: 미안하다" → "[97/11/18 00:33] [물고기자리] 미안하다",
+ * "물고기자리: 다들 잘 들어갔어?" → "[물고기자리] 다들 잘 들어갔어?" */
 export function logLine(l: string): string {
-  const m = /^([^:]{1,12}): (.*)$/.exec(l);
-  return m ? `[${m[1]}] ${m[2]}` : l;
+  const m = /^(\[\d\d\/\d\d\/\d\d \d\d:\d\d\] )?([^:[\]]{1,12}): (.*)$/.exec(l);
+  return m ? `${m[1] ?? ""}[${m[2]}] ${m[3]}` : l;
 }
 
 // 같은 세션에서 한 번 연 자료실은 다시 묻지 않는다 (서버도 이미 연 것으로 받는다)

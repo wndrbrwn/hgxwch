@@ -50,5 +50,17 @@ test("4막 실서버: 집에서 PC방으로, 자정 노트북 선택지에서 �
   await expect(page.locator("main")).toContainText("SAMPLE NAMES");
   const keep = ((await page.locator("main").getByText(/\d\. 보내지 않는다/).textContent()) ?? "").split(".")[0]!;
   await type(page, keep.trim());
-  await expect(page.locator(".ep")).toContainText("누리넷 서비스 종료 안내", { timeout: 30_000 });
+  // 고른 뒤의 장면이 한 줄씩 나오고, 아무 키로 넘기면 2007년 공지로 간다
+  await expect(page.locator(".finale")).toContainText("전원을 껐다", { timeout: 30_000 });
+  await expect
+    .poll(
+      async () => {
+        if (await page.locator(".ep").isVisible()) return true;
+        await page.keyboard.press("Space");
+        return false;
+      },
+      { timeout: 60_000, intervals: [400] },
+    )
+    .toBe(true);
+  await expect(page.locator(".ep")).toContainText("누리넷 서비스 종료 안내");
 });

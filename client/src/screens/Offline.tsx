@@ -131,7 +131,7 @@ export function stillDimStyle(lights: Stage["lights"]): CSSProperties | undefine
     : { animation: "of-still-dim 0.01s steps(1) forwards" };
 }
 
-function Flat({ onMount }: { onMount(): void }) {
+export function Flat({ onMount }: { onMount(): void }) {
   useEffect(onMount, [onMount]);
   return null;
 }
@@ -140,13 +140,19 @@ function Flat({ onMount }: { onMount(): void }) {
 function PcbangShot({ id, lights, turn, fallback }: { id: string; lights: Stage["lights"]; turn: Stage["turn"]; fallback: ReactNode }) {
   const now = useRef({ lights, turn, lightsAt: 0, turnAt: 0 });
   const live = now.current;
+  const shotId = useRef(id);
+  shotId.current = id;
+  // 노트북이 같으면 같은 방이다. 말하는 사람이 바뀔 때는 카메라만 옮긴다
+  const laptop = LAPTOP_SHOTS[id];
   if (live.lights !== lights) Object.assign(live, { lights, lightsAt: performance.now() });
   if (live.turn !== turn) Object.assign(live, { turn, turnAt: performance.now() });
   const def = useMemo(() => {
-    const shot = SHOTS[id]!;
     return pcbang({
-      laptop: LAPTOP_SHOTS[id],
-      camera: (t) => ({ ...shot, yaw: shot.yaw + Math.sin(t * 0.4) * 0.006, pitch: shot.pitch + Math.sin(t * 0.63) * 0.005 }),
+      laptop,
+      camera: (t) => {
+        const shot = SHOTS[shotId.current]!;
+        return { ...shot, yaw: shot.yaw + Math.sin(t * 0.4) * 0.006, pitch: shot.pitch + Math.sin(t * 0.63) * 0.005 };
+      },
       turn: () => {
         const l = now.current;
         if (!l.turn) return 0;
@@ -155,14 +161,14 @@ function PcbangShot({ id, lights, turn, fallback }: { id: string; lights: Stage[
       },
       off: () => {
         const l = now.current;
-        if (LAPTOP_SHOTS[id] === "midnight") return 5;
+        if (laptop === "midnight") return 5;
         if (!l.lights) return 0;
         const sec = (performance.now() - l.lightsAt) / 1000;
         return l.lights.oneByOne ? Math.min(5, Math.floor((sec / Math.max(1, l.lights.overSec)) * 5)) : 5;
       },
       typed: (t) => Math.floor(t * 1.5),
     });
-  }, [id]);
+  }, [laptop]);
   return <SceneCanvas def={def} className="room-scene" label="PC방" fallback={fallback} />;
 }
 
@@ -170,6 +176,12 @@ function PcbangShot({ id, lights, turn, fallback }: { id: string; lights: Stage[
 function NightEndShot({ id, fallback }: { id: string; fallback: ReactNode }) {
   const def = useMemo(() => nightEnd(NIGHT_ENDS[id]!, 27 + Number(id.slice(-1))), [id]);
   return <SceneCanvas def={def} className="room-scene" label="내 방" fallback={fallback} />;
+}
+
+/** 이름으로 부르는 3D 컷: PC방 자리나 내 방 */
+export function SceneShot({ id, fallback }: { id: string; fallback: ReactNode }) {
+  if (SHOTS[id]) return <PcbangShot id={id} lights={null} turn={null} fallback={fallback} />;
+  return NIGHT_ENDS[id] ? <NightEndShot key={id} id={id} fallback={fallback} /> : null;
 }
 
 export function Still({ id, lights = null, turn = null, children }: { id: string; lights?: Stage["lights"]; turn?: Stage["turn"]; children?: ReactNode }) {
@@ -361,7 +373,7 @@ export function Offline() {
       {/* 그림 오른쪽 칸에 확대·노트북을 둔다. 아래로 쌓으면 화면을 넘쳐 그림이 위로 밀려난다 */}
       <div className="of-top">
         {walking ? <PcbangWalk fx={timing.fx} onDone={endWalk} /> : stage.still && (
-            <Still key={stage.still.n} id={stage.still.id} lights={stage.lights} turn={stage.still.id === TURN_STILL ? stage.turn : null}>
+            <Still key={SHOTS[stage.still.id] ? "pcbang" : stage.still.n} id={stage.still.id} lights={stage.lights} turn={stage.still.id === TURN_STILL ? stage.turn : null}>
               {stage.turn && stage.still.id === TURN_STILL && <TurnOnStill turn={stage.turn} />}
             </Still>
           )}

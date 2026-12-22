@@ -56,7 +56,11 @@ test("2막 실서버: 다음 밤에 별사탕 글을 읽으면 GO HOME ~galaxy�
   await page.getByRole("button", { name: "뒤로", exact: true }).click();
   await page.getByRole("button", { name: "뒤로", exact: true }).click();
   await expect(page.locator("[data-screen=club]")).toBeVisible();
-  // 서버가 이벤트로 주소를 열 때까지 GO HOME을 다시 친다
+  // 주소는 별사탕이 대화방에서 말해 준다. 들르고 나와서 GO HOME을 친다
+  await type(page, "3");
+  await expect(page.locator("main")).toContainText("GO HOME", { timeout: 30_000 });
+  await page.getByRole("button", { name: "뒤로", exact: true }).click();
+  await expect(page.locator("[data-screen=club]")).toBeVisible();
   await expect
     .poll(
       async () => {

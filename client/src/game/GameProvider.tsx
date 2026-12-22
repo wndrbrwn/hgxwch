@@ -2,6 +2,7 @@ import { createContext, useState, useCallback, useContext, useEffect, useMemo, u
 import { ApiError, type ApiClient } from "../api/client";
 import type { ActionResult, ChoiceRequest, GameAction, BbsSearchResponse, HomepagePage, LetterView, Screen, SseEvent } from "../api/types";
 import { loadSettings, saveSettings, fxIntensity, type Settings } from "./settings";
+import { finaleLines } from "../screens/Finale";
 import { clearSave, loadSave, loadView, writeSave, writeView } from "./save";
 import { initialGameState, reduce, type GameState } from "./state";
 
@@ -47,6 +48,8 @@ interface GameApi {
   deleteNote(n: number): void;
   /** 오프라인 정지 화면을 다시 띄운다 (화면 전용) */
   showStill(id: string): void;
+  /** 엔딩 장면을 다 봤다 */
+  endFinale(): void;
   /**
    * 접속 종료, 다음 밤으로. 서버가 종료를 가로막으면(quit_interrupted) 그대로 머물고 연출은 이벤트 스트림으로 온다.
    * 넘어갔으면 "next", 가로막혔으면 "held", 더 넘어갈 밤이 없거나 실패하면 "no".
@@ -222,7 +225,7 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
       try {
         const res = await api.choose(req);
         chosen.current = true;
-        dispatch({ type: "chose", session: res.state });
+        dispatch({ type: "chose", session: res.state, scene: finaleLines(res.scene ?? []) });
         feed(res.epilogue ?? []);
         return true;
       } catch (err) {
@@ -249,6 +252,7 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
   const markActSeen = useCallback((n: number) => dispatch({ type: "act_seen", act: n }), []);
   const readNote = useCallback((n: number) => dispatch({ type: "note_read", n }), []);
   const deleteNote = useCallback((n: number) => dispatch({ type: "note_delete", n }), []);
+  const endFinale = useCallback(() => dispatch({ type: "finale_done" }), []);
   const showStill = useCallback((id: string) => dispatch({ type: "still_show", id }), []);
 
   const advance = useCallback(async (): Promise<"next" | "held" | "no"> => {
@@ -268,8 +272,8 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
   }, [api]);
 
   const value = useMemo(
-    () => ({ state, timing, settings, setSettings, move, choose, act, say, whisper, refresh, trace, getLetter, getHomepage, searchBbs, clearSfx, markActSeen, readNote, deleteNote, showStill, advance }),
-    [state, timing, settings, setSettings, move, choose, act, say, whisper, refresh, trace, getLetter, getHomepage, searchBbs, clearSfx, markActSeen, readNote, deleteNote, showStill, advance],
+    () => ({ state, timing, settings, setSettings, move, choose, act, say, whisper, refresh, trace, getLetter, getHomepage, searchBbs, clearSfx, markActSeen, readNote, deleteNote, showStill, endFinale, advance }),
+    [state, timing, settings, setSettings, move, choose, act, say, whisper, refresh, trace, getLetter, getHomepage, searchBbs, clearSfx, markActSeen, readNote, deleteNote, showStill, endFinale, advance],
   );
   return <Ctx.Provider value={value}>{props.children}</Ctx.Provider>;
 }

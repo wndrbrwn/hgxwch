@@ -8,6 +8,7 @@ import { Pick } from "./Pick";
 import { Prompt } from "./Prompt";
 import { ScrollPane } from "../fx/Monitor";
 import { EXIT_FAILED, EXIT_HINT, EXIT_INPUTS } from "./Letter";
+import { finaleLines } from "./Finale";
 import { nickClass } from "./ChatRoom";
 import { applyNoteCommand, diffLetters, parseAccuse, STATUS_LABEL } from "./ruleNote";
 
@@ -57,7 +58,7 @@ export function RuleNote({ onExit }: { onExit?: () => void } = {}) {
     if (acc && "error" in acc) return setMsg([acc.error]);
     if (acc) {
       setMsg([]);
-      void act({ type: "accuse", ...acc }).then((r) => r && setMsg([`${acc.rule_no}번 규칙을 지목했습니다.`]));
+      void act({ type: "accuse", ...acc }).then((r) => r && setMsg([`${acc.rule_no}번 규칙을 지목했습니다.`, ...finaleLines(r.events).map((l) => (l.who ? `[${l.who}] ${l.text}` : l.text))]));
       return;
     }
     const entry = applyNoteCommand(t, rules.map((r) => r.no), notes);

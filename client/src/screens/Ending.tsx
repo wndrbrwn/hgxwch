@@ -6,6 +6,7 @@ import { HR } from "./hr";
 import { useGame } from "../game/GameProvider";
 import { Line } from "./ChatRoom";
 import { Credits } from "./Credits";
+import { Finale } from "./Finale";
 import { Pick } from "./Pick";
 
 /** 마지막 글줄 뒤 이만큼 조용하면 크레딧으로 넘어갈 수 있다 */
@@ -14,7 +15,7 @@ export const QUIET_MS = 8000;
 export const NOTICE = "그동안 누리넷을 이용해 주셔서 감사합니다.";
 
 export function Ending() {
-  const { state, timing } = useGame();
+  const { state, timing, endFinale } = useGame();
   const [quiet, setQuiet] = useState(false);
   const [credits, setCredits] = useState(false);
   // 서버 에필로그 줄이 멈추면 "아무 키나"를 보인다. 줄이 새로 오면 다시 기다린다
@@ -22,13 +23,14 @@ export function Ending() {
     setQuiet(false);
     const t = setTimeout(() => setQuiet(true), timing.fx > 0 ? QUIET_MS : 0);
     return () => clearTimeout(t);
-  }, [state.log.length, timing.fx]);
+  }, [state.log.length, timing.fx, state.finale]);
   useEffect(() => {
-    if (!quiet || credits) return;
+    if (!quiet || credits || state.finale) return;
     const go = () => setCredits(true);
     window.addEventListener("keydown", go);
     return () => window.removeEventListener("keydown", go);
-  }, [quiet, credits]);
+  }, [quiet, credits, state.finale]);
+  if (state.finale) return <Finale ending={state.session?.ending ?? ""} lines={state.finale} fx={timing.fx} onDone={endFinale} />;
   if (credits) return <Credits fx={timing.fx} ending={state.session?.ending} />;
   const s = state.session;
   const handle = s?.handle ?? "";

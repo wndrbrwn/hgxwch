@@ -1,6 +1,7 @@
 // 클라이언트 쪽 게임 상태. 서버 상태(SessionState)를 그대로 비추고,
 // 화면에 찍힌 줄(log)만 클라이언트가 따로 갖는다.
 import type { Screen, SessionState, SessionStatePatch, SseEvent } from "../api/types";
+import type { FinaleLine } from "../screens/Finale";
 import type { View } from "./save";
 import { LAST_LOG_STILL, SCREEN_STILLS, showStill, speakerStill, STILL_ZOOM, TURN_STILL } from "./stills";
 
@@ -77,6 +78,8 @@ export interface GameState {
   notes: NoteItem[];
   /** 마지막으로 매긴 쪽지 번호 */
   noteSeq: number;
+  /** 자정에 고른 뒤 2007년 공지 전에 볼 장면 (screens/Finale.tsx) */
+  finale: FinaleLine[] | null;
 }
 
 export interface NoteItem {
@@ -150,7 +153,9 @@ export type GameMsg =
   /** 정지 화면을 다시 띄운다 (확대하려고 수첩을 다시 펼 때) */
   | { type: "still_show"; id: string }
   /** 선택을 보냈다. 선택지를 걷고 서버가 준 세션 상태로 맞춘다. */
-  | { type: "chose"; session: SessionState };
+  | { type: "chose"; session: SessionState; scene?: FinaleLine[] }
+  /** 엔딩 장면을 다 봤다. 2007년 공지로 넘어간다 */
+  | { type: "finale_done" };
 
 export const initialGameState: GameState = {
   session: null,
@@ -166,6 +171,7 @@ export const initialGameState: GameState = {
   actSeen: null,
   notes: [],
   noteSeq: 0,
+  finale: null,
 };
 
 /** 이벤트 screen step 이름 → 클라이언트 화면. 모르는 이름은 건너뛴다. */
@@ -246,7 +252,9 @@ export function reduce(state: GameState, msg: GameMsg): GameState {
     case "system":
       return { ...state, log: pushLog(state.log, { kind: "system", text: msg.text }) };
     case "chose":
-      return { ...state, session: msg.session, stage: { ...state.stage, choice: null }, log: [] };
+      return { ...state, session: msg.session, stage: { ...state.stage, choice: null }, log: [], finale: msg.scene?.length ? msg.scene : null };
+    case "finale_done":
+      return { ...state, finale: null };
     case "sfx_clear":
       return state.sfx.length ? { ...state, sfx: [] } : state;
     case "sse":
