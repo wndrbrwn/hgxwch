@@ -125,6 +125,7 @@ git worktree add ../hgxwch-server -b agent/server
 | ⬜ | `letter_edit` 처리 (편지 지우기·줄 지우기 → `rules.py` `LetterEdit`, r2 판정, 편지가 남는지 결정). 클라이언트 `/삭제`·`/지우기 N`은 완료 | B | rule_scenarios에 r2 시나리오, 422 대신 accepted |
 | ⬜ | 행동 응답(`ActionResult.events`)의 `state_patch`를 SSE처럼 `exclude_none`으로 보내기. 지금은 안 바뀐 필드가 전부 null로 와서 클라이언트가 걸러 낸다 | B | 응답 patch에 바뀐 필드만 |
 | ⬜ | SSE로 게임 시계 patch(`game_clock`, `countdown_seconds`)를 게임 분이 바뀔 때마다 보내기. 지금은 이벤트가 끝날 때만 와서 조용한 동안 막대 시계가 멈추고 쪽지 받은 시각이 이르게 찍힌다(예: 3막 브릿팝 쪽지 23:00, 편지는 23:15). 클라이언트는 `force` 시계 단계만 바로 반영한다 | B | 접속 중 1분마다 시계 patch |
+| ⬜ | 가입(`signup`)에서 동호회 회원 대화명(content/characters의 handle) 거절하기. 클라이언트는 가입 화면에서 먼저 막는다(`MemberCheck.TAKEN_HANDLES`) | B | 회원 대화명 가입은 accepted=false |
 | ⬜ | 블라인드 플레이 테스트 | 사람 | AI 같다는 응답 20% 미만 |
 | ⬜ | 트레일러(VHS 예고편 형식), itch.io 페이지(1999 홈페이지 형식) | 사람 | |
 | 🔶 qwen2.5:3b(CPU) 기준 누설 100%·모순 98.8%·말투/메타/작성자/설명 100%·PII 150/150·규칙 72/72 달성. fallback 2.5%(llm_health 160개, 2026-12-22 실제 경로 기준) 달성. 미달: p95 13~14초(CPU 시간 초과, Provider 결정 필요), topic_classify 사람 라벨 200개, style_mimic 사람 평가 | 전체 평가 실행, 목표 지표 달성 | B | eval.md 목표 충족 |
