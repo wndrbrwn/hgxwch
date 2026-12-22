@@ -8,7 +8,7 @@ import { bake, Occluders } from "./bake";
 import { roomInfo } from "./info";
 import { osdClock, Room, wrapCols } from "./Room";
 import { BOUNDS, deskCamera, DOOR, doorModel, SCREEN, SOLIDS, SPOTS, STAND } from "./room";
-import { canSleep, knocking, strange } from "./strange";
+import { canSleep, inkOf, knocking, strange } from "./strange";
 import { FEET_EVERY, feetAt, mix, pick, stepCamera, STOP_X } from "./walk";
 
 afterEach(cleanup);
@@ -124,6 +124,13 @@ describe("틀어지는 것", () => {
   it("02:22 뒤에는 골목에 아무도 없다. 넷째 밤만 구두가 서 있다", () => {
     for (const n of ["n1", "n2", "n3"]) expect(strange(n, at("02:22")).feet).toBe("none");
     expect(strange("n4", at("23:00"))).toMatchObject({ feet: "stand", shoes: "dress" });
+  });
+  it("펜선은 밤마다 짙어지고 02:22으로 갈수록 번진다", () => {
+    const base = ["n1", "n2", "n3", "n4"].map((n) => inkOf(n, at("23:30"), false));
+    expect(base).toEqual([...base].sort((a, b) => a - b));
+    const n = (h: string) => inkOf("n2", at(h), false);
+    expect([n("01:30"), n("02:00"), n("02:22")]).toEqual([n("01:30"), n("02:00"), n("02:22")].sort((a, b) => a - b));
+    expect(inkOf("n4", at("02:30"), true)).toBeLessThanOrEqual(1);
   });
   it("멈추는 밤에는 창 앞에서 서고, 디딘 발은 땅에 있다", () => {
     let stopped = 0;

@@ -12,6 +12,7 @@ import {
   deskCamera, doorModel, FLAKES, flakeAt, GROUND_Y, LIE, STAND, type SpotId,
 } from "./room";
 import { beep, footstep, mySteps, roomSound } from "./roomSound";
+import { INK_RISE_SEC } from "./ink";
 import { canSleep, inkOf, knocking, strange } from "./strange";
 import { boilerPaint, calendarPaint, memoPaint, moldPaint, paintRoom, SCREEN_COLS, screenPaint, wallpaperPaint, type RoomTiles } from "./textures";
 import { bobbed, feetAt, inWindow, look, mix, pick, stepCamera } from "./walk";
@@ -265,6 +266,7 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
       };
       let last = 0;
       let lamp = 1;
+      let ink = -1;
       let planted = "";
       let stepAt = 0;
       const t00 = performance.now();
@@ -373,6 +375,9 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
           slips = i.clues.length ? eng.mesh(buildSlips(tiles, i.clues.length)) : null;
         }
 
+        // 펜선은 INK_RISE_SEC에 걸쳐 천천히 번지고 걷힌다
+        const wantInk = inkOf(i.night, i.clock, i.dim);
+        ink = ink < 0 ? wantInk : ink + Math.max(-dt / INK_RISE_SEC, Math.min(dt / INK_RISE_SEC, wantInk - ink));
         // 빛
         const want = w.room.light && !i.dim ? 1 : 0;
         const rate = i.dim ? dt / 3 : dt * 8;
@@ -420,7 +425,7 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
         if (w.room.ramen === "eaten") items.push({ mesh: m.cupOpen });
 
         eng.resize(vw, vh);
-        eng.draw({ camera: w.cam, lights, ambient: ambient(f), fog: { color: [0.015, 0.015, 0.03], near: 2.5, far: 9 }, ink: inkOf(i.night, i.clock, i.dim), time }, items);
+        eng.draw({ camera: w.cam, lights, ambient: ambient(f), fog: { color: [0.015, 0.015, 0.03], near: 2.5, far: 9 }, ink, time }, items);
 
         // 자막
         if (w.queue.length && now - w.lineAt > LINE_MS) {
