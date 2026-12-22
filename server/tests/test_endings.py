@@ -76,6 +76,12 @@ def test_ending_a_needs_seven(judge, s):
     assert s.letters_sent == 7
 
 
+def test_same_recipient_in_other_spelling_counts_once(judge, s):
+    with pytest.raises(GameError) as e:
+        judge.choose(s, "mc_send", ["ab", "ＡＢ", "a b", "c", "d", "e", "f"])
+    assert e.value.code == "recipients_mismatch"
+
+
 def test_ending_b_keep(judge, s):
     assert judge.choose(s, "mc_keep") == "B"
 
