@@ -21,7 +21,12 @@ export const SPEAKER_STILLS: Readonly<Record<string, string>> = {
 export const SCREEN_STILLS: Readonly<Record<string, string>> = {
   transition_to_vhs: "home_hallway",
   laptop: "laptop_dark",
+  // 0000이 노트북을 연다 (ev_mod_names). 샘플 이름 칸은 list_reveal이 띄운다
+  tracker_view: "tracker_laptop",
 };
+
+/** 엔딩 D: 카운터 전화로 그 번호를 누를 때 (mc_page) */
+export const PHONE_STILL = "counter_phone";
 
 /** 23번 자리 뒷모습이 고개를 돌리는 동안 (slow_turn) */
 export const TURN_STILL = "seat_23_back";

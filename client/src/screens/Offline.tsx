@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { PcbangWalk } from "../fx/PcbangWalk";
 import { useGame } from "../game/GameProvider";
-import { STILL_ZOOM } from "../game/stills";
+import { PHONE_STILL, STILL_ZOOM } from "../game/stills";
 import type { Stage } from "../game/state";
 import { Line } from "./ChatRoom";
 import { Letter } from "./Letter";
@@ -145,7 +145,7 @@ function Phone({ fx }: { fx: number }) {
 }
 
 function Choices({ options }: { options: { id: string; label: string }[] }) {
-  const { choose, timing } = useGame();
+  const { choose, timing, showStill } = useGame();
   const [step, setStep] = useState<Step>({ kind: "pick" });
   const [msg, setMsg] = useState<string | null>(null);
   const send = async (req: Omit<Parameters<typeof choose>[0], "recipients"> & { recipients?: string[] }) => {
@@ -161,7 +161,10 @@ function Choices({ options }: { options: { id: string; label: string }[] }) {
     const o = options[Number(t) - 1];
     if (!o) return;
     if (o.id === "mc_send") setStep({ kind: "send" });
-    else if (o.id === "mc_page") setStep({ kind: "page" });
+    else if (o.id === "mc_page") {
+      showStill(PHONE_STILL);
+      setStep({ kind: "page" });
+    }
     else if (o.id === "mc_keep" || o.id === "mc_tell") void send({ choice: o.id });
   };
   return (

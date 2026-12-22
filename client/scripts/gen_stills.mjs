@@ -360,6 +360,50 @@ function roomN4() {
 </svg>`;
 }
 
+
+function trackerLaptop() {
+  // 0000의 노트북 트래커 화면 (4막 tracker_view): 채널 네 줄의 패턴 칸, 글자 대신 짧은 막대. 샘플 이름 칸은 UI(list_reveal)가 띄운다
+  const rows = [];
+  for (let r = 0; r < 12; r++)
+    for (let c = 0; c < 4; c++) {
+      const on = rnd() < 0.45;
+      rows.push(`<rect x="${122 + c * 20}" y="${100 + r * 4}" width="${on ? 14 : 4}" height="2" fill="${on ? "#9fd0e8" : "#38506a"}"/>`);
+    }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240">
+  <rect width="320" height="240" fill="#0a0b0e"/>
+  <rect y="170" width="320" height="70" fill="#1b1814"/>
+  <!-- 노트북 (화면을 기울여 연 채) -->
+  <polygon points="104,76 216,76 222,166 98,166" fill="#1e1e22"/>
+  <rect x="112" y="84" width="96" height="74" fill="#101826"/>
+  <rect x="112" y="84" width="96" height="8" fill="#2f4766"/>
+  ${rows.join("")}
+  <rect x="112" y="150" width="96" height="2" fill="#9fd0e8" opacity="0.5"/>
+  <polygon points="88,166 232,166 252,192 68,192" fill="#2a2a2e"/>
+  <!-- 노트북 가방이 옆에 -->
+  <rect x="246" y="150" width="62" height="44" fill="#151412"/>
+  <polygon points="98,166 222,166 290,240 30,240" fill="#2f4766" opacity="0.12"/>
+</svg>`;
+}
+
+function counterPhone() {
+  // 엔딩 D: 카운터 전화. 수화기를 든 손 (얼굴 없음), 다이얼은 돌아가는 중이 아니다
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240">
+  <rect width="320" height="240" fill="#060607"/>
+  <rect y="150" width="320" height="90" fill="#1a1612"/>
+  <!-- 전화기 몸체와 다이얼 -->
+  <rect x="96" y="150" width="120" height="50" fill="#5a1d1b"/>
+  <circle cx="156" cy="176" r="20" fill="#bfb29a"/><circle cx="156" cy="176" r="6" fill="#5a1d1b"/>
+  ${Array.from({ length: 10 }, (_, i) => { const a = (i / 10) * Math.PI * 1.6 + 0.9; return `<circle cx="${(156 + Math.cos(a) * 14).toFixed(1)}" cy="${(176 + Math.sin(a) * 14).toFixed(1)}" r="2.4" fill="#3a1412"/>`; }).join("")}
+  <!-- 꼬인 선이 위로 -->
+  <path d="M100,160 q-10,-8 -4,-16 q6,-8 -2,-16 q-8,-8 0,-16 q8,-8 0,-16 q-6,-6 4,-14" fill="none" stroke="#4a1816" stroke-width="3"/>
+  <!-- 수화기와 그것을 든 손 (오른쪽 위로 들려 있다) -->
+  <path d="M120,58 Q170,40 214,58 L208,74 Q170,60 128,74 Z" fill="#6a2220"/>
+  <path d="M168,62 L200,52 Q220,50 232,66 L260,120 L232,132 L204,82 Q190,74 176,76 Z" fill="#4e3c31"/>
+  <!-- 창밖 없음, 노트북 빛만 왼쪽에서 -->
+  <polygon points="0,90 60,110 60,240 0,240" fill="#22365a" opacity="0.1"/>
+</svg>`;
+}
+
 /** 테이프 질감: 잡음, 주사선, 살짝 번짐, 가장자리 어둡게 */
 function page(svg) {
   return `<!doctype html><html><head><style>
@@ -404,6 +448,8 @@ for (const [id, svg] of [
   ["room_n2", roomN2()],
   ["room_n3", roomN3()],
   ["room_n4", roomN4()],
+  ["tracker_laptop", trackerLaptop()],
+  ["counter_phone", counterPhone()],
 ]) {
   await tab.setContent(page(svg));
   await tab.evaluate(() => document.fonts.ready);

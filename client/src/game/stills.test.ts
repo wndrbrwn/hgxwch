@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import type { SessionState } from "../api/types";
 import { initialGameState, reduce, type GameState } from "./state";
 import { NIGHT_END_STILLS } from "../screens/Modem";
-import { SCREEN_STILLS, SPEAKER_STILLS, TURN_STILL } from "./stills";
+import { PHONE_STILL, SCREEN_STILLS, SPEAKER_STILLS, TURN_STILL } from "./stills";
 
 const offline = {
   session_id: "s",
@@ -69,6 +69,12 @@ describe("오프라인 정지 화면 고르기", () => {
     expect(s.stage.still?.id).toBe("laptop_dark");
   });
 
+  it("0000이 노트북을 열면 트래커 화면 그림", () => {
+    const s = reduce(start, ev({ step: "screen", name: "tracker_view" }));
+    expect(s.stage.still?.id).toBe("tracker_laptop");
+    expect(s.stage.laptop.on).toBe(true);
+  });
+
   it("집을 나설 때는 현관 그림, 서버가 보낸 그림은 그다음에 덮는다", () => {
     let s = reduce(start, ev({ step: "screen", name: "transition_to_vhs" }));
     expect(s.stage.still?.id).toBe("home_hallway");
@@ -78,7 +84,7 @@ describe("오프라인 정지 화면 고르기", () => {
 
   it("고르는 그림은 모두 파일이 있다", () => {
     const dir = resolve(__dirname, "../../public/assets/vhs/stills");
-    for (const id of [...Object.values(SPEAKER_STILLS), ...Object.values(SCREEN_STILLS), ...Object.values(NIGHT_END_STILLS), TURN_STILL]) {
+    for (const id of [...Object.values(SPEAKER_STILLS), ...Object.values(SCREEN_STILLS), ...Object.values(NIGHT_END_STILLS), TURN_STILL, PHONE_STILL]) {
       expect(existsSync(`${dir}/${id}.png`), id).toBe(true);
     }
   });

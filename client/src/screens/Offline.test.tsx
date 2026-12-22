@@ -119,6 +119,7 @@ describe("자정 선택", () => {
     await screen.findByText(/카운터 전화/);
     await type("1");
     await screen.findByText("…여보세요?"); // 수화기 너머 한 마디 (효과 끔이면 바로)
+    expect(screen.getByLabelText("정지 화면").querySelector("img")?.getAttribute("src")).toContain("counter_phone");
     await type("여보세요");
     expect(choose).toHaveBeenCalledWith({ choice: "mc_page", recipients: [], reply_text: "여보세요" });
   });
