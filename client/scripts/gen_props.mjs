@@ -7,6 +7,7 @@ import { chromium } from "@playwright/test";
 import { mkdirSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { handDefs, handLine, HANDS, reseed } from "./hand.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const out = resolve(root, "public/assets/props");
@@ -30,12 +31,13 @@ function wear(x, y, w, h, n, color = "#fff", op = 0.12) {
   return s;
 }
 
-const cassette = () => `
+/** label이 있으면 라벨 낙서 대신 손글씨 (방 VHS 화면 카세트 초점: act3 room_vhs_focus '쌤 곡') */
+const cassette = (label) => `
 <g transform="rotate(-3 160 120)">
   <rect x="50" y="55" width="220" height="136" fill="#151515" stroke="#2b2b2b" stroke-width="2"/>
   <rect x="68" y="66" width="184" height="72" fill="#c8bd98"/>
   <rect x="68" y="66" width="184" height="12" fill="#8c3b2f"/>
-  ${scribble(84, 92, 70, 6)}${scribble(160, 93, 40, 5)}
+  ${label ? handLabel(label) : `${scribble(84, 92, 70, 6)}${scribble(160, 93, 40, 5)}`}
   <rect x="104" y="104" width="112" height="28" fill="#0d0d0d"/>
   <circle cx="126" cy="118" r="10" fill="#2a2a2a"/><circle cx="194" cy="118" r="10" fill="#2a2a2a"/>
   <circle cx="126" cy="118" r="4" fill="#0d0d0d"/><circle cx="194" cy="118" r="4" fill="#0d0d0d"/>
@@ -44,6 +46,15 @@ const cassette = () => `
   <circle cx="58" cy="63" r="2" fill="#444"/><circle cx="262" cy="63" r="2" fill="#444"/><circle cx="58" cy="183" r="2" fill="#444"/><circle cx="262" cy="183" r="2" fill="#444"/>
   ${wear(50, 55, 220, 136, 40)}
 </g>`;
+
+function handLabel(text) {
+  reseed(222);
+  const size = HANDS.tape.size;
+  HANDS.tape.size = 24;
+  const line = handLine(text, 84, 100, "tape");
+  HANDS.tape.size = size;
+  return line.svg;
+}
 
 const floppy = () => `
 <g transform="rotate(4 160 120)">
@@ -95,7 +106,7 @@ const page = (svg) => `<!doctype html><html><head><style>
   @font-face { font-family: neodgm; src: url("${font}"); }
   html,body { margin:0; background:transparent; }
   svg { display:block; width:320px; height:240px; }
-</style></head><body><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240">${svg}</svg></body></html>`;
+</style></head><body><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240"><defs>${handDefs()}</defs>${svg}</svg></body></html>`;
 
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch();
@@ -106,6 +117,8 @@ for (const [id, svg] of [
   ["notebook", notebook()],
   ["pager", pager()],
   ["envelope", envelope()],
+  // 목록 끝에 둔다 (앞 소품들의 난수 순서를 바꾸지 않게)
+  ["cassette_focus", cassette("쌤 곡")],
 ]) {
   await tab.setContent(page(svg));
   await tab.evaluate(() => document.fonts.ready);

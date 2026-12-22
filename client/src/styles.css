@@ -422,6 +422,12 @@ body,
   text-align: right;
   color: #a0a0a0;
 }
+/* 방 구석 카세트: 소품 그림 (320x240을 120px로) */
+.rv-cassette-art {
+  width: 120px;
+  height: 90px;
+  image-rendering: pixelated;
+}
 
 /* 막 전환 테이프 라벨: 검은 테이프 몸통, 누런 종이 라벨, 홀로그램 스티커 (둥근 모서리·그림자 없음) */
 .tape {
