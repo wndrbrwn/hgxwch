@@ -4,6 +4,7 @@ import { initialGameState } from "../game/state";
 import type { SessionState } from "../api/types";
 import { boiled, BOIL_MS, chores, label, newNight, settle, STEEP_MS, use, type Ctx } from "./chores";
 import { apply, forward, AO, innerSize, MeshBuilder, NEAR, rayBox, STRIDE, viewProjection, VIS, type V3 } from "./engine";
+import { loft, tube } from "../scenes/people";
 import { bake, Occluders } from "./bake";
 import { roomInfo } from "./info";
 import { osdClock, Room, wrapCols } from "./Room";
@@ -49,6 +50,26 @@ describe("엔진", () => {
       expect(Math.hypot(d[i + 3]!, d[i + 4]!, d[i + 5]!)).toBeCloseTo(1);
       expect(d[i]! * d[i + 3]! + d[i + 1]! * d[i + 4]! + d[i + 2]! * d[i + 5]!).toBeGreaterThan(0.5);
     }
+  });
+  it("컵 뚜껑, 대 끝, 통의 마개도 모두 바깥을 향한다 (뒤집히면 속이 비어 보인다)", () => {
+    const shapes: [string, MeshBuilder, V3][] = [
+      ["cylinder", new MeshBuilder().cylinder(0, 0, 0, 0.8, 1, 1, tile, tile, {}, 8), [0, 0.5, 0]],
+      ["limb", new MeshBuilder().limb([0, 0, 0], [0.3, 1, 0.2], 0.4, 0.3, tile), [0.15, 0.5, 0.1]],
+      ["limb 가로", new MeshBuilder().limb([0, 0, 0], [1, 0, 0], 0.3, 0.3, tile), [0.5, 0, 0]],
+    ];
+    const people = [new MeshBuilder(), new MeshBuilder()] as const;
+    loft(people[0], [[0, 0.5, 0.4], [1, 0.6, 0.5]], tile);
+    tube(people[1], [0, 0, 0], [0, 1, 0], 0.4, 0.3, tile);
+    shapes.push(["loft", people[0], [0, 0.5, 0]], ["tube", people[1], [0, 0.5, 0]]);
+    for (const [name, b, c] of shapes)
+      for (let i = 0; i < b.data.length; i += STRIDE * 3) {
+        const v = (k: number): V3 => [b.data[i + k * STRIDE]!, b.data[i + k * STRIDE + 1]!, b.data[i + k * STRIDE + 2]!];
+        const [p, q, r] = [v(0), v(1), v(2)];
+        const [e, f] = [[q[0] - p[0], q[1] - p[1], q[2] - p[2]], [r[0] - p[0], r[1] - p[1], r[2] - p[2]]] as const;
+        const n = [e[1]! * f[2]! - e[2]! * f[1]!, e[2]! * f[0]! - e[0]! * f[2]!, e[0]! * f[1]! - e[1]! * f[0]!];
+        const out = n[0]! * (p[0] - c[0]) + n[1]! * (p[1] - c[1]) + n[2]! * (p[2] - c[2]);
+        expect(out, name).toBeGreaterThanOrEqual(-1e-6);
+      }
   });
   it("그림자 굽기: 탁자 밑은 어둡고 등불이 가려진다. 탁자 위는 환하다", () => {
     const floor = new MeshBuilder().quad([-2, 0, -2], [2, 0, -2], [2, 0, 2], [-2, 0, 2], tile, { cell: 0.25 });

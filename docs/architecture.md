@@ -286,3 +286,15 @@ state_patch     {partial_state}
 - `client/src/room3d/engine.ts`: 의존성 없는 WebGL1 로우폴리 엔진(세로 240줄, 꼭짓점 격자, 15비트 디더). `room3d/`는 플레이어 방, `client/src/scenes/`는 나머지 장면(타이틀 골목, 4막 PC방, 동생 방, 밤 끝 방, 2007년 골목)이다. 새 장면은 `SceneDef`(prepaint → build → frame)로 만들고 `SceneCanvas`로 그린다. WebGL이 없으면 예전 그림이나 빈 화면으로 대신한다.
 - 회원끼리 떠드는 대사는 `content/chatter/act*.yaml` 대본을 서버(`game/chatter.py`)가 재생한다. LLM을 쓰지 않는다.
 - 이어서 접속: 클라이언트가 세션 id·토큰과 장면·자정 선택지를 localStorage에, 대화 줄·쪽지를 sessionStorage에 둔다(`client/src/game/save.ts`). 서버 세션은 아직 메모리에만 있어서 서버를 다시 켜면 처음부터 한다.
+
+---
+
+## 부록: 3D 장면과 대화방 수다 (2026-12-22)
+
+- `client/src/room3d/engine.ts`: WebGL2 엔진 (새 의존성 없음). 장면 → 펜선(`ink.ts`) → 번짐 → 비디오 순으로 거른다. CPU로 그리는 기계에서는 300줄로 낮춘다.
+- `client/src/room3d/bake.ts`: 움직이지 않는 물건의 그림자를 Web Worker에서 한 번 굽는다.
+- `client/src/room3d/Room.tsx`: 통신 화면을 둘러싼 주인공 방. 방 상태는 클라이언트에만 있고 서버 판정과 상관없다. 이부자리에 누우면 `POST /advance`를 부른다.
+- `client/src/scenes/`: 골목(타이틀·엔딩), PC방(4막), 동생 방, 회원 모델(`people.ts`).
+- `content/chatter/*.yaml` + `server/app/game/chatter.py`: 회원들끼리의 수다 대본. LLM을 쓰지 않고, 사건 연출 중과 02:22에는 멈춘다. 플레이어가 말하면 대답을 먼저 보낸다.
+- 밤 시계는 이벤트 스트림을 읽는 창이 없으면 60초 뒤 멈춘다.
+

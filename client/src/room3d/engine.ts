@@ -360,7 +360,7 @@ export class MeshBuilder {
     for (let i = 0; i < n; i++) {
       const s: Tile = { layer: side.layer, u: side.u + (side.w * i) / n, v: side.v, w: side.w / n, h: side.h };
       this.quad(p(i + 1, r1, y0 + h), p(i, r1, y0 + h), p(i, r0, y0), p(i + 1, r0, y0), s, o);
-      if (cap) this.quad([cx, y0 + h, cz], [cx, y0 + h, cz], p(i + 1, r1, y0 + h), p(i, r1, y0 + h), cap, { ...o, cell: 9 });
+      if (cap) this.quad([cx, y0 + h, cz], [cx, y0 + h, cz], p(i, r1, y0 + h), p(i + 1, r1, y0 + h), cap, { ...o, cell: 9 });
     }
     });
   }

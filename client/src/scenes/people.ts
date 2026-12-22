@@ -27,7 +27,7 @@ export function loft(b: MeshBuilder, rings: readonly Ring[], tile: Tile, o: Face
     }
   const top = rings[rings.length - 1]!;
   const c: V3 = [top[4] ?? 0, top[0], top[3] ?? 0];
-  for (let i = 0; i < n; i++) b.quad(c, c, p(top, i + 1), p(top, i), { ...tile, h: tile.h * 0.1 }, { cell: 9, ...o });
+  for (let i = 0; i < n; i++) b.quad(c, c, p(top, i), p(top, i + 1), { ...tile, h: tile.h * 0.1 }, { cell: 9, ...o });
   });
 }
 

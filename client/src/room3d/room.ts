@@ -389,12 +389,13 @@ export function buildCurtain(t: RoomTiles, closed: boolean): MeshBuilder {
   const b = new MeshBuilder();
   const y0 = WIN.y0 - 0.14;
   const y1 = WIN.y1 + 0.09;
-  b.limb([WIN.x0 - 0.16, y1 + 0.012, -Z + 0.075], [WIN.x1 + 0.16, y1 + 0.012, -Z + 0.075], 0.008, 0.008, t.metal, { gloss: 0.7 }, 8);
-  for (const x of [WIN.x0 - 0.17, WIN.x1 + 0.17]) ball(b, x, y1 + 0.012, -Z + 0.075, 0.016, 1, t.metal);
+  b.limb([WIN.x0 - 0.16, y1 + 0.012, -Z + 0.105], [WIN.x1 + 0.16, y1 + 0.012, -Z + 0.105], 0.008, 0.008, t.metal, { gloss: 0.7 }, 8);
+  for (const x of [WIN.x0 - 0.17, WIN.x1 + 0.17]) ball(b, x, y1 + 0.012, -Z + 0.105, 0.016, 1, t.metal);
   // 주름: 위는 촘촘하고 아래로 갈수록 벌어진다
   const part = (x0: number, x1: number, folds: number) => {
-    const f = (s: number, v: number): V3 => [x0 + s * (x1 - x0) + Math.sin(v * 3 + s * 4) * 0.008, y1 - v * (y1 - y0), -Z + 0.075 + Math.sin(s * folds * Math.PI * 2) * (0.014 + v * 0.018)];
-    b.sheet(Math.round(folds * 8), 8, f, t.curtain, { repeat: [folds * 0.4, 1.4] });
+    const f = (s: number, v: number): V3 => [x0 + s * (x1 - x0) + Math.sin(v * 3 + s * 4) * 0.008, y1 - v * (y1 - y0), -Z + 0.105 + Math.sin(s * folds * Math.PI * 2) * (0.014 + v * 0.018)];
+    // 닫으면 가로등 빛이 천을 뚫고 누렇게 비친다
+    b.sheet(Math.round(folds * 8), 8, f, t.curtain, closed ? { repeat: [folds * 0.4, 1.4], glow: 0.55, tint: [2.5, 1.35, 0.55] } : { repeat: [folds * 0.4, 1.4] });
     b.sheet(Math.round(folds * 8), 8, (s, v) => f(1 - s, v), t.curtain, { repeat: [folds * 0.4, 1.4], tint: [0.6, 0.6, 0.66] });
   };
   if (closed) part(WIN.x0 - 0.13, WIN.x1 + 0.13, 11);
@@ -428,11 +429,10 @@ export function buildFoot(t: RoomTiles, dress: boolean): MeshBuilder {
 }
 /** 닫은 커튼에 비치는 그림자 (발 하나) */
 export function buildFootShadow(t: RoomTiles): MeshBuilder {
-  const z = -Z + 0.112;
-  const o = { tint: [0.34, 0.32, 0.36] as V3 };
-  return new MeshBuilder()
-    .quad([-0.06, WIN.y1 + 0.07, z], [0.07, WIN.y1 + 0.07, z], [0.07, WIN.y0 + 0.04, z], [-0.06, WIN.y0 + 0.04, z], t.curtain, o)
-    .quad([-0.06, WIN.y0 + 0.06, z + 0.001], [0.17, WIN.y0 + 0.045, z + 0.001], [0.17, WIN.y0, z + 0.001], [-0.06, WIN.y0, z + 0.001], t.curtain, o);
+  const z = -Z + 0.143;
+  // 바짓단이 살짝 퍼지고, 그 아래 구두코가 둥글게 비친다
+  const half = (v: number) => (v < 0.82 ? 0.062 + v * 0.008 : v < 0.88 ? 0.074 : 0.056 * Math.sqrt(Math.max(0, 1 - ((v - 0.88) / 0.12) ** 2)) + 0.004);
+  return new MeshBuilder().sheet(4, 26, (s, v) => [(s - 0.5) * 2 * half(v) + Math.sin(v * 9) * 0.003, WIN.y1 + 0.075 - v * (WIN.y1 - WIN.y0 + 0.07), z], t.curtain, { tint: [0.3, 0.2, 0.2], glow: 1 });
 }
 
 /** 창밖에 내리는 눈송이 하나 */
