@@ -109,7 +109,9 @@ _LATIN_WORD = re.compile(r"[A-Za-z]{2,}")
 _HANGUL = re.compile(r"[가-힣ㄱ-ㅎ]")
 # 작은 모델이 내는 깨진 글자: 한자, 한글 바로 뒤에 붙은 영어 소문자 조각 ('차riages', '안知는다').
 # 'PC방', 'HGXWCH가'처럼 영어 대문자 뒤 한글은 통과
-_GARBLED = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]|[가-힣][a-z]{2,}")
+_GARBLED = re.compile(
+    r"[\u0370-\u10ff\u1200-\u1fff\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]|[가-힣][a-z]{2,}"
+)
 _FORMAT = re.compile(
     r"(^\s*([-*•]|\d{1,2}[.)])\s)|(\*\*)|(`)|(^#+\s)|(\[[^\]]*\]\([^)]*\))|(^>\s)", re.MULTILINE
 )

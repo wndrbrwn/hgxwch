@@ -16,11 +16,14 @@ _WRONG: dict[str, re.Pattern[str]] = {
     "sysop": re.compile(
         r"([가-힣]요|용|니다|[시으]오|[았었겠있없]소|구려|는다|본다|이야|거야|했어|있어|없어)$"
     ),
-    "britpop": re.compile(r"(^네|[해어아에예네죠가나]요|용|니다|[시으]오|[았었겠있없]소|구려)$"),
+    "britpop": re.compile(
+        r"(^저 (좀|진짜|지금)\s.*|^저는 .*"
+        r"|^제가 .*|^네|[해어아에예네죠가나]요|용|니다|[시으]오|[았었겠있없]소|구려)$"
+    ),
     "chulgeun": re.compile(
         r"([해어아]용|이당|[했됐왔봤갔었았겠]당|[하됐했]음|거임|이야|했어|있어|없어|거야)$"
     ),
-    "byeolsatang": re.compile(r"([시으]오|[았었겠있없]소|구려|거임|했음|습니다|는다|본다)$"),
+    "byeolsatang": re.compile(r"([시으]오|[았었겠있없]소|구려|거임|했음|습니다|는다|본다|단다|[았었였]지)$"),
     "dawn3am": re.compile(
         r"(용|[했됐왔봤갔었았겠]당|거임|했음|[시으]오|[았었겠있없]소"
         r"|구려|는다|본다|했어|있어|없어|겠어|같아|[가-힣]나 봐|할게|해줘|거야)$"
@@ -85,12 +88,24 @@ def broken(text: str, npc_id: str, player_text: str = "") -> bool:
         return True
     if re.search(r"(대답|답|말|생각|침묵|입력)(을|만)?\s?한다[.]?$", t):  # 소설의 지문
         return True
-    if npc_id not in ("britpop", "eunhasu") and re.search(rf"[{_PAST_TENSE}]다\.$", t):  # 해라체 서술문
+    if npc_id not in ("britpop", "eunhasu") and re.search(rf"[{_PAST_TENSE}]다\.(\s|$)", t):  # 해라체 서술문
         return True
     dates = set(re.findall(r"(\d{1,2})월\s?(\d{1,2})일", t))
     if dates - _KNOWN_DATES and not re.search(r"\d일|언제|날짜|며칠|몇\s?일", player_text):
         return True  # 묻지 않은 날짜는 대개 지어낸 것이다
-    if npc_id != "chulgeun" and re.search(r"[가-힣]\s씨(?=[\s,.?!]|$)", t):  # 여기서는 '님'이라고 부른다
+    if npc_id != "chulgeun" and re.search(r"\S\s씨(?=[\s,.?!]|$)", t):  # 여기서는 '님'이라고 부른다
+        return True
+    if re.search(r"\d+\s?살", t) and not re.search(r"살|나이|몇\s?년생", player_text):  # 묻지 않은 나이
+        return True
+    if re.match(r"\d{1,2},\s(?!\d)", t) and not re.search(
+        r"\d|몇", player_text
+    ):  # 번호만 떼어 온 조각 ('7, 안녕')
+        return True
+    if re.search(r"[을를할갈올볼일]\s?것이다[.]?(\s|$)", t):  # 소설의 지문 ('은하수가 대답할 것이다')
+        return True
+    if "확임" in t or (
+        npc_id == "byeolsatang" and "96시간" in t and not re.search(r"96|하수|게시판|글", player_text)
+    ):
         return True
     if re.search(r"(버려|줘|켜|꺼|봐)함(?![가-힣])", t):  # 어미가 어긋난 말 ('켜버려함')
         return True
