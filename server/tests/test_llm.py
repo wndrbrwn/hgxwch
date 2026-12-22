@@ -258,3 +258,24 @@ def test_ollama_streams() -> None:
     assert len(chunks) > 1, "조각이 여러 개로 와야 스트리밍"
     assert "".join(chunks).strip()
     assert stats.first_token_ms is not None and stats.first_token_ms < stats.total_ms
+
+
+def test_deploy_warnings_flag_risky_settings():
+    from app.llm.settings import LLMSettings
+
+    assert LLMSettings().deploy_warnings() == []  # 로컬 Ollama
+    remote = LLMSettings(provider="openai_compatible", base_url="https://x/v1", model="m")
+    w = remote.deploy_warnings()
+    assert any("LLM_API_KEY" in x for x in w) and any("LLM_PRICE_" in x for x in w)
+    paid_no_cap = remote.model_copy(update={"price_in_per_1k": 0.001})
+    assert any("LLM_DAILY_COST_LIMIT_USD=0" in x for x in paid_no_cap.deploy_warnings())
+    ok = LLMSettings(
+        provider="openai_compatible",
+        base_url="https://x/v1",
+        model="m",
+        api_key="k",
+        price_in_per_1k=0.001,
+        daily_cost_limit_usd=1.0,
+    )
+    assert ok.deploy_warnings() == []
+    assert "k" not in " ".join(ok.deploy_warnings())

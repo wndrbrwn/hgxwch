@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -18,6 +19,7 @@ from app.api.models import PLAIN_SSE_EVENTS, ErrorBody, StoryEvent
 from app.api.routes import router
 
 API_VERSION = "0.1.0"
+log = logging.getLogger(__name__)
 
 
 def create_app() -> FastAPI:
@@ -114,6 +116,11 @@ def _wire_game(app: FastAPI) -> None:
     from app.llm.calllog import CallLog
 
     content = load_content()
+    settings = LLMSettings.from_env()
+    for warning in settings.deploy_warnings():
+        log.warning("설정 확인: %s", warning)
+    if settings.provider != "ollama" and not os.environ.get("CORS_ORIGINS", "").strip():
+        log.warning("설정 확인: CORS_ORIGINS가 비어 있다 (다른 출처의 클라이언트가 부를 수 없다)")
     call_log = CallLog.from_env()  # DATABASE_URL(sqlite)이 있을 때만 llm_calls·npc_replies 기록
     app.state.content = content
     app.state.sessions = SessionStore.from_env(content)
@@ -123,7 +130,7 @@ def _wire_game(app: FastAPI) -> None:
     app.state.bbs = BbsIndex(content.bbs)
     app.state.dialogue = NpcDialogue(
         content,
-        create_gateway(LLMSettings.from_env(), call_log=call_log),
+        create_gateway(settings, call_log=call_log),
         RuleValidator(),
         chars_per_sec=8.0,
         humanizer=Humanizer(),
