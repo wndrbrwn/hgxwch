@@ -44,6 +44,19 @@ def test_spacing_and_punctuation_do_not_hide_a_leak():
     assert not V.check("윤 상 우...", ctx).ok
 
 
+@pytest.mark.parametrize(
+    "reply", ["윤·상·우 알아?", "윤-상-우 말하는 거야?", "윤\u200b상우 그 사람", "윤/상/우"]
+)
+def test_symbols_and_zero_width_do_not_hide_a_leak(reply):
+    ctx = ValidationContext(npc_id="x", forbidden_terms=("윤상우",))
+    assert V.check(reply, ctx).reason == "leak_term"
+
+
+def test_full_width_and_case_do_not_hide_a_leak():
+    ctx = ValidationContext(npc_id="x", forbidden_terms=("HGXWCH",))
+    assert V.check("ｈｇｘｗｃｈ 그거 뭐야", ctx).reason == "leak_term"
+
+
 ECHOES = ["이 사람답게 농담으로 돌려보려고.", "이모티콘 ^^;; 맞아용", "그 사람답게 반응함"]
 
 
