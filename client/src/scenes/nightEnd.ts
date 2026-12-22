@@ -40,15 +40,15 @@ export function nightEnd(shot: NightEnd, today: number): SceneDef {
       ];
       const flake = mesh(buildFlake(t));
       const lights: Light[] = [
-        { pos: [0.92, 1.5, -1.7], color: [0.85, 0.55, 0.26], radius: 1.5 }, // 창밖 가로등
-        { pos: [0.6, 1.2, 0.2], color: [0.16, 0.2, 0.34], radius: 2.2 },
-        { pos: [1.1, 1.4, 2.5], color: shot.door > 0 ? [0.7, 0.5, 0.26] : [0, 0, 0], radius: 0.9 },
+        { pos: [0.92, 1.5, -1.7], color: [2.0, 1.25, 0.6], radius: 2 }, // 창밖 가로등
+        { pos: [0.6, 1.2, 0.2], color: [0.5, 0.6, 0.95], radius: 3 },
+        { pos: [1.1, 1.4, 2.5], color: shot.door > 0 ? [1.5, 1.05, 0.55] : [0, 0, 0], radius: 0.9 },
       ];
-      if (shot.screen) lights.push({ pos: [0, 1.05, -1.1], color: [0.25, 0.4, 1.3], radius: 1 });
+      if (shot.screen) lights.push({ pos: [0, 1.05, -1.1], color: [0.6, 0.9, 2.8], radius: 1.5 });
       return (time) => ({
         scene: {
           camera: { ...shot.camera, yaw: shot.camera.yaw + Math.sin(time * 0.35) * 0.008 },
-          lights, ambient: [0.1, 0.11, 0.18], fog: { color: [0.015, 0.015, 0.03], near: 2.5, far: 9 }, ink: 0.35 + (today - 27) * 0.1, time,
+          lights, ambient: [0.24, 0.26, 0.38], fog: { color: [0.015, 0.015, 0.03], near: 2.5, far: 9 }, ink: 0.35 + (today - 27) * 0.1, time,
         },
         items: [...still, ...Array.from({ length: FLAKES }, (_, n) => ({ mesh: flake, model: translation(...flakeAt(n, time)) }))],
       });
