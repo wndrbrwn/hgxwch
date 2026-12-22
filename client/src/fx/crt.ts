@@ -70,15 +70,17 @@ export function fitScale(viewW: number, viewH: number): number {
 
 /**
  * 효과 강도(0~1)별 모니터 값. 강도 0이면 평평한 화면.
- * 상한: 곡면은 시험판(prototypes/vhs-demo) 통신 화면 값 0.035, 색 번짐 1px, 번짐 0.5px. 글자가 읽혀야 한다.
+ * 상한: 곡면은 시험판(prototypes/vhs-demo) 통신 화면 값 0.035, 색 번짐·번짐은 1px 밑. 1px이면 획이 분홍으로 갈라져 글자가 안 읽힌다.
  */
-export const MONITOR_LIMITS = { barrel: 0.035, fringePx: 1, blurPx: 0.5 } as const;
+export const MONITOR_LIMITS = { barrel: 0.035, fringePx: 0.35, blurPx: 0.35 } as const;
 
 /**
- * 곡면을 켜는 가장 작은 확대 배율. 1배에서는 1px 선(박스 문자 ─, 구분선)이 곡면 변위로 한 줄씩 계단지게 꺾여
- * 끊긴 것처럼 보인다(1280x720 창에서 확인). 1.5배부터는 선이 2px 가까이 되어 이어져 보인다.
+ * 글자까지 휘는 곡면을 켜는 가장 작은 확대 배율. 변위 필터는 가장 가까운 점을 읽어서, 3배보다 작으면
+ * 비트맵 글꼴의 획과 박스 선이 줄마다 어긋난다(1366x768에서 확인). 그 밑에서는 유리 테두리만 휘게 가린다.
  */
-export const CURVE_MIN_SCALE = 1.5;
+export const CURVE_MIN_SCALE = 3;
+/** 유리 테두리 모양. 글자는 건드리지 않고 모서리만 둥글게 어둡다 */
+export const GLASS_BARREL = 0.015;
 
 export function monitorParams(intensity: number, scale = CURVE_MIN_SCALE): { barrel: number; fringePx: number; blurPx: number } {
   const k = Number.isFinite(intensity) ? Math.min(1, Math.max(0, intensity)) : 0;

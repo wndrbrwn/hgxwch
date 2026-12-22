@@ -28,13 +28,13 @@ describe("monitorParams", () => {
     }
   });
   it("곡면은 연출 중 강도가 바뀌어도 출렁이지 않는다", () => {
-    expect(monitorParams(0.3).barrel).toBe(monitorParams(1).barrel);
+    expect(monitorParams(0.3, 3).barrel).toBe(monitorParams(1, 3).barrel);
   });
-  it("1배 화면에서는 곡면을 끈다 (1px 박스 선이 계단지게 끊겨 보인다). 색 번짐은 그대로", () => {
+  it("3배보다 작은 화면에서는 글자 곡면을 끈다 (박스 선이 계단지게 끊겨 보인다). 색 번짐은 그대로", () => {
     expect(monitorParams(1, 1).barrel).toBe(0);
     expect(monitorParams(1, 1).fringePx).toBe(monitorParams(1, 2).fringePx);
     expect(monitorParams(1, CURVE_MIN_SCALE).barrel).toBe(MONITOR_LIMITS.barrel);
-    expect(monitorParams(1, 2).barrel).toBe(MONITOR_LIMITS.barrel);
+    expect(monitorParams(1, 2).barrel).toBe(0);
   });
 });
 

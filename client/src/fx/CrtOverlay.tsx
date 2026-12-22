@@ -1,6 +1,6 @@
 // CRT 오버레이. WebGL을 못 쓰면(또는 강도 0이면) 아무것도 그리지 않는다.
 import { useEffect, useRef } from "react";
-import { crtParams, FRAG, monitorParams, SCREEN_H, SCREEN_W, VERT } from "./crt";
+import { crtParams, FRAG, GLASS_BARREL, monitorParams, SCREEN_H, SCREEN_W, VERT } from "./crt";
 
 const FRAME_MS = 1000 / 30; // 잡음은 30fps면 충분하다. 부하를 낮춰 본 화면 60fps를 지킨다.
 
@@ -53,7 +53,7 @@ export function CrtOverlay(props: { intensity: number; scale?: number }) {
       gl.uniform1f(uVig, P.vignette);
       gl.uniform1f(uNoise, P.noise);
       gl.uniform1f(uFlick, P.flicker);
-      gl.uniform1f(uBarrel, monitorParams(live.current, scale.current).barrel);
+      gl.uniform1f(uBarrel, Math.max(GLASS_BARREL, monitorParams(live.current, scale.current).barrel));
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.uniform1f(tUni, now / 1000);
