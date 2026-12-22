@@ -150,8 +150,13 @@ def _wire_game(app: FastAPI) -> None:
         log.warning("설정 확인: CORS_ORIGINS가 비어 있다 (다른 출처의 클라이언트가 부를 수 없다)")
     call_log = CallLog.from_env()  # DATABASE_URL(sqlite)이 있을 때만 llm_calls·npc_replies 기록
     gateway = create_gateway(settings, call_log=call_log)
-    # 로컬 모델은 앞부분을 미리 읽혀 둔다 (LLM_WARMUP=0이면 끈다). 유료 API에는 비용만 들어 켜지 않는다
-    warm = settings.provider == "ollama" and os.environ.get("LLM_WARMUP", "1") != "0"
+    # 로컬 모델은 앞부분을 미리 읽혀 둔다 (LLM_WARMUP=0이면 끈다). 유료 API에는 비용만 들어 켜지 않는다.
+    # 시계를 실제보다 빨리 돌리는 건 자동 테스트뿐이라 그때도 켜지 않는다
+    warm = (
+        settings.provider == "ollama"
+        and os.environ.get("LLM_WARMUP", "1") != "0"
+        and float(os.environ.get("CLOCK_SCALE", "0.2")) <= 1
+    )
     app.state.content = content
     app.state.sessions = SessionStore.from_env(content)
     app.state.events = EventRunner(content)

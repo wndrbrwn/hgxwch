@@ -33,7 +33,9 @@ log = logging.getLogger("hgxwch.persist")
 SAVE_EVERY_SEC = 5.0
 VERSION = 1
 # 서버가 다시 뜨면 뜻이 없어지는 것(프로세스 시계)과 기록용
-_TRANSIENT = frozenset({"last_said", "last_stream", "last_wall", "show_sec", "stream_gen", "sent_msgs", "director_log"})
+_TRANSIENT = frozenset(
+    {"last_said", "last_stream", "last_wall", "show_sec", "stream_gen", "sent_msgs", "director_log"}
+)
 
 
 def _classes() -> dict[str, type]:

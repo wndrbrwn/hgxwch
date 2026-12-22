@@ -75,13 +75,15 @@ export function SceneCanvas(props: { def: SceneDef; className?: string; label: s
         });
       });
       const size = () => eng.resize(canvas.clientWidth, canvas.clientHeight);
-      const t0 = performance.now();
+      // 첫 장의 시각에서 센다. 장면을 짓느라 멈췄다 오면 첫 장 시각이 지금보다 앞설 수 있다 (시간이 거꾸로 간다)
+      let t0 = -1;
       let last = -1;
       let prev = 0;
       let drawnAt = 0;
       let restUntil = 0;
       const loop = (now: number) => {
         raf = requestAnimationFrame(loop);
+        if (t0 < 0) t0 = now;
         const n = Math.floor(((now - t0) / 1000) * SCENE_FPS);
         if (drawnAt) {
           // 그리고 난 다음 장이 늦게 왔으면 그만큼 비싼 장면이다. 다른 일이 밀리지 않게 세 배 쉬고 그린다
@@ -93,7 +95,7 @@ export function SceneCanvas(props: { def: SceneDef; className?: string; label: s
         last = n;
         size();
         const t = n / SCENE_FPS;
-        const f = frame(t, Math.min(0.2, t - prev));
+        const f = frame(t, Math.max(0, Math.min(0.2, t - prev)));
         prev = t;
         eng.draw(f.scene, f.items);
         drawnAt = now;
