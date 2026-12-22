@@ -5,7 +5,7 @@ import asyncio
 import pytest
 
 from app.ai import NpcDialogue, RuleValidator
-from app.ai.style import NUDGES, off_style
+from app.ai.style import NUDGES, broken, off_style
 from app.content import load_content
 from app.content.loader import default_content_dir
 from app.game import SessionStore
@@ -63,3 +63,40 @@ def test_off_style_reply_is_made_again_once(content):
 def test_off_style_reply_beats_a_fallback_line(content):
     said, tries = _say(content, "맞아요.", "", "")
     assert (said, tries) == ("맞아요.", 3)
+
+
+@pytest.mark.parametrize(
+    ("npc", "said", "reply"),
+    [
+        ("dawn3am", "저랑 친구 해요", "그요"),
+        ("dawn3am", "저 대학생이에요", "02시 01분 15초..."),
+        ("dawn3am", "장난치는 거죠?", "저는 아직 안 뜯었어요요"),
+        ("britpop", "어떻게 생겼어요?", "Oh,"),
+        ("sysop", "전화번호 알려주세요", "555-1212※"),
+        ("chulgeun", "방금 누구예요", "혹시 신 fresh가 왔소?"),
+    ],
+)
+def test_scraps_from_the_small_model_are_broken(npc, said, reply):
+    assert broken(reply, npc, said)
+
+
+@pytest.mark.parametrize(
+    ("npc", "said", "reply"),
+    [
+        ("dawn3am", "지금 몇 시예요", "02시 22분이요"),
+        ("dawn3am", "지금 몇 시예요", "02:22..."),
+        ("dawn3am", "추워요", "...네"),
+        ("britpop", "뭐해", "whatever."),
+        ("eunhasu", "안녕", "응."),
+        ("sysop", "winamp 써요?", "winamp 안 씀 ※"),
+        ("dawn3am", "왜요", "..."),
+    ],
+)
+def test_short_but_whole_replies_are_not_broken(npc, said, reply):
+    assert not broken(reply, npc, said)
+
+
+def test_no_written_line_is_broken(content):
+    pools = [content.smalltalk, *(act.by_npc for act in content.fallback.values())]
+    lines = [(npc, line) for p in pools for npc, topics in p.items() for ls in topics.values() for line in ls]
+    assert [x for x in lines if "{" not in x[1] and broken(x[1], x[0])] == []

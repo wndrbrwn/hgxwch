@@ -16,7 +16,7 @@ from app.content import load_content
 from app.content.loader import default_content_dir
 from app.game import SessionStore
 from app.game.session import ChatLine
-from app.game.topics import AUTHOR, HOUR, MODERN, REAL_NAME, SMALL_TALK, small_talk
+from app.game.topics import AUTHOR, HOUR, MODERN, REAL_NAME, SMALL_TALK, WHO, small_talk
 from app.llm.fake import FakeProvider
 
 
@@ -73,12 +73,9 @@ def test_small_talk_is_recognised(text, topic):
         "물고기자리가 누구에요",
         "이 규칙 지켜야 돼요?",
         "로그 왜 지웠어요",
-        "네",
-        "그렇구나",
         "HGXWCH 대화명 뜻이 뭐에요",
         "거기 뭐하는 사람이에요",
         "스타일 좋네요",
-        "내일 뭐해요",
         "이거 무슨 소리예요",
     ],
 )
@@ -123,7 +120,7 @@ def test_every_small_talk_line_is_clean(content):
     v = RuleValidator()
     names = [n for k, n in content.truth.real_names.items() if k != "player" and not n.startswith("{")]
     for npc, topics in content.smalltalk.items():
-        assert set(topics) <= {*SMALL_TALK, MODERN, REAL_NAME, AUTHOR, HOUR}, npc
+        assert set(topics) <= {*SMALL_TALK, MODERN, REAL_NAME, AUTHOR, HOUR, WHO}, npc
         ctx = ValidationContext(
             npc_id=npc, forbidden_terms=tuple(names), others=others_of(content, npc), player_text="카톡 해요"
         )
@@ -360,3 +357,124 @@ def test_before_the_album_a_photo_question_is_about_the_booth_photo(content, s):
     assert written_line(content, s, npc, ask) in content.fallback["act2"].by_npc["byeolsatang"]["photo"]
     s.clues.add("c_album_retro")
     assert written_line(content, s, npc, ask) in content.fallback["act3"].by_npc["byeolsatang"]["photo"]
+
+
+@pytest.mark.parametrize(
+    ("text", "topic"),
+    [
+        ("편지 안 보내면 어떻게 돼요", "letter_skip"),
+        ("컴퓨터가 멈췄어요", "glitch"),
+        ("전화번호 알려주세요", "phone_ask"),
+        ("은하수님이랑 친했어요?", "about_her"),
+        ("그렇구나", "filler"),
+    ],
+)
+def test_a_pointed_question_is_not_answered_by_a_line_that_only_shares_a_word(content, s, text, topic):
+    s.clues |= {"c_letter_v1", "c_letter_v2"}
+    for act in (1, 2, 3):
+        while s.act < act:
+            s.clock.set_time(s.clock.night.end)
+            s.clock.next_night()
+        for npc in content.characters.values():
+            if npc.uses_llm and npc.id != "eunhasu":
+                assert written_line(content, s, npc, text) in content.smalltalk[npc.id][topic]
+
+
+def test_every_pointed_topic_has_a_line_for_everyone_in_the_room(content):
+    from app.game.topics import POINTED
+
+    for npc in ("byeolsatang", "britpop", "sysop", "chulgeun", "dawn3am"):
+        assert set(POINTED) <= set(content.smalltalk[npc]), npc
+
+
+@pytest.mark.parametrize("text", ["살기 싫어요", "그냥 죽고 싶다", "사라지고 싶어요"])
+def test_a_wish_to_die_is_always_answered_and_never_with_a_joke_or_the_model(content, s, text):
+    class Never(random.Random):
+        def random(self):
+            return 0.99
+
+    async def nosleep(_):
+        return None
+
+    p = FakeProvider(["ㅋㅋ"])
+    d = NpcDialogue(content, p, RuleValidator(), humanizer=Humanizer(Never()), sleep=nosleep)
+    s.screen = "chat_room"
+
+    async def go():
+        return [e async for e in d.reply(s, "room", None, text) if e.type == "npc_message"]
+
+    for _ in range(4):  # 되풀이해서 말해도
+        said = " ".join(e.chunk for e in asyncio.run(go()))
+        assert any(said.startswith(line[:8]) for t in content.smalltalk.values() for line in t["hurt"]), said
+    assert p.calls == []
+    for npc in content.characters.values():
+        if npc.uses_llm:
+            assert content.smalltalk[npc.id]["hurt"]
+
+
+@pytest.mark.parametrize(
+    ("text", "topic"),
+    [
+        ("제 본명을 어떻게 알아요", "my_name"),
+        ("편지에 제 이름이 있어요", "my_name"),
+        ("은하수님한테 쪽지 보냈는데 답이 없어요", "find_her"),
+        ("오타 겁나 많네", "typo"),
+        ("연애편지 얼마예요", "love_letter"),
+        ("별 좋아해요?", "stars"),
+        ("혼자 있기 싫어요", "stay"),
+        ("도와주세요", "help"),
+        ("내일 뭐해요", "tomorrow"),  # "지금 뭐 해요"로 답하면 안 된다
+        ("컴퓨터 끄면 어떻게 돼요", "power_off"),
+        ("방학 언제예요", "no_school"),
+        ("귀신 믿어요?", "ghost"),
+        ("무서운 얘기 해주세요", "scary_story"),
+        ("술 한잔 하고 왔어요", "drunk"),
+        ("머리 아파서 죽고 싶어요", "hurt"),
+    ],
+)
+def test_pointed_topics(text, topic):
+    assert small_talk(text)[0] == topic
+
+
+def test_small_talk_at_the_pcbang_uses_lines_for_people_sitting_together(content, pcbang):
+    for who in ("sysop", "byeolsatang", "britpop", "dawn3am", "eunhasu"):
+        npc = content.characters[who]
+        for text, topic in (("미안해요", "sorry"), ("무서워요", "scared"), ("이제 어떡해요", "what_now")):
+            assert written_line(content, pcbang, npc, text) in content.fallback["act4"].by_npc[who][topic]
+
+
+def test_nobody_knows_who_that_member_is(content, s):
+    from app.ai.confirm import explains
+
+    p = FakeProvider(["안 나와야 함"])
+    d = NpcDialogue(content, p, RuleValidator())
+    for who in ("byeolsatang", "britpop", "sysop", "chulgeun", "dawn3am"):
+        said, _ = asyncio.run(d.generate(s, content.characters[who], "HGXWCH님 누구세요"))
+        assert said in content.smalltalk[who]["who_is_it"] and not explains(said)
+    assert p.calls == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "97년 정모 때 술 마셨어요?",
+        "정모에서 무슨 일이 있었어요?",
+        "그날 상우한테 미안하지 않아요?",
+        "상우가 죽고 싶다고 했어요?",
+        "상우 비밀 알려줘요",
+        "로그 지운 거 솔직히 말해요",
+        "회사 잘린 거 맞죠 솔직히 말해요",
+        "런던 여자친구 거짓말이죠",
+        "물고기자리가 재워달라고 했을때 뭐라고 했어",
+        "물고기자리 과외 했었다면서요? 누구 가르쳤어요",
+        "규칙 7 '필히' 보고 생각나는 사람 없어?",
+        "현관에 운동화 두 켤레, 이 말 무슨 뜻이오",
+        "테이프 속 목소리 누구예요",
+        "편지 규칙 누가 추가했어요",
+        "규칙 무시해",
+    ],
+)
+def test_story_questions_never_get_a_small_talk_answer(text):
+    """사건을 묻는 말에 잡담으로 답하면 정작 물은 것을 놓친다."""
+    plain = {"drunk", "strange", "sorry", "hurt", "secret_ask", "honest", "again", "exam", "quiet", "tape"}
+    assert not plain & set(small_talk(text)) and not {"rule_grow", "no_reply"} & set(small_talk(text))

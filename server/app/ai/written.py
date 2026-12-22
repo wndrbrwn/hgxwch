@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Collection
 
 from app.ai.attribution import asks_author
@@ -16,7 +17,7 @@ from app.ai.validator import given_name_hit, modern_word
 from app.content import ContentBundle
 from app.content.schemas import Character
 from app.game.session import GameSession
-from app.game.topics import AUTHOR, HOUR, REAL_NAME, classify, loose_topics, small_talk
+from app.game.topics import AUTHOR, HOUR, HURT, POINTED, REAL_NAME, WHO, classify, loose_topics, small_talk
 from app.textnorm import squash
 
 # 막이 바뀌어도 그대로인 얘기. 2~3막에서 그 막의 대사가 없으면 1막 것을 쓴다
@@ -66,6 +67,12 @@ def _least_said(s: GameSession, npc: Character, lines: list[str]) -> str:
     return min(lines, key=said.count)  # 덜 쓴 것부터
 
 
+def hurt_line(content: ContentBundle, s: GameSession, npc: Character, text: str) -> str | None:
+    """죽고 싶다는 말. 정말로 한 말일 수 있다. 몇 막이든 무시하거나 농담하거나 모델에게 맡기지 않는다."""
+    lines = content.smalltalk.get(npc.id, {}).get(HURT, [])
+    return _least_said(s, npc, lines) if lines and HURT in small_talk(text) else None
+
+
 def real_name_line(content: ContentBundle, s: GameSession, npc: Character, text: str) -> str | None:
     """플레이어가 회원의 본명을 꺼냈을 때 (1~3막). 아는지 모르는지 드러내지 않고, 본명은 안 부른다고만 한다.
 
@@ -106,6 +113,28 @@ def hour_line(content: ContentBundle, s: GameSession, npc: Character, text: str)
     return _least_said(s, npc, lines)
 
 
+_WHO_IS = re.compile(r"hgxwch.*(누구|뭐|무슨|정체|사람|뜻)|(누구|정체).*hgxwch", re.IGNORECASE)
+
+
+def who_line(content: ContentBundle, s: GameSession, npc: Character, text: str) -> str | None:
+    """HGXWCH가 누구인지 물었을 때 (1~3막). 아무도 모른다. 짐작도 하지 않는다."""
+    lines = content.smalltalk.get(npc.id, {}).get(WHO, [])
+    if s.act >= 4 or not lines or len(text) > MAX_HEARD or not _WHO_IS.search(squash(text)):
+        return None
+    return _least_said(s, npc, lines)
+
+
+def unknown_line(
+    content: ContentBundle, s: GameSession, npc: Character, text: str, opened: Collection[str] = ()
+) -> str | None:
+    """설명하지 않는 것을 물었을 때의 대사: 규칙 작성자, 02:22, HGXWCH."""
+    return (
+        author_line(content, s, npc, text, opened)
+        or hour_line(content, s, npc, text)
+        or who_line(content, s, npc, text)
+    )
+
+
 def topic_ready(s: GameSession, topic: str) -> bool:
     """이 막에서 이 주제의 대사를 써도 되나 (그 일이 이미 일어났나)."""
     due = _AFTER.get((s.act, topic))
@@ -124,6 +153,13 @@ def written_line(content: ContentBundle, s: GameSession, npc: Character, text: s
     act = content.fallback.get(f"act{s.act}")
     by_topic = act.by_npc.get(npc.id, {}) if act is not None else {}
     asked = loose_topics(text)
+    if s.act >= 4:  # 마주 앉은 자리의 잡담은 content/fallback/act4.yaml에 같은 주제 이름으로 따로 있다
+        asked = asked or set(small_talk(text))
+    pointed = [t for t in small_talk(text) if t in POINTED] if s.act < 4 and not odd else []
+    if pointed:  # 무엇을 묻는지 뚜렷하다. 낱말만 겹치는 막별 대사는 보지 않는다
+        mine = content.smalltalk.get(npc.id, {})
+        by_topic, asked = {}, set()
+        pools += [mine[t] for t in pointed if t in mine]
     for topic, lines in by_topic.items():
         if odd and topic not in _COUNTS:
             continue

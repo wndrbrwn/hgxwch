@@ -42,3 +42,28 @@ def off_style(text: str, npc_id: str) -> bool:
     if wrong is None:
         return False
     return any(wrong.search(_TAIL.sub("", s)) for s in _SENT.split(text.strip()) if s.strip())
+
+
+_CLOCK_ONLY = re.compile(r"[\d\s:.,~!?※…]|년|월|일|시|분|초")
+_ASKS_TIME = re.compile(r"몇\s*시|시간|시각|언제|며칠")
+_LOWER_LATIN = re.compile(r"(?<![A-Za-z.~])[a-z]{3,}(?![A-Za-z.])")
+_SHORT_OK = re.compile(
+    r"^(응|어|네|예|뭐|왜|음|엥|헉|넹|넵|ㅇㅇ|ㅋ+|ㅎ+|글쎄|몰라|그래|아니|잠깐|맞아|확인|허허|알아)"
+)
+
+
+def broken(text: str, npc_id: str, player_text: str = "") -> bool:
+    """작은 모델이 말을 맺지 못했거나 뜻 없는 조각만 낸 대답인가 ('그요', 'Oh,', '02시 01분 15초...')."""
+    t = text.strip()
+    if not t or t.strip(". …") == "":  # 말줄임표만 있는 것은 그 사람의 침묵이다
+        return False
+    if t.endswith((",", "、", "~주용")) or re.search(r"요요[.!?]*$|임임|용용[.!?]*$", t):
+        return True
+    if not _CLOCK_ONLY.sub("", t):
+        return not _ASKS_TIME.search(player_text)
+    hangul = re.findall(r"[가-힣ㄱ-ㅎ]", t)
+    if len(hangul) <= 2 and not _SHORT_OK.match(t.lstrip(". …")) and not re.search(r"[A-Za-z]{3,}", t):
+        return True
+    # 브릿팝만 영어를 섞는다. 플레이어가 먼저 쓴 낱말은 괜찮다
+    said = player_text.lower()
+    return npc_id != "britpop" and any(w not in said for w in _LOWER_LATIN.findall(t))

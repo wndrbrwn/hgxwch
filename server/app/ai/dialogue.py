@@ -30,17 +30,24 @@ from app.ai.ownwords import keep_own_words
 from app.ai.prompt import build_messages, member_lines, system_prompt
 from app.ai.rag import BbsIndex
 from app.ai.style import NUDGES as STYLE_NUDGES
-from app.ai.style import off_style
+from app.ai.style import broken, off_style
 from app.ai.validator import NAME_TAIL, ReplyValidator, ValidationContext, Verdict, modern_word, squash
 from app.ai.warm import PromptWarmer
-from app.ai.written import author_line, hour_line, puzzled_line, real_name_line, topic_ready, written_line
+from app.ai.written import (
+    hurt_line,
+    puzzled_line,
+    real_name_line,
+    topic_ready,
+    unknown_line,
+    written_line,
+)
 from app.api.models import Channel, NpcMessageEvent, NpcTypingEvent, SseEvent
 from app.content import ContentBundle
 from app.content.schemas import Character
 from app.game.confession import LISTENER, confession_answer
 from app.game.memory import classify
 from app.game.session import CHAT_LOG_KEEP, ChatLine, GameSession
-from app.game.topics import loose_topics
+from app.game.topics import HURT, loose_topics, small_talk
 from app.llm import ChatMessage, GenerationParams, LLMError, LLMGateway, LLMProvider, complete
 from app.llm.gateway import cache_key
 from app.textnorm import is_question
@@ -63,6 +70,7 @@ RETRY_NUDGES: dict[str, str] = {
         "영어 문장은 쓰지 않는다. 반드시 한국어 문장으로 짧게 대답하고, "
         "영어는 Hi나 whatever 같은 낱말 하나만 섞는다."
     ),
+    "broken": "상대의 말에 맞는 문장 하나를 끝까지 쓴다. 시각이나 조각난 낱말만 쓰지 않는다.",
     "garbled": "한글로만 쓴다. 한자나 영어 조각을 낱말에 섞지 않는다.",
     "ai_tone": "친구에게 치듯 짧고 무심하게. 정중한 설명투는 쓰지 않는다.",
     "repeat": "방금 한 말이나 상대가 한 말을 되풀이하지 않는다. 다른 말로 짧게.",
@@ -337,11 +345,12 @@ class NpcDialogue:
         self, session: GameSession, channel: Channel, to: str | None, text: str
     ) -> Character | None:
         present = self.present_npcs(session, lurkers=channel == "whisper")
+        serious = HURT in small_talk(text)  # 죽고 싶다는 말은 누구든 반드시 받는다
         if channel == "room":
             called = [n for n in self.present_npcs(session, lurkers=True) if n.called_in(text)]
             present = list({n.id: n for n in [*present, *called]}.values())
             # 자리 비운 사람은 부를 때만 고른다 (그래도 대답은 없다)
-            present = [n for n in present if n.called_in(text) or not self._away(session, n)]
+            present = [n for n in present if serious or n.called_in(text) or not self._away(session, n)]
         if channel == "whisper":
             return next((n for n in present if n.handle == to), None)
         if channel == "offline" and session.scene != "sc_pcbang":
@@ -358,7 +367,7 @@ class NpcDialogue:
             public,
             session.handle or "손님",
             facing=facing,
-            force=self._first_words(session, channel),
+            force=serious or self._first_words(session, channel),
         )
         return turn.npc if turn else None
 
@@ -546,8 +555,10 @@ class NpcDialogue:
 
         speaker는 text를 말한 사람 (연쇄 반응이면 다른 NPC). 비우면 플레이어.
         """
-        fixed = puzzled_line(self._content, session, npc, text) or real_name_line(
-            self._content, session, npc, text
+        fixed = (
+            hurt_line(self._content, session, npc, text)
+            or puzzled_line(self._content, session, npc, text)
+            or real_name_line(self._content, session, npc, text)
         )
         if fixed is not None:
             self._report(session, npc, 1, [], ok=True)
@@ -557,9 +568,7 @@ class NpcDialogue:
         ctx = self._ctx(session, npc)
         facts = assemble(self._content, npc, ctx)
         if speaker == session.handle:
-            fixed = author_line(self._content, session, npc, text, facts.revealed_secret_ids) or hour_line(
-                self._content, session, npc, text
-            )
+            fixed = unknown_line(self._content, session, npc, text, facts.revealed_secret_ids)
             if fixed is not None:
                 self._report(session, npc, 1, [], ok=True)
                 return fixed, 1
@@ -637,6 +646,8 @@ class NpcDialogue:
                 reply = brief(drop_repeats(reply, own, text))
                 if not reply:
                     verdict = Verdict(False, "repeat")
+                elif broken(reply, npc.id, text):
+                    verdict = Verdict(False, "broken")
                 elif spare is None and not self._slow and off_style(reply, npc.id):
                     spare = reply  # 누설은 없고 말끝만 다르다. 한 번만 더 만들어 보고, 안 되면 이것을 쓴다
                     verdict = Verdict(False, "style")
@@ -700,6 +711,12 @@ class NpcDialogue:
         if after != before:
             session.npc_trust[npc.id] = after
         if self._human is not None:
+            serious = hurt_line(self._content, session, npc, text)
+            if serious is not None:
+                session.human.away_until.pop(npc.id, None)
+                async for ev in self._emit(session, npc, channel, to, [serious], human=True):
+                    yield ev
+                return
             if is_meta(text):  # LLM에 넘기지 않는다. 인물로서 반응하거나 무시한다
                 reply = self._human.meta_reply(npc, self._recent(session, npc))
                 if reply is not None:
@@ -710,10 +727,8 @@ class NpcDialogue:
             gate = Gate("reply") if opening else self._human.gate(session, npc, channel, text)
             # 이 동호회 얘기를 물었고 할 말이 써 있으면 못 본 척하지 않는다
             if gate.kind == "ignore" and is_question(text):
-                if (
-                    written_line(self._content, session, npc, text)
-                    or author_line(self._content, session, npc, text, ())
-                    or hour_line(self._content, session, npc, text)
+                if written_line(self._content, session, npc, text) or unknown_line(
+                    self._content, session, npc, text
                 ):
                     gate = Gate("reply")
             if gate.kind != "reply":
