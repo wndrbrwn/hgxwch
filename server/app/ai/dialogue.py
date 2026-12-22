@@ -205,6 +205,11 @@ class ReplyOutcome:
     fallback: bool
 
 
+def _sitting(session: GameSession, channel: Channel) -> str:
+    """앉은 자리. 마지막 밤은 집 대화방과 PC방이 따로다."""
+    return session.night if channel == "room" else f"{session.night}:offline"
+
+
 class NpcDialogue:
     def __init__(
         self,
@@ -355,8 +360,8 @@ class NpcDialogue:
 
     @staticmethod
     def _first_words(session: GameSession, channel: Channel) -> bool:
-        """오늘 밤 대화방에서 아직 대답을 못 받았나. 들어와서 한 첫 인사가 씹히면 방이 죽은 것처럼 보인다."""
-        return channel == "room" and session.human.greeted_night != session.night
+        """이 자리에서 아직 대답을 못 받았나. 들어와서 한 첫 인사가 씹히면 방이 죽은 것처럼 보인다."""
+        return channel in ("room", "offline") and session.human.greeted_night != _sitting(session, channel)
 
     @property
     def _slow(self) -> bool:
@@ -690,8 +695,8 @@ class NpcDialogue:
                     async for ev in self._emit(session, npc, channel, to, [gate.line], human=True):
                         yield ev
                 return
-        if channel == "room":
-            session.human.greeted_night = session.night
+        if channel in ("room", "offline"):
+            session.human.greeted_night = _sitting(session, channel)
         mark = len(session.chat_log)
         ready = written_line(self._content, session, npc, text) if self._human is not None else None
         if ready is not None:  # 써 둔 대사가 있으면 모델을 부르지 않는다
