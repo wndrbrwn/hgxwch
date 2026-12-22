@@ -78,6 +78,7 @@ def test_small_talk_is_recognised(text, topic):
         "HGXWCH 대화명 뜻이 뭐에요",
         "거기 뭐하는 사람이에요",
         "스타일 좋네요",
+        "내일 뭐해요",
         "이거 무슨 소리예요",
     ],
 )
@@ -267,3 +268,11 @@ def test_first_words_at_the_pcbang_are_answered(content, pcbang):
         ]
 
     assert asyncio.run(go())
+
+
+def test_pcbang_lines_about_the_past_wait_for_the_confessions(content, pcbang):
+    npc = content.characters["sysop"]
+    text = "시삽님 로그 왜 지웠어요"
+    assert written_line(content, pcbang, npc, text) is None
+    pcbang.events_done.add("ev_confront")
+    assert written_line(content, pcbang, npc, text) in content.fallback["act4"].by_npc["sysop"]["old_log"]

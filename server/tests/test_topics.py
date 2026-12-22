@@ -118,6 +118,14 @@ def test_loose_topics_cover_every_fallback_topic_in_content():
             assert not missing, f"{path.name}:{npc} 고를 수 없는 주제 {missing}"
 
 
+def test_loose_topics_do_not_grab_part_of_another_word():
+    from app.game.topics import loose_topics
+
+    assert not loose_topics("로그인 어떻게 해요") & {"old_log", "logs_1997"}
+    assert "meetup_place" not in loose_topics("어디서 오셨어요?")
+    assert "meetup_place" in loose_topics("내일 어디서 만나요?")
+
+
 def test_loose_topics_are_fallback_only():
     from app.game.topics import classify, loose_topics
 
