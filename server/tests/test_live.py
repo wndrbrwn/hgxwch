@@ -9,6 +9,7 @@ from app.content import load_content
 from app.content.loader import default_content_dir
 from app.game import EventRunner, SessionStore
 from app.game.live import LiveRules
+from app.game.session import ChatLine
 
 
 @pytest.fixture(scope="module")
@@ -117,6 +118,29 @@ def test_star_missing_30_minutes_after_v3_violates_r9(game, content):
     assert 9 not in _rules(live.tick(s))
     s.clock.set_time(datetime.fromisoformat(v3.received.at).replace(minute=59))
     assert 9 in _rules(live.tick(s))
+
+
+def test_star_is_not_missed_at_home_on_the_last_night(game):
+    s, _, live = game
+    s.letters += ["v1", "v2", "v3"]
+    live.on_handle(s, "철수")
+    while s.act < 4:
+        s.clock.set_time(s.clock.night.end)
+        s.clock.next_night()
+    s.live.room.clear()
+    s.live.scheduled.clear()
+    out = live.tick(s)  # 19:00, 방에는 아무도 없다
+    assert 9 not in _rules(out)
+    assert not any(isinstance(e, StoryChatStep) for e in out)
+
+
+def test_words_said_before_the_star_stay_the_players(game):
+    s, _, live = game
+    s.handle = "철수"
+    s.chat_log += [ChatLine("철수", "안녕하세용"), ChatLine("브릿팝", "왔냐", "whisper", "철수")]
+    live.on_handle(s, "철수★")
+    assert s.chat_log[0].speaker == "철수★"
+    assert s.chat_log[1].heard_by("철수★") and s.chat_log[1].speaker == "브릿팝"
 
 
 def test_star_kept_is_fine(game, content):

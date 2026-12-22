@@ -7,7 +7,7 @@ import secrets
 import time
 from collections import OrderedDict
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
@@ -212,6 +212,7 @@ class GameSession:
             screen=self.screen,
             connected=self.connected,
             letters=self.visible_letters(),
+            rule_notes=[self.rule_notes[no] for no in sorted(self.rule_notes)],
             unlocked_areas=sorted(self.areas),
             ending=self.ending,
             room=self.room_view(),
@@ -253,6 +254,18 @@ class GameSession:
         self.real_name = real_name
         self.handle = handle
         self.screen = "modem"
+
+    def rename(self, handle: str) -> None:
+        """대화명을 바꾼다. 지난 기록의 이름도 바꿔서, ★을 붙인 뒤에도 전에 한 말이 플레이어의 말로 남는다."""
+        old, self.handle = self.handle, handle
+        if old is None or old == handle:
+            return
+        self.chat_log[:] = [
+            replace(c, speaker=handle if c.speaker == old else c.speaker, to=handle if c.to == old else c.to)
+            if old in (c.speaker, c.to)
+            else c
+            for c in self.chat_log
+        ]
 
     def connect(self) -> None:
         """모뎀 접속 완료 → 메인 메뉴."""
