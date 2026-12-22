@@ -7,6 +7,7 @@ import { CREEP_FADE_SEC, CREEP_NIGHT, FX_BOOST, ramp } from "./fx/crt";
 import { soundGain } from "./game/settings";
 import { roomInfo } from "./room3d/info";
 import { prepareRoom, Room } from "./room3d/Room";
+import { Dropped } from "./screens/Dropped";
 import { ScreenRouter } from "./screens/ScreenRouter";
 import { Title } from "./screens/Title";
 
@@ -135,11 +136,13 @@ export function App(props: { api: ApiClient; timing?: Partial<Timing>; title?: b
       />
     );
   return (
+    <Dropped>
     <GameProvider api={props.api} timing={props.timing} resume={resume}>
       <GameMonitor>
         <ScreenRouter />
       </GameMonitor>
       <AudioLayer />
     </GameProvider>
+    </Dropped>
   );
 }

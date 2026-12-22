@@ -27,6 +27,12 @@ body,
   overflow: hidden;
 }
 
+/* 화면을 그리지 못했을 때 (Dropped.tsx) */
+.dropped {
+  padding: 48px;
+  color: #a8a8a8;
+}
+
 /* 모니터 틀. 640x480 화면 + 각진 테두리를 통째로 키워 창 가운데에 둔다 (Monitor.tsx fitScale) */
 .monitor {
   position: fixed;
