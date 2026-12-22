@@ -183,3 +183,24 @@ def test_the_model_cannot_repeat_a_name_with_any_particle(content):
     ctx = ValidationContext(npc_id="chulgeun", given_names=("상우",))
     for line in ("상우라구요, 모르시오.", "상우도 왔었소", "상우예요?"):
         assert not RuleValidator().check(line, ctx).ok, line
+
+
+@pytest.mark.parametrize(
+    ("who", "text", "topic"),
+    [
+        ("dawn3am", "로그는 왜 모으세요?", "log_habit"),
+        ("dawn3am", "순찰 안 무서워요?", "patrol"),
+        ("sysop", "숫자는 왜 그렇게 세요?", "counting"),
+        ("chulgeun", "따님 몇살이에요?", "family"),
+        ("byeolsatang", "앨범 보여줘", "album"),
+        ("britpop", "연애편지 잘 쓰는 법 알려줘", "ghostwriting"),
+    ],
+)
+def test_everyone_has_something_to_say_about_their_habit(content, s, who, text, topic):
+    npc = content.characters[who]
+    assert written_line(content, s, npc, text) in content.fallback["act1"].by_npc[who][topic]
+
+
+def test_deleting_logs_is_not_the_habit_of_keeping_them(content, s):
+    line = written_line(content, s, content.characters["dawn3am"], "로그 왜 지웠어요")
+    assert line not in content.fallback["act1"].by_npc["dawn3am"]["log_habit"]

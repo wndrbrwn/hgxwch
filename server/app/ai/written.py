@@ -18,7 +18,10 @@ from app.game.topics import REAL_NAME, loose_topics, small_talk
 from app.textnorm import squash
 
 # 막이 바뀌어도 그대로인 얘기. 2~3막에서 그 막의 대사가 없으면 1막 것을 쓴다
-_LASTING = ("work", "y2k", "birthday", "london", "meetup_1997", "pisces")
+_LASTING = (
+    "work", "y2k", "birthday", "london", "meetup_1997", "pisces",
+    "log_habit", "patrol", "counting", "family", "ghostwriting",
+)  # fmt: skip
 # 플레이어가 1997년 일을 직접 본 뒤에는 모르는 척하는 대사로 넘기지 않는다
 _PAST = {"meetup_1997", "pisces"}
 _PAST_SEEN = {"c_old_log_1", "c_log_meetup_notice", "c_log_plea"}
