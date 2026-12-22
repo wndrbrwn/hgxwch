@@ -39,3 +39,19 @@ it("30초가 지나면 끝나고, 효과를 끄면 바로 끝난다", () => {
   render(<PcbangWalk fx={0} onDone={off} />);
   expect(off).toHaveBeenCalled();
 });
+
+it("입력칸에 글이 있으면 스페이스는 띄어쓰기로 두고 건너뛰지 않는다", () => {
+  const done = vi.fn();
+  render(
+    <>
+      <input aria-label="입력" defaultValue="다들" />
+      <PcbangWalk fx={1} onDone={done} />
+    </>,
+  );
+  const input = screen.getByLabelText("입력");
+  input.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true }));
+  expect(done).not.toHaveBeenCalled();
+  (input as HTMLInputElement).value = "";
+  input.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true }));
+  expect(done).toHaveBeenCalled();
+});

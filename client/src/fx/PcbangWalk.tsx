@@ -173,7 +173,7 @@ export function PcbangWalkScene({ progress }: { progress: number }) {
   );
 }
 
-/** 30초 동안 걷고 onDone. 스페이스·클릭으로 건너뛴다. 효과 끔(fx 0)이면 바로 끝낸다. */
+/** 30초 동안 걷고 onDone. 스페이스(입력칸이 비었을 때)·클릭으로 건너뛴다. 효과 끔(fx 0)이면 바로 끝낸다. */
 export function PcbangWalk({ fx, onDone }: { fx: number; onDone: () => void }) {
   const [tick, setTick] = useState(0);
   const total = (WALK_SEC * 1000) / WALK_STEP_MS;
@@ -181,6 +181,9 @@ export function PcbangWalk({ fx, onDone }: { fx: number; onDone: () => void }) {
     if (fx <= 0) return onDone();
     const id = setInterval(() => setTick((t) => t + 1), WALK_STEP_MS);
     const key = (e: KeyboardEvent) => {
+      // 대화창에 글을 치는 중이면 띄어쓰기로 받는다 (빈 입력칸일 때만 건너뛰기)
+      const t = e.target;
+      if (t instanceof HTMLInputElement && t.value !== "") return;
       if (e.key === " ") {
         e.preventDefault();
         onDone();
