@@ -152,7 +152,7 @@ export function Monitor(props: { screen?: Screen | null; clock?: string | null; 
 
   return (
     <div className="monitor">
-      <div className={`bezel${title !== undefined ? " lit" : ""}`} style={{ transform: `scale(${scale})` }}>
+      <div className={`bezel${title !== undefined || props.screen === "ending" ? " lit" : ""}`} style={{ transform: `scale(${scale})` }}>
         <div className="screen" style={curved ? { filter: `url(#${fid})` } : undefined}>
           {title !== undefined && (
             <div className="bar">
@@ -164,7 +164,7 @@ export function Monitor(props: { screen?: Screen | null; clock?: string | null; 
               </span>
             </div>
           )}
-          <main ref={term} className={`term${title !== undefined ? " with-bar" : ""}`}>
+          <main ref={term} className={`term${title !== undefined ? " with-bar" : ""}${props.screen === "offline" || props.screen === "room_vhs" ? " tape-bg" : ""}`}>
             {props.children}
           </main>
         </div>

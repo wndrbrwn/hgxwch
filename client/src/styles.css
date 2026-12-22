@@ -107,6 +107,14 @@ body,
   -webkit-font-smoothing: none;
   font-smooth: never;
 }
+/* 비디오로 보는 장면(방 영상, PC방)은 통신 화면이 아니다. 바탕이 파랗지 않다 */
+.term.tape-bg,
+.term.tape-bg .prompt {
+  background: #08080a;
+}
+.term.tape-bg .prompt {
+  border-top-color: #555;
+}
 .term::-webkit-scrollbar {
   display: none;
 }
@@ -551,6 +559,10 @@ body,
   width: auto;
   height: 250px;
 }
+.mdm-top > .of-still.shot {
+  flex: 1 1 0;
+  height: 210px;
+}
 .of-side:empty {
   display: none;
 }
@@ -686,7 +698,7 @@ body,
   align-items: center;
   margin-bottom: 0.5em;
 }
-.mdm-top .tape + .of-still {
+.mdm-top .tape + .of-still:not(.shot) {
   width: 240px;
   height: 180px;
   flex: none;

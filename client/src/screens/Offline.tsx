@@ -3,6 +3,7 @@
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollPane } from "../fx/Monitor";
 import { PcbangWalk } from "../fx/PcbangWalk";
+import { nightEnd, NIGHT_ENDS } from "../scenes/nightEnd";
 import { pcbang, SHOTS } from "../scenes/pcbang";
 import { SceneCanvas } from "../scenes/SceneCanvas";
 import { useGame } from "../game/GameProvider";
@@ -163,14 +164,21 @@ function PcbangShot({ id, lights, turn, fallback }: { id: string; lights: Stage[
   return <SceneCanvas def={def} className="room-scene" label="PC방" fallback={fallback} />;
 }
 
+/** 밤이 끝난 내 방 (Modem). 달력은 그 밤이 끝난 아침 날짜 */
+function NightEndShot({ id, fallback }: { id: string; fallback: ReactNode }) {
+  const def = useMemo(() => nightEnd(NIGHT_ENDS[id]!, 27 + Number(id.slice(-1))), [id]);
+  return <SceneCanvas def={def} className="room-scene" label="내 방" fallback={fallback} />;
+}
+
 export function Still({ id, lights = null, turn = null, children }: { id: string; lights?: Stage["lights"]; turn?: Stage["turn"]; children?: ReactNode }) {
   const [missing, setMissing] = useState(false);
   const style = stillDimStyle(lights);
   const [flat, setFlat] = useState(false);
-  if (SHOTS[id] && !flat)
+  const flatten = useCallback(() => setFlat(true), []);
+  if ((SHOTS[id] || NIGHT_ENDS[id]) && !flat)
     return (
       <div className="of-still shot" aria-label="정지 화면">
-        <PcbangShot id={id} lights={lights} turn={turn} fallback={<Flat onMount={() => setFlat(true)} />} />
+        {SHOTS[id] ? <PcbangShot id={id} lights={lights} turn={turn} fallback={<Flat onMount={flatten} />} /> : <NightEndShot id={id} fallback={<Flat onMount={flatten} />} />}
         <span className="of-still-osd">▶ PLAY</span>
       </div>
     );
