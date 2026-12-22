@@ -25,11 +25,26 @@ describe("applyPatch", () => {
     expect(s).not.toBe(base);
   });
 
+  it("행동 응답처럼 모든 필드가 채워진 patch의 null은 비우지 않는다 (room만 바뀜)", () => {
+    const patch = {
+      act: null, night: null, scene: null, game_clock: null, countdown_seconds: null, handle: null, screen: null,
+      connected: null, room: { room_id: "room3", members: ["나그네★"], displayed_count: 1 },
+      letters: null, rule_notes: null, unlocked_areas: null, ending: null,
+    };
+    const s = applyPatch({ ...base, scene: "sc_home", countdown_seconds: 10 }, patch);
+    expect(s.handle).toBe("나그네");
+    expect(s.scene).toBe("sc_home");
+    expect(s.countdown_seconds).toBe(10);
+    expect(s.room?.members).toEqual(["나그네★"]);
+  });
+
   it("nullable 필드의 null은 비우고, 그 외 null은 무시한다", () => {
-    const s = applyPatch(base, { room: null, screen: null, act: null });
+    const s = applyPatch(base, { room: null, handle: null });
     expect(s.room).toBeNull();
-    expect(s.screen).toBe("chat_room");
-    expect(s.act).toBe(1);
+    expect(s.handle).toBeNull();
+    const t = applyPatch(base, { screen: null, act: null });
+    expect(t.screen).toBe("chat_room");
+    expect(t.act).toBe(1);
   });
 });
 

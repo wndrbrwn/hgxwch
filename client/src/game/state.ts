@@ -145,10 +145,14 @@ const NULLABLE = new Set<keyof SessionStatePatch>(["room", "handle", "countdown_
 
 export function applyPatch(s: SessionState, patch: SessionStatePatch): SessionState {
   const next: SessionState = { ...s };
-  for (const key of Object.keys(patch) as (keyof SessionStatePatch)[]) {
+  const keys = Object.keys(patch) as (keyof SessionStatePatch)[];
+  // 행동 응답(JSON)은 안 바뀐 필드까지 전부 null로 채워 보낸다. 비우지 않는 필드까지 null이면
+  // 그런 모양이므로 null은 모두 "바뀌지 않음"으로 본다 (SSE는 null을 빼고 보낸다)
+  const fullShape = keys.some((k) => patch[k] === null && !NULLABLE.has(k));
+  for (const key of keys) {
     const v = patch[key];
     if (v === undefined) continue;
-    if (v === null && !NULLABLE.has(key)) continue;
+    if (v === null && (fullShape || !NULLABLE.has(key))) continue;
     (next as Record<string, unknown>)[key] = v;
   }
   return next;
