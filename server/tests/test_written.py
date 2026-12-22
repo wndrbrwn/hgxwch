@@ -886,3 +886,21 @@ def test_how_to_questions_name_the_real_command(content, s):
         ("귓속말 어떻게 해요?", "/w"), ("여기 어떻게 나가요?", "/q"),
     ):  # fmt: skip
         assert command in written_line(content, s, content.characters["sysop"], text), text
+
+
+@pytest.mark.parametrize("seed", range(12))
+def test_a_remark_to_the_table_is_never_left_hanging(content, pcbang, seed):
+    """마주 앉아서 아는 얘기를 했는데 아무도 대꾸하지 않으면 방이 비어 보인다."""
+
+    async def nosleep(_):
+        return None
+
+    human = Humanizer(random.Random(seed))
+    d = NpcDialogue(content, FakeProvider(["응."]), RuleValidator(), humanizer=human, sleep=nosleep)
+    pcbang.human.greeted_night = "used"
+
+    async def go(text):
+        return [e async for e in d.reply(pcbang, "offline", None, text) if e.type == "npc_message"]
+
+    for text in ("이제 어떡하죠", "다들 무사히 집에 가면 좋겠다"):
+        assert asyncio.run(go(text)), text

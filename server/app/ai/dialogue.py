@@ -190,6 +190,11 @@ def drop_repeats(reply: str, own_recent: list[str], heard: str) -> str:
     return reply if len(kept) == len(parts) else " ".join(kept)
 
 
+def _to_the_table(channel: Channel, text: str) -> bool:
+    """마주 앉은 자리에서 다 같이 들은 말. 묻는 말이나 아는 주제면 누군가는 받는다 ('이제 어떡하죠')."""
+    return channel == "offline" and (is_question(text) or bool(loose_topics(text) or small_talk(text)))
+
+
 PARROT_MIN = 10  # 이만큼 똑같이 이어지면 우연이 아니다 (띄어쓰기 뺀 글자 수)
 PARROT_LINES = 12
 
@@ -384,7 +389,7 @@ class NpcDialogue:
             public,
             session.handle or "손님",
             facing=facing,
-            force=serious or self._first_words(session, channel),
+            force=serious or self._first_words(session, channel) or _to_the_table(channel, text),
         )
         return turn.npc if turn else None
 
@@ -754,7 +759,9 @@ class NpcDialogue:
             opening = self._first_words(session, channel)
             gate = Gate("reply") if opening else self._human.gate(session, npc, channel, text)
             # 이 동호회 얘기를 꺼냈고 할 말이 써 있으면 못 본 척하지 않는다 ("사진에 뒤에 사람 있는데")
-            if gate.kind == "ignore" and (is_question(text) or loose_topics(text)):
+            if gate.kind == "ignore" and (
+                is_question(text) or loose_topics(text) or _to_the_table(channel, text)
+            ):
                 if written_line(self._content, session, npc, text) or unknown_line(
                     self._content, session, npc, text
                 ):
