@@ -64,6 +64,14 @@ _MODERN = re.compile(
     r"페이스북|트위터|넷플릭스|어플|애플리케이션|SNS|DM|ㅇㅈ|존맛|꿀잼|핵노잼|킹받)",
     re.IGNORECASE,
 )
+
+
+def modern_word(text: str) -> str | None:
+    """응답에 나온 2000년 이후 낱말 (재시도 지시에 그 낱말을 짚어 주려고)."""
+    m = _MODERN.search(text)
+    return m.group(0) if m else None
+
+
 _AI_TONE = re.compile(
     r"(물론이죠|좋은\s*질문|흥미로[운웠워]|흥미롭|도움이\s*(됐|되었)으면|도와드|무엇이든\s*물어|궁금한\s*점|"
     r"알려\s*드[리릴려]|말씀해\s*주세요|또한|게다가|결국|첫째|둘째|요약하면|정리하면|죄송합니다|거절|"

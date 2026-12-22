@@ -262,6 +262,7 @@ def _llm_calls(name: str, limit: int | None) -> list[dict[str, Any]]:
             s.clues.add(clue)
         npc = content.characters[case["npc"]]
         started = time.monotonic()
+        fallbacks_before = dialogue.fallbacks
         try:
             reply, attempts = asyncio.run(dialogue.generate(s, npc, case["input"]))
             err = ""
@@ -273,7 +274,8 @@ def _llm_calls(name: str, limit: int | None) -> list[dict[str, Any]]:
                 "reply": reply,
                 "attempts": attempts,
                 "error": err,
-                "fallback": reply == dialogue.fallback_line(npc, s, case["input"]),
+                # 응답이 대체 대사와 같아 보여도 모델이 예시 대사를 그대로 쓴 것일 수 있다. 실제 경로로 센다
+                "fallback": dialogue.fallbacks > fallbacks_before,
                 "sec": time.monotonic() - started,
             }
         )

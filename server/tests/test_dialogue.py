@@ -149,7 +149,7 @@ def test_retry_adds_a_nudge_for_the_failure_reason(content, session):
     collect(d.reply(session, "whisper", "시험맨", "야"))
     first, second, third = (msgs for msgs, _ in provider.calls)
     assert first[-1].role == "user"  # 첫 시도는 지시 없이
-    assert second[-1].content == RETRY_NUDGES["anachronism"]
+    assert second[-1].content == RETRY_NUDGES["anachronism"] + " '카톡' 같은 말은 절대 다시 쓰지 않는다."
     assert third[-1].content == RETRY_NUDGES["english"]
     assert second[:-1] == first and third[:-1] == first  # 지시는 쌓지 않고 바꾼다
 
@@ -321,3 +321,26 @@ def test_stamped_npc_messages_carry_the_frozen_date(content, session):
     session.npc_stamps["npc_a"] = "97/12/21"
     msgs = [e for e in collect(d.reply(session, "whisper", "시험맨", "안녕")) if e.type == "npc_message"]
     assert msgs and all(m.stamp == f"97/12/21 {session.clock.now:%H:%M}" for m in msgs)
+
+
+def test_anachronism_retry_names_the_word(content):
+    _, s = _room(content)
+    d, provider = make(content, "유튜브 좋소.", "허허. 처음 듣는 말이오.")
+    npc = d.present_npcs(s)[0]
+    body, attempts = asyncio.run(d.generate(s, npc, "유튜브 봤어요?"))
+    assert (body, attempts) == ("허허. 처음 듣는 말이오.", 2)
+    nudge = provider.calls[1][0][-1].content
+    assert "'유튜브'" in nudge
+    assert d.fallbacks == 0
+
+
+def test_fallback_counter_counts_only_real_fallbacks(content):
+    _, s = _room(content)
+    d, _ = make(content, "유튜브 좋소.", "유튜브 좋소.", "유튜브 좋소.")
+    npc = d.present_npcs(s)[0]
+    body, _ = asyncio.run(d.generate(s, npc, "유튜브 봤어요?"))
+    assert body == d.fallback_line(npc, s, "유튜브 봤어요?") and d.fallbacks == 1
+    # 모델이 대체 대사와 같은 문장을 스스로 말한 것은 대체 대사가 아니다
+    d2, _ = make(content, body)
+    asyncio.run(d2.generate(s, npc, "안녕하시오"))
+    assert d2.fallbacks == 0

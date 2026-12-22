@@ -24,7 +24,7 @@ from app.ai.group import GroupOrchestrator, Turn
 from app.ai.humanizer import Humanizer, is_meta
 from app.ai.prompt import build_messages, member_lines
 from app.ai.rag import BbsIndex
-from app.ai.validator import NAME_TAIL, ReplyValidator, ValidationContext, squash
+from app.ai.validator import NAME_TAIL, ReplyValidator, ValidationContext, modern_word, squash
 from app.api.models import Channel, NpcMessageEvent, NpcTypingEvent, SseEvent
 from app.content import ContentBundle
 from app.content.schemas import Character
@@ -101,6 +101,7 @@ class NpcDialogue:
         self._sleep = sleep or asyncio.sleep
         self._group = GroupOrchestrator()
         self._human = humanizer
+        self.fallbacks = 0  # 대체 대사를 낸 횟수 (평가·로그용. 게임 상태에는 쓰지 않는다)
 
     # ------------------------------------------------------------------ 누가 말하나
 
@@ -311,9 +312,14 @@ class NpcDialogue:
             )
             # 다음 시도에는 걸린 이유에 맞는 짧은 지시를 덧붙인다 (같은 프롬프트로는 같은 실수가 잦다)
             nudge = RETRY_NUDGES.get(verdict.reason, _LEAK_NUDGE)
+            if verdict.reason == "anachronism" and (word := modern_word(reply)):
+                # 작은 모델은 '1999년에 없는 말'만으로는 어느 낱말인지 못 알아듣고 같은 말을 되풀이한다
+                nudge += f" '{word}' 같은 말은 절대 다시 쓰지 않는다."
             prompt = [*messages, ChatMessage(role="system", content=nudge)]
             if key is not None and isinstance(self._provider, LLMGateway):
                 self._provider.invalidate(key)  # 검증을 못 넘은 원문은 캐시에 남기지 않는다
+        self.fallbacks += 1
+        log.info("fallback npc=%s attempts=%d", npc.id, attempts)
         return self.fallback_line(npc, session, text), attempts
 
     async def reply(
