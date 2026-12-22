@@ -95,10 +95,12 @@ describe("오프라인 정지 화면 고르기", () => {
     expect(s.stage.still?.id).toBe("laptop_dark");
   });
 
-  it("고르는 그림은 모두 파일이 있다", () => {
+  it("고르는 그림은 모두 3D 컷이거나 파일이 있다", async () => {
+    const { SHOTS } = await import("../scenes/pcbang");
+    const { NIGHT_ENDS } = await import("../scenes/nightEnd");
     const dir = resolve(__dirname, "../../public/assets/vhs/stills");
     for (const id of [...Object.values(SPEAKER_STILLS), ...Object.values(SCREEN_STILLS), ...Object.values(NIGHT_END_STILLS), TURN_STILL, PHONE_STILL, LAST_LOG_STILL, RULE_NOTE_STILL]) {
-      expect(existsSync(`${dir}/${id}.png`), id).toBe(true);
+      expect(id in SHOTS || id in NIGHT_ENDS || existsSync(`${dir}/${id}.png`), id).toBe(true);
     }
   });
 });

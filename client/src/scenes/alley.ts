@@ -1,6 +1,7 @@
 // 타이틀: 눈 오는 골목. 반지하 창에서 모니터 빛이 새고, 길 끝에 공중전화가 켜져 있다.
 // 전화 부스의 사람은 처음부터 거기 있다. 어느 순간 없다. 소리도 움직임도 없이, 아무도 설명하지 않는다.
 import { MeshBuilder, place, rng, translation, type Atlas, type Light, type Tile, type V3 } from "../room3d/engine";
+import { loft, tube } from "./people";
 import type { SceneDef } from "./SceneCanvas";
 import { brick, grain, layers, sign, stains, text } from "./paint";
 
@@ -241,13 +242,14 @@ export function alley(later?: Later): SceneDef {
         b.quad([Math.min(1.55, x), y + 0.012, -7.6 + (x < 0 ? 5 : 0)], [Math.max(1.55, x), y + 0.012, -7.6 + (x < 0 ? 0 : 6)], [Math.max(1.55, x), y - 0.012, -7.6 + (x < 0 ? 0 : 6)], [Math.min(1.55, x), y - 0.012, -7.6 + (x < 0 ? 5 : 0)], t.dark!, { cell: 9 });
       const world = mesh(b);
 
-      // 부스 안의 사람: 뒷모습, 수화기를 들고 있다
+      // 부스 안의 사람: 마른 뒷모습, 긴 외투, 수화기를 들고 고개를 숙였다
       const p = new MeshBuilder();
-      p.box([-0.2, 0.08, -0.1], [-0.02, 0.75, 0.08], t.dark!);
-      p.box([0.02, 0.08, -0.1], [0.2, 0.75, 0.08], t.dark!);
-      p.box([-0.26, 0.6, -0.14], [0.26, 1.45, 0.12], t.coat!);
-      p.box([-0.12, 1.45, -0.12], [0.12, 1.74, 0.1], t.hair!);
-      p.box([0.2, 1.3, -0.2], [0.32, 1.6, -0.08], t.coat!);
+      loft(p, [[0.5, 0.15, 0.11], [0.95, 0.115, 0.085], [1.25, 0.15, 0.09], [1.4, 0.14, 0.075], [1.45, 0.045, 0.045]], t.coat!, {}, 9);
+      for (const x of [-1, 1]) tube(p, [x * 0.06, 0.55, 0], [x * 0.065, 0.08, 0], 0.05, 0.036, t.dark!);
+      tube(p, [-0.15, 1.38, 0], [-0.19, 0.85, -0.02], 0.042, 0.03, t.coat!);
+      tube(p, [0.15, 1.38, 0], [0.24, 1.14, -0.08], 0.042, 0.036, t.coat!);
+      tube(p, [0.24, 1.14, -0.08], [0.1, 1.5, -0.06], 0.036, 0.028, t.coat!);
+      loft(p, [[1.45, 0.045, 0.05, -0.03], [1.52, 0.08, 0.09, -0.045], [1.6, 0.082, 0.095, -0.045], [1.68, 0.045, 0.05, -0.04]], t.hair!, {}, 9);
       const person = mesh(p);
 
       const f = new MeshBuilder();

@@ -1,7 +1,8 @@
 // 신촌 사거리 PC방 (4막). 옛 호프집 자리라 벽 아래가 나무 판이다. 가운데 통로, 양쪽 벽을 보고 앉은 손님들.
 // 걷기 장면과 정지 화면이 같은 방을 카메라만 바꿔 찍는다. 얼굴은 어디에도 만들지 않는다 (뒤통수뿐).
-import { MeshBuilder, multiply, place, rng, rotationY, translation, type Atlas, type Camera, type Light, type Tile, type V3 } from "../room3d/engine";
+import { apply, MeshBuilder, multiply, place, rng, rotationX, rotationY, rotationZ, translation, type Atlas, type Camera, type Light, type Tile, type V3 } from "../room3d/engine";
 import { brick, grain, layers, stains, text } from "./paint";
+import { buildBody, buildHead, MEMBERS, neckAt, paintPerson, stranger, type Look, type Skin } from "./people";
 import type { SceneDef } from "./SceneCanvas";
 
 const ROWS = [3, 5, 7, 9, 11, 13, 15] as const;
@@ -38,24 +39,25 @@ type Side = -1 | 1;
 /** 자리 → 세상. 자리 안에서는 -z가 모니터 쪽 */
 const seatAt = (side: Side, row: number) => place(side * CHAIR_X, 0, -row, side === 1 ? -HALF_PI : HALF_PI);
 
-/** 뒤에서 비스듬히 찍는 카메라. 자리 주인의 어깨 너머로 모니터가 보인다 */
-function behind(side: Side, row: number, lean = 0.55, back = 1.0, y = 1.5): Camera {
-  const pos: V3 = [side * (CHAIR_X - back), y, -row + lean];
-  const tx = side * (CHAIR_X + 0.55) - pos[0];
-  const tz = -row - pos[2];
-  return { pos, yaw: Math.atan2(-tx, -tz), pitch: -0.24, fov: 0.82 };
+/** 자리 안에서 잡은 카메라(자리 좌표)를 세상으로. 자리마다 다른 거리·높이로 찍는다 */
+function over(side: Side, row: number, eye: V3, look: V3, fov: number): Camera {
+  const m = seatAt(side, row);
+  const p = apply(m, eye);
+  const q = apply(m, look);
+  const [dx, dy, dz] = [q[0] - p[0], q[1] - p[1], q[2] - p[2]];
+  return { pos: p, yaw: Math.atan2(-dx, -dz), pitch: Math.atan2(dy, Math.hypot(dx, dz)), fov };
 }
 
 /** 정지 화면 id → 카메라 (game/stills.ts). 여기 없는 그림은 예전 그림 파일을 쓴다 */
 export const SHOTS: Readonly<Record<string, Camera>> = {
   pcbang_entrance: { pos: [0.35, 1.62, 1.1], yaw: 0.05, pitch: -0.07, fov: 1.0 },
-  chulgeun_seat: behind(1, EMPTY_ROW, 0.75, 1.15, 1.5),
-  sysop_back: behind(1, 13),
-  britpop_back: behind(1, 11, -0.55),
-  byeolsatang_back: behind(-1, 13, -0.6),
-  dawn3am_back: behind(-1, 11),
-  eunhasu_hands: behind(-1, 9, 0.75, 0.55, 1.62),
-  seat_23_back: behind(-1, EMPTY_ROW, 0.18, 1.35, 1.34),
+  chulgeun_seat: over(1, EMPTY_ROW, [-0.55, 1.3, 1.0], [0.05, 0.86, -0.4], 0.85),
+  sysop_back: over(1, 13, [-0.5, 1.22, 0.85], [0.02, 0.95, -0.25], 0.78),
+  britpop_back: over(1, 11, [0.62, 1.2, 0.72], [-0.02, 0.98, -0.12], 0.82),
+  byeolsatang_back: over(-1, 13, [0.42, 1.12, 0.78], [-0.02, 0.92, -0.25], 0.76),
+  dawn3am_back: over(-1, 11, [-0.42, 1.06, 0.95], [0.02, 1.0, -0.2], 0.8),
+  eunhasu_hands: over(-1, 9, [0.62, 1.26, 0.42], [0.0, 0.86, -0.36], 0.88),
+  seat_23_back: over(-1, EMPTY_ROW, [0.0, 1.16, 1.12], [0, 1.0, -0.3], 0.72),
   tracker_laptop: { pos: [0.98, 1.36, -13.62], yaw: -1.32, pitch: -0.42, fov: 0.72 },
   laptop_lit: { pos: [0.86, 1.42, -13.5], yaw: -1.2, pitch: -0.36, fov: 0.85 },
   laptop_dark: { pos: [0.35, 1.5, -13.3], yaw: -1.1, pitch: -0.24, fov: 0.95 },
@@ -63,23 +65,14 @@ export const SHOTS: Readonly<Record<string, Camera>> = {
   counter_phone: { pos: [0.95, 1.62, -16.35], yaw: 0.46, pitch: -0.52, fov: 0.75 },
 };
 
-interface Look {
-  coat: string;
-  hair: string;
-  longHair?: boolean;
-}
-/** 자리 주인. 회원 다섯과 23번 말고는 모르는 손님 */
-const LOOKS: Readonly<Record<string, Look>> = {
-  "1:13": { coat: "#27406e", hair: "#15120f" }, // 0000: 점퍼
-  "1:11": { coat: "#4a4640", hair: "#2a1a10" }, // 브릿팝: 체크 목도리
-  "-1:13": { coat: "#b8bcc6", hair: "#2a1712", longHair: true }, // 별사탕: 은빛 패딩
-  "-1:11": { coat: "#3c4a44", hair: "#101010" }, // 새벽세시: 근무복 위 점퍼
-  "-1:9": { coat: "#33303a", hair: "#0c0a0b", longHair: true }, // 은하수
-  "-1:15": { coat: "#121216", hair: "#070708" }, // 23번
+/** 회원 자리. 나머지는 모르는 손님이다 (people.ts) */
+const WHO: Readonly<Record<string, Look>> = {
+  "1:13": MEMBERS.sysop, "1:11": MEMBERS.britpop, "-1:13": MEMBERS.byeolsatang, "-1:11": MEMBERS.dawn3am, "-1:9": MEMBERS.eunhasu, "-1:15": MEMBERS.seat23,
 };
 
 export function pcbang(live: PcbangLive): SceneDef {
   const T: Record<string, Tile> = {};
+  const people = new Map<string, { look: Look; skin: Skin }>();
   const paintTerm = (n: number) => (c: CanvasRenderingContext2D, w: number, h: number) => {
     c.fillStyle = "#0000a8";
     c.fillRect(0, 0, w, h);
@@ -227,24 +220,13 @@ export function pcbang(live: PcbangLive): SceneDef {
         c.fillRect(15, 6, 2, 26);
         c.fillRect(4, 0, 24, 3);
       });
-      T.scarf = a.add(16, 16, (c, w, h) => {
-        grain("#8a2f2a", 0.1, 62)(c, w, h);
-        c.fillStyle = "#d8c8a0";
-        for (let i = 0; i < 16; i += 5) {
-          c.fillRect(i, 0, 1, h);
-          c.fillRect(0, i, w, 1);
-        }
-      });
-      T.skin = a.add(16, 16, grain("#a87f62", 0.1, 66));
       T.white = a.add(16, 16, grain("#e6e0cf", 0.05, 63));
       T.red = a.add(16, 16, grain("#a83226", 0.1, 64));
-      const strangers = ["#5a4a3a", "#2f4a3a", "#6a3434", "#3a3a4a", "#74705f"];
-      for (const s of [-1, 1] as const)
+      for (const side of [-1, 1] as const)
         for (const row of ROWS) {
-          const k = `${s}:${row}`;
-          const look = LOOKS[k] ?? { coat: strangers[Math.floor(r() * strangers.length)]!, hair: r() < 0.3 ? "#3a2418" : "#141110" };
-          T[`coat${k}`] = a.add(16, 16, grain(look.coat, 0.14, row + s));
-          T[`hair${k}`] = a.add(16, 16, grain(look.hair, 0.35, row * 3 + s));
+          const k = `${side}:${row}`;
+          const look = WHO[k] ?? stranger(row * 2 + (side + 1) / 2);
+          people.set(k, { look, skin: paintPerson(a, look, row * 5 + side) });
         }
     },
     build(mesh, atlas) {
@@ -273,30 +255,7 @@ export function pcbang(live: PcbangLive): SceneDef {
       b.box([0.42, 1.15, -17.14], [0.7, 1.19, -17.06], t.red!);
       b.box([0.48, 1.13, -17.12], [0.64, 1.14, -17.0], t.white!);
 
-      const person = (k: string, longHair: boolean) => {
-        const coat = t[`coat${k}`]!;
-        b.box([-0.25, 0.46, -0.16], [0.25, 1.04, 0.12], coat);
-        b.box([-0.2, 1.02, -0.12], [0.2, 1.1, 0.08], coat);
-        b.box([-0.34, 0.68, -0.5], [-0.22, 0.98, 0.04], coat);
-        b.box([0.22, 0.68, -0.5], [0.34, 0.98, 0.04], coat);
-        b.box([-0.2, 0.4, -0.5], [0.2, 0.52, 0.0], t.dark!);
-        if (k === "1:11") b.box([-0.17, 1.04, -0.17], [0.17, 1.16, 0.13], t.scarf!, { size: 0.34, cell: 0.2 });
-        if (longHair) b.box([-0.14, 0.92, 0.02], [0.14, 1.25, 0.15], t[`hair${k}`]!);
-      };
-      const headMesh = (k: string) => {
-        const h = new MeshBuilder();
-        const hair = t[`hair${k}`]!;
-        // 목, 귀, 뺨 옆선. 앞쪽은 살색 판 하나뿐이고 눈코입은 없다
-        h.cylinder(0, -0.09, 0, 0.06, 0.06, 0.13, t.skin!, null, {}, 7);
-        h.cylinder(0, 0.01, 0, 0.092, 0.128, 0.11, hair, null, {}, 9);
-        h.cylinder(0, 0.12, 0, 0.128, 0.112, 0.09, hair, null, {}, 9);
-        h.cylinder(0, 0.21, 0, 0.112, 0.05, 0.05, hair, hair, {}, 9);
-        h.box([-0.085, 0.0, -0.135], [0.085, 0.16, -0.05], t.skin!);
-        h.box([-0.142, 0.07, -0.035], [-0.118, 0.13, 0.01], t.skin!);
-        h.box([0.118, 0.07, -0.035], [0.142, 0.13, 0.01], t.skin!);
-        return mesh(h);
-      };
-      const heads: { mesh: ReturnType<typeof mesh>; model: Float32Array; side: Side; row: number }[] = [];
+      const heads: { mesh: ReturnType<typeof mesh>; model: Float32Array; lay: Float32Array; side: Side; row: number }[] = [];
       const games = [t.game0!, t.game1!, t.game0!, t.game2!, t.game1!];
       const g = rng(65);
       for (const side of [-1, 1] as const)
@@ -304,7 +263,7 @@ export function pcbang(live: PcbangLive): SceneDef {
           const k = `${side}:${row}`;
           const empty = side === 1 && row === EMPTY_ROW;
           const seat23 = side === -1 && row === EMPTY_ROW;
-          const member = LOOKS[k] !== undefined;
+          const member = WHO[k] !== undefined;
           b.at(seatAt(side, row), () => {
             b.box([-0.92, 0.68, -1.14], [0.92, 0.73, -0.42], t.desk!, { size: 0.8 });
             b.box([0.94, 0, -1.14], [0.98, 1.25, -0.3], t.part!);
@@ -317,14 +276,18 @@ export function pcbang(live: PcbangLive): SceneDef {
             b.box([-0.24, 0.73, -0.62], [0.24, 0.76, -0.46], { top: t.keys!, all: t.beige! });
             // 의자
             b.box([-0.24, 0.4, -0.25], [0.24, 0.46, 0.2], t.chair!);
-            b.box([-0.22, 0.5, 0.16], [0.22, 0.92, 0.21], t.chair!);
+            b.box([-0.17, 0.52, 0.18], [0.17, 0.74, 0.21], t.chair!);
+            b.box([-0.02, 0.42, 0.18], [0.02, 0.54, 0.2], t.dark!);
             b.box([-0.03, 0, -0.05], [0.03, 0.4, 0.01], t.dark!);
             if (empty) {
               // 의자에 걸린 양복 윗도리
-              b.box([-0.25, 0.46, 0.12], [0.25, 0.98, 0.25], t.jacket!);
-              b.box([-0.33, 0.5, 0.14], [-0.24, 0.95, 0.23], t.jacket!);
-              b.box([0.24, 0.5, 0.14], [0.33, 0.95, 0.23], t.jacket!);
-            } else person(k, LOOKS[k]?.longHair === true);
+              b.box([-0.2, 0.44, 0.15], [0.2, 0.8, 0.235], t.jacket!);
+              b.box([-0.25, 0.4, 0.16], [-0.19, 0.78, 0.22], t.jacket!);
+              b.box([0.19, 0.4, 0.16], [0.25, 0.78, 0.22], t.jacket!);
+            } else {
+              const p = people.get(k)!;
+              buildBody(b, p.look, p.skin);
+            }
             if (g() < 0.5) b.cylinder(0.45, 0.73, -0.55, 0.04, 0.05, 0.1, t.red!, t.white!, {}, 6); // 컵라면
             if (k === "1:13" && live.laptop) {
               // 가방에서 꺼낸 노트북. 정전 때는 이 화면만 남으므로 어두워진 만큼 되돌려 밝힌다
@@ -337,7 +300,11 @@ export function pcbang(live: PcbangLive): SceneDef {
             if (k === "-1:13") b.box([-0.6, 0.73, -0.7], [-0.3, 0.78, -0.46], t.red!); // 앨범
             if (k === "-1:11") b.box([0.35, 0.73, -0.75], [0.55, 0.85, -0.55], t.part!); // 디스켓 통
           });
-          if (!empty) heads.push({ mesh: headMesh(k), model: multiply(seatAt(side, row), translation(0, 1.12, -0.05)), side, row });
+          if (!empty) {
+            const p = people.get(k)!;
+            const lay = multiply(rotationX(-p.look.nod), rotationZ(p.look.tilt));
+            heads.push({ mesh: mesh(buildHead(p.look, p.skin)), model: multiply(seatAt(side, row), translation(...neckAt(p.look))), lay, side, row });
+          }
         }
       const world = mesh(b);
       let typed = 0;
@@ -375,7 +342,7 @@ export function pcbang(live: PcbangLive): SceneDef {
             // 손님들 머리는 게임에 맞춰 조금씩 움직인다. 23번은 움직이지 않는다
             ...heads.map((h) => ({
               mesh: h.mesh,
-              model: multiply(h.model, rotationY(h.side === -1 && h.row === EMPTY_ROW ? -turn * 1.45 : Math.sin(time * 0.7 + h.row * 2 + h.side) * 0.07)),
+              model: multiply(multiply(h.model, rotationY(h.side === -1 && h.row === EMPTY_ROW ? -turn * 1.45 : Math.sin(time * 0.7 + h.row * 2 + h.side) * 0.07)), h.lay),
             })),
           ],
         };
