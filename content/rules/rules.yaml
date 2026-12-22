@@ -120,7 +120,8 @@ rules:
     first_version: v3
     generated: true
     source: "플레이어가 1~2막에서 쳤다가 지운 문장 중 하나 (content/acts/common.yaml player_traces)"
-    fallback_if_none: "플레이어의 실제 메시지 말투를 흉내 낸 짧은 문장 (style_mimic)"
+    # 지운 문장도, 흉내 낼 대화도 없을 때 화면에 그대로 나가는 문장. style_mimic의 기본 문장과 같다 (설명 문구를 넣지 않는다)
+    fallback_if_none: "그냥 갈까"
     tell: { kind: player, detail: "플레이어 자신의 말투" }
     detection: { type: none }
     note: "규칙의 형식도 아니다. 번호만 달려 있다. 다른 회원들은 '이게 뭐야ㅋㅋ' 하고 넘긴다."
