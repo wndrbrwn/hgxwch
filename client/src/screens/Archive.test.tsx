@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import type { SessionState } from "../api/types";
 import { MockApiClient } from "../api/mock/server";
 import { GameProvider } from "../game/GameProvider";
+import { resetDownloads } from "../game/downloads";
 import { Archive, FILES, toMedia, visibleFiles } from "./Archive";
 
 afterEach(cleanup);
@@ -86,5 +87,44 @@ describe("사진.jpg 보기·확대", () => {
     await type2("2");
     await type2("1");
     expect(img()).toBeNull();
+  });
+});
+
+describe("다운로드 걸어두기", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    resetDownloads();
+  });
+
+  it("고르면 진행 막대가 나오고, 나갔다 와도 목록에 받는 중으로 남는다. 222.MOD는 98%에서 NO CARRIER", async () => {
+    const api = new MockApiClient({ delayMs: 0, random: () => 0 });
+    const create = api.createSession.bind(api);
+    vi.spyOn(api, "createSession").mockImplementation(async (req) => {
+      const res = await create(req);
+      return { ...res, state: { ...res.state, act: 3 } };
+    });
+    const sent = vi.spyOn(api, "action");
+    render(<GameProvider api={api} timing={{ modemMs: 0, typeCps: 0, fx: 0 }}><Archive /></GameProvider>);
+    const type = async (t: string) => {
+      const input = await screen.findByLabelText("입력");
+      await act(async () => {
+        fireEvent.change(input, { target: { value: t } });
+        fireEvent.submit(input.closest("form")!);
+      });
+    };
+    await screen.findByText(/4\. 222\.MOD/);
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+    await type("3"); // 동생방.avi
+    await type("3"); // 다운로드
+    expect(document.body.textContent).toContain("ZMODEM 받는 중 : 동생방.avi");
+    expect(document.body.textContent).toMatch(/남은 시간 1\d:\d\d/);
+    await type("0");
+    expect(document.body.textContent).toMatch(/3\. 동생방\.avi \(받는 중 \d+%\)/);
+    await type("4"); // 222.MOD
+    await type("2");
+    await act(async () => void vi.advanceTimersByTime(120_000));
+    expect(document.body.textContent).toContain("NO CARRIER");
+    expect(document.body.textContent).toContain(" 98%");
+    expect(sent.mock.calls.some(([a]) => a.type === "media" && a.target === "mod222" && a.action !== "preview")).toBe(false);
   });
 });
