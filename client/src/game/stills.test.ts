@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import type { SessionState } from "../api/types";
 import { initialGameState, reduce, type GameState } from "./state";
+import { NIGHT_END_STILLS } from "../screens/Modem";
 import { SCREEN_STILLS, SPEAKER_STILLS, TURN_STILL } from "./stills";
 
 const offline = {
@@ -77,7 +78,7 @@ describe("오프라인 정지 화면 고르기", () => {
 
   it("고르는 그림은 모두 파일이 있다", () => {
     const dir = resolve(__dirname, "../../public/assets/vhs/stills");
-    for (const id of [...Object.values(SPEAKER_STILLS), ...Object.values(SCREEN_STILLS), TURN_STILL]) {
+    for (const id of [...Object.values(SPEAKER_STILLS), ...Object.values(SCREEN_STILLS), ...Object.values(NIGHT_END_STILLS), TURN_STILL]) {
       expect(existsSync(`${dir}/${id}.png`), id).toBe(true);
     }
   });

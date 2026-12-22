@@ -269,6 +269,97 @@ function homeHallway() {
 </svg>`;
 }
 
+
+// ---- 주인공 반지하 방 (밤 끝 독백, src/screens/Modem.tsx NIGHT_END_STILLS). 사람은 손까지만 ----
+
+/** 반지하 방 책상: 위쪽 작은 창(바깥 땅높이), CRT, 키보드. sky는 창 밖 색 */
+function room(sky, screen, extra = "") {
+  return `<rect width="320" height="240" fill="#0c0d0c"/>
+  <rect width="320" height="170" fill="#191a17"/>
+  <!-- 천장 가까운 창: 바깥은 길바닥 높이, 쇠창살 -->
+  <rect x="200" y="6" width="96" height="34" fill="${sky}"/>
+  ${Array.from({ length: 5 }, (_, i) => `<rect x="${206 + i * 20}" y="6" width="3" height="34" fill="#0b0b0a"/>`).join("")}
+  <rect x="200" y="32" width="96" height="8" fill="#141410" opacity="0.8"/>
+  <!-- 벽지 얼룩 -->
+  <ellipse cx="52" cy="40" rx="30" ry="14" fill="#211f19" opacity="0.7"/>
+  <!-- 책상 -->
+  <rect y="160" width="320" height="80" fill="#2a2219"/><rect y="160" width="320" height="4" fill="#3a3023"/>
+  <!-- CRT 모니터 -->
+  <polygon points="84,58 220,58 228,158 76,158" fill="#2b2a27"/>
+  <rect x="94" y="68" width="116" height="80" fill="${screen}"/>
+  ${extra}`;
+}
+
+/** 키보드와 그 위 두 손 (손등만) */
+const keyboardHands = (dy = 0) => `<polygon points="70,${184 + dy} 236,${184 + dy} 250,${214 + dy} 56,${214 + dy}" fill="#b4ad98"/>
+  ${Array.from({ length: 4 }, (_, r) => `<line x1="${64 + r * 2}" y1="${191 + dy + r * 6}" x2="${242 - r * 2}" y2="${191 + dy + r * 6}" stroke="#8d8776" stroke-width="1"/>`).join("")}
+  <path d="M96,240 L104,${200 + dy} Q112,${190 + dy} 126,${194 + dy} L136,${206 + dy} Q130,${214 + dy} 128,240 Z" fill="#5a4538"/>
+  <path d="M226,240 L216,${200 + dy} Q206,${190 + dy} 192,${194 + dy} L184,${206 + dy} Q190,${214 + dy} 192,240 Z" fill="#5a4538"/>`;
+
+function roomN1() {
+  // 첫 밤이 끝난 04:00: 파란 통신 화면, 키보드 위 두 손. 창 밖은 아직 깜깜
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240">${room("#0d1016", "#1d2f8f", screenRows(100, 76, 8, 96))}
+  ${keyboardHands()}
+  <rect width="320" height="240" fill="#1d2f8f" opacity="0.06"/>
+</svg>`;
+}
+
+function roomN2() {
+  // 둘째 밤 뒤: 꺼진 화면, 손은 키보드에서 내려와 책상 끝에. 창 밖이 회색으로 밝아 온다. 쌓인 문제집
+  const books = Array.from({ length: 6 }, (_, i) => `<rect x="${246 + (i % 2) * 3}" y="${150 - i * 7}" width="58" height="7" fill="${["#6b5d48", "#4c5a63", "#7a6a3a", "#5d4b4b", "#56603f", "#6d6a62"][i]}"/>`).join("");
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240">${room("#3b3e40", "#0b0d0e", `<rect x="100" y="74" width="40" height="22" fill="#222" opacity="0.6"/>${books}`)}
+  <polygon points="70,184 236,184 250,214 56,214" fill="#9e9884"/>
+  <path d="M10,240 L22,206 Q30,196 46,200 L54,212 Q46,222 44,240 Z" fill="#4e3c31"/>
+  <rect width="320" height="240" fill="#8a9096" opacity="0.05"/>
+</svg>`;
+}
+
+function roomN3() {
+  // 셋째 밤 뒤: 방 구석 선반. 두꺼운 졸업앨범(등에 글자 없음), 디스켓 몇 장. 카세트는 두지 않는다 (카세트는 동생 방 소품)
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240">
+  <rect width="320" height="240" fill="#0b0b0a"/>
+  <!-- 구석 두 벽 -->
+  <polygon points="0,0 170,30 170,240 0,240" fill="#17171a"/><polygon points="170,30 320,0 320,240 170,240" fill="#1b1b18"/>
+  <!-- 선반 두 칸 -->
+  <polygon points="60,110 170,120 290,108 290,116 170,128 60,118" fill="#2e271d"/>
+  <polygon points="60,170 170,182 290,168 290,176 170,190 60,178" fill="#2e271d"/>
+  <!-- 윗칸: 세워 꽂은 졸업앨범 (짙은 남색 천 표지, 금박 자국만) -->
+  <rect x="150" y="62" width="22" height="56" fill="#1d2433"/><rect x="154" y="70" width="14" height="3" fill="#8a7a4a" opacity="0.6"/>
+  <rect x="174" y="70" width="10" height="48" fill="#3a2f26"/><rect x="186" y="74" width="8" height="44" fill="#4a4440"/>
+  <!-- 아랫칸: 디스켓 몇 장, 다 쓴 볼펜 -->
+  ${Array.from({ length: 4 }, (_, i) => `<rect x="${92 + i * 6}" y="${150 - i * 3}" width="28" height="28" fill="#1a1a1e" transform="rotate(${i * 4 - 6} ${106 + i * 6} ${164 - i * 3})"/>`).join("")}
+  <rect x="200" y="164" width="40" height="3" fill="#2c3a6a" transform="rotate(-8 220 165)"/>
+  <!-- 창에서 들어온 희미한 빛 줄 -->
+  <polygon points="320,20 230,60 230,72 320,40" fill="#a8acaa" opacity="0.05"/>
+</svg>`;
+}
+
+function roomN4() {
+  // 넷째 밤 뒤(31일 아침): 책상 앞 벽에 붙은 1999년 12월 달력, 지난 날짜에 X. 숫자는 쓰지 않는다
+  const cells = [];
+  for (let r = 0; r < 5; r++)
+    for (let c = 0; c < 7; c++) {
+      const x = 104 + c * 16, y = 56 + r * 14;
+      cells.push(`<rect x="${x}" y="${y}" width="15" height="13" fill="none" stroke="#6d6858" stroke-width="0.6"/>`);
+      const day = r * 7 + c - 2; // 12월 1일이 수요일
+      if (day >= 0 && day < 30) cells.push(`<path d="M${x + 3},${y + 3} L${x + 12},${y + 10} M${x + 12},${y + 3} L${x + 3},${y + 10}" stroke="#7a2222" stroke-width="1"/>`);
+    }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240">
+  <rect width="320" height="240" fill="#141512"/>
+  <!-- 달력 종이 (위쪽 사진 칸은 흐린 풍경, 아래 날짜 칸) -->
+  <g transform="rotate(1.5 160 100)">
+    <rect x="96" y="10" width="128" height="128" fill="#bdb6a0"/>
+    <rect x="104" y="16" width="112" height="30" fill="#5b6b72"/><polygon points="104,46 140,28 170,40 216,24 216,46" fill="#3e4a44"/>
+    ${cells.join("")}
+    <circle cx="160" cy="12" r="2" fill="#333"/>
+  </g>
+  <!-- 책상 끝과 꺼진 모니터 모서리 -->
+  <rect y="190" width="320" height="50" fill="#2a2219"/>
+  <polygon points="250,120 320,112 320,190 250,190" fill="#232220"/>
+  <rect width="320" height="240" fill="#c9c3a8" opacity="0.04"/>
+</svg>`;
+}
+
 /** 테이프 질감: 잡음, 주사선, 살짝 번짐, 가장자리 어둡게 */
 function page(svg) {
   return `<!doctype html><html><head><style>
@@ -309,6 +400,10 @@ for (const [id, svg] of [
   ["seat_23_back", seat23()],
   ["laptop_dark", laptopDark()],
   ["home_hallway", homeHallway()],
+  ["room_n1", roomN1()],
+  ["room_n2", roomN2()],
+  ["room_n3", roomN3()],
+  ["room_n4", roomN4()],
 ]) {
   await tab.setContent(page(svg));
   await tab.evaluate(() => document.fonts.ready);

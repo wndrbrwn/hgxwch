@@ -83,7 +83,7 @@ export const ZOOM_INPUTS = new Set(["확대", "/확대"]);
 /** 그 자리 사람에게 말을 거는 명령 (서버 TALK_COMMAND와 같다) */
 export const TALK_COMMAND = "/말걸기";
 
-function Still({ id }: { id: string }) {
+export function Still({ id }: { id: string }) {
   const [missing, setMissing] = useState(false);
   return (
     <div className="of-still" aria-label="정지 화면">
