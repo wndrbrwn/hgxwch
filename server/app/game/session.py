@@ -215,13 +215,18 @@ class GameSession:
         """편지함에 보이는 편지 (지운 것은 다시 도착할 때까지 빠진다)."""
         return [v for v in self.letters if v not in self.letters_gone]
 
+    def shown_handle(self, handle: str) -> str:
+        """화면에 찍히는 대화명. ★을 붙인 회원은 ★까지 (PC방에서 직접 만난 자리에서는 이름만)."""
+        if self.scene != "sc_pcbang" and handle in self.rule_state.starred:
+            return f"{handle}★"
+        return handle
+
     def room_view(self) -> RoomView | None:
         """대화방 3번 인원. 대화방 화면에 있을 때만. 규칙 11 상태에선 표시가 목록보다 한 명 많다."""
         if not self.connected or self.screen != "chat_room":
             return None
-        members = (
-            [self.handle, *sorted(self.live.room - {self.handle})] if self.handle else sorted(self.live.room)
-        )
+        others = [self.shown_handle(h) for h in sorted(self.live.room - {self.handle})]
+        members = [self.handle, *others] if self.handle else others
         extra = 1 if self.rule_state.phantom_active else 0
         return RoomView(room_id=ROOM_ID, members=members, displayed_count=len(members) + extra)
 

@@ -630,6 +630,10 @@ class EventRunner:
         elif name == "set_npc_mode":
             if "timestamp" in arg:
                 s.npc_stamps[arg["npc"]] = str(arg["timestamp"])
+        elif name == "set_star":
+            # 대화명에 ★을 붙인다 (규칙 9: ★ 없는 사람에게 귓속말하면 위반)
+            s.rule_state.starred.add(self._content.characters[arg].handle)
+            return s.room_patch()
         elif name == "set_counter":
             # {name: "+1"}은 더하기, {name: 3}은 그 값으로
             for key, val in arg.items():
