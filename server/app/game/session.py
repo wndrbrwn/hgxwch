@@ -171,6 +171,7 @@ class GameSession:
     director_log: list[Any] = field(default_factory=list)
     chatter: ChatterState = field(default_factory=lambda: _new_chatter())  # 회원들끼리의 수다 진행
     last_said: float | None = None  # 플레이어가 마지막으로 말한 실제 시각 (monotonic). 수다가 잠깐 멈춘다
+    last_stream: float | None = None  # 이벤트 스트림이 마지막으로 돈 실제 시각 (탭을 닫으면 멈춘다)
     last_wall: float | None = None  # 마지막으로 시계를 흘린 실제 시각 (monotonic 초)
 
     # ------------------------------------------------------------------ 읽기
@@ -294,6 +295,7 @@ class GameSession:
         self.clock.next_night()
         self.scene = None
         self.night_started = False
+        self.last_stream = None
         self.playbacks.clear()
         self.events_running.clear()
         self.live = LiveState()

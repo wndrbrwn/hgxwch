@@ -73,6 +73,7 @@ from app.game.topics import TopicTracker
 from app.textnorm import nfkc
 
 BBS_PAGE_SIZE = 10
+STREAM_GRACE_SEC = 60.0  # 이벤트 스트림이 끊긴 뒤 이만큼은 밤이 계속 흐른다 (잠깐 끊김)
 
 
 # 이벤트가 없을 때 보내는 SSE 주석 줄 간격(초). 프록시가 조용한 연결을 끊지 않게 한다.
@@ -188,11 +189,15 @@ def _story_tick(request: Request, s: GameSession) -> list[SseEvent]:
 
 
 def _sync_clock(request: Request, s: GameSession) -> None:
-    """실제로 흐른 시간만큼 게임 시계를 흘린다. 접속 중에만 흐른다 (밤 끝에서 멈춤)."""
+    """실제로 흐른 시간만큼 게임 시계를 흘린다. 접속 중에만 흐른다 (밤 끝에서 멈춤).
+
+    이벤트 스트림을 읽는 창이 없으면(탭을 닫았으면) STREAM_GRACE_SEC 뒤부터 밤이 멈춰 기다린다.
+    """
     now = time.monotonic()
     last, s.last_wall = s.last_wall, now
     if s.connected and s.night_started and last is not None and not s.clock.night_over:
-        s.clock.advance((now - last) * request.app.state.clock_scale)
+        until = now if s.last_stream is None else min(now, s.last_stream + STREAM_GRACE_SEC)
+        s.clock.advance(max(0.0, until - last) * request.app.state.clock_scale)
 
 
 def _anomalies(request: Request, s: GameSession) -> AnomalyView:
@@ -389,8 +394,9 @@ async def stream_events(request: Request, session_id: SessionId, token: Token) -
         last_sent = time.monotonic()
         clock_sent = [s.clock.iso()[:16]]
         while s.connected and s.stream_gen == gen:
+            _sync_clock(request, s)  # 멈춰 있던 동안은 흘리지 않고, 지금부터 다시 흐른다
+            s.last_stream = time.monotonic()
             request.app.state.sessions.touch(s.session_id)  # 스트림을 열어 둔 동안은 쉬는 세션이 아니다
-            _sync_clock(request, s)
             polled = runner.poll(s)
             ticked = [*polled, *live.tick(s, polled), *_story_tick(request, s), *chatter.tick(s)]
             for event in [*ticked, *_end_night_if_over(s), *_clock_patch(s, clock_sent)]:
