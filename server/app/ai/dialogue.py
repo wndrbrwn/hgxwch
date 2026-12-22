@@ -34,12 +34,11 @@ from app.ai.style import broken, off_style
 from app.ai.validator import NAME_TAIL, ReplyValidator, ValidationContext, Verdict, modern_word, squash
 from app.ai.warm import PromptWarmer
 from app.ai.written import (
-    author_line,
-    hour_line,
     hurt_line,
     puzzled_line,
     real_name_line,
     topic_ready,
+    unknown_line,
     written_line,
 )
 from app.api.models import Channel, NpcMessageEvent, NpcTypingEvent, SseEvent
@@ -569,9 +568,7 @@ class NpcDialogue:
         ctx = self._ctx(session, npc)
         facts = assemble(self._content, npc, ctx)
         if speaker == session.handle:
-            fixed = author_line(self._content, session, npc, text, facts.revealed_secret_ids) or hour_line(
-                self._content, session, npc, text
-            )
+            fixed = unknown_line(self._content, session, npc, text, facts.revealed_secret_ids)
             if fixed is not None:
                 self._report(session, npc, 1, [], ok=True)
                 return fixed, 1
@@ -730,10 +727,8 @@ class NpcDialogue:
             gate = Gate("reply") if opening else self._human.gate(session, npc, channel, text)
             # 이 동호회 얘기를 물었고 할 말이 써 있으면 못 본 척하지 않는다
             if gate.kind == "ignore" and is_question(text):
-                if (
-                    written_line(self._content, session, npc, text)
-                    or author_line(self._content, session, npc, text, ())
-                    or hour_line(self._content, session, npc, text)
+                if written_line(self._content, session, npc, text) or unknown_line(
+                    self._content, session, npc, text
                 ):
                     gate = Gate("reply")
             if gate.kind != "reply":

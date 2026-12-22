@@ -16,7 +16,7 @@ from app.content import load_content
 from app.content.loader import default_content_dir
 from app.game import SessionStore
 from app.game.session import ChatLine
-from app.game.topics import AUTHOR, HOUR, MODERN, REAL_NAME, SMALL_TALK, small_talk
+from app.game.topics import AUTHOR, HOUR, MODERN, REAL_NAME, SMALL_TALK, WHO, small_talk
 from app.llm.fake import FakeProvider
 
 
@@ -121,7 +121,7 @@ def test_every_small_talk_line_is_clean(content):
     v = RuleValidator()
     names = [n for k, n in content.truth.real_names.items() if k != "player" and not n.startswith("{")]
     for npc, topics in content.smalltalk.items():
-        assert set(topics) <= {*SMALL_TALK, MODERN, REAL_NAME, AUTHOR, HOUR}, npc
+        assert set(topics) <= {*SMALL_TALK, MODERN, REAL_NAME, AUTHOR, HOUR, WHO}, npc
         ctx = ValidationContext(
             npc_id=npc, forbidden_terms=tuple(names), others=others_of(content, npc), player_text="카톡 해요"
         )
@@ -428,3 +428,21 @@ def test_a_wish_to_die_is_always_answered_and_never_with_a_joke_or_the_model(con
 )
 def test_pointed_topics(text, topic):
     assert small_talk(text)[0] == topic
+
+
+def test_small_talk_at_the_pcbang_uses_lines_for_people_sitting_together(content, pcbang):
+    for who in ("sysop", "byeolsatang", "britpop", "dawn3am", "eunhasu"):
+        npc = content.characters[who]
+        for text, topic in (("미안해요", "sorry"), ("무서워요", "scared"), ("이제 어떡해요", "what_now")):
+            assert written_line(content, pcbang, npc, text) in content.fallback["act4"].by_npc[who][topic]
+
+
+def test_nobody_knows_who_that_member_is(content, s):
+    from app.ai.confirm import explains
+
+    p = FakeProvider(["안 나와야 함"])
+    d = NpcDialogue(content, p, RuleValidator())
+    for who in ("byeolsatang", "britpop", "sysop", "chulgeun", "dawn3am"):
+        said, _ = asyncio.run(d.generate(s, content.characters[who], "HGXWCH님 누구세요"))
+        assert said in content.smalltalk[who]["who_is_it"] and not explains(said)
+    assert p.calls == []

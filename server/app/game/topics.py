@@ -162,6 +162,7 @@ def loose_topics(text: str) -> set[str]:
 MODERN = "modern"  # 잡담이 아니라 요즘 말을 들었을 때 (ai/written.py puzzled_line)
 REAL_NAME = "real_name"  # 회원의 본명을 들었을 때 (ai/written.py real_name_line)
 HOUR = "time_222"  # 02:22를 물었을 때 모른다고만 하는 말 (ai/written.py hour_line)
+WHO = "who_is_it"  # HGXWCH가 누구냐는 말. 모른다고만 한다 (ai/written.py who_line)
 HURT = "hurt"  # 죽고 싶다는 말. 무엇보다 먼저 보고, 다른 처리를 하지 않는다 (ai/written.py hurt_line)
 AUTHOR = "author"  # 규칙을 누가 썼냐고 물었을 때 (ai/written.py author_line)
 # 잡담 주제 (content/smalltalk.yaml). 말 전체가 그 얘기일 때만 맞게 좁게 잡는다. 앞에 적힌 것이 먼저다
@@ -220,7 +221,7 @@ POINTED: dict[str, str] = {
     "looks": r"(어떻게생|잘생|이쁘|예쁘|예뻐|이뻐|키(가)?몇|키(가)?커)",
     "cute": r"(귀엽|귀여)",
     "police": r"(경찰|파출소|신고(해|하))",
-    "prank": r"장난(치|이|하|아니|같)",
+    "prank": r"장난(치|친|쳤|이|하|아니|같)",
     "hiding": r"(숨기는|숨긴|숨기고|비밀(이)?있)",
     "disbelief": r"(안믿|못믿|미신|믿(어요|으세요|으셔)\?)",
     "typo": r"(맞춤법|오타|띄어쓰기).*(틀|났|나셨|이상|고치|많)",
