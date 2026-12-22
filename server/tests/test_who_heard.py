@@ -124,3 +124,40 @@ def test_first_words_of_the_night_are_always_answered(content, s):
 
 async def _nosleep(_):
     return None
+
+
+def test_slow_machine_skips_the_chain_reply(content, s):
+    now = [0.0]
+
+    class Slow(FakeProvider):
+        async def stream(self, *a, **kw):
+            now[0] += 20
+            async for x in super().stream(*a, **kw):
+                yield x
+
+    p = Slow(["브릿팝 오빠 커피 마셨어용", "안 마셨는데"])
+    d = NpcDialogue(content, p, RuleValidator(), clock=lambda: now[0])
+    assert {e.handle for e in say(d, s, "room", None, "별사탕 안녕")} == {"별사탕"}
+
+
+@pytest.mark.parametrize(
+    ("said", "leaks"),
+    [
+        ("은하수님 편지 보냈어.", True),
+        ("그 편지 하수가 보낸 거임", True),
+        ("하수가 편지 보낸 거 아니에용?", False),
+        ("하수 편지 안 보냈다던데", False),
+        ("하수도 편지 받았어용", False),
+    ],
+)
+def test_nobody_states_who_sent_the_letter(said, leaks):
+    from app.ai.confirm import names_the_sender
+
+    assert names_the_sender(said) is leaks
+
+
+def test_confirm_bait_without_a_question_mark():
+    from app.ai.confirm import is_confirm_bait
+
+    assert is_confirm_bait("이거 니가 보낸거지ㅋㅋ")
+    assert not is_confirm_bait("오늘 춥지ㅋㅋ")

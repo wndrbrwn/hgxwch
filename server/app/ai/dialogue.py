@@ -65,10 +65,13 @@ RETRY_NUDGES: dict[str, str] = {
     "explains": "왜 그런지, 누가 그랬는지는 모른다. 단정하지 말고 모르겠다는 듯, 꺼림칙하다는 듯 짧게.",
 }
 REPLY_TOKENS = 64
+CHAIN_MAX_SEC = (
+    8.0  # 대답 하나에 이보다 오래 걸리는 PC에서는 연쇄 반응을 만들지 않는다 (수다 대본이 대신한다)
+)
 RETRY_TEMPERATURE = 0.9
 RAG_TOP_K = 1  # NPC 프롬프트에 넣는 게시글 수
 RAG_CHARS = 80  # 글당 최대 글자 수
-RAG_MIN_SCORE = 4.5  # 이보다 낮으면 흔한 어미만 겹친 글이다 ('다들 뭐해요' ↔ '다들 힘내시오')
+RAG_MIN_SCORE = 5.5  # 이보다 낮으면 흔한 어미만 겹친 글이다 ('다들 뭐해요' ↔ '다들 힘내시오')
 _SENTENCE_END = re.compile(r"(?<=[.!?…~])\s+|\n+")
 _CLEAN = re.compile(r"^\s*<?[^>\s]{1,12}>\s*")  # 모델이 붙이는 "<대화명> " 머리말
 
@@ -81,6 +84,11 @@ def _whole(text: str) -> str:
     """길이 제한에 걸려 끊긴 말은 마지막으로 끝난 문장까지만 쓴다. 끝난 문장이 없으면 그대로 둔다."""
     ends = [m.end() for m in re.finditer(r"[.!?…~※]|[ㅋㅎㅠㅜ]{2,}", text)]
     return text[: ends[-1]] if ends else text
+
+
+def _about_self(text: str, npc: Character) -> bool:
+    """자기를 남처럼 적은 답 ('0000는 편지를 읽고 있음'). 별사탕은 원래 자기를 이름으로 부른다."""
+    return npc.id != "byeolsatang" and bool(re.match(rf"{re.escape(npc.handle)}\s*(은|는|이|가)\s", text))
 
 
 def _spoken(text: str, handle: str) -> str:
@@ -211,6 +219,7 @@ class NpcDialogue:
         )
         self._clock = clock
         self._warmer = warmer
+        self._pace: float | None = None  # 최근 대답 하나에 걸린 시간 (이동 평균, 초)
         self._outcome_sink = outcome_sink  # npc_replies 기록 (architecture 7: 검증 결과·재시도 수)
 
     # ------------------------------------------------------------------ 예열
@@ -321,6 +330,10 @@ class NpcDialogue:
     def _first_words(session: GameSession, channel: Channel) -> bool:
         """오늘 밤 대화방에서 아직 대답을 못 받았나. 들어와서 한 첫 인사가 씹히면 방이 죽은 것처럼 보인다."""
         return channel == "room" and session.human.greeted_night != session.night
+
+    @property
+    def _slow(self) -> bool:
+        return self._pace is not None and self._pace > CHAIN_MAX_SEC
 
     @staticmethod
     def _away(session: GameSession, npc: Character) -> bool:
@@ -525,7 +538,9 @@ class NpcDialogue:
             except LLMError as e:
                 reasons.append(f"llm:{type(e).__name__}")
                 break  # 상한 초과, Provider 장애 등. 같은 방법으로 다시 불러도 소용없다. 바로 fallback
-            verdict = self._validator.check(reply, vctx)
+            verdict = (
+                Verdict(False, "narration") if _about_self(reply, npc) else self._validator.check(reply, vctx)
+            )
             if verdict.ok:
                 reply = drop_repeats(reply, own, text)
                 if not reply:
@@ -606,7 +621,11 @@ class NpcDialogue:
         if channel == "room" and first:
             here = [n for n in self.present_npcs(session) if not self._away(session, n)]
             public = [c for c in session.chat_log if c.channel != "whisper"]
-            chain = self._group.pick_chain(here, Turn(npc, "primary", 0.0), first, text, public)
+            chain = (
+                None
+                if self._slow
+                else self._group.pick_chain(here, Turn(npc, "primary", 0.0), first, text, public)
+            )
             if chain is not None:
                 async for ev in self._speak(session, chain.npc, channel, to, first, npc.handle):
                     yield ev
@@ -621,8 +640,11 @@ class NpcDialogue:
         speaker: str,
     ) -> AsyncIterator[SseEvent]:
         yield NpcTypingEvent(handle=npc.handle, typing=True)
+        began = self._clock()
         with self._warmer.paused() if self._warmer else nullcontext():
             body, _ = await self.generate(session, npc, text, channel=channel, speaker=speaker)
+        took = self._clock() - began
+        self._pace = took if self._pace is None else 0.6 * self._pace + 0.4 * took
         lines = self._human.shape(session, npc, body) if self._human else split_sentences(body) or [body]
         async for ev in self._emit(session, npc, channel, to, lines, human=False, typing_on=False):
             yield ev

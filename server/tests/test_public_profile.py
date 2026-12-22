@@ -134,7 +134,7 @@ def test_prompt_states_the_date_and_days_to_y2k():
     prompt = build_messages(npc, empty, [], "손님", "안녕", clock_hhmm="01:00", today=date(1999, 12, 28))[
         1
     ].content
-    assert "1999년 12월 28일 01:00" in prompt and "4일 남짓" in prompt
+    assert "12월 28일 01:00" in prompt and "2000년까지 4일" in prompt
 
 
 def test_static_prompt_prefix_does_not_change_with_clock_or_facts():

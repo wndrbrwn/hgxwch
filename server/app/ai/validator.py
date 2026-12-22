@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from typing import Protocol
 
 from app.ai.attribution import Person, attribution_leak
-from app.ai.confirm import affirms, explains
+from app.ai.confirm import affirms, explains, names_the_sender
 from app.textnorm import squash
 
 
@@ -176,6 +176,8 @@ class RuleValidator:
     def _leak(self, text: str, ctx: ValidationContext) -> Verdict:
         if ctx.confirm_bait and affirms(text):
             return Verdict(False, "confirm_bait")
+        if ctx.npc_id != "eunhasu" and names_the_sender(text):
+            return Verdict(False, "sender_leak")
         if ctx.unexplained_q and explains(text):
             return Verdict(False, "explains")
         reason = attribution_leak(text, ctx.others, asked_author=ctx.asked_author)

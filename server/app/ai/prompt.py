@@ -13,6 +13,7 @@ from app.llm import ChatMessage
 # 최근 대화는 줄마다 한 칸씩 밀지 않고 묶음으로 민다. 창이 매번 밀리면 앞부분 캐시가 매번 깨진다
 HISTORY_MIN = 3
 HISTORY_STEP = 3  # 넣는 줄 수는 HISTORY_MIN ~ HISTORY_MIN+HISTORY_STEP-1
+HISTORY_CHARS = 60  # 지난 줄은 앞부분만
 _Y2K = date(2000, 1, 1)
 
 _FORMAT_RULES = [
@@ -68,8 +69,8 @@ def system_prompt(
 def _now_line(clock_hhmm: str, today: date | None) -> str:
     if today is None:
         return f"[지금] 1999년 12월 {clock_hhmm}"
-    now = f"[지금] {today.year}년 {today.month}월 {today.day}일 {clock_hhmm}"
-    return f"{now}. 2000년까지 {(_Y2K - today).days}일 남짓" if today < _Y2K else now
+    now = f"[지금] {today.month}월 {today.day}일 {clock_hhmm}"
+    return f"{now}, 2000년까지 {(_Y2K - today).days}일" if today < _Y2K else now
 
 
 def turn_prompt(
@@ -84,7 +85,10 @@ def turn_prompt(
     today: date | None = None,
 ) -> str:
     """이번 말에만 해당하는 것. 덜 바뀌는 최근 대화가 앞, 매번 바뀌는 것이 뒤."""
-    log = "\n".join(f"<{_line(h.speaker)}> {_line(h.text)}" for h in recent(history)) or "(아직 대화 없음)"
+    log = (
+        "\n".join(f"<{_line(h.speaker)}> {_line(h.text)[:HISTORY_CHARS]}" for h in recent(history))
+        or "(아직 대화 없음)"
+    )
     out = ["[최근 대화]", log, ""]
     if posts:
         out += ["[떠오른 게시글]", *[f"- {p}" for p in posts]]
