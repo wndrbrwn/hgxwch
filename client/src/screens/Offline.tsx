@@ -4,6 +4,7 @@ import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, us
 import { ScrollPane } from "../fx/Monitor";
 import { PcbangWalk } from "../fx/PcbangWalk";
 import { nightEnd, NIGHT_ENDS } from "../scenes/nightEnd";
+import { notebook, NOTEBOOKS } from "../scenes/notebook";
 import { LAPTOP_SHOTS, pcbang, SHOTS } from "../scenes/pcbang";
 import { SceneCanvas } from "../scenes/SceneCanvas";
 import { useGame } from "../game/GameProvider";
@@ -178,21 +179,30 @@ function NightEndShot({ id, fallback }: { id: string; fallback: ReactNode }) {
   return <SceneCanvas def={def} className="room-scene" label="내 방" fallback={fallback} />;
 }
 
+/** 책상 위 수첩. corner면 모서리로 몸을 기울인다 */
+function NotebookShot({ id, corner, fallback }: { id: string; corner: boolean; fallback: ReactNode }) {
+  const near = useRef(corner);
+  near.current = corner;
+  const def = useMemo(() => notebook(id, () => near.current), [id]);
+  return <SceneCanvas def={def} className="room-scene" label="수첩" fallback={fallback} />;
+}
+
 /** 이름으로 부르는 3D 컷: PC방 자리나 내 방 */
 export function SceneShot({ id, fallback }: { id: string; fallback: ReactNode }) {
   if (SHOTS[id]) return <PcbangShot id={id} lights={null} turn={null} fallback={fallback} />;
+  if (NOTEBOOKS[id]) return <NotebookShot key={id} id={id} corner={false} fallback={fallback} />;
   return NIGHT_ENDS[id] ? <NightEndShot key={id} id={id} fallback={fallback} /> : null;
 }
 
-export function Still({ id, lights = null, turn = null, children }: { id: string; lights?: Stage["lights"]; turn?: Stage["turn"]; children?: ReactNode }) {
+export function Still({ id, lights = null, turn = null, corner = false, children }: { id: string; corner?: boolean; lights?: Stage["lights"]; turn?: Stage["turn"]; children?: ReactNode }) {
   const [missing, setMissing] = useState(false);
   const style = stillDimStyle(lights);
   const [flat, setFlat] = useState(false);
   const flatten = useCallback(() => setFlat(true), []);
-  if ((SHOTS[id] || NIGHT_ENDS[id]) && !flat)
+  if ((SHOTS[id] || NIGHT_ENDS[id] || NOTEBOOKS[id]) && !flat)
     return (
       <div className="of-still shot" aria-label="정지 화면">
-        {SHOTS[id] ? <PcbangShot id={id} lights={lights} turn={turn} fallback={<Flat onMount={flatten} />} /> : <NightEndShot id={id} fallback={<Flat onMount={flatten} />} />}
+        {NOTEBOOKS[id] ? <NotebookShot id={id} corner={corner} fallback={<Flat onMount={flatten} />} /> : SHOTS[id] ? <PcbangShot id={id} lights={lights} turn={turn} fallback={<Flat onMount={flatten} />} /> : <NightEndShot id={id} fallback={<Flat onMount={flatten} />} />}
         <span className="of-still-osd">▶ PLAY</span>
       </div>
     );
@@ -373,7 +383,7 @@ export function Offline() {
       {/* 그림 오른쪽 칸에 확대·노트북을 둔다. 아래로 쌓으면 화면을 넘쳐 그림이 위로 밀려난다 */}
       <div className="of-top">
         {walking ? <PcbangWalk fx={timing.fx} onDone={endWalk} /> : stage.still && (
-            <Still key={SHOTS[stage.still.id] ? "pcbang" : stage.still.n} id={stage.still.id} lights={stage.lights} turn={stage.still.id === TURN_STILL ? stage.turn : null}>
+            <Still key={SHOTS[stage.still.id] ? "pcbang" : stage.still.n} id={stage.still.id} lights={stage.lights} turn={stage.still.id === TURN_STILL ? stage.turn : null} corner={zoomed !== null}>
               {stage.turn && stage.still.id === TURN_STILL && <TurnOnStill turn={stage.turn} />}
             </Still>
           )}

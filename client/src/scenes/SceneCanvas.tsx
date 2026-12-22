@@ -4,6 +4,23 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { bakeAll, type BakeOpts } from "../room3d/bake";
 import { Atlas, createEngine, type Engine, type Mat4, type Mesh, type MeshBuilder, type Scene } from "../room3d/engine";
 
+const pictures = new Map<string, HTMLImageElement>();
+export const sceneImage = (src: string): HTMLImageElement | null => pictures.get(src) ?? null;
+const loadPicture = (src: string): Promise<void> =>
+  pictures.has(src)
+    ? Promise.resolve()
+    : new Promise((done) => {
+        const img = new Image();
+        img.onload = () => {
+          pictures.set(src, img);
+          done();
+        };
+        img.onerror = () => done();
+        img.src = src;
+      });
+
+export const loadPictures = (srcs: readonly string[]): Promise<unknown> => Promise.all(srcs.map(loadPicture));
+
 /** 한 번 구운 것은 다시 굽지 않는다 (같은 방을 컷마다 다시 열 때) */
 const baked = new WeakMap<MeshBuilder, Promise<void>>();
 function bakeOnce(parts: readonly MeshBuilder[], occluders: readonly MeshBuilder[], opts: BakeOpts): Promise<void> {
@@ -25,6 +42,8 @@ export type Shade = (parts: readonly { mesh: Mesh; from: MeshBuilder }[], occlud
 /** build는 한 번, frame은 매 장. t는 장면을 연 뒤 초 */
 export interface SceneDef {
   build(engineMesh: Engine["mesh"], atlas: Atlas, shade?: Shade): (t: number, dt: number) => SceneFrame;
+  /** 칠하기 전에 불러 둘 그림 주소. 못 불러오면 없이 그린다 (sceneImage가 null) */
+  images?: readonly string[];
   /** 텍스처 글자가 쓰는 글꼴을 기다린다 */
   prepaint(atlas: Atlas): void;
 }
@@ -82,7 +101,9 @@ export function SceneCanvas(props: { def: SceneDef; className?: string; label: s
       raf = requestAnimationFrame(loop);
     };
     const fonts = typeof document !== "undefined" ? document.fonts : undefined;
-    if (fonts?.load) void fonts.load('16px "NeoDunggeunmo"', "가").then(start, start);
+    const wait: Promise<unknown>[] = def.images ? [loadPictures(def.images)] : [];
+    if (fonts?.load) wait.push(fonts.load('16px "NeoDunggeunmo"', "가"));
+    if (wait.length) void Promise.allSettled(wait).then(start);
     else start();
     return () => {
       dead = true;

@@ -31,7 +31,7 @@ export const FINALE_SHOTS: Readonly<Record<string, readonly string[]>> = {
   A: ["pcbang_entrance", "chulgeun_seat", "byeolsatang_back", "britpop_back", "sysop_back", "sysop_back", "room_n1", "room_n1", "room_n1", "room_n1"],
   B: ["dark", "chulgeun_seat", "byeolsatang_back", "britpop_back", "britpop_back", "room_n3", "room_n4"],
   C: ["eunhasu_hands", "tape", "tape", "tape", "tape", "tape", "tape", "chulgeun_seat"],
-  D: ["counter_phone", "dawn3am_back", "dawn3am_back", "dawn3am_back", "eunhasu_hands", "eunhasu_hands", "eunhasu_hands"],
+  D: ["counter_phone", "dawn3am_back", "dawn3am_back", "dawn3am_back", "eunhasu_hands", "notebook_reply", "notebook_reply"],
 };
 /** i번째 줄의 컷. 앞에 줄이 더 붙어 오면(은하수가 "응."이라고만 하고 나가는 장면) 그 줄들은 은하수 자리다 */
 export function shotFor(ending: string, i: number, total: number): string {
