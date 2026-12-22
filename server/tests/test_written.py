@@ -78,6 +78,7 @@ def test_small_talk_is_recognised(text, topic):
         "HGXWCH 대화명 뜻이 뭐에요",
         "거기 뭐하는 사람이에요",
         "스타일 좋네요",
+        "내일 뭐해요",
         "이거 무슨 소리예요",
     ],
 )
