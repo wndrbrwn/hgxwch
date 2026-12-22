@@ -59,6 +59,11 @@ _AFTER: dict[tuple[int, str], str] = {
     (3, "rule_10"): "c_letter_v3",
     (3, "photo"): "c_album_retro",
     (3, "hgxwch_count"): "c_count_table",
+    (3, "that_night"): "c_log_plea",
+    (4, "why_silent"): "ev_confront_dawn",
+    (4, "that_night"): "ev_confront",
+    (4, "police"): "ev_confront",
+    (4, "our_house"): "ev_confront_eunhasu",
     (4, "old_log"): "ev_confront",  # 각자 털어놓는 장면 뒤에
     (4, "meetup_1997"): "ev_confront",
     (4, "disk"): "ev_confront_dawn",
@@ -108,12 +113,16 @@ def real_name_line(content: ContentBundle, s: GameSession, npc: Character, text:
 def author_line(
     content: ContentBundle, s: GameSession, npc: Character, text: str, opened: Collection[str]
 ) -> str | None:
-    """규칙을 누가 썼는지 물었을 때 (1~3막). 이름이 안 적혀 있다는 것만 말하고, 자기가 썼는지도 말하지 않는다.
+    """규칙을 누가 썼는지 물었을 때. 이름이 안 적혀 있다는 것만 말하고, 자기가 썼는지도 말하지 않는다.
 
     자기가 쓴 규칙을 말해도 되는 때(opened에 그 비밀이 있다)와 편지가 오기 전에는 쓰지 않는다.
     """
-    lines = content.smalltalk.get(npc.id, {}).get(AUTHOR, [])
-    if s.act >= 4 or not lines or "c_letter_v1" not in s.clues or not asks_author(text):
+    if s.act >= 4:  # 마주 앉은 자리의 대사
+        act4 = content.fallback.get("act4")
+        lines = act4.by_npc.get(npc.id, {}).get("rule_authors", []) if act4 is not None else []
+    else:
+        lines = content.smalltalk.get(npc.id, {}).get(AUTHOR, [])
+    if not lines or "c_letter_v1" not in s.clues or not asks_author(text):
         return None
     if any(sec.rule_author and sec.id in opened for sec in npc.secrets):
         return None
@@ -143,6 +152,22 @@ def who_line(content: ContentBundle, s: GameSession, npc: Character, text: str) 
     return _least_said(s, npc, lines)
 
 
+def dodge_line(content: ContentBundle, s: GameSession, npc: Character, text: str) -> str | None:
+    """물고기자리의 행방과 규칙의 뜻을 물었을 때. 모두 모른다고만 한다."""
+    if len(text) > MAX_HEARD:
+        return None
+    heard = small_talk(text)
+    topic = "fate" if "fate" in heard else "rule_any" if "rule_any" in heard else None
+    if topic is None or (topic == "rule_any" and "c_letter_v1" not in s.clues):
+        return None
+    if s.act >= 4:
+        act4 = content.fallback.get("act4")
+        lines = act4.by_npc.get(npc.id, {}).get(topic, []) if act4 is not None else []
+    else:
+        lines = content.smalltalk.get(npc.id, {}).get(topic, [])
+    return _least_said(s, npc, lines) if lines else None
+
+
 def one_more_line(content: ContentBundle, s: GameSession, npc: Character, text: str) -> str | None:
     """인원이 한 명 많다는 말 (1~3막). 봤다고도 하고 못 본 척도 하지만 누구인지는 말하지 않는다."""
     lines = content.smalltalk.get(npc.id, {}).get("one_more", [])
@@ -160,6 +185,7 @@ def unknown_line(
         or hour_line(content, s, npc, text)
         or who_line(content, s, npc, text)
         or one_more_line(content, s, npc, text)
+        or dodge_line(content, s, npc, text)
     )
 
 
