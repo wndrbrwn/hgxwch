@@ -85,7 +85,7 @@ def client_key(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
-def enforce_rate_limit(request: Request) -> None:
+async def enforce_rate_limit(request: Request) -> None:
     """라우터 의존성. 넘치면 429."""
     limiter: RateLimiter | None = getattr(request.app.state, "limits", None)
     if limiter is None:

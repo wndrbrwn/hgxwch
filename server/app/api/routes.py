@@ -99,6 +99,8 @@ COMMON_ERRORS: dict[int | str, dict[str, Any]] = {
     429: {"model": ErrorBody, "description": "요청 제한"},
 }
 
+# 경로 함수는 모두 async def다. 동기 def는 스레드풀에서 돌아 SSE 스트림(이벤트 루프)과 같은 세션을
+# 동시에 바꿀 수 있다. async면 세션 상태는 루프 한 줄에서만 바뀌고 await 사이에서만 끼어든다.
 router = APIRouter(prefix="/api", responses=COMMON_ERRORS, dependencies=[Depends(enforce_rate_limit)])
 
 SessionId = Annotated[str, Path(description="세션 id")]
@@ -232,14 +234,14 @@ def _end_night_if_over(s: GameSession) -> list[StatePatchEvent]:
 
 
 @router.post("/sessions", response_model=CreateSessionResponse, status_code=201, tags=["session"])
-def create_session(request: Request, body: CreateSessionRequest) -> CreateSessionResponse:
+async def create_session(request: Request, body: CreateSessionRequest) -> CreateSessionResponse:
     """새 게임 시작."""
     s = request.app.state.sessions.create(body.difficulty, body.record_input)
     return CreateSessionResponse(session_id=s.session_id, token=s.token, state=_state(request, s))
 
 
 @router.get("/sessions/{session_id}/state", response_model=SessionState, tags=["session"])
-def get_state(request: Request, session_id: SessionId, token: Token) -> SessionState:
+async def get_state(request: Request, session_id: SessionId, token: Token) -> SessionState:
     """현재 상태 (클라이언트에 보여도 되는 것만)."""
     s = _find(request, session_id, token)
     _sync_clock(request, s)
@@ -253,7 +255,7 @@ def get_state(request: Request, session_id: SessionId, token: Token) -> SessionS
     response_class=SseResponse,
     tags=["chat"],
 )
-def send_message(
+async def send_message(
     request: Request, session_id: SessionId, token: Token, body: SendMessageRequest
 ) -> SseResponse:
     """대화방/귓속말/오프라인 메시지 전송. 응답은 이 메시지에 대한 반응 SSE 스트림."""
@@ -291,7 +293,7 @@ def send_message(
     tags=["chat"],
     openapi_extra={"x-proposal": True},
 )
-def stream_events(request: Request, session_id: SessionId, token: Token) -> SseResponse:
+async def stream_events(request: Request, session_id: SessionId, token: Token) -> SseResponse:
     """[제안] 서버가 먼저 보내는 이벤트 SSE. 접속 중 계속 열어 두고, 밤이 끝나면 닫는다."""
     s = _find(request, session_id, token)
     runner = request.app.state.events
@@ -318,7 +320,7 @@ def stream_events(request: Request, session_id: SessionId, token: Token) -> SseR
 
 
 @router.post("/sessions/{session_id}/actions", response_model=ActionResult, tags=["play"])
-def do_action(
+async def do_action(
     request: Request, session_id: SessionId, token: Token, body: Annotated[Action, Body()]
 ) -> ActionResult:
     """조사 행동. 판정은 전부 서버. 1막은 signup, move까지 (나머지는 이후 작업)."""
@@ -406,7 +408,7 @@ def do_action(
     tags=["play"],
     openapi_extra={"x-proposal": True},
 )
-def get_letter(
+async def get_letter(
     request: Request, session_id: SessionId, token: Token, version: Annotated[str, Path()]
 ) -> LetterView:
     """[제안] 받은 편지 본문. 받지 않은 버전은 404."""
@@ -418,7 +420,7 @@ def get_letter(
 
 
 @router.get("/sessions/{session_id}/bbs/search", response_model=BbsSearchResponse, tags=["play"])
-def search_bbs(
+async def search_bbs(
     request: Request,
     session_id: SessionId,
     token: Token,
@@ -446,7 +448,7 @@ def search_bbs(
 
 
 @router.get("/sessions/{session_id}/homepage/{page}", response_model=HomepagePage, tags=["play"])
-def get_homepage(
+async def get_homepage(
     request: Request, session_id: SessionId, token: Token, page: Annotated[str, Path()]
 ) -> HomepagePage:
     """홈페이지 페이지. 잠긴 페이지는 403."""
@@ -460,7 +462,7 @@ def get_homepage(
 
 
 @router.post("/sessions/{session_id}/advance", response_model=AdvanceResponse, tags=["session"])
-def advance(request: Request, session_id: SessionId, token: Token) -> AdvanceResponse:
+async def advance(request: Request, session_id: SessionId, token: Token) -> AdvanceResponse:
     """접속 종료, 다음 밤으로. 마지막 밤이거나 엔딩 뒤에는 409."""
     s = _find(request, session_id, token)
     if s.ending is not None:
@@ -481,7 +483,9 @@ def advance(request: Request, session_id: SessionId, token: Token) -> AdvanceRes
 
 
 @router.post("/sessions/{session_id}/choices", response_model=ChoiceResponse, tags=["session"])
-def make_choice(request: Request, session_id: SessionId, token: Token, body: ChoiceRequest) -> ChoiceResponse:
+async def make_choice(
+    request: Request, session_id: SessionId, token: Token, body: ChoiceRequest
+) -> ChoiceResponse:
     """막 결정·엔딩 선택. 보이지 않는 선택지를 보내면 409."""
     s = _find(request, session_id, token)
     try:
