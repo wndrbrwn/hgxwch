@@ -1,7 +1,7 @@
 // 스토어 대표 이미지: 스티커사진 16칸 (style-guide 1.2, 2.x "15칸은 회원들의 평범한 사진이고, 한 칸만 렌즈에 눌린 얼굴").
 // 사람이 찍은 사진이 오기 전까지 쓰는 대체 그림이다 (AI_TELLS.md). 실행: node scripts/gen_sticker16.mjs
 // - 인물은 흐릿한 실루엣뿐 (얼굴을 그리지 않는다). 칸 꾸밈은 별·하트·반짝이 도형만, 지어낸 글귀는 넣지 않는다.
-// - 크기 630x500 (스토어 표지 비율). 결과: public/assets/logo/store_sticker16.png
+// - 크기 630x500 (스토어 표지 비율). 결과: public/assets/logo/store_sticker16.png, 16칸 낱장 sticker16_sheet.png (타이틀)
 import { chromium } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const out = resolve(root, "public/assets/logo/store_sticker16.png");
+const sheetOut = resolve(root, "public/assets/logo/sticker16_sheet.png");
 const font = `data:font/woff2;base64,${readFileSync(resolve(root, "public/assets/fonts/neodgm.woff2")).toString("base64")}`;
 
 let seed = 1231;
@@ -128,5 +129,9 @@ const tab = await browser.newPage({ viewport: { width: W, height: H } });
 await tab.setContent(html);
 await tab.evaluate(() => document.fonts.ready);
 await tab.locator("svg").screenshot({ path: out });
+// 타이틀 화면 모니터 구석에 붙이는 16칸 낱장 (흰 테두리까지만)
+const G = 4 * CELL + 3 * GAP + 20;
+await tab.screenshot({ path: sheetOut, clip: { x: GX - 10, y: GY - 10, width: G, height: G } });
+console.log(sheetOut);
 await browser.close();
 console.log(out);

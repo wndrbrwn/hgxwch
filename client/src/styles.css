@@ -287,6 +287,14 @@ body,
   image-rendering: pixelated;
 }
 
+/* 모니터 화면 구석에 붙여 둔 스티커사진 낱장: 살짝 비뚤게, 테두리·그림자 없이 */
+.title-sticker {
+  display: block;
+  margin: 28px 40px 0 auto;
+  width: 132px;
+  transform: rotate(5deg);
+}
+
 /* VHS 틀 (vhs/ 이미지 + public/assets/vhs/vhs_overlay.css의 .vhs) */
 .vhs-frame {
   position: relative;

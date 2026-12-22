@@ -5,6 +5,8 @@ import { playMod, unlockAudio } from "../fx/sound";
 import { loadSettings, soundGain } from "../game/settings";
 
 export const TITLE_LOGO = "/assets/logo/title_logo.png";
+/** 모니터 구석에 붙여 둔 스티커사진 16칸 (style-guide 1.2). 장식이라 읽어 주지 않는다 */
+export const TITLE_STICKER = "/assets/logo/sticker16_sheet.png";
 export const MUSIC_FADE_SEC = 2;
 
 export function Title(props: { onStart(): void }) {
@@ -49,6 +51,7 @@ export function Title(props: { onStart(): void }) {
       ) : (
         <div className="dim">아무 키나 누르십시오</div>
       )}
+      <img className="title-sticker" src={TITLE_STICKER} alt="" aria-hidden="true" />
     </div>
   );
 }
