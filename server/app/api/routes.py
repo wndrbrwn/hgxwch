@@ -233,6 +233,9 @@ def _check_handle(request: Request, handle: str) -> None:
         raise GameError("handle_taken")
 
 
+_ZERO_WIDTH = dict.fromkeys(map(ord, "\u200b\u200c\u200d\u2060\ufeff"))
+
+
 def _canonical_to(request: Request, to: str) -> str:
     """귓속말 대상: 등장인물 대화명과 전각·공백·대소문자만 다르면 그 대화명으로."""
     key = _handle_key(to)
@@ -293,6 +296,10 @@ async def send_message(
         body = body.model_copy(update={"to": _canonical_to(request, body.to)})
     # 판정·분류는 전각(ＡＩ, ０２：２２)을 보통 글자로 바꾼 말로 한다. 한글은 그대로다
     body = body.model_copy(update={"text": nfkc(body.text)})
+    if not body.text.translate(
+        _ZERO_WIDTH
+    ).strip():  # 공백만 보낸 말은 판정도 대답도 하지 않는다 ('...'은 말이다)
+        raise HTTPException(status_code=422, detail="empty_text")
     sent = session.sent_msgs.get(body.client_msg_id)
     if sent is not None:
         # 재전송: 판정은 되풀이하지 않는다. 앞 스트림이 읽혔으면 낸 줄을 다시 보내고,

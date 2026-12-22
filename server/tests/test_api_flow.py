@@ -448,3 +448,16 @@ def test_message_text_is_normalized_before_judging(client):
     msg = {"channel": "room", "text": "너 ＡＩ야? ０２：２２", "client_msg_id": "n1"}
     client.post(f"{base}/messages", headers=h, json=msg)
     assert any(c.text == "너 AI야? 02:22" for c in s.chat_log)
+
+
+@pytest.mark.parametrize("text", ["   ", "\u200b", " \u3000 "])
+def test_blank_message_is_refused(client, text):
+    base, h = _start(client)
+    _play_in(client, base, h)
+    for screen in ("club", "chat_room"):
+        client.post(f"{base}/actions", headers=h, json={"type": "move", "screen": screen})
+    s = _session(client, base, h)
+    res = client.post(
+        f"{base}/messages", headers=h, json={"channel": "room", "text": text, "client_msg_id": "b"}
+    )
+    assert res.status_code == 422 and s.messages_sent == 0
