@@ -449,3 +449,20 @@ def test_clean_cuts_lines_written_for_someone_else(raw, want):
     from app.ai.dialogue import _clean
 
     assert _clean(raw, "출근중") == want
+
+
+def test_cache_is_not_shared_between_sessions(content):
+    store = SessionStore(content)
+    a = store.create()
+    b = store.create()
+    for s, handle in ((a, "철수★"), (b, "영희★")):
+        s.signup("김철수", handle)
+        s.connect()
+        s.move("club")
+        s.move("chat_room")
+    provider = FakeProvider(["허허. 그렇구려.", "허허. 반갑구려."])
+    d = _gateway_dialogue(content, provider)
+    npc = d.present_npcs(a)[0]
+    first, _ = asyncio.run(d.generate(a, npc, "안녕하세요"))
+    second, _ = asyncio.run(d.generate(b, npc, "안녕하세요"))
+    assert (first, second) == ("허허. 그렇구려.", "허허. 반갑구려.") and len(provider.calls) == 2

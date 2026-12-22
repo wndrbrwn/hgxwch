@@ -318,7 +318,9 @@ class NpcDialogue:
         if not isinstance(self._provider, LLMGateway):
             return None
         trust = session.trust_of(npc.id, npc.trust_initial) // 10
+        # 세션 단위 캐시. 대답에는 그 플레이어의 대화명·최근 대화가 섞이므로 다른 플레이어에게 주지 않는다
         state = [
+            session.session_id,
             f"act{session.act}",
             session.night,
             f"trust{trust}",
