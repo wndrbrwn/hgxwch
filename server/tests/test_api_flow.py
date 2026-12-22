@@ -2,17 +2,20 @@
 
 import itertools
 import json
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
 
 from app.ai import BbsIndex
 from app.ai.dialogue import NpcDialogue
+from app.ai.rag import body_at
 from app.ai.validator import RuleValidator
 from app.content import load_content
 from app.content.loader import default_content_dir
 from app.game import EventRunner, PuzzleJudge, SessionStore
+from app.game.persist import dumps, loads
+from app.game.session import build_clock
 from app.game.tells import TellUnlocker
 from app.llm.fake import FakeProvider
 from app.main import create_app
@@ -554,3 +557,31 @@ def test_whisper_to_someone_offline_says_so(client):
 
 def s_content(client):
     return client.app.state.content
+
+
+def test_interrupted_quit_shows_the_scene_from_its_first_step(client):
+    """1막 02:22 전에 끊으면 은하수 입장 줄부터 온다 (첫 단계를 잃어버리지 않는다)."""
+    base, h = _start(client)
+    _play_in(client, base, h)
+    s = _session(client, base, h)
+    s.show_sec = 0.0
+    assert client.post(f"{base}/advance", headers=h).json()["code"] == "quit_interrupted"
+    assert loads(dumps(s), lambda: build_clock(s_content(client))).outbox == s.outbox != []
+    steps = client.app.state.events.poll(s)
+    names = [getattr(e, "step", None) for e in steps]
+    assert "fx_ramp" in names and "audio_duck" in names
+    assert any("은하수 님이 입장" in getattr(e, "text", "") for e in steps)
+    assert s.outbox == []
+
+
+def test_replies_not_written_yet_are_not_shown():
+    posts = load_content(default_content_dir()).bbs
+    post = posts["bbs_a2_f_dawn_shift"]
+    at = datetime(1999, 12, 28, 23, 0)
+    assert "23:02" not in body_at(post, at) and "23:30" not in body_at(post, at)
+    later = body_at(post, at.replace(minute=10))
+    assert "23:02" in later and "23:30" not in later
+    end = datetime(2000, 1, 1)
+    assert all(body_at(p, end) == p.body for p in posts.values())
+    first = min(posts.values(), key=lambda p: p.meta.date)
+    assert "꼬리말" not in body_at(first, datetime.strptime(first.meta.date, "%Y-%m-%d %H:%M"))

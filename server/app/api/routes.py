@@ -16,6 +16,7 @@ from fastapi import APIRouter, Body, Depends, Header, HTTPException, Path, Query
 from fastapi.responses import StreamingResponse
 
 from app.ai.humanizer import Humanizer
+from app.ai.rag import body_at
 from app.api.limits import enforce_rate_limit
 from app.api.models import (
     AccuseAction,
@@ -496,8 +497,9 @@ async def _do_action(request: Request, session_id: SessionId, token: Token, body
             tells.see_post(s, post.meta.id)
             tell_events = [*_tell_events(request, s), *_story_tick(request, s)]
             m = post.meta
+            body_now = body_at(post, s.clock.now)
             view = PostView(
-                id=m.id, board=m.board, handle=m.handle, date=m.date, title=post.title, body=post.body
+                id=m.id, board=m.board, handle=m.handle, date=m.date, title=post.title, body=body_now
             )
             return ActionResult(accepted=True, post=view, events=tell_events)
         elif isinstance(body, PasswordAction):

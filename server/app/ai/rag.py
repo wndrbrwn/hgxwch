@@ -47,6 +47,30 @@ def post_time(post: BbsPost) -> datetime:
     return datetime.strptime(post.meta.date, "%Y-%m-%d %H:%M")
 
 
+_REPLY_AT = re.compile(r"\((\d\d)/(\d\d) (\d\d):(\d\d)\)\s*$")
+_REPLIES = "[꼬리말]"
+
+
+def body_at(post: BbsPost, now: datetime) -> str:
+    """now에 보이는 본문. 아직 달리지 않은 꼬리말은 뺀다 (글은 23:00에 읽는데 23:30 꼬리말이 보이지 않게)."""
+    head, mark, tail = post.body.partition(_REPLIES)
+    if not mark:
+        return post.body
+    wrote = post_time(post)
+    kept = []
+    for line in tail.split("\n"):
+        m = _REPLY_AT.search(line)
+        if m:
+            month, day, hour, minute = map(int, m.groups())
+            at = datetime(wrote.year + (month < wrote.month), month, day, hour, minute)  # 해를 넘긴 꼬리말
+            if at > now:
+                continue
+        kept.append(line)
+    if not any(line.strip() for line in kept):  # 아직 아무도 안 달았다
+        return head.rstrip().removesuffix("---").rstrip()
+    return head + mark + "\n".join(kept)
+
+
 @dataclass(frozen=True)
 class Hit:
     post: BbsPost
