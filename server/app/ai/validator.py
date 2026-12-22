@@ -109,6 +109,11 @@ _GARBLED = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]|[가-힣][a-z]
 _FORMAT = re.compile(r"(^\s*([-*•]|\d+[.)])\s)|(\*\*)|(`)|(^#+\s)|(\[[^\]]*\]\([^)]*\))|(^>\s)", re.MULTILINE)
 _EMOJI = re.compile("[\U0001f000-\U0001faff\u2600-\u27bf\u2b00-\u2bff\ufe0f]")
 _STAGE_DIR = re.compile(r"^\s*[(（][^)）]{1,20}[)）]|[(（][^)）]{1,20}[)）]\s*$|^\s*\*[^*]+\*\s*$")
+# 대사가 아니라 소설 지문을 쓴 경우 ('약간의 웃음을 지으며 말했다')
+_NARRATION = re.compile(
+    r"(라고|며|면서|하고)\s*(조용히\s*|작게\s*)?(말했다|말한다|대답했다|대답한다|물었다|중얼거렸다|덧붙였다)(?![가-힣])"
+    r"|(웃음|미소|표정)을?\s*(지으며|지으면서|지었다|띠며|짓는다)|고개를\s*(끄덕이며|저으며|끄덕였다|갸웃)"
+)
 _WORD = re.compile(r"[0-9A-Za-z가-힣]{3,}")
 _SENT = re.compile(r"(?<=[.!?…~])\s+|\n+")
 _LEAK_WINDOW = 6  # 숨긴 사실 본문과 공백 없이 이만큼 이어서 같으면 누설
@@ -154,6 +159,8 @@ class RuleValidator:
             return Verdict(False, "too_many_sentences")
         if _FORMAT.search(stripped) or _EMOJI.search(stripped) or _STAGE_DIR.search(stripped):
             return Verdict(False, "format")
+        if _NARRATION.search(stripped):
+            return Verdict(False, "narration")
         if _META.search(stripped) or _echo(stripped, ctx.player_text):
             return Verdict(False, "meta_word")
         if _modern_used(stripped, ctx.player_text):

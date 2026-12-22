@@ -39,6 +39,6 @@ secrets:
   - { id: s_britpop_plea_line, fact: f_plea, reveal_when: { any: [ { clue: c_old_log_1 }, { clue: c_log_plea } ] } }
   - { id: s_britpop_message, fact: f_britpop_message, reveal_when: { all: [ { act_gte: 2 }, { trust_gte: 45 } ] } }
   - { id: s_britpop_plea, fact: f_plea_reactions, reveal_when: { all: [ { act_gte: 4 }, { flag: confront_started } ] }, text: "그날 편지를 꺼내 농담한 게 자기였다는 것" }
-  - { id: s_britpop_lie, fact: f_britpop_lie, reveal_when: { all: [ { act_gte: 4 }, { trust_gte: 55 } ] } }
+  - { id: s_britpop_lie, fact: f_britpop_lie, reveal_when: { all: [ { act_gte: 4 }, { any: [ { trust_gte: 55 }, { flag: britpop_told_lie } ] } ] } }
 never_say: [f_sister, f_notebook, f_tutor, real_names.*]
 trust_initial: 40

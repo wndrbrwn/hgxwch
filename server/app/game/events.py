@@ -433,6 +433,9 @@ class EventRunner:
             if name == "unlock_clue":
                 out += self._unlock(s, arg, pb.event_id)
                 continue
+            if name == "set_flag":
+                s.flags.add(arg)
+                continue
             if name == "advance_clock":
                 minutes = float(arg)
                 s.clock.set_time(self._clamp(s, s.clock.now + timedelta(minutes=minutes)))

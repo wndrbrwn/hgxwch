@@ -63,6 +63,17 @@ events:
       - screen_insert: { text: "회사에서 잠깐 들어왔소.", typing: slow }
     optional_first_person: "PC방 입구에서 자리까지 걸어가는 30초 1인칭 장면 (로우폴리 + VHS)"
 
+  - id: ev_seats
+    scene: sc_pcbang
+    when: { time_gte: "21:12" }
+    sequence:
+      - npc_scripted: { npc: byeolsatang, line: "다들 실물이당. 통신에선 다 똑같은 글씨였는데" }
+      - npc_scripted: { npc: britpop, line: "나는 글씨도 컸어." }
+      - npc_scripted: { npc: sysop, line: "예약 7석. 착석 5석. 한 분은 윗도리만 옴." }
+      - npc_scripted: { npc: dawn3am, line: "...곧 다 오실 거예요. 7시라고 하셨으니까" }
+      - npc_scripted: { npc: britpop, line: "9시였는데." }
+    note: "새벽세시는 1997년 정모 시각(저녁 7시)을 말한다. 아무도 짚지 않는다"
+
   - id: ev_eunhasu
     scene: sc_pcbang
     when: { time_gte: "21:30" }
@@ -72,6 +83,15 @@ events:
     effects: [ { set_npc_mode: { npc: eunhasu, mode: offline_full } } ]
     note: "그럼 매일 02:22에 들어온 건 누구냐는 질문엔 대답하지 못한다"
 
+  - id: ev_same_seat
+    scene: sc_pcbang
+    when: { all: [ { event_done: ev_eunhasu }, { time_gte: "21:42" } ] }
+    sequence:
+      - npc_scripted: { npc: byeolsatang, line: "하수야 어제도 왔잖아. 우리 인사했는데" }
+      - npc_scripted: { npc: eunhasu, line: "26일 이후로는 안 들어갔어.", delay: 3 }
+      - narration: "별사탕이 앨범을 고쳐 안는다."
+      - npc_scripted: { npc: byeolsatang, line: "그럼 됐어용. 지금 왔으니까" }
+
   - id: ev_confront
     scene: sc_pcbang
     when: { time_gte: "22:00" }
@@ -80,12 +100,78 @@ events:
     on_start: [ { set_flag: confront_started } ]
     description: >
       회원들이 각자 자기가 쓴 규칙과 1997년을 털어놓는다. 디렉터는 플레이어가 확보한 단서에 따라 순서를 고른다.
+      (대사는 아래 ev_confront ~ ev_confront_eunhasu에 정해진 문장으로 쓴다. 규칙을 쓴 이야기는 플레이어가 근거를 쥔 경우에만 나온다)
       고백은 깔끔하지 않다. 변명하고, 얼버무리고, 남 탓을 한다. 누구도 대단한 죄를 짓지 않았다. 그래서 할 말이 없다.
       - 0000: 로그를 지웠다. 그날 화제를 돌렸다. 5번과 8번을 썼다.
       - 브릿팝: 그날 편지를 꺼낸 게 자기다. 런던 애인은 없다. 이어폰을 빼지 않는다.
       - 별사탕: ★을 썼다. 하수가 '이번엔 대답하는지 보려고'라고 했었다.
       - 새벽세시: 그날 02:22에 쳤다가 지운 말이 있다. 그의 말은 [97/12/21]로 찍힌다.
     max_npc_turns: 16
+    sequence:
+      - npc_scripted: { npc: sysop, line: "숫자부터 맞추겠음. 97년 12월 20일. 참석 7명." }
+      - npc_scripted: { npc: sysop, line: "로그는 내가 지웠음. 98년 1월. 용량 문제였음.", delay: 2 }
+      - npc_scripted: { npc: byeolsatang, line: "몇 메가였는데용?" }
+      - npc_scripted: { npc: sysop, line: "......", delay: 4 }
+      - npc_scripted: { npc: sysop, line: "1메가 안 됨." }
+      - if: { any: [ { clue: c_old_log_2 }, { clue: c_log_plea } ] }
+        then:
+          - npc_scripted: { npc: sysop, line: "재워 달라는데 Y2K 대비를 물어봤음. 그건 2년 뒤 일이라 대답할 수 있어서.", delay: 3 }
+      - if: { clue: c_tell_kome }
+        then:
+          - npc_scripted: { npc: sysop, line: "정모가 없었다고 적으면 참석자가 0이 됨. 0은 셀 게 없음.", delay: 2 }
+      - wait_player: { seconds: 25 }
+
+  - id: ev_confront_britpop
+    scene: sc_pcbang
+    when: { all: [ { event_done: ev_confront }, { time_gte: "22:18" } ] }
+    sequence:
+      - narration: "브릿팝이 이어폰을 만진다. 빼지는 않는다."
+      - npc_scripted: { npc: britpop, line: "편지는 내가 꺼냈어. 런던에서 받은 거라고. 웃기려고." }
+      - npc_scripted: { npc: britpop, line: "웃었어. 걔도 웃었다니까." }
+      - npc_scripted: { npc: sysop, line: "나는 안 웃었음." }
+      - npc_scripted: { npc: britpop, line: "넌 원래 안 웃잖아.", delay: 1 }
+      - if: { any: [ { clue: c_london_wav }, { clue: c_london_name } ] }
+        then:
+          - npc_scripted: { npc: britpop, line: "런던에 여자친구 없어. 처음부터.", delay: 5 }
+          - npc_scripted: { npc: britpop, line: "근데 메시지는 와. 오늘도 왔어. 그럼 있는 거지." }
+          - set_flag: britpop_told_lie
+      - wait_player: { seconds: 25 }
+
+  - id: ev_confront_byeolsatang
+    scene: sc_pcbang
+    when: { all: [ { event_done: ev_confront_britpop }, { time_gte: "22:34" } ] }
+    sequence:
+      - npc_scripted: { npc: byeolsatang, line: "저는 98년에 들어왔어용. 그날 없었어용" }
+      - npc_scripted: { npc: byeolsatang, line: "그니까 저는 아닌 거죠?" }
+      - narration: "아무도 대답하지 않는다. 옆자리에서 누가 게임에 져서 의자를 민다."
+      - npc_scripted: { npc: byeolsatang, line: "성탄절에 하수가 그랬어용. 이번엔 대답하는지 보려고, 라고", delay: 3 }
+      - npc_scripted: { npc: byeolsatang, line: "저 그때 응응 했어용. 무슨 말인지 모르는데" }
+      - set_flag: byeol_told_words
+      - if: { any: [ { clue: c_tell_spelling }, { clue: c_react_byeolsatang } ] }
+        then:
+          - npc_scripted: { npc: byeolsatang, line: "별은용... 다들 달면 누가 빠졌는지 보이잖아용", delay: 2 }
+      - wait_player: { seconds: 25 }
+
+  - id: ev_confront_dawn
+    scene: sc_pcbang
+    when: { all: [ { event_done: ev_confront_byeolsatang }, { time_gte: "22:48" } ] }
+    sequence:
+      - npc_scripted: { npc: dawn3am, line: "...저는 접속해 있었어요. 02시 22분에요", delay: 3 }
+      - npc_scripted: { npc: dawn3am, line: "...쳤다가 지웠어요" }
+      - npc_scripted: { npc: britpop, line: "뭐라고 쳤는데." }
+      - npc_scripted: { npc: dawn3am, line: "...아직 지우는 중이에요", delay: 6 }
+      - narration: "새벽세시가 디스켓 케이스를 연다. 전부 같은 날짜다."
+      - wait_player: { seconds: 20 }
+
+  - id: ev_confront_eunhasu
+    scene: sc_pcbang
+    when: { all: [ { event_done: ev_confront_dawn }, { event_done: ev_eunhasu }, { time_gte: "23:02" } ] }
+    sequence:
+      - npc_scripted: { npc: eunhasu, line: "다들 그날 얘기를 하네." }
+      - npc_scripted: { npc: eunhasu, line: "나는 그다음 달 얘기밖에 몰라.", delay: 3 }
+      - npc_scripted: { npc: eunhasu, line: "문 안 열어 준 집은 없었어. 다 열어 줬어.", delay: 2 }
+      - narration: "은하수의 수첩이 탁자 위에 있다. 펴지는 않는다."
+      - wait_player: { seconds: 20 }
     effects: [ { set_flag: confront_done } ]
 
   - id: ev_rule_note_accusation

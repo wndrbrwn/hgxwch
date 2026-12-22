@@ -502,7 +502,8 @@ async def _do_action(request: Request, session_id: SessionId, token: Token, body
             return ActionResult(accepted=True, events=[StatePatchEvent(patch=patch), *events])
         elif isinstance(body, AccuseAction):
             result = _endings(request).accuse(s, body.rule_no, body.accused_handle)
-            return ActionResult(accepted=result.verdict == "acknowledged")
+            reaction = _endings(request).accusation_reaction(s, body.accused_handle, result)
+            return ActionResult(accepted=result.verdict == "acknowledged", events=list(reaction))
         elif isinstance(body, MediaAction):
             views = s.counters.get(room_tape.VIEWS, 0)
             events = request.app.state.events.act_on(

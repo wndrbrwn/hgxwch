@@ -474,3 +474,25 @@ def test_cut_off_reply_keeps_only_finished_sentences():
     assert _whole("그렇구려. 요즘 회사가 바빠서 나도") == "그렇구려."
     assert _whole("몰라ㅋㅋ 근데 그거") == "몰라ㅋㅋ"
     assert _whole("끝이 없는 말") == "끝이 없는 말"
+
+
+@pytest.mark.parametrize(
+    ("raw", "want"),
+    [
+        ('별사탕은 웃으면서 "그냥 말해봐용^^"라고', "그냥 말해봐용^^"),
+        ('"졸리당"', "졸리당"),
+        ('시삽님이 "안 돼"라고 했어용', '시삽님이 "안 돼"라고 했어용'),
+    ],
+)
+def test_clean_takes_the_line_out_of_prose(raw, want):
+    from app.ai.dialogue import _clean
+
+    assert _clean(raw, "별사탕") == want
+
+
+def test_narration_is_rejected():
+    from app.ai.validator import ValidationContext
+
+    v, ctx = RuleValidator(), ValidationContext(npc_id="x")
+    assert v.check("약간의 웃음을 지으며 말했다.", ctx).reason == "narration"
+    assert v.check("시삽님이 그렇게 말했다던데", ctx).ok

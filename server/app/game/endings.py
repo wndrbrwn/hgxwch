@@ -18,11 +18,12 @@ from app.api.models import (
     StoryEvent,
     StoryMonologueStep,
     StoryNarrationStep,
+    StoryScreenInsertStep,
     StorySystemMsgStep,
 )
 from app.content import ContentBundle
 from app.game.rules import RuleEngine
-from app.game.session import GameError, GameSession
+from app.game.session import ChatLine, GameError, GameSession
 from app.game.traces import PiiFilter
 from app.textnorm import nfkc, squash
 
@@ -142,6 +143,24 @@ class EndingJudge:
         if not self.has_evidence(s, rule_no):
             return AccuseResult("denied", rule_no)  # 맞아도 '증거 있음?'
         return AccuseResult("acknowledged", rule_no, npc)
+
+    def accusation_reaction(self, s: GameSession, handle: str, result: AccuseResult) -> list[StoryEvent]:
+        """지목당한 사람이 그 자리에서 하는 말 (common.yaml accusation_lines). PC방에 같이 있을 때만."""
+        npc = self._by_handle.get(self.canonical_handle(handle))
+        if npc is None or s.scene != "sc_pcbang" or (npc == "eunhasu" and "ev_eunhasu" not in s.events_done):
+            return []
+        table = self._content.common.rule_note.get("accusation_lines", {})
+        if result.verdict == "acknowledged":
+            lines = table.get("acknowledged", {}).get(result.rule_no, [])
+        else:
+            pool = table.get(result.verdict, {}).get(npc, [])
+            lines = [pool[result.rule_no % len(pool)]] if pool else []
+        e = {"event_id": "accusation"}
+        if npc == "chulgeun":  # 빈자리. 모니터에 글자만 찍힌다
+            return [StoryScreenInsertStep(**e, text=t, from_id=npc) for t in lines]
+        who = self._content.characters[npc].handle
+        s.chat_log += [ChatLine(who, t) for t in lines]
+        return [StoryChatStep(**e, npc=npc, handle=who, line=t, scripted=True) for t in lines]
 
     # ------------------------------------------------------------------ 규칙 노트 완벽 (엔딩 D 조건)
 
