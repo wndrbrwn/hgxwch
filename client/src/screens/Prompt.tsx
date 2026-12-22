@@ -15,6 +15,14 @@ export const isTypingKey = (key: string, repeat: boolean) =>
 export const PREFILL_SLOW_MS = 380;
 export const PREFILL_MS = 120;
 
+/** 앞서 보낸 줄 (↑↓로 다시 부른다). 이 창의 메모리에만 있고, 이름·비밀번호를 묻는 입력줄은 넣지 않는다 */
+const sentLines: string[] = [];
+const SENT_MAX = 30;
+export function recall(lines: readonly string[], at: number, step: -1 | 1): { at: number; text: string } {
+  const next = Math.min(lines.length, Math.max(0, at + step));
+  return { at: next, text: lines[next] ?? "" };
+}
+
 // 이미 스스로 쳐진 글. 편지·쪽지함을 보고 돌아와 입력창이 새로 생겨도 같은 글이 또 쳐지지 않게
 const typedOut = new WeakSet<object>();
 
@@ -27,11 +35,14 @@ export function Prompt(props: {
   onBack?(): void;
   /** 서버 input_prefill: 입력창에 글자가 스스로 쳐진다. n이 바뀔 때마다 처음부터. 보내지는 않는다 */
   prefill?: { text: string; slow: boolean; n: number } | null;
+  /** 앞서 보낸 줄을 ↑↓로 다시 부른다 */
+  history?: boolean;
   /** 0이면 한 번에 채운다 (효과 끔) */
   fx?: number;
 }) {
   const [text, setText] = useState("");
   const ref = useRef<HTMLInputElement>(null);
+  const histAt = useRef(sentLines.length);
   useEffect(() => ref.current?.focus(), []);
   const back = useRef(props.onBack);
   back.current = props.onBack;
@@ -87,6 +98,11 @@ export function Prompt(props: {
           const t = text.trim();
           if (!t) return;
           stopSelf.current?.();
+          if (props.history) {
+            if (sentLines[sentLines.length - 1] !== t) sentLines.push(t);
+            if (sentLines.length > SENT_MAX) sentLines.shift();
+            histAt.current = sentLines.length;
+          }
           setText("");
           props.onSubmit(t); // 전송을 먼저 알린다. 흔적 수집기가 비움과 전송을 구분해야 한다.
           props.onChange?.("");
@@ -114,6 +130,15 @@ export function Prompt(props: {
               if (e.key === "Escape" && !e.nativeEvent.isComposing) {
                 e.preventDefault();
                 triggerBack();
+                return;
+              }
+              if (props.history && !e.nativeEvent.isComposing && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+                e.preventDefault();
+                if (e.key === "ArrowUp" && !sentLines.length) return;
+                stopSelf.current?.();
+                const r = recall(sentLines, histAt.current, e.key === "ArrowUp" ? -1 : 1);
+                histAt.current = r.at;
+                setText(r.text);
                 return;
               }
               if (isTypingKey(e.key, e.repeat)) keyClick();

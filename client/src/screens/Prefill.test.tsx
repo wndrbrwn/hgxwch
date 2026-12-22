@@ -44,3 +44,27 @@ it("플레이어가 손을 대면 스스로 쳐지기를 멈춘다", () => {
   expect(input.value).toBe("미쳤나");
   vi.useRealTimers();
 });
+
+it("↑↓로 앞서 보낸 줄을 다시 부른다. 켜지 않은 입력줄에는 남지 않는다", () => {
+  const input = () => screen.getByLabelText("입력") as HTMLInputElement;
+  const send = (value: string) => {
+    fireEvent.change(input(), { target: { value } });
+    fireEvent.submit(input().closest("form")!);
+  };
+  const plain = render(<Prompt onSubmit={() => {}} />);
+  send("김철수");
+  fireEvent.keyDown(input(), { key: "ArrowUp" });
+  expect(input().value).toBe("");
+  plain.unmount();
+  render(<Prompt history onSubmit={() => {}} />);
+  send("하나");
+  send("둘");
+  fireEvent.keyDown(input(), { key: "ArrowUp" });
+  expect(input().value).toBe("둘");
+  fireEvent.keyDown(input(), { key: "ArrowUp" });
+  fireEvent.keyDown(input(), { key: "ArrowUp" });
+  expect(input().value).toBe("하나");
+  fireEvent.keyDown(input(), { key: "ArrowDown" });
+  fireEvent.keyDown(input(), { key: "ArrowDown" });
+  expect(input().value).toBe("");
+});

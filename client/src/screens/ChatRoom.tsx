@@ -76,6 +76,7 @@ export const ROOM_HELP = [
   "/저장로그    저장한 로그 보기",
   "/나가기, /q  대화방 나가기",
   "PgUp, PgDn   지난 대화 보기",
+  "↑, ↓         앞서 친 말 다시 부르기",
 ];
 
 // 메시지마다 화면에 찍힌 글자 수. 쪽지함·편지를 보고 돌아와도 이미 나온 대사를 처음부터 다시 치지 않는다
@@ -227,6 +228,7 @@ export function ChatRoom() {
       </ScrollPane>
       {typers.length > 0 && <div className="dim">{`${typers.join(", ")}님이 입력 중…`}</div>}
       <Prompt
+        history
         prefill={state.stage.prefill}
         fx={timing.fx}
         onBack={() => command("/q")}

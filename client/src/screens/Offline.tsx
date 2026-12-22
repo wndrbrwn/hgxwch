@@ -440,7 +440,7 @@ export function Offline() {
           <Line key={l.kind === "npc" ? l.id : `${l.kind}-${i}`} line={l} />
         ))}
       </ScrollPane>
-      {stage.choice ? <Choices options={stage.choice} /> : <Prompt onSubmit={submit} prefill={stage.prefill} fx={timing.fx} />}
+      {stage.choice ? <Choices options={stage.choice} /> : <Prompt history onSubmit={submit} prefill={stage.prefill} fx={timing.fx} />}
     </div>
   );
 }
