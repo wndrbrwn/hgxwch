@@ -93,3 +93,8 @@ def test_memory_reaches_prompt(content):
     text = system_prompt(npc, pf, memory=["n1 밤: 그 사람이 말을 2번 걸었다."])
     assert "[기억]" in text and "n1 밤" in text
     assert "[기억]" not in system_prompt(npc, pf)
+
+
+@pytest.mark.parametrize("text", ["귀신 믿어요?", "죽인다 이 노래", "로그인이 안 돼요"])
+def test_everyday_words_do_not_move_trust(text):
+    assert classify(text, has_clues=True) == "neutral"
