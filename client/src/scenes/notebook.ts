@@ -1,9 +1,9 @@
 // 책상 위에 편 은하수의 수첩. 모니터 빛을 받는다. 글씨는 scripts/gen_notebook.mjs가 구운 것이다.
-import { MeshBuilder, rng, type Atlas, type Camera, type Light, type Paint, type Tile } from "../room3d/engine";
+import { MeshBuilder, rng, type Atlas, type Camera, type Light, type Paint, type Tile, type V3 } from "../room3d/engine";
 import { INK_NIGHT } from "../room3d/ink";
 import { aged, fabric, plastic, wood } from "../room3d/materials";
 import { grain, text } from "./paint";
-import { tube } from "./people";
+import { hand, tube } from "./people";
 import { ashtray, keyboard, mouse, type PropTiles } from "./props";
 import { sceneImage, type SceneDef } from "./SceneCanvas";
 
@@ -84,19 +84,15 @@ export function notebook(id: string, corner: () => boolean): SceneDef {
       // 종이는 가운데(철한 곳)에서 부풀었다가 바깥으로 눕는다
       const lift = (k: number) => Y + 0.006 + 0.014 * Math.sin(Math.min(1, k * 1.25) * Math.PI) * (1 - k * 0.55);
       b.rbox([-0.186, Y, z0 - 0.006], [0.186, Y + 0.004, z1 + 0.006], 0.002, t.dark!);
-      b.sheet(12, 4, (s, v) => [-0.178 * (1 - s), lift(1 - s), z0 + (z1 - z0) * v], t.left!);
-      b.sheet(12, 4, (s, v) => [0.178 * s, lift(s), z0 + (z1 - z0) * v], t.right!);
+      b.sheet(24, 24, (s, v) => [-0.178 * (1 - s), lift(1 - s), z0 + (z1 - z0) * v], t.left!);
+      b.sheet(24, 24, (s, v) => [0.178 * s, lift(s), z0 + (z1 - z0) * v], t.right!);
       for (let i = 0; i < 9; i++) tube(b, [-0.006, Y + 0.008, z0 + 0.018 + i * 0.023], [0.006, Y + 0.008, z0 + 0.018 + i * 0.023], 0.0035, 0.0035, t.metal!, {}, 6);
       // 볼펜, 쪽 끝을 누르고 있는 손
       tube(b, [0.215, Y + 0.006, -0.46], [0.27, Y + 0.006, -0.33], 0.0045, 0.0045, t.dark!, {}, 7);
-      tube(b, [0.42, Y + 0.05, 0.08], [0.262, Y + 0.03, -0.2], 0.04, 0.027, t.sleeve!, {}, 9);
-      tube(b, [0.262, Y + 0.03, -0.2], [0.216, Y + 0.022, -0.27], 0.024, 0.027, t.skin!, {}, 9);
-      for (let i = 0; i < 4; i++) {
-        const x = 0.236 - i * 0.0135;
-        tube(b, [x, Y + 0.026, -0.272 - i * 0.002], [x - 0.018, Y + 0.03, -0.306 - i * 0.004], 0.0085, 0.0078, t.skin!, {}, 7);
-        tube(b, [x - 0.018, Y + 0.03, -0.306 - i * 0.004], [x - 0.036, Y + 0.016, -0.336 - i * 0.005], 0.0078, 0.006, t.skin!, {}, 7);
-      }
-      tube(b, [0.21, Y + 0.022, -0.255], [0.168, Y + 0.018, -0.286], 0.0095, 0.007, t.skin!, {}, 7);
+      const wrist: V3 = [0.25, Y + 0.036, -0.196];
+      tube(b, [0.43, Y + 0.06, 0.12], [0.262, Y + 0.036, -0.175], 0.044, 0.031, t.sleeve!, {}, 12);
+      tube(b, [0.268, Y + 0.036, -0.164], wrist, 0.022, 0.021, t.skin!, {}, 10);
+      hand(b, wrist, [-0.49, -0.05, -0.87], [-0.87, 0, 0.49], [0, -1, 0], [0.1, 0.07, 0.1, 0.15, 0.1], 1, t.skin!);
       keyboard(b, P, -0.12, -0.72);
       mouse(b, P);
       ashtray(b, P, -0.42, -0.5);
