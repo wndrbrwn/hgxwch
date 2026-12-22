@@ -1,0 +1,184 @@
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import { initialGameState } from "../game/state";
+import type { SessionState } from "../api/types";
+import { boiled, BOIL_MS, chores, label, newNight, settle, STEEP_MS, use, type Ctx } from "./chores";
+import { apply, forward, innerSize, MeshBuilder, NEAR, Packer, rayBox, STRIDE, viewProjection, type V3 } from "./engine";
+import { roomInfo } from "./info";
+import { osdClock, Room, wrapCols } from "./Room";
+import { BOUNDS, deskCamera, DOOR, doorModel, SCREEN, SOLIDS, SPOTS, STAND } from "./room";
+import { strange } from "./strange";
+import { FEET_EVERY, feetAt, mix, pick, stepCamera, STOP_X } from "./walk";
+
+afterEach(cleanup);
+const tile = { u: 0, v: 0, w: 1, h: 1 };
+const toNdc = (cam: Parameters<typeof viewProjection>[0], aspect: number, p: V3) => {
+  const m = viewProjection(cam, aspect);
+  const w = m[3]! * p[0] + m[7]! * p[1] + m[11]! * p[2] + m[15]!;
+  const [x, y] = apply(m, p);
+  return [x / w, y / w];
+};
+
+describe("엔진", () => {
+  it("면의 법선은 보이는 쪽을 향한다", () => {
+    const b = new MeshBuilder().quad([0, 1, 0], [1, 1, 0], [1, 0, 0], [0, 0, 0], tile, { cell: 9 });
+    expect(b.data.length).toBe(6 * STRIDE);
+    expect(b.data.slice(3, 6)).toEqual([0, 0, 1]);
+  });
+  it("상자의 모든 면은 바깥을 향한다", () => {
+    const d = new MeshBuilder().box([-1, -1, -1], [1, 1, 1], tile, { cell: 9 }).data;
+    expect(d.length / STRIDE).toBe(36);
+    for (let i = 0; i < d.length; i += STRIDE) {
+      const dot = d[i]! * d[i + 3]! + d[i + 1]! * d[i + 4]! + d[i + 2]! * d[i + 5]!;
+      expect(dot).toBeCloseTo(1);
+    }
+  });
+  it("안쪽 해상도는 세로 240줄에 화면 비율을 따른다", () => {
+    expect(innerSize(1600, 900)).toEqual([427, 240]);
+    expect(innerSize(0, 0)).toEqual([320, 240]);
+  });
+  it("아틀라스 자리가 모자라면 알린다", () => {
+    const p = new Packer(64);
+    expect(p.add(64, 32)).toEqual({ x: 0, y: 0 });
+    expect(p.add(32, 32)).toEqual({ x: 0, y: 32 });
+    expect(() => p.add(64, 32)).toThrow();
+  });
+  it("광선은 앞에 있는 상자에만 닿는다", () => {
+    const box = { min: [-1, -1, -3], max: [1, 1, -2] } as const;
+    expect(rayBox([0, 0, 0], forward(0, 0), box)).toBeCloseTo(2);
+    expect(rayBox([0, 0, 0], forward(Math.PI, 0), box)).toBeNull();
+  });
+});
+
+describe("방", () => {
+  it.each([[960, 1080], [480, 720], [720, 900]])("앉은 자리에서 3D 화면이 DOM 화면(%i/%i)과 겹친다", (cssH, viewH) => {
+    const cam = deskCamera(cssH, viewH);
+    const [, top] = toNdc(cam, 16 / 9, [0, SCREEN.c[1] + SCREEN.h / 2, SCREEN.c[2]]);
+    expect(top).toBeCloseTo(cssH / viewH, 3);
+    expect(cam.pos[2] - SCREEN.c[2]).toBeGreaterThan(NEAR);
+  });
+  it("일어선 자리는 비어 있고, 어디로 걸어도 벽과 가구 안으로 들어가지 않는다", () => {
+    for (let a = 0; a < 16; a++) {
+      let cam = { ...STAND, yaw: (a / 16) * Math.PI * 2 };
+      for (let i = 0; i < 200; i++) cam = stepCamera(cam, { forward: 1, side: i % 40 < 20 ? 1 : -1, turn: 0 }, 0.05);
+      const [x, , z] = cam.pos;
+      expect(x > BOUNDS.x0 && x < BOUNDS.x1 && z > BOUNDS.z0 && z < BOUNDS.z1).toBe(true);
+      expect(SOLIDS.some((s) => x > s.x0 && x < s.x1 && z > s.z0 && z < s.z1)).toBe(false);
+    }
+  });
+  it("모든 물건은 걸어가서 키보드만으로 고를 수 있다", () => {
+    for (const s of SPOTS) {
+      const c = [0, 1, 2].map((i) => (s.box.min[i]! + s.box.max[i]!) / 2);
+      let found = false;
+      for (let x = -1.6; x <= 1.6 && !found; x += 0.1)
+        for (let z = -1.8; z <= 1.8 && !found; z += 0.1) {
+          if (SOLIDS.some((q) => x > q.x0 - 0.18 && x < q.x1 + 0.18 && z > q.z0 - 0.18 && z < q.z1 + 0.18)) continue;
+          const yaw = Math.atan2(-(c[0]! - x), -(c[2]! - z));
+          for (const pitch of [0, -0.25, Math.atan2(c[1]! - 1.5, Math.hypot(c[0]! - x, c[2]! - z))]) if (pick({ ...STAND, pos: [x, 1.5, z], yaw, pitch }) === s.id) found = true;
+        }
+      expect(found, s.id).toBe(true);
+    }
+  });
+  it("문은 방 안쪽으로 열린다", () => {
+    expect(apply(doorModel(1), [-(DOOR.x1 - DOOR.x0), 1, 0])[2]).toBeLessThan(2);
+  });
+  it("카메라는 시작과 끝을 정확히 지난다", () => {
+    const d = deskCamera(720, 900);
+    expect(mix(d, STAND, 0)).toEqual(d);
+    expect(mix(d, STAND, 1).pos).toEqual(STAND.pos);
+  });
+});
+
+describe("틀어지는 것", () => {
+  const at = (h: string, day = "28") => `1999-12-${day}T${h}:00`;
+  it("첫 밤은 평범하고, 밤이 갈수록 문이 더 벌어진다", () => {
+    expect(strange("n1", at("23:30", "27"))).toMatchObject({ feet: "pass", ajar: 0, memoExtra: null, calendar: 1999 });
+    const ajar = ["n1", "n2", "n3", "n4"].map((n) => strange(n, at("02:30")).ajar);
+    expect(ajar).toEqual([...ajar].sort((a, b) => a - b));
+    expect(new Set(ajar).size).toBe(4);
+  });
+  it("02:22 뒤에는 골목에 아무도 없다. 넷째 밤만 구두가 서 있다", () => {
+    for (const n of ["n1", "n2", "n3"]) expect(strange(n, at("02:22")).feet).toBe("none");
+    expect(strange("n4", at("23:00"))).toMatchObject({ feet: "stand", shoes: "dress" });
+  });
+  it("멈추는 밤에는 창 앞에서 서고, 디딘 발은 땅에 있다", () => {
+    let stopped = 0;
+    for (let t = 0; t < FEET_EVERY; t += 0.1) {
+      const f = feetAt("stop", t);
+      if (f && !f.moving) {
+        stopped++;
+        expect(Math.abs(f.feet[0].x - STOP_X)).toBeLessThan(0.2);
+      }
+      if (f) expect(Math.min(f.feet[0].y, f.feet[1].y)).toBeCloseTo(0);
+    }
+    expect(stopped).toBeGreaterThan(80);
+    expect(feetAt("none", 10)).toBeNull();
+  });
+});
+
+describe("방에서 하는 일", () => {
+  const ctx = (o: Partial<Ctx> = {}): Ctx => ({ night: "n1", connected: true, now: 0, odd: strange("n1", null), ajar: false, clues: [], feetVisible: false, ...o });
+  it("컵라면: 물을 올리고, 끓으면 붓고, 익으면 먹는다", () => {
+    let s = use("ramen", newNight(), ctx()).state;
+    expect(boiled(s, BOIL_MS - 1)).toBe(false);
+    expect(use("ramen", s, ctx({ now: 10 })).state).toBe(s);
+    s = use("ramen", s, ctx({ now: BOIL_MS })).state;
+    s = settle(s, BOIL_MS + STEEP_MS);
+    expect(s.ramen).toBe("ready");
+    s = use("ramen", s, ctx()).state;
+    expect(chores(s, strange("n1", null)).find((c) => c.text === "컵라면")!.done).toBe(true);
+  });
+  it("문: 잠그고, 다시 열면 내다보고, 닫는다", () => {
+    const a = use("door", newNight(), ctx());
+    expect(a.state.locked).toBe(true);
+    const b = use("door", a.state, ctx());
+    expect(b.state.doorOpen).toBe(true);
+    expect(b.lines.join()).toContain("두 켤레");
+    expect(use("door", b.state, ctx()).state.doorOpen).toBe(false);
+  });
+  it("잠근 문이 벌어져 있으면 설명 없이 닫는다", () => {
+    const u = use("door", { ...newNight(), locked: true }, ctx({ ajar: true }));
+    expect(u.lines).toEqual(["잠갔는데."]);
+    expect(label("door", u.state, ctx({ ajar: true }))).toBe("문 닫기");
+  });
+  it("모든 물건에 이름이 있고 만지면 오류가 없다", () => {
+    for (const night of ["n1", "n2", "n3", "n4", "n5"])
+      for (const s of SPOTS) {
+        const c = ctx({ night, odd: strange(night, "1999-12-30T02:40:00"), clues: [{ id: "c_x", name: "이름" }] });
+        expect(label(s.id, newNight(), c)).not.toBe("");
+        expect(use(s.id, newNight(), c).lines.every((l) => l.length > 0)).toBe(true);
+      }
+  });
+  it("새 밤에는 할 일이 다시 비고 불과 커튼은 그대로다", () => {
+    const n = newNight({ ...newNight(), light: false, curtain: true, locked: true, ramen: "eaten" });
+    expect(n).toMatchObject({ light: false, curtain: true, locked: false, ramen: "none" });
+  });
+});
+
+describe("화면 연결", () => {
+  const session = (o: Partial<SessionState>) => ({ ...initialGameState, session: { night: "n2", game_clock: "1999-12-29T01:00:00", connected: true, screen: "chat_room", clues: [], ...o } as unknown as SessionState });
+  it("접속 중인 통신 화면에서만 일어날 수 있다", () => {
+    expect(roomInfo(session({})).canStand).toBe(true);
+    expect(roomInfo(session({ screen: "modem" })).canStand).toBe(false);
+    expect(roomInfo(session({ screen: "room_vhs" })).canStand).toBe(false);
+    expect(roomInfo(session({ screen: "offline" }))).toMatchObject({ canStand: false, elsewhere: true });
+  });
+  it("형광등을 끄는 연출이면 방 불도 꺼진다. 형광등만 남기는 연출에서는 켜져 있다", () => {
+    const duck = (l: string) => roomInfo({ ...session({}), duck: { layers: [l], sec: 1, hold: false, oneByOne: false } }).dim;
+    expect(duck("fluorescent")).toBe(true);
+    expect(duck("all")).toBe(true);
+    expect(duck("all_but_fluorescent")).toBe(false);
+    expect(duck("keyboard_others")).toBe(false);
+  });
+  it("모니터 폭에 맞춰 줄을 나누고 캠코더 시각을 쓴다", () => {
+    expect(wrapCols("가나다라", 5)).toEqual(["가나", "다라"]);
+    expect(osdClock("1999-12-29T02:22:00")).toBe("1999.12.29  AM  2:22");
+    expect(osdClock(null)).toBe("");
+  });
+  it("WebGL이 없으면 방 없이 통신 화면만 보인다", () => {
+    render(<Room info={roomInfo(session({}))}><p>통신</p></Room>);
+    expect(screen.getByText("통신")).toBeTruthy();
+    expect(document.querySelector(".room-on")).toBeNull();
+    expect(screen.queryByText("F2 일어나기")).toBeNull();
+  });
+});

@@ -120,14 +120,7 @@ def test_password_action_rejected_before_area_open(client):
     res = client.post(
         f"{base}/actions", headers=h, json={"type": "password", "target": "homepage_secret", "value": "1004"}
     )
-    assert res.status_code == 200 and res.json() == {
-        "accepted": False,
-        "events": [],
-        "post": None,
-        "log": None,
-        "server_log": None,
-        "log_ids": None,
-    }
+    assert res.status_code == 200 and res.json() == {"accepted": False, "events": []}
 
 
 def test_healthz_and_cors(monkeypatch):

@@ -5,6 +5,8 @@ import { Monitor } from "./fx/Monitor";
 import { AMBIENCE, MOD_ASSETS, QUIET_GAIN, armAudioUnlock, audioEngine, onAudioReady, othersClick, playLoop, playMod, playSfx } from "./fx/sound";
 import { fxBoost } from "./fx/crt";
 import { soundGain } from "./game/settings";
+import { roomInfo } from "./room3d/info";
+import { Room } from "./room3d/Room";
 import { ScreenRouter } from "./screens/ScreenRouter";
 import { Title } from "./screens/Title";
 
@@ -27,9 +29,11 @@ function GameMonitor(props: { children: ReactNode }) {
   }, [fx]);
   const s = state.session;
   return (
-    <Monitor screen={s ? s.screen : undefined} clock={s?.game_clock} intensity={timing.fx > 0 ? Math.min(1, timing.fx + boost) : 0}>
-      {props.children}
-    </Monitor>
+    <Room info={roomInfo(state)}>
+      <Monitor screen={s ? s.screen : undefined} clock={s?.game_clock} intensity={timing.fx > 0 ? Math.min(1, timing.fx + boost) : 0}>
+        {props.children}
+      </Monitor>
+    </Room>
   );
 }
 

@@ -673,6 +673,52 @@
         "title": "InputTraceAction",
         "type": "object"
       },
+      "LetterEditAction": {
+        "additionalProperties": false,
+        "description": "받은 편지를 지운다 (규칙 2: 버리거나 찢거나 낙서하지 마십시오). delete_letter는 편지 하나를, delete_line은 본문 한 줄(line_no)을 지운다. 위반 판정과 편지가 남는지는 서버가 정하고, 바뀌면 state_patch(letters)로 알린다. 받지 않은 편지면 accepted=false.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "delete_letter",
+              "delete_line"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "line_no": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "delete_line일 때 지울 줄 (LetterLine.no)",
+            "title": "Line No"
+          },
+          "type": {
+            "const": "letter_edit",
+            "default": "letter_edit",
+            "title": "Type",
+            "type": "string"
+          },
+          "version": {
+            "examples": [
+              "v1"
+            ],
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "kind"
+        ],
+        "title": "LetterEditAction",
+        "type": "object"
+      },
       "LetterLine": {
         "additionalProperties": false,
         "properties": {
@@ -3446,6 +3492,7 @@
                     "change_handle": "#/components/schemas/ChangeHandleAction",
                     "command": "#/components/schemas/CommandAction",
                     "input_trace": "#/components/schemas/InputTraceAction",
+                    "letter_edit": "#/components/schemas/LetterEditAction",
                     "list_logs": "#/components/schemas/ListLogsAction",
                     "media": "#/components/schemas/MediaAction",
                     "move": "#/components/schemas/MoveAction",
@@ -3501,6 +3548,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/InputTraceAction"
+                  },
+                  {
+                    "$ref": "#/components/schemas/LetterEditAction"
                   }
                 ],
                 "title": "Body"

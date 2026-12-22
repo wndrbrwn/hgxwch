@@ -25,8 +25,10 @@ from app.api.models import (
 from app.content import ContentBundle
 from app.game.endings import EndingJudge
 from app.game.events import EventRunner
+from app.game.letters import returned_letters
 from app.game.rules import (
     GreetingTimeout,
+    LetterEdit,
     Observation,
     PlayerMessage,
     RuleEngine,
@@ -69,6 +71,10 @@ class LiveRules:
             return []
         return self._observe(s, PlayerMessage(channel, text, to))  # type: ignore[arg-type]
 
+    def on_letter_edit(self, s: GameSession, kind: str) -> list[SseEvent]:
+        """편지·줄 지우기 (규칙 2)."""
+        return self._observe(s, LetterEdit(kind))  # type: ignore[arg-type]
+
     def on_handle(self, s: GameSession, handle: str) -> list[SseEvent]:
         s.handle = handle
         return [*self._observe(s, StarChanged(None, STAR in handle)), *s.room_patch()]
@@ -87,6 +93,8 @@ class LiveRules:
                     out += self._leave(s, m.group(1), announce=False)
         out += self._greeting_timeouts(s)
         out += self._star_timeout(s)
+        if not s.events_running:  # 연출 중에는 끼어들지 않는다
+            out += returned_letters(s)
         out += self._runner.due_222(s)
         out += s.room_patch()  # 입장·퇴장, 규칙 11 인원 +1이 바뀌었으면
         return out

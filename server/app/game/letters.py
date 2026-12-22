@@ -7,7 +7,16 @@
 
 from __future__ import annotations
 
-from app.api.models import LetterLine, LetterView
+from datetime import timedelta
+
+from app.api.models import (
+    LetterLine,
+    LetterView,
+    SessionStatePatch,
+    SseEvent,
+    StatePatchEvent,
+    StorySystemMsgStep,
+)
 from app.content import ContentBundle
 from app.game.session import GameSession
 from app.game.traces import PiiFilter, TraceSelector, style_mimic
@@ -27,7 +36,7 @@ def build_letter(
     """받지 않은 버전이거나 없는 버전이면 None."""
     rules = content.rules
     ver = next((v for v in rules.versions if v.id == version), None)
-    if ver is None or version not in s.letters:
+    if ver is None or version not in s.visible_letters():
         return None
     selector = selector or TraceSelector(PiiFilter())
     by_id = {r.id: r for r in rules.rules}
@@ -54,7 +63,7 @@ def build_letter(
                         or _BLANK_RULE_10
                     )
                 text = s.letter_lines[key]
-            lines.append(LetterLine(no=no, text=text))
+            lines.append(LetterLine(no=no, text=text, struck=(version, no) in s.letter_struck))
         else:
             lines.append(LetterLine(no=no, text=None))
 
@@ -69,3 +78,33 @@ def build_letter(
         footer=rules.footer.strip(),
         corruption=s.rule_state.letter_corruption,
     )
+
+
+RETURN_AFTER = timedelta(minutes=7)  # 지운 편지가 다시 오기까지 (게임 시간)
+
+
+def edit_letter(s: GameSession, view: LetterView, kind: str, line_no: int | None) -> bool:
+    """편지나 줄을 지운다. 지울 것이 없으면 False. 규칙 판정은 LiveRules가 따로 한다."""
+    if kind == "delete_letter":
+        s.letters_gone[view.version] = s.clock.now + RETURN_AFTER
+        return True
+    line = next((ln for ln in view.lines if ln.no == line_no), None)
+    if line is None or line.text is None or line.struck:
+        return False
+    s.letter_struck.add((view.version, line.no))
+    return True
+
+
+def returned_letters(s: GameSession) -> list[SseEvent]:
+    """지운 편지가 다시 도착한다. 보낸 사람 칸에는 플레이어의 대화명이 찍힌다. 그은 줄도 원래대로다."""
+    due = [v for v, at in s.letters_gone.items() if s.clock.now >= at]
+    if not due:
+        return []
+    out: list[SseEvent] = []
+    for version in due:
+        del s.letters_gone[version]
+        s.letter_struck -= {x for x in s.letter_struck if x[0] == version}
+        text = f"쪽지가 도착했습니다. (보낸 사람: {s.handle or ''})"
+        out.append(StorySystemMsgStep(event_id="letter_return", text=text))
+    out.append(StatePatchEvent(patch=SessionStatePatch(letters=s.visible_letters())))
+    return out

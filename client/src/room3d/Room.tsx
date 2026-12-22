@@ -1,0 +1,434 @@
+// 통신 화면을 둘러싼 방. 앉아 있으면 모니터(DOM) 뒤로 책상과 벽이 보이고, 일어나면 1인칭으로 방을 돌아다닌다.
+// 통신 화면은 그대로 붙어 있어서(치던 글도 남는다) 일어나 있는 동안에도 대화는 흘러가고, 3D 모니터에 비친다.
+// WebGL을 못 쓰면 방 없이 통신 화면만 보인다.
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { fitScale, SCREEN_H } from "../fx/crt";
+import { audioEngine } from "../fx/sound";
+import { Atlas, createEngine, place, translation, type Camera, type Light, type Mesh, type V3 } from "./engine";
+import { chores, label, newNight, settle, use, type Ctx } from "./chores";
+import {
+  buildChair, buildCurtain, buildDoor, buildFlake, buildFoot, buildFootShadow, buildFurniture, buildLamp, buildRamen, buildShell, buildSlips, CHAIR_IN, CHAIR_OUT,
+  deskCamera, doorModel, FLAKES, flakeAt, GROUND_Y, SCREEN, STAND, type SpotId,
+} from "./room";
+import { beep, footstep, mySteps, roomSound } from "./roomSound";
+import { strange } from "./strange";
+import { boilerPaint, calendarPaint, memoPaint, paintRoom, SCREEN_COLS, screenPaint } from "./textures";
+import { bobbed, feetAt, inWindow, look, mix, pick, stepCamera } from "./walk";
+
+export interface RoomInfo {
+  night: string;
+  clock: string | null;
+  connected: boolean;
+  /** 3D 모니터에 비칠 제목과 줄 */
+  title: string;
+  lines: readonly string[];
+  /** 형광등을 끄는 연출 중 */
+  dim: boolean;
+  /** 지금 일어날 수 있다 */
+  canStand: boolean;
+  /** 방이 아닌 곳(PC방, 2007년)이라 방을 그리지 않는다 */
+  elsewhere: boolean;
+  clues: readonly { id: string; name: string }[];
+}
+
+/** 한글 두 칸, 나머지 한 칸으로 세어 모니터 폭에 맞춰 줄을 나눈다 */
+export function wrapCols(line: string, cols = SCREEN_COLS): string[] {
+  const out: string[] = [];
+  let cur = "";
+  let n = 0;
+  for (const ch of line) {
+    const w = ch.charCodeAt(0) > 0x2000 ? 2 : 1;
+    if (n + w > cols - 1) {
+      out.push(cur);
+      cur = "";
+      n = 0;
+    }
+    cur += ch;
+    n += w;
+  }
+  return [...out, cur];
+}
+
+/** 캠코더 날짜: 1999.12.28 AM 2:22 */
+export function osdClock(clock: string | null): string {
+  const m = clock ? /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)/.exec(clock) : null;
+  if (!m) return "";
+  const h = Number(m[4]);
+  return `${m[1]}.${m[2]}.${m[3]}  ${h < 12 ? "AM" : "PM"}${String(h % 12 || 12).padStart(3)}:${m[5]}`;
+}
+
+type Mode = "desk" | "rise" | "walk" | "sit";
+const MOVE_MS = 1100;
+const LINE_MS = 3800;
+const KEYMAP: Readonly<Record<string, readonly ["forward" | "side" | "turn", number]>> = {
+  KeyW: ["forward", 1], ArrowUp: ["forward", 1], KeyS: ["forward", -1], ArrowDown: ["forward", -1],
+  KeyA: ["side", -1], KeyD: ["side", 1], ArrowLeft: ["turn", -1], ArrowRight: ["turn", 1],
+};
+const USE_KEYS = new Set(["KeyE", "Space", "Enter", "NumpadEnter"]);
+
+export function Room(props: { info: RoomInfo; children: ReactNode }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const info = useRef(props.info);
+  info.current = props.info;
+  const [away, setAway] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [hud, setHud] = useState<{ label: string | null; line: string | null }>({ label: null, line: null });
+  const world = useRef({
+    mode: "desk" as Mode, t0: 0, from: STAND as Camera, cam: STAND as Camera, keys: new Set<string>(), room: newNight(), spot: null as SpotId | null,
+    queue: [] as string[], lineAt: 0, doorAngle: 0, ajar: false, satAt: 0, walked: 0, feetVisible: false,
+  });
+
+  const stand = useCallback(() => {
+    const w = world.current;
+    if (w.mode !== "desk" || !info.current.canStand || !canvas.current?.width) return;
+    w.mode = "rise";
+    w.t0 = performance.now();
+    w.keys.clear();
+    setAway(true);
+  }, []);
+  const sit = useCallback(() => {
+    const w = world.current;
+    if (w.mode === "desk" || w.mode === "sit") return;
+    w.mode = "sit";
+    w.t0 = performance.now();
+    w.from = w.cam;
+    w.queue = [];
+    if (document.pointerLockElement === canvas.current) document.exitPointerLock?.();
+  }, []);
+
+  const interact = useCallback(() => {
+    const w = world.current;
+    const now = performance.now();
+    if (w.mode !== "walk") return;
+    if (w.queue.length) {
+      w.queue.shift();
+      w.lineAt = now;
+      return;
+    }
+    if (!w.spot) return;
+    const u = use(w.spot, w.room, context(w, info.current, now));
+    if (w.spot === "door" && w.ajar) w.ajar = false;
+    if (w.spot === "light") hum(u.state.light);
+    w.room = u.state;
+    if (u.sound) roomSound(u.sound);
+    w.queue = [...u.lines];
+    w.lineAt = now;
+    if (u.sit) sit();
+  }, [sit]);
+
+  // 새 밤이면 방을 새로 (불과 커튼은 두고 나간 대로)
+  useEffect(() => {
+    const w = world.current;
+    w.room = newNight(w.room);
+    w.ajar = false;
+    w.doorAngle = 0;
+    w.satAt = performance.now();
+  }, [props.info.night]);
+
+  // 일어날 수 없는 화면으로 넘어가면 자리로 돌아온다
+  const { canStand, elsewhere } = props.info;
+  useEffect(() => {
+    if (!canStand) sit();
+  }, [canStand, sit]);
+
+  // 새 글이 올라오면 멀리서도 들린다
+  const count = props.info.lines.length ? props.info.lines.join("\n") : "";
+  const lastBeep = useRef(0);
+  useEffect(() => {
+    if (!away || !count || performance.now() - lastBeep.current < 1500) return;
+    lastBeep.current = performance.now();
+    beep();
+  }, [count, away]);
+
+  // 입력
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      const w = world.current;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (w.mode === "desk") {
+        if (e.key === "F2" && info.current.canStand) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          stand();
+        }
+        return;
+      }
+      if (/^F\d+$/.test(e.key) && e.key !== "F2") return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (KEYMAP[e.code]) w.keys.add(e.code);
+      else if (e.repeat) return;
+      else if (e.key === "F2" || e.key === "Escape") sit();
+      else if (USE_KEYS.has(e.code)) interact();
+    };
+    const up = (e: KeyboardEvent) => void world.current.keys.delete(e.code);
+    const blur = () => world.current.keys.clear();
+    // 모니터 바깥(책상, 벽)을 누르면 일어난다
+    const outside = (e: PointerEvent) => {
+      const el = e.target;
+      if (world.current.mode === "desk" && el instanceof Element && el.classList.contains("monitor")) stand();
+    };
+    window.addEventListener("keydown", down, true);
+    window.addEventListener("keyup", up, true);
+    window.addEventListener("blur", blur);
+    window.addEventListener("pointerdown", outside);
+    return () => {
+      window.removeEventListener("keydown", down, true);
+      window.removeEventListener("keyup", up, true);
+      window.removeEventListener("blur", blur);
+      window.removeEventListener("pointerdown", outside);
+    };
+  }, [stand, sit, interact]);
+
+  // 그리기
+  useEffect(() => {
+    const cv = canvas.current;
+    if (!cv || elsewhere) return;
+    let stopped = false;
+    let raf = 0;
+    let dispose = () => {};
+    const start = () => {
+      if (stopped) return;
+      const probe = document.createElement("canvas").getContext?.("2d");
+      if (!probe) return;
+      const atlas = new Atlas();
+      const tiles = paintRoom(atlas);
+      const eng = createEngine(cv, atlas);
+      if (!eng) return;
+      const m = {
+        shell: eng.mesh(buildShell(tiles)), furniture: eng.mesh(buildFurniture(tiles)), lampOn: eng.mesh(buildLamp(tiles, true)), lampOff: eng.mesh(buildLamp(tiles, false)),
+        door: eng.mesh(buildDoor(tiles)), chair: eng.mesh(buildChair(tiles)), open: eng.mesh(buildCurtain(tiles, false)), closed: eng.mesh(buildCurtain(tiles, true)),
+        sneaker: eng.mesh(buildFoot(tiles, false)), dress: eng.mesh(buildFoot(tiles, true)), flake: eng.mesh(buildFlake(tiles)), shadow: eng.mesh(buildFootShadow(tiles)),
+        cup: eng.mesh(buildRamen(tiles, false)), cupOpen: eng.mesh(buildRamen(tiles, true)),
+      };
+      let slips: Mesh | null = null;
+      const painted: Record<string, string> = {};
+      const repaint = (key: string, value: string, fn: () => void) => {
+        if (painted[key] === value) return;
+        painted[key] = value;
+        fn();
+      };
+      let last = 0;
+      let lamp = 1;
+      let planted = "";
+      let stepAt = 0;
+      const t00 = performance.now();
+      world.current.satAt = t00;
+
+      const frame = (now: number) => {
+        raf = requestAnimationFrame(frame);
+        const w = world.current;
+        const i = info.current;
+        if (document.hidden || now - last < (w.mode === "desk" ? 120 : 32)) return;
+        const dt = Math.min(0.1, (now - last) / 1000);
+        last = now;
+        const odd = strange(i.night, i.clock);
+        const time = (now - t00) / 1000;
+
+        // 카메라
+        const vh = window.innerHeight;
+        const vw = window.innerWidth;
+        const desk = deskCamera(SCREEN_H * fitScale(vw, vh), vh);
+        if (w.mode === "desk") w.cam = desk;
+        else if (w.mode === "walk") {
+          const k = { forward: 0, side: 0, turn: 0 };
+          for (const code of w.keys) {
+            const [axis, v] = KEYMAP[code]!;
+            k[axis] = Math.max(-1, Math.min(1, k[axis] + v));
+          }
+          const next = stepCamera(w.cam, k, dt);
+          const moved = Math.hypot(next.pos[0] - w.cam.pos[0], next.pos[2] - w.cam.pos[2]);
+          w.walked += moved;
+          if (w.walked - stepAt > 0.55) {
+            stepAt = w.walked;
+            mySteps();
+          }
+          w.cam = { ...next, pos: [next.pos[0], moved > 0 ? bobbed(w.walked) : w.cam.pos[1], next.pos[2]] };
+        } else {
+          const t = Math.min(1, (now - w.t0) / MOVE_MS);
+          w.cam = w.mode === "rise" ? mix(desk, STAND, t) : mix(w.from, desk, t);
+          if (t >= 1) {
+            if (w.mode === "rise") w.mode = "walk";
+            else {
+              w.mode = "desk";
+              w.satAt = now;
+              setAway(false);
+            }
+          }
+        }
+
+        // 방 상태. 틀어지는 것은 등지고 앉아 있을 때만 바뀐다
+        w.room = settle(w.room, now);
+        if (w.mode === "desk") {
+          if (odd.ajar > 0 && !w.room.doorOpen && now - w.satAt > 30_000) w.ajar = true;
+          repaint("calendar", `${odd.calendar}-${i.night}`, () => atlas.repaint(tiles.calendar, calendarPaint(odd.calendar, odd.calendar === 1999 ? 26 + Number(i.night.slice(1) || 1) : 1)));
+        }
+        const wantDoor = w.room.doorOpen ? 1.25 : w.ajar ? odd.ajar : 0;
+        const speed = w.room.doorOpen || !w.ajar ? 2.2 * dt : 9;
+        w.doorAngle += Math.max(-speed, Math.min(speed, wantDoor - w.doorAngle));
+        const list = chores(w.room, odd);
+        repaint("memo", JSON.stringify(list), () => atlas.repaint(tiles.memo, memoPaint(list)));
+        repaint("boiler", String(w.room.boiler), () => atlas.repaint(tiles.boiler, boilerPaint(w.room.boiler)));
+        if (w.mode !== "desk") {
+          const blink = Math.floor(now / 500) % 2 === 0;
+          repaint("screen", `${blink}|${i.title}|${count_(i.lines)}`, () => atlas.repaint(tiles.screen, screenPaint(i.title, i.lines.flatMap((l) => wrapCols(l)), blink)));
+        }
+        if (painted.slips !== String(i.clues.length)) {
+          painted.slips = String(i.clues.length);
+          if (slips) eng.free(slips);
+          slips = i.clues.length ? eng.mesh(buildSlips(tiles, i.clues.length)) : null;
+        }
+
+        // 빛
+        const want = w.room.light && !i.dim ? 1 : 0;
+        const rate = i.dim ? dt / 3 : dt * 8;
+        lamp += Math.max(-rate, Math.min(rate, want - lamp));
+        const f = lamp * (0.97 + 0.03 * Math.sin(time * 5.1));
+        const hall = Math.min(1, w.doorAngle);
+        const lights: Light[] = [
+          { pos: [0, 1.9, 0.1], color: [1.32 * f, 1.42 * f, 1.12 * f], radius: 2.3 },
+          { pos: [SCREEN.c[0], SCREEN.c[1], SCREEN.c[2] + 0.35], color: [0.1, 0.17, 0.55], radius: 0.8 },
+          { pos: [0.92, 1.45, -1.75], color: w.room.curtain ? [0.12, 0.07, 0.03] : [0.8, 0.45, 0.16], radius: 1 },
+          { pos: [1.1, 1.8, 2.7], color: [0.3 * hall + 0.05, 0.22 * hall + 0.04, 0.12 * hall + 0.02], radius: 1.2 },
+        ];
+
+        // 창밖
+        const walk = feetAt(odd.feet, time);
+        const items: { mesh: Mesh; model?: Float32Array }[] = [
+          { mesh: m.shell }, { mesh: m.furniture }, { mesh: f > 0.4 ? m.lampOn : m.lampOff }, { mesh: m.door, model: doorModel(w.doorAngle) },
+          { mesh: m.chair, model: w.mode === "walk" ? CHAIR_OUT : CHAIR_IN }, { mesh: w.room.curtain ? m.closed : m.open },
+        ];
+        w.feetVisible = false;
+        if (walk) {
+          const mesh = odd.shoes === "dress" ? m.dress : m.sneaker;
+          walk.feet.forEach((ft, n) => {
+            const z = -2.38 - n * 0.13;
+            const yaw = ft.facing ? -Math.PI / 2 : walk.dir === 1 ? 0 : Math.PI;
+            items.push({ mesh, model: place(ft.x, GROUND_Y + ft.y, ft.facing ? -2.4 : z, yaw) });
+            if (inWindow(ft.x)) {
+              w.feetVisible = true;
+              if (w.room.curtain) items.push({ mesh: m.shadow, model: translation(ft.x, ft.y, 0) });
+            }
+          });
+          // 디딜 때마다 발소리. 방에서도 앉아서도 들린다
+          const key = walk.moving ? walk.feet.map((ft) => (ft.y > 0.005 ? 1 : 0)).join("") : "";
+          if (key && key !== planted && planted) footstep((walk.feet[0].x - 0.9) / 1.8, odd.shoes === "dress");
+          planted = key;
+        } else planted = "";
+        if (!w.room.curtain)
+          for (let n = 0; n < FLAKES; n++) {
+            const p = flakeAt(n, time);
+            if (p[1] > GROUND_Y) items.push({ mesh: m.flake, model: translation(...p) });
+          }
+        if (slips) items.push({ mesh: slips });
+        if (w.room.ramen === "steeping" || w.room.ramen === "ready") items.push({ mesh: m.cup });
+        if (w.room.ramen === "eaten") items.push({ mesh: m.cupOpen });
+
+        eng.resize(vw, vh);
+        eng.draw({ camera: w.cam, lights, ambient: ambient(f), fog: { color: [0.015, 0.015, 0.03], near: 2.5, far: 9 }, time }, items);
+
+        // 자막
+        if (w.queue.length && now - w.lineAt > LINE_MS) {
+          w.queue.shift();
+          w.lineAt = now;
+        }
+        w.spot = w.mode === "walk" ? pick(w.cam) : null;
+        const text = w.spot && !w.queue.length ? label(w.spot, w.room, context(w, i, now)) : null;
+        const line = w.queue[0] ?? null;
+        setHud((h) => (h.label === text && h.line === line ? h : { label: text, line }));
+      };
+      raf = requestAnimationFrame(frame);
+      setReady(true);
+      dispose = () => {
+        for (const x of [...Object.values(m), ...(slips ? [slips] : [])]) eng.free(x);
+        eng.dispose();
+      };
+    };
+    // 텍스처에 글자를 찍기 전에 글꼴을 기다린다. 글꼴이 안 와도 방은 그린다
+    const fonts = (document as Document & { fonts?: FontFaceSet }).fonts;
+    if (fonts?.load) void fonts.load('16px "NeoDunggeunmo"', "가").then(start, start);
+    else start();
+    return () => {
+      stopped = true;
+      cancelAnimationFrame(raf);
+      dispose();
+      setReady(false);
+    };
+  }, [elsewhere]);
+
+  // 자리로 돌아오면 치던 입력줄로
+  useEffect(() => {
+    if (!away) document.querySelector<HTMLInputElement>(".prompt input")?.focus();
+  }, [away]);
+
+  const drag = useRef(false);
+  return (
+    <div className={`room3d${ready && !elsewhere ? " room-on" : ""}`} data-away={away || undefined}>
+      <canvas
+        ref={canvas}
+        className="room-canvas"
+        aria-hidden="true"
+        onPointerDown={(e) => {
+          if (world.current.mode !== "walk") return;
+          if (document.pointerLockElement === e.currentTarget) return interact();
+          drag.current = true;
+          interact();
+          try {
+            // 거절돼도(권한, 너무 이른 재요청) 끌어서 볼 수 있다
+            void Promise.resolve(e.currentTarget.requestPointerLock?.()).catch(() => undefined);
+          } catch {
+            /* 끌어서 본다 */
+          }
+        }}
+        onPointerUp={() => (drag.current = false)}
+        onPointerMove={(e) => {
+          const w = world.current;
+          if (w.mode === "walk" && (drag.current || document.pointerLockElement === e.currentTarget)) w.cam = look(w.cam, e.movementX, e.movementY);
+        }}
+      />
+      <div className="room-desk" inert={away}>
+        {props.children}
+      </div>
+      {ready && !elsewhere && !away && canStand && (
+        <button type="button" className="room-stand" tabIndex={-1} onMouseDown={(e) => e.preventDefault()} onClick={stand}>
+          F2 일어나기
+        </button>
+      )}
+      {away && (
+        <div className="room-hud">
+          <div className="room-osd">
+            <span>▶ PLAY</span>
+            <span>SP</span>
+          </div>
+          <div className="room-osd room-osd-date">{osdClock(props.info.clock)}</div>
+          <div className="room-dot" />
+          {hud.label && <div className="room-label">[E] {hud.label}</div>}
+          {hud.line && (
+            <div className="room-line" role="status">
+              {hud.line}
+            </div>
+          )}
+          <div className="room-keys">이동 W A S D · 둘러보기 마우스/←→ · 앉기 F2</div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const count_ = (l: readonly string[]) => l.join("\n");
+/** 불을 꺼도 완전히 캄캄하지는 않다 */
+const ambient = (f: number): V3 => [0.07 + 0.2 * f, 0.075 + 0.22 * f, 0.13 + 0.15 * f];
+
+function context(w: { ajar: boolean; feetVisible: boolean }, i: RoomInfo, now: number): Ctx {
+  return { night: i.night, connected: i.connected, now, odd: strange(i.night, i.clock), ajar: w.ajar, clues: i.clues, feetVisible: w.feetVisible };
+}
+
+let humGain: number | null = null;
+/** 형광등을 끄면 웅 소리도 멎는다 */
+function hum(on: boolean): void {
+  const node = audioEngine()?.node("fluorescent") as GainNode | undefined;
+  if (!node) return;
+  if (!on) humGain = node.gain.value;
+  node.gain.cancelScheduledValues(0);
+  node.gain.value = on ? (humGain ?? node.gain.value) : 0;
+}
