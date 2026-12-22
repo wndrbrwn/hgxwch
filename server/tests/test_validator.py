@@ -120,8 +120,25 @@ def test_ai_acronyms_are_still_meta(reply):
         ("카카오톡으로 연락하시오.", "카카오톡으로 연락드릴게요", False),  # 아는 듯 쓴다
         ("유튜브? 몰라.", "안녕", False),  # 플레이어가 꺼내지 않은 말
         ("카톡으로? 그래 그리고 인스타도 봐", "카톡 해요", False),  # 되물은 뒤 다른 낱말을 쓴다
+        ("인싸라 하시오? 처음 듣소.", "요즘 인싸들은 뭐 하나요", True),  # 몇 글자 뒤 바로 되묻는다
+        ("인싸가 된 거시기고, 인싸는 부러워하오.", "요즘 인싸들은 뭐 하나요", False),  # 아는 듯 풀어 말한다
     ],
 )
 def test_puzzled_echo_of_players_modern_word(reply, player, ok):
     v = RuleValidator().check(reply, ValidationContext(npc_id="chulgeun", player_text=player))
     assert v.ok is ok, v
+
+
+@pytest.mark.parametrize(
+    "reply", ["출근중 시내를 가는 차riages이오.", "인싸가시오? 안知는다.", "回家 하시오"]
+)
+def test_garbled_text_is_rejected(reply):
+    v = RuleValidator().check(reply, ValidationContext(npc_id="chulgeun", player_text="인싸"))
+    assert v.reason == "garbled", v
+
+
+@pytest.mark.parametrize(
+    "reply", ["PC방 가야겠소", "HGXWCH가 또 왔소", "Y2K때문에 바쁘오", "~galaxy 치면 되용^^", "UK 차트 1위래"]
+)
+def test_capitals_glued_to_hangul_are_fine(reply):
+    assert RuleValidator().check(reply, ValidationContext(npc_id="britpop")).ok
