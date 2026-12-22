@@ -8,7 +8,7 @@ const type = async (page: Page, t: string) => {
 test("2막 실서버: 다음 밤에 별사탕 글을 읽으면 GO HOME ~galaxy로 홈페이지에 가고, 비밀 게시판은 1004로 열린다", async ({ page }) => {
   test.setTimeout(180_000);
   await page.goto("/");
-  await expect(page.locator("[data-screen=title] img")).toBeVisible();
+  await expect(page.locator("[data-screen=title] img.title-logo")).toBeVisible();
   await page.keyboard.press("Space");
   await page.keyboard.press("Enter");
   await type(page, "김철수");

@@ -26,7 +26,7 @@ async function passNight(page: Page) {
 test("3막 실서버: 넷째 밤 새벽세시가 알려 준 자료실을 0412로 열고 1997년 로그를 본다", async ({ page }) => {
   test.setTimeout(600_000);
   await page.goto("/");
-  await expect(page.locator("[data-screen=title] img")).toBeVisible();
+  await expect(page.locator("[data-screen=title] img.title-logo")).toBeVisible();
   await page.keyboard.press("Space");
   await page.keyboard.press("Enter");
   await type(page, "김철수");

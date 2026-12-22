@@ -25,7 +25,7 @@ async function passNight(page: Page) {
 test("4막 실서버: 집에서 PC방으로, 자정 노트북 선택지에서 보내지 않으면 엔딩(서비스 종료 공지)", async ({ page }) => {
   test.setTimeout(600_000);
   await page.goto("/");
-  await expect(page.locator("[data-screen=title] img")).toBeVisible();
+  await expect(page.locator("[data-screen=title] img.title-logo")).toBeVisible();
   await page.keyboard.press("Space");
   await page.keyboard.press("Enter");
   await type(page, "김철수");

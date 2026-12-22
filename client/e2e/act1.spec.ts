@@ -8,7 +8,7 @@ const type = async (page: Page, t: string) => {
 async function signupAndConnect(page: Page) {
   await page.goto("/");
   // 타이틀: 첫 키로 소리를 켜고, 엔터로 접속한다
-  await expect(page.locator("[data-screen=title] img")).toBeVisible();
+  await expect(page.locator("[data-screen=title] img.title-logo")).toBeVisible();
   await page.keyboard.press("Space");
   await page.keyboard.press("Enter");
   await type(page, "김철수");
