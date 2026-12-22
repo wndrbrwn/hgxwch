@@ -37,6 +37,11 @@ def test_own_name_allowed_but_other_pii_still_blocked():
     assert not PII.check("한지우 010-1234-5678", "한지우").ok
 
 
+def test_numeric_real_name_does_not_hide_a_phone_number():
+    assert not PII.check("010-1234-5678", "010-1234").ok
+    assert not PII.check("abc@naver.com", "abc@").ok
+
+
 def test_disabled_traces_store_nothing():
     t = PlayerTraces(enabled=False)
     assert t.record("n1", 1, "지운 문장", 3000, 4.0) is False

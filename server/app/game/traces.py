@@ -153,7 +153,8 @@ class PiiFilter:
     @staticmethod
     def _strip_own_name(text: str, own_name: str | None) -> str:
         # 본명은 본인이 입력한 것만 허용하므로 검사 전에 가린다 (본명이 주소·욕설 패턴에 걸리지 않게)
-        if own_name and len(own_name) >= 2:
+        # 숫자·@가 섞인 '본명'은 이름이 아니다. 가리면 번호 일부가 사라져 검사를 빠져나간다
+        if own_name and len(own_name) >= 2 and not re.search(r"[\d@＠]", _nfkc(own_name)):
             return text.replace(own_name, "○")
         return text
 
