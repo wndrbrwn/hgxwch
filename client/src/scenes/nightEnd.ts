@@ -13,6 +13,8 @@ export interface NightEnd {
 }
 /** 정지 화면 id (screens/Modem.tsx NIGHT_END_STILLS) → 컷 */
 export const NIGHT_ENDS: Readonly<Record<string, NightEnd>> = {
+  // 첫 밤이 시작되기 전. 아직 앉기 전의 방
+  room_n0: { camera: { pos: [1.1, 1.45, 1.35], yaw: 0.48, pitch: -0.16, fov: 1.0 }, screen: true, door: 0 },
   room_n1: { camera: { pos: [-0.75, 1.35, 0.35], yaw: -0.42, pitch: -0.2, fov: 0.95 }, screen: true, door: 0 },
   room_n2: { camera: { pos: [0.55, 1.4, -0.3], yaw: -0.2, pitch: 0.02, fov: 0.8 }, screen: false, door: 0 },
   room_n3: { camera: { pos: [0.35, 1.05, -0.35], yaw: -1.62, pitch: -0.3, fov: 0.9 }, screen: false, door: 0 },
@@ -26,7 +28,7 @@ export function nightEnd(shot: NightEnd, today: number): SceneDef {
     prepaint(a) {
       t = paintRoom(a);
       a.repaint(t.calendar, calendarPaint(1999, today));
-      a.repaint(t.screen, shot.screen ? screenPaint("접속 종료", ["접속을 종료합니다.", "", "NO CARRIER"], true) : (c, w, h) => {
+      a.repaint(t.screen, shot.screen ? screenPaint("누리넷", shot === NIGHT_ENDS.room_n0 ? ["ATZ", "OK"] : ["접속을 종료합니다.", "", "NO CARRIER"], true) : (c, w, h) => {
         c.fillStyle = "#0a0c10";
         c.fillRect(0, 0, w, h);
       });

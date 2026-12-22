@@ -17,6 +17,7 @@ export const TAPE_LABEL_MS = 3500;
  * 그림은 scripts/gen_stills.mjs가 그린 대체물이다 (AI_TELLS.md).
  */
 export const NIGHT_END_STILLS: Readonly<Record<string, string>> = {
+  n1: "room_n0",
   n2: "room_n1",
   n3: "room_n2",
   n4: "room_n3",

@@ -287,6 +287,25 @@ class EventRunner:
             out += self._run(s, ev)
         return out
 
+    def open_game(self, s: GameSession) -> list[SseEvent]:
+        """가입 직후: game_start 이벤트와 그것에 바로 이어지는 이벤트까지 (프롤로그 독백).
+
+        이어지는 이벤트는 when이 after 하나뿐인 것만 본다.
+        """
+        act = self._content.acts.get(f"act{s.act}")
+        if act is None:
+            return []
+        before = set(s.events_done)
+        out = self.act_on(s, "game_start")
+        fresh = set(s.events_done) - before
+        for ev in act.events:
+            if ev.id in s.events_done or not ev.when or list(ev.when) != ["after"]:
+                continue
+            if ev.when["after"] in fresh:
+                out += self._run(s, ev)
+                fresh.add(ev.id)
+        return out
+
     def quit(self, s: GameSession) -> tuple[bool, list[str]]:
         """접속 종료 시도. (가로막혔는가, 밤 끝 독백).
 

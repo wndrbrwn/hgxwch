@@ -83,7 +83,7 @@ const pick = <T,>(r: () => number, xs: readonly T[]): T => xs[Math.floor(r() * x
 
 /** 모르는 손님. 같은 씨앗이면 늘 같은 사람 */
 export function stranger(seed: number): Look {
-  const r = rng(seed * 7919 + 13);
+  const r = rng(seed * 104729 + 57);
   const hair = pick<Hair>(r, ["short", "ponytail", "bleach", "beanie", "headset", "short"]);
   return {
     shoulder: 0.145 + r() * 0.04, waist: 0.095 + r() * 0.03, tall: 0.9 + r() * 0.1, lean: -0.08 + r() * 0.22, nod: r() * 0.25, tilt: (r() - 0.5) * 0.2, hair,
@@ -140,7 +140,7 @@ export function paintPerson(a: Atlas, look: Look, seed: number): Skin {
     look.extra === "bank"
       ? (c, w, h) => {
           grain(look.coat, 0.12, seed)(c, w, h);
-          text(c, "새한은행", 0, 2, "#e8e4d0", 16);
+          text(c, "가온은행", 0, 2, "#e8e4d0", 16);
           c.fillStyle = "#d8b13c";
           c.fillRect(6, 20, w - 12, 2);
         }

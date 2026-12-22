@@ -428,6 +428,7 @@ async def do_action(
         if isinstance(body, SignupAction):
             _check_handle(request, body.handle)
             s.signup(body.real_name, body.handle)
+            return ActionResult(accepted=True, events=request.app.state.events.open_game(s))
         elif isinstance(body, MoveAction):
             if s.screen == "modem" and body.screen == "main_menu":
                 s.connect()

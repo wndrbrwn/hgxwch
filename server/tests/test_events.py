@@ -508,3 +508,14 @@ def test_input_prefill_uses_filtered_trace_only(play):
     out = runner._step(s, "ev_222_n3", {"input_prefill": {"text": "x", "typing": "slow"}})
     (pre,) = _steps_named(out, "input_prefill")
     assert pre.text == "그냥 갈까" and pre.typing == "slow"
+
+
+def test_open_game_shows_the_prologue_once(content) -> None:
+    """가입하면 프롤로그 독백이 나온다. 두 번은 나오지 않는다."""
+    s = SessionStore(content).create()
+    s.signup("김철수", "철수")
+    runner = EventRunner(content)
+    lines = [ln for e in runner.open_game(s) for ln in getattr(e, "lines", [])]
+    assert lines[0] == "삼수."
+    assert "은하수가 이틀째 안 보인다." in lines
+    assert runner.open_game(s) == []
