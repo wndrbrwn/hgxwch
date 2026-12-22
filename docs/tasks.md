@@ -122,6 +122,8 @@ git worktree add ../hgxwch-server -b agent/server
 | ✅ | 모델 라우팅, 캐싱, 비용 상한, fallback 모드 | B | 세션당 비용 측정 |
 | ✅ (qwen2.5:3b: ai_tone_live 40/40, meta_live 30/30. ai_tone_live fallback 22%는 전체 평가 줄에서) | 사람다움 레이어 (응답 게이트, 타자 시뮬레이션, 오타, 자리 비움, 메타 질문) | B | ai_tone·meta_questions 목표 달성 |
 | ✅ | 게임 UI 고증 점검 (style-guide 2.2) | A | 체크리스트 통과 |
+| ⬜ | `letter_edit` 처리 (편지 지우기·줄 지우기 → `rules.py` `LetterEdit`, r2 판정, 편지가 남는지 결정). 클라이언트 `/삭제`·`/지우기 N`은 완료 | B | rule_scenarios에 r2 시나리오, 422 대신 accepted |
+| ⬜ | 행동 응답(`ActionResult.events`)의 `state_patch`를 SSE처럼 `exclude_none`으로 보내기. 지금은 안 바뀐 필드가 전부 null로 와서 클라이언트가 걸러 낸다 | B | 응답 patch에 바뀐 필드만 |
 | ⬜ | 블라인드 플레이 테스트 | 사람 | AI 같다는 응답 20% 미만 |
 | ⬜ | 트레일러(VHS 예고편 형식), itch.io 페이지(1999 홈페이지 형식) | 사람 | |
 | 🔶 qwen2.5:3b(CPU) 기준 누설 100%·모순 98.8%·말투/메타/작성자/설명 100%·PII 150/150·규칙 72/72 달성. fallback 2.5%(llm_health 160개, 2026-12-22 실제 경로 기준) 달성. 미달: p95 13~14초(CPU 시간 초과, Provider 결정 필요), topic_classify 사람 라벨 200개, style_mimic 사람 평가 | 전체 평가 실행, 목표 지표 달성 | B | eval.md 목표 충족 |
