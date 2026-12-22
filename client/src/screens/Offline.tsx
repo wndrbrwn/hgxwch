@@ -3,7 +3,7 @@
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useState } from "react";
 import { PcbangWalk } from "../fx/PcbangWalk";
 import { useGame } from "../game/GameProvider";
-import { PHONE_STILL, STILL_ZOOM, TURN_STILL } from "../game/stills";
+import { PHONE_STILL, RULE_NOTE_STILL, STILL_ZOOM, TURN_STILL } from "../game/stills";
 import type { Stage } from "../game/state";
 import { Line } from "./ChatRoom";
 import { Letter } from "./Letter";
@@ -288,7 +288,11 @@ export function Offline() {
   }, [s?.countdown_seconds]);
 
   if (overlay && !stage.choice) {
-    const close = () => setOverlay(null);
+    const close = () => {
+      // 규칙 노트를 덮고 돌아오면 책상에 펼쳐 둔 노트가 보인다 (23번 자리·정전 뒤에는 그대로)
+      if (overlay === "rule_note" && !stage.turn && !stage.lights) showStill(RULE_NOTE_STILL);
+      setOverlay(null);
+    };
     return <div className="of-vhs">{overlay === "rule_note" ? <RuleNote onExit={close} /> : <Letter onExit={close} />}</div>;
   }
   const place = s?.scene ? (PLACES[s.scene] ?? "") : "";

@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import type { SessionState } from "../api/types";
 import { initialGameState, reduce, type GameState } from "./state";
 import { NIGHT_END_STILLS } from "../screens/Modem";
-import { PHONE_STILL, SCREEN_STILLS, SPEAKER_STILLS, TURN_STILL } from "./stills";
+import { LAST_LOG_STILL, PHONE_STILL, RULE_NOTE_STILL, SCREEN_STILLS, SPEAKER_STILLS, TURN_STILL } from "./stills";
 
 const offline = {
   session_id: "s",
@@ -82,9 +82,22 @@ describe("오프라인 정지 화면 고르기", () => {
     expect(s.stage.still?.id).toBe("pcbang_entrance");
   });
 
+  it("23:50 보낸 인물이 붙은 줄은 노트북 대화방 그림, 정전 뒤에는 그대로", () => {
+    let s = reduce(start, ev({ step: "vhs_still", still: "notebook_page" }));
+    s = reduce(s, ev({ step: "screen_insert", text: "회사에서 잠깐 들어왔소." }));
+    expect(s.stage.still?.id).toBe("notebook_page");
+    s = reduce(s, ev({ step: "screen_insert", text: "한 줄", from_id: "x" }));
+    expect(s.stage.still?.id).toBe(LAST_LOG_STILL);
+    expect(s.stage.zoom).toBe("notebook_page");
+    s = reduce(s, ev({ step: "lights_off", one_by_one: true, over_sec: 6 }));
+    s = reduce(s, ev({ step: "screen", name: "laptop" }));
+    s = reduce(s, ev({ step: "screen_insert", text: "한 줄", from_id: "x" }));
+    expect(s.stage.still?.id).toBe("laptop_dark");
+  });
+
   it("고르는 그림은 모두 파일이 있다", () => {
     const dir = resolve(__dirname, "../../public/assets/vhs/stills");
-    for (const id of [...Object.values(SPEAKER_STILLS), ...Object.values(SCREEN_STILLS), ...Object.values(NIGHT_END_STILLS), TURN_STILL, PHONE_STILL]) {
+    for (const id of [...Object.values(SPEAKER_STILLS), ...Object.values(SCREEN_STILLS), ...Object.values(NIGHT_END_STILLS), TURN_STILL, PHONE_STILL, LAST_LOG_STILL, RULE_NOTE_STILL]) {
       expect(existsSync(`${dir}/${id}.png`), id).toBe(true);
     }
   });

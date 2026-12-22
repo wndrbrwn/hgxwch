@@ -1,5 +1,5 @@
 // 4막 VHS 정지 화면을 그린다. 서버가 보내는 3장(act4.yaml vhs_still: pcbang_entrance, chulgeun_seat, notebook_page)과
-// 클라이언트가 고르는 9장(말하는 사람의 뒷모습·손, 23번 자리, 정전 뒤 노트북, 집 현관; src/game/stills.ts).
+// 클라이언트가 고르는 그림(말하는 사람의 뒷모습·손, 23번 자리, 정전 뒤·23:50 노트북, 집 현관, 규칙 노트 등; src/game/stills.ts).
 // 사람이 찍은 스틸이 오기 전까지 쓰는 대체 그림이다 (AI_TELLS.md). 실행: node scripts/gen_stills.mjs
 // - chulgeun_seat는 1인칭 걷기 장면(src/fx/PcbangWalk.tsx)의 마지막 프레임을 그대로 쓴다.
 // - 글자를 지어내지 않는다: 수첩 글씨와 모서리 숫자는 알아볼 수 없는 낙서로만 그린다 (본문은 서버 text_insert가 띄운다).
@@ -404,6 +404,55 @@ function counterPhone() {
 </svg>`;
 }
 
+function laptopLit() {
+  // 23:50 (ev_last_log): 서비스 중단 공지가 뜬 뒤에도 노트북 속 대화방이 열려 있다. 형광등은 아직 켜져 있다.
+  // 글자는 없다. 공지 띠(회색)와 대화 줄, 맨 아래 한 줄만 조금 밝다 (그 줄을 읽게 하는 건 로그 쪽이다)
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240">
+  <rect width="320" height="240" fill="#121317"/>
+  <!-- 천장 형광등 두 줄, 뒤쪽 모니터들 -->
+  <rect x="40" y="10" width="90" height="4" fill="#d8dccf" opacity="0.5"/><rect x="190" y="10" width="90" height="4" fill="#d8dccf" opacity="0.5"/>
+  ${[18, 70, 236, 280].map((x) => `<rect x="${x}" y="54" width="30" height="22" fill="#1d3550" opacity="0.3"/>`).join("")}
+  <rect y="168" width="320" height="72" fill="#1d1a15"/>
+  <!-- 노트북 -->
+  <polygon points="100,70 220,70 226,168 94,168" fill="#1e1e22"/>
+  <rect x="108" y="78" width="104" height="82" fill="#1a2c4a"/>
+  <rect x="108" y="78" width="104" height="9" fill="#8a8a90"/>
+  ${screenRows(112, 94, 7, 84)}
+  <rect x="112" y="150" width="88" height="3" fill="#e8e8f0" opacity="0.85"/>
+  <polygon points="84,168 236,168 256,194 64,194" fill="#2a2a2e"/>
+  <!-- 식은 컵라면 용기, 꺼 둔 이어폰 줄 -->
+  <rect x="262" y="176" width="26" height="22" fill="#b9ae94"/>
+  <path d="M40,200 q20,-14 30,0 q10,14 26,-4" fill="none" stroke="#0c0c0e" stroke-width="2"/>
+  <polygon points="94,168 226,168 284,240 36,240" fill="#1a2c4a" opacity="0.12"/>
+</svg>`;
+}
+
+function ruleNoteDesk() {
+  // 4막 지목 (ev_rule_note_accusation): 내 규칙 노트를 PC방 책상에 펼쳐 둔 채. 번호 줄마다 뭉개진 글씨, 몇 줄은 그어 지웠다
+  const lines = [];
+  for (let i = 0; i < 12; i++) {
+    const y = 74 + i * 11;
+    const x = i < 6 ? 62 : 172;
+    const yy = i < 6 ? y : y - 66;
+    lines.push(`<rect x="${x}" y="${yy - 4}" width="6" height="6" fill="#3b3a44" opacity="0.7"/>${scribble(x + 10, yy, 60 + rnd() * 20, 4)}`);
+    if (rnd() < 0.3) lines.push(`<line x1="${x + 8}" y1="${yy}" x2="${x + 70}" y2="${yy - 1}" stroke="#3b3a44" stroke-width="1.4"/>`);
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240">
+  <rect width="320" height="240" fill="#1a1712"/>
+  <!-- 키보드 끝자락 -->
+  <polygon points="0,0 320,0 320,26 0,40" fill="#9c968a" opacity="0.35"/>
+  <!-- 펼친 스프링 노트 -->
+  <polygon points="50,54 160,58 160,206 46,200" fill="#d9d3c2"/>
+  <polygon points="160,58 272,52 278,198 160,206" fill="#d4cebd"/>
+  ${Array.from({ length: 12 }, (_, i) => `<circle cx="160" cy="${66 + i * 12}" r="2.5" fill="none" stroke="#5a5a60"/>`).join("")}
+  ${lines.join("")}
+  <!-- 볼펜, 손등 일부(왼쪽 아래) -->
+  <line x1="200" y1="214" x2="290" y2="170" stroke="#24324a" stroke-width="4"/>
+  <path d="M0,240 L0,196 Q30,186 58,204 L78,240 Z" fill="#5c463a"/>
+  <polygon points="40,0 280,0 320,240 0,240" fill="#1d3550" opacity="0.08"/>
+</svg>`;
+}
+
 /** 테이프 질감: 잡음, 주사선, 살짝 번짐, 가장자리 어둡게 */
 function page(svg) {
   return `<!doctype html><html><head><style>
@@ -450,6 +499,8 @@ for (const [id, svg] of [
   ["room_n4", roomN4()],
   ["tracker_laptop", trackerLaptop()],
   ["counter_phone", counterPhone()],
+  ["laptop_lit", laptopLit()],
+  ["rule_note_desk", ruleNoteDesk()],
 ]) {
   await tab.setContent(page(svg));
   await tab.evaluate(() => document.fonts.ready);

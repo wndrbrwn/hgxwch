@@ -28,6 +28,12 @@ export const SCREEN_STILLS: Readonly<Record<string, string>> = {
 /** 엔딩 D: 카운터 전화로 그 번호를 누를 때 (mc_page) */
 export const PHONE_STILL = "counter_phone";
 
+/** 23:50 (ev_last_log): 누가 보낸 줄(screen_insert의 from_id)이 끼어들 때, 아직 열려 있는 노트북 대화방 */
+export const LAST_LOG_STILL = "laptop_lit";
+
+/** 오프라인에서 규칙 노트(/규칙)를 덮고 돌아왔을 때, 책상에 펼쳐 둔 노트 */
+export const RULE_NOTE_STILL = "rule_note_desk";
+
 /** 23번 자리 뒷모습이 고개를 돌리는 동안 (slow_turn) */
 export const TURN_STILL = "seat_23_back";
 

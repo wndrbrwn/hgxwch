@@ -1,7 +1,7 @@
 // 클라이언트 쪽 게임 상태. 서버 상태(SessionState)를 그대로 비추고,
 // 화면에 찍힌 줄(log)만 클라이언트가 따로 갖는다.
 import type { Screen, SessionState, SessionStatePatch, SseEvent } from "../api/types";
-import { SCREEN_STILLS, showStill, speakerStill, STILL_ZOOM, TURN_STILL } from "./stills";
+import { LAST_LOG_STILL, SCREEN_STILLS, showStill, speakerStill, STILL_ZOOM, TURN_STILL } from "./stills";
 
 export type LogLine =
   | { kind: "system"; text: string }
@@ -357,8 +357,12 @@ function reduceStory(state: GameState, e: StoryEvent): GameState {
       return { ...state, stage: { ...state.stage, choice: e.options.length ? e.options : null } };
     case "narration":
       return { ...state, log: pushLog(state.log, { kind: "aside", text: e.text }) };
-    case "screen_insert":
-      return { ...state, log: pushLog(state.log, { kind: "system", text: e.text }) };
+    case "screen_insert": {
+      const log = pushLog(state.log, { kind: "system", text: e.text });
+      // 보낸 인물이 붙은 줄은 노트북 대화방에 뜬다. 23번 자리·정전 뒤에는 그대로
+      const stage = e.from_id && state.session?.screen === "offline" && !state.stage.turn && !state.stage.lights ? showStill(state.stage, LAST_LOG_STILL, state.log.length) : state.stage;
+      return { ...state, log, stage };
+    }
     case "slow_turn":
       return { ...state, stage: showStill({ ...state.stage, turn: { target: e.target, sec: Math.max(3, e.duration_sec) } }, TURN_STILL, state.log.length) };
     case "room_vhs_play":

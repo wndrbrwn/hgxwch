@@ -184,6 +184,8 @@ describe("PC방에서 규칙 노트", () => {
     fireEvent.click(screen.getByRole("button", { name: "◀ 뒤로" }));
     await screen.findByText("/규칙 : 규칙 노트");
     expect(sent.mock.calls.some(([a]) => a.type === "move")).toBe(false);
+    // 덮고 돌아오면 책상에 펼쳐 둔 노트 그림
+    expect(screen.getByLabelText("정지 화면").querySelector("img")?.getAttribute("src")).toContain("rule_note_desk");
   });
 });
 
