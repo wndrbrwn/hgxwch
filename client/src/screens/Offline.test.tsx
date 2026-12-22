@@ -279,3 +279,29 @@ describe("PC방 입구 1인칭 걷기", () => {
     expect(screen.queryByRole("img", { name: "PC방 통로" })).toBeNull();
   });
 });
+
+describe("오프라인 배치 (그림 위 고정, 로그만 스크롤)", () => {
+  it("노트북이 켜지면 샘플 이름 칸은 노트북 안, 로그는 따로 칸에. 그림이 있으면 글자 고개는 없다", async () => {
+    const api = new MockApiClient({ delayMs: 0, random: () => 0 });
+    const create = api.createSession.bind(api);
+    vi.spyOn(api, "createSession").mockImplementation(async (req) => {
+      const res = await create(req);
+      return { ...res, state: { ...res.state, connected: true, screen: "offline" } };
+    });
+    vi.spyOn(api, "events").mockImplementation(async function* () {
+      yield { type: "event", event_id: "m", step: "screen", name: "tracker_view" } as never;
+      yield { type: "event", event_id: "m", step: "list_reveal", title: "SAMPLE NAMES", names: ["가", "나"] } as never;
+      yield { type: "event", event_id: "t", step: "slow_turn", target: "seat_23_back", duration_sec: 30 } as never;
+    });
+    render(
+      <GameProvider api={api} timing={{ modemMs: 0, typeCps: 0, fx: 0 }}>
+        <Offline />
+      </GameProvider>,
+    );
+    const list = await screen.findByRole("list", { name: "SAMPLE NAMES" });
+    expect(screen.getByRole("region", { name: "노트북" }).contains(list)).toBe(true);
+    expect(screen.getByRole("log").classList.contains("of-log")).toBe(true);
+    await screen.findByLabelText("정지 화면");
+    expect(document.body.textContent).not.toMatch(/▀/);
+  });
+});

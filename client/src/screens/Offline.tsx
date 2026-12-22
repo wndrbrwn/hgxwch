@@ -1,6 +1,7 @@
 // 오프라인 장면 (4막 PC방). VHS로 찍은 화면 위에 날짜·재생 표시, 형광등, 노트북, 대화창이 얹힌다.
 // 정전은 조용히: 형광등은 하나씩 꺼지고, 소리·번쩍임·부드러운 전환은 없다 (horror_direction).
-import { type CSSProperties, type ReactNode, useCallback, useEffect, useState } from "react";
+import { type CSSProperties, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { useStickToBottom } from "../fx/Monitor";
 import { PcbangWalk } from "../fx/PcbangWalk";
 import { useGame } from "../game/GameProvider";
 import { PHONE_STILL, RULE_NOTE_STILL, STILL_ZOOM, TURN_STILL } from "../game/stills";
@@ -92,7 +93,7 @@ function TurnOnStill({ turn }: { turn: NonNullable<Stage["turn"]> }) {
   return <TurnHead p={turnAt(i)} />;
 }
 
-function Laptop({ laptop }: { laptop: Stage["laptop"] }) {
+function Laptop({ laptop, children }: { laptop: Stage["laptop"]; children?: ReactNode }) {
   const to = laptop.shift?.to ?? "blue";
   return (
     <div
@@ -102,6 +103,7 @@ function Laptop({ laptop }: { laptop: Stage["laptop"] }) {
       aria-label="노트북"
     >
       <div>{laptop.clock ?? ""}</div>
+      {children}
     </div>
   );
 }
@@ -257,6 +259,9 @@ export function Offline() {
   };
   // PC방에서도 규칙 노트(4막 작성자 지목)와 편지함은 화면 위에 겹쳐 연다. 서버 화면은 그대로 오프라인
   const [overlay, setOverlay] = useState<"rule_note" | "letter" | null>(null);
+  // 그림은 위에 두고 로그 칸만 스크롤한다 (새 줄이 오면 맨 아래로)
+  const logRef = useRef<HTMLDivElement>(null);
+  useStickToBottom(logRef);
   // PC방 카운터에 말을 건다 (서버가 대답과 효과를 정한다. 한 번만 대답한다)
   const talkCounter = () => void act({ type: "command", command: TALK_COMMAND, target: "counter" });
   const submit = (t: string) => {
@@ -297,27 +302,36 @@ export function Offline() {
   }
   const place = s?.scene ? (PLACES[s.scene] ?? "") : "";
   return (
-    <div className="of-vhs">
+    <div className="of-vhs of-play">
       <div className="vhs" />
       <div className="dim">{`▶ PLAY  SP   ${(s?.game_clock ?? "").replace("T", " ").slice(0, 16)}${place ? `   ${place}` : ""}`}</div>
       {left != null && <div className="hi">{`남은 시간 ${fmtCountdown(left)}`}</div>}
       <Lights lights={stage.lights} />
-      {stage.turn && stage.still?.id !== TURN_STILL && <Turn turn={stage.turn} />}
-      {walking ? <PcbangWalk fx={timing.fx} onDone={endWalk} /> : stage.still && (
-          <Still key={stage.still.n} id={stage.still.id} lights={stage.lights}>
-            {stage.turn && stage.still.id === TURN_STILL && <TurnOnStill turn={stage.turn} />}
-          </Still>
-        )}
-      {zoomRegion && !stage.choice && (
-        <div className="dim">
-          <Pick input="확대" onPick={submit}>
-            [ 확대 : 모서리를 자세히 본다 ]
-          </Pick>
+      {/* 그림이 없을 때만 글자로 고개를 돌린다 (정전 뒤 노트북 그림 위에는 남기지 않는다) */}
+      {stage.turn && !stage.still && !walking && <Turn turn={stage.turn} />}
+      {/* 그림 오른쪽 칸에 확대·노트북을 둔다. 아래로 쌓으면 화면을 넘쳐 그림이 위로 밀려난다 */}
+      <div className="of-top">
+        {walking ? <PcbangWalk fx={timing.fx} onDone={endWalk} /> : stage.still && (
+            <Still key={stage.still.n} id={stage.still.id} lights={stage.lights}>
+              {stage.turn && stage.still.id === TURN_STILL && <TurnOnStill turn={stage.turn} />}
+            </Still>
+          )}
+        <div className="of-side">
+          {zoomRegion && !stage.choice && (
+            <div className="dim">
+              <Pick input="확대" onPick={submit}>
+                [ 확대 : 모서리를 자세히 본다 ]
+              </Pick>
+            </div>
+          )}
+          {zoomed && <div className="dim">{zoomed}</div>}
+          {stage.laptop.on ? (
+            <Laptop laptop={stage.laptop}>{stage.list && <Reveal key={stage.list.n} list={stage.list} fx={timing.fx} />}</Laptop>
+          ) : (
+            stage.list && <Reveal key={stage.list.n} list={stage.list} fx={timing.fx} />
+          )}
         </div>
-      )}
-      {zoomed && <div className="dim">{zoomed}</div>}
-      {stage.laptop.on && <Laptop laptop={stage.laptop} />}
-      {stage.list && <Reveal key={stage.list.n} list={stage.list} fx={timing.fx} />}
+      </div>
       <div className="dim">
         <Pick input="/규칙" onPick={submit}>
           /규칙 : 규칙 노트
@@ -336,7 +350,7 @@ export function Offline() {
         )}
       </div>
       <div>{"─".repeat(60)}</div>
-      <div role="log">
+      <div role="log" className="of-log" ref={logRef}>
         {shownLog.map((l, i) => (
           <Line key={l.kind === "npc" ? l.id : `${l.kind}-${i}`} line={l} />
         ))}

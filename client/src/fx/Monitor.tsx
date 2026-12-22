@@ -57,7 +57,7 @@ function useBarrelMapUrl(k: number): string | null {
 }
 
 /** 내용이 늘어나면 맨 아래로 내린다. 사용자가 위로 올려 읽는 중이면 건드리지 않는다. */
-function useStickToBottom(ref: React.RefObject<HTMLElement | null>) {
+export function useStickToBottom(ref: React.RefObject<HTMLElement | null>) {
   const pinned = useRef(true);
   useLayoutEffect(() => {
     const el = ref.current;
