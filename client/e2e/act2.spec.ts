@@ -37,6 +37,9 @@ test("2막 실서버: 다음 밤에 별사탕 글을 읽으면 GO HOME ~galaxy�
   await type(page, "1");
   const bbs = page.locator("[data-screen=bbs]");
   await expect(bbs).toContainText("[1/");
+  // 글이 늘면 1쪽 밖으로 밀리므로 찾기로 거른다
+  await type(page, "찾기 하수야");
+  await expect(bbs).toContainText("하수야 이거 보면");
   const row = bbs.locator("div", { hasText: /^\s*\d+ 하수야 이거 보면/ }).last();
   await expect
     .poll(
