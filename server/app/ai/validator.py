@@ -9,12 +9,12 @@ AI 말투 표현, 진실 누설(본명, 열리지 않은 사실, 금지 문장, 
 from __future__ import annotations
 
 import re
-import unicodedata
 from dataclasses import dataclass, field
 from typing import Protocol
 
 from app.ai.attribution import Person, attribution_leak
 from app.ai.confirm import affirms, explains
+from app.textnorm import squash
 
 
 @dataclass(frozen=True)
@@ -135,16 +135,6 @@ def _english_only(text: str) -> bool:
     """한글보다 영어 단어가 훨씬 많으면 영어 대답으로 본다 ('whatever. 나도 몰라ㅋ'는 통과)."""
     words = len(_LATIN_WORD.findall(text))
     return words >= 3 and len(_HANGUL.findall(text)) < words * 2
-
-
-def squash(text: str) -> str:
-    """공백·문장부호·기호를 뺀 꼴. 띄어쓰기나 '상·우', 전각 글자로 피해 가는 누설도 잡는다."""
-    return re.sub(r"[\W_]+", "", _nfkc(text)).casefold()
-
-
-def _nfkc(text: str) -> str:
-    # 한글 호환 자모(ㅋㅋ)는 NFKC가 조합용 자모로 바꾸므로 그대로 둔다
-    return "".join(c if "\u3130" <= c <= "\u318f" else unicodedata.normalize("NFKC", c) for c in text)
 
 
 def _words(text: str) -> set[str]:
