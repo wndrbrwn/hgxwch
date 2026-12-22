@@ -296,7 +296,9 @@ class EventRunner:
         if act is None:
             return []
         before = set(s.events_done)
-        out = self.act_on(s, "game_start")
+        # game_start 이벤트의 화면(가입 화면)은 이미 지나왔다. 효과만 적용하고 내보내지 않는다
+        self.act_on(s, "game_start")
+        out: list[SseEvent] = []
         fresh = set(s.events_done) - before
         for ev in act.events:
             if ev.id in s.events_done or not ev.when or list(ev.when) != ["after"]:

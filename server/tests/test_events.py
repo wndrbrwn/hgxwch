@@ -515,7 +515,10 @@ def test_open_game_shows_the_prologue_once(content) -> None:
     s = SessionStore(content).create()
     s.signup("김철수", "철수")
     runner = EventRunner(content)
-    lines = [ln for e in runner.open_game(s) for ln in getattr(e, "lines", [])]
+    out = runner.open_game(s)
+    assert not steps(out, "screen")  # 가입 화면으로 되돌리지 않는다
+    lines = [ln for e in out for ln in getattr(e, "lines", [])]
     assert lines[0] == "삼수."
+    assert s.screen == "modem"
     assert "은하수가 이틀째 안 보인다." in lines
     assert runner.open_game(s) == []

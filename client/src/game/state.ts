@@ -214,7 +214,9 @@ export function reduce(state: GameState, msg: GameMsg): GameState {
       if (msg.keepScreen && here && LOCAL_SCREENS.has(here) && msg.session.screen !== here) {
         return { ...state, session: { ...msg.session, screen: here } };
       }
-      return { ...state, session: msg.session };
+      // 모뎀 화면의 독백은 접속하면 걷힌다 (화면 이동은 patch 없이 상태를 다시 읽어 오기도 한다)
+      const leftModem = here === "modem" && msg.session.screen !== "modem";
+      return { ...state, session: msg.session, ...(leftModem ? { log: [], typing: [] } : {}) };
     }
     case "night": {
       let log: LogLine[] = [];
