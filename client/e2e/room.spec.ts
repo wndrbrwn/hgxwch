@@ -6,6 +6,8 @@ const type = async (page: Page, t: string) => {
 };
 
 test("방: 대화하다 일어나서 방을 만지고, 앉으면 치던 글이 그대로 있다", async ({ page }) => {
+  // e2e 서버는 밤이 20초 만에 끝난다. 이 테스트는 방만 보므로 밤이 화면을 바꾸지 않게 이벤트를 막는다
+  await page.route("**/events", (r) => r.fulfill({ status: 200, contentType: "text/event-stream", body: ": \n\n" }));
   await page.goto("/");
   await expect(page.locator("[data-screen=title]")).toBeVisible();
   await page.keyboard.press("Space");
