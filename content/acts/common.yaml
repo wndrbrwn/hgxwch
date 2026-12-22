@@ -65,7 +65,7 @@ reaction_events:
   - id: ev_react_byeolsatang
     when: { on: rule_violation, rules: [r9] }
     channel: whisper
-    sequence: [ { npc_scripted: { npc: byeolsatang, line: "★ 왜 안 붙였어용ㅠ 혼자 그러면 안되" } } ]
+    sequence: [ { npc_scripted: { npc: byeolsatang, line: "★ 없으면 안되용ㅠ 혼자 그러면 안되" } } ]
     effects: [ { unlock_clue: c_react_byeolsatang } ]
   - id: ev_react_phantom
     when: { on: rule_violation, rules: [r11] }

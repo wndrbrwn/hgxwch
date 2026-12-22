@@ -161,5 +161,5 @@ versions:
 reactions:
   ev_react_entity: "02:22의 은하수 아이디가 반응한다. 말없이 '입력 중…'이 떴다 사라지거나, 한 단어만 남긴다."
   ev_react_chulgeun: "출근중의 귓속말. '인사가 없구려.' 3막 이후 그가 연락이 끊긴 뒤에도 온다."
-  ev_react_byeolsatang: "별사탕의 귓속말. '★ 왜 안 붙였어용ㅠ 혼자 그러면 안되'"
+  ev_react_byeolsatang: "별사탕의 귓속말. '★ 없으면 안되용ㅠ 혼자 그러면 안되'"
   ev_react_phantom: "보낸 글이 대화방에 두 번 찍히고, 두 번째는 플레이어가 지운 문장으로 바뀌어 있다. 아무 NPC도 보지 못한다."
