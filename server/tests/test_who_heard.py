@@ -171,3 +171,13 @@ def test_members_know_what_just_happened(content, s):
     say(d, s, "whisper", "별사탕", "이 편지 뭐임")
     system = p.calls[-1][0][0].content
     assert "HGXWCH라는 처음 보는 사람" in system and "이틀째 안 보인다" in system
+
+
+def test_a_lie_is_offered_only_when_the_subject_comes_up(content, s):
+    d, p = make(content, "그랬어용?")
+    say(d, s, "whisper", "별사탕", "사진 봤어")
+    assert "평소처럼 얘기했어용" not in user_of(p)
+    say(d, s, "whisper", "별사탕", "은하수랑 무슨 얘기 했어")
+    assert "평소처럼 얘기했어용" in user_of(p)
+    say(d, s, "whisper", "출근중", "회사는 어때요")
+    assert "Y2K 때문에 바쁘오" in user_of(p)

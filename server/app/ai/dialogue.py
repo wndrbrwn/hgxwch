@@ -165,6 +165,19 @@ def drop_repeats(reply: str, own_recent: list[str], heard: str) -> str:
     return reply if len(kept) == len(parts) else " ".join(kept)
 
 
+BRIEF_CHARS = 60
+
+
+def brief(reply: str) -> str:
+    """대화방 한 번에 칠 만큼만. 첫 문장은 늘 두고, 60자를 넘기는 뒤 문장부터는 버린다."""
+    kept: list[str] = []
+    for p in split_sentences(reply):
+        if kept and sum(map(len, kept)) + len(p) > BRIEF_CHARS:
+            break
+        kept.append(p)
+    return " ".join(kept) or reply
+
+
 def leak_terms_for(facts: PublicFacts, player_text: str) -> tuple[str, ...]:
     """숨긴 사실의 낱말은 언제나 막는다 (되받아 시인하는 것도 누설).
     모르는 사실의 낱말은 플레이어가 먼저 꺼낸 것이면 되받아도 된다 ('카세트? 모르오')."""
@@ -429,6 +442,17 @@ class NpcDialogue:
         """본명 금지 대상의 성을 뺀 이름 (세 글자 이름만: '윤상우' → '상우')."""
         return tuple(n[1:] for n in self._forbidden_terms(npc) if len(n) == 3)
 
+    def relevant_lies(self, npc: Character, facts: PublicFacts, text: str) -> list[str]:
+        """들은 말이 숨기는 일을 건드릴 때만 그 거짓말을 준다 (거짓말과 숨긴 사실의 낱말과 비교)."""
+        fact_text = {f.id: f.text for f in self._content.truth.facts}
+        heard = {w[:2] for w in re.findall(r"[가-힣A-Za-z0-9]{2,}", text)}
+        out = []
+        for lie in npc.lies:
+            words = re.findall(r"[가-힣A-Za-z0-9]{2,}", f"{lie.claim} {fact_text.get(lie.about, '')}")
+            if lie.claim in facts.lies and heard & {w[:2] for w in words}:
+                out.append(lie.claim)
+        return out
+
     def situation(self, session: GameSession, npc: Character) -> list[str]:
         """이 사람이 아는 요즘 일: 막 시작 상황 + 이번 막에서 이미 일어난 최근 사건 (content known)."""
         act = self._content.acts.get(f"act{session.act}")
@@ -515,6 +539,7 @@ class NpcDialogue:
             members=self._members,
             posts=posts,
             situation=around,
+            lies=self.relevant_lies(npc, facts, text),
             today=session.clock.now.date(),
         )
         vctx = ValidationContext(
@@ -558,7 +583,7 @@ class NpcDialogue:
                 Verdict(False, "narration") if _about_self(reply, npc) else self._validator.check(reply, vctx)
             )
             if verdict.ok:
-                reply = drop_repeats(reply, own, text)
+                reply = brief(drop_repeats(reply, own, text))
                 if not reply:
                     verdict = Verdict(False, "repeat")
             if verdict.ok:

@@ -58,9 +58,6 @@ def system_prompt(
         out += ["", "[회원들] (동호회에 알려진 것만)", *[f"- {m}" for m in members]]
     out += ["", "[아는 것]"]
     out += [f"- {t}" for t in facts.facts] or ["- (특별히 말할 것 없음)"]
-    if facts.lies:
-        out += ["", "[그 일을 물어보면 이렇게 둘러댄다] (묻기 전에 먼저 꺼내지 않는다)"]
-        out += [f"- {c}" for c in facts.lies]
     if memory:
         out += ["", "[기억] (지난 밤들에 이 사람과 있었던 일. 말투와 태도에만 반영한다)"]
         out += [f"- {m}" for m in memory]
@@ -86,6 +83,7 @@ def turn_prompt(
     clock_hhmm: str,
     posts: list[str] | None = None,
     hint: str | None = None,
+    lies: list[str] | None = None,
     today: date | None = None,
 ) -> str:
     """이번 말에만 해당하는 것. 덜 바뀌는 최근 대화가 앞, 매번 바뀌는 것이 뒤."""
@@ -96,6 +94,8 @@ def turn_prompt(
     out = ["[최근 대화]", log, ""]
     if posts:
         out += ["[떠오른 게시글]", *[f"- {p}" for p in posts]]
+    if lies:  # 그 얘기가 나왔을 때만. 늘 넣으면 작은 모델이 아무 때나 읊는다
+        out += ["[그 일은 이렇게 둘러댄다]", *[f"- {c}" for c in lies]]
     if hint:
         out += ["[이번에 슬쩍 꺼낼 이야기] (자세히 설명하지 않는다. 지나가듯 한 마디)", f"- {hint}"]
     out += [_now_line(clock_hhmm, today), f"<{_line(speaker)}> {_line(text)}", ""]
@@ -139,11 +139,12 @@ def build_messages(
     members: list[str] | None = None,
     posts: list[str] | None = None,
     situation: list[str] | None = None,
+    lies: list[str] | None = None,
     today: date | None = None,
 ) -> list[ChatMessage]:
     """최근 대화는 한 덩어리 데이터로 넣고, 지금 들은 말은 마지막 user 메시지에 인용 형태로 둔다."""
     turn = turn_prompt(
-        npc, history, speaker, text, clock_hhmm=clock_hhmm, posts=posts, hint=hint, today=today
+        npc, history, speaker, text, clock_hhmm=clock_hhmm, posts=posts, hint=hint, lies=lies, today=today
     )
     system = system_prompt(npc, facts, memory=memory, members=members, situation=situation)
     return [
