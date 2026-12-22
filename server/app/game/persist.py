@@ -116,6 +116,9 @@ def loads(raw: str, new_clock: Callable[[], Any], greet_window_sec: float = 60.0
     # 인사 마감은 프로세스 시계 기준이라 지금부터 다시 센다. 껐다 켠 사이에 어긴 것으로 보지 않는다
     now = time.monotonic()
     s.live.greet_due = dict.fromkeys(s.live.greet_due, now + greet_window_sec)
+    # 수다 시각도 프로세스 시계다. 기계를 다시 켜면 작아져서, 그대로 두면 다음 줄이 며칠 뒤가 된다
+    s.chatter.due = 0.0
+    s.chatter.typing = s.chatter.blocked_since = None
     s.live.room_sent = None  # 새 화면에 인원을 다시 보낸다
     s.sent_msgs = OrderedDict()
     for pb in s.playbacks:  # 연출 시계는 0부터 다시 돈다. 옛 시각까지 기다리면 장면이 몇 분씩 멈춘다

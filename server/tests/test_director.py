@@ -137,3 +137,11 @@ def test_safety_net_fires_when_act_event_missed(content):
     for ev_id in d.safety_events(s):
         runner.fire(s, ev_id)
     assert any(log.kind == "safety" for log in s.director_log) or d.act_complete(s)
+
+
+def test_daytime_between_nights_is_not_time_spent_stuck(content):
+    s, d, _ = new(content)
+    d.stuck_minutes(s)
+    s.advance_night()
+    s.connect()
+    assert d.poll(s) is None and d.stuck_minutes(s) < 1
