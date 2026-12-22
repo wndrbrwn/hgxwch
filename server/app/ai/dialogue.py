@@ -26,7 +26,7 @@ from app.ai.group import GroupOrchestrator, Turn
 from app.ai.humanizer import Humanizer, is_meta
 from app.ai.prompt import build_messages, member_lines
 from app.ai.rag import BbsIndex
-from app.ai.validator import NAME_TAIL, ReplyValidator, ValidationContext, modern_word, squash
+from app.ai.validator import NAME_TAIL, ReplyValidator, ValidationContext, Verdict, modern_word, squash
 from app.api.models import Channel, NpcMessageEvent, NpcTypingEvent, SseEvent
 from app.content import ContentBundle
 from app.content.schemas import Character
@@ -55,6 +55,7 @@ RETRY_NUDGES: dict[str, str] = {
     ),
     "garbled": "한글로만 쓴다. 한자나 영어 조각을 낱말에 섞지 않는다.",
     "ai_tone": "친구에게 치듯 짧고 무심하게. 정중한 설명투는 쓰지 않는다.",
+    "repeat": "방금 한 말이나 상대가 한 말을 되풀이하지 않는다. 다른 말로 짧게.",
     "explains": "왜 그런지, 누가 그랬는지는 모른다. 단정하지 말고 모르겠다는 듯, 꺼림칙하다는 듯 짧게.",
 }
 RAG_TOP_K = 2  # NPC 프롬프트에 넣는 게시글 수
@@ -110,6 +111,20 @@ def _echoed_term(reply: str, player_text: str, vctx: ValidationContext) -> str |
         if t and t in said and t in got:
             return term
     return None
+
+
+REPEAT_LINES = 8  # 같은 말을 되풀이하는지 볼 때 돌아보는, 그 사람의 최근 줄 수
+_REPEAT_MIN = 6  # '허허.' '그렇구려' 같은 입버릇은 되풀이해도 된다 (공백·기호 뺀 글자 수)
+
+
+def drop_repeats(reply: str, own_recent: list[str], heard: str) -> str:
+    """이 사람이 최근에 한 말, 상대 말을 그대로 되받은 문장을 뺀다. 남는 게 없으면 빈 문자열."""
+    said = {squash(t) for t in own_recent}
+    said |= {squash(p) for t in own_recent for p in split_sentences(t)}
+    said.add(squash(heard))
+    parts = split_sentences(reply)
+    kept = [p for p in parts if len(squash(p)) < _REPEAT_MIN or squash(p) not in said]
+    return reply if len(kept) == len(parts) else " ".join(kept)
 
 
 def leak_terms_for(facts: PublicFacts, player_text: str) -> tuple[str, ...]:
@@ -218,14 +233,35 @@ class NpcDialogue:
         self, session: GameSession, channel: Channel, to: str | None, text: str
     ) -> Character | None:
         present = self.present_npcs(session)
+        if channel == "room":  # 자리 비운 사람은 부를 때만 고른다 (그래도 대답은 없다)
+            present = [n for n in present if n.called_in(text) or not self._away(session, n)]
         if channel == "whisper":
             return next((n for n in present if n.handle == to), None)
         if channel == "offline" and session.scene != "sc_pcbang":
             return None  # 오프라인 채널은 4막 PC방에서만
         if channel not in ("room", "offline") or not present:
             return None
-        turn = self._group.pick_primary(present, text, session.chat_log, session.handle or "손님")
+        public = [c for c in session.chat_log if c.channel != "whisper"]
+        turn = self._group.pick_primary(present, text, public, session.handle or "손님")
         return turn.npc if turn else None
+
+    @staticmethod
+    def _away(session: GameSession, npc: Character) -> bool:
+        return session.human.is_away(npc.id, session.clock.now)
+
+    @staticmethod
+    def _history(
+        session: GameSession, npc: Character, channel: Channel, speaker: str, text: str
+    ) -> list[ChatLine]:
+        """이 사람이 아는 최근 대화. 남의 귓속말은 빼고, 대화방에서 말할 때는 자기 귓속말도 뺀다."""
+        lines = [
+            c
+            for c in session.chat_log
+            if c.heard_by(npc.handle) and (channel == "whisper" or c.channel != "whisper")
+        ]
+        while lines and lines[-1].speaker == speaker and lines[-1].text in text:
+            lines.pop()  # 지금 대답할 말은 따로 붙는다
+        return lines
 
     # ------------------------------------------------------------------ 응답
 
@@ -237,6 +273,11 @@ class NpcDialogue:
             flags=frozenset(session.flags),
             clues=frozenset(session.clues),
         )
+
+    @staticmethod
+    def _recent(session: GameSession, npc: Character) -> list[str]:
+        """이 사람이 최근에 한 말."""
+        return [c.text for c in session.chat_log if c.speaker == npc.handle][-REPEAT_LINES:]
 
     def fallback_line(self, npc: Character, session: GameSession, text: str = "") -> str:
         """대체 대사. 플레이어 말에 맞는 주제 줄이 있으면 그것을, 없으면 default."""
@@ -329,8 +370,21 @@ class NpcDialogue:
         ]
         return cache_key("npc", npc.id, state, text)
 
-    async def generate(self, session: GameSession, npc: Character, text: str) -> tuple[str, int]:
-        """검증을 통과한 응답 한 덩어리. 실패가 이어지면 fallback 대사. (본문, 시도 횟수)"""
+    async def generate(
+        self,
+        session: GameSession,
+        npc: Character,
+        text: str,
+        *,
+        channel: Channel = "room",
+        speaker: str | None = None,
+    ) -> tuple[str, int]:
+        """검증을 통과한 응답 한 덩어리. 실패가 이어지면 fallback 대사. (본문, 시도 횟수)
+
+        speaker는 text를 말한 사람 (연쇄 반응이면 다른 NPC). 비우면 플레이어.
+        """
+        speaker = speaker or session.handle or "손님"
+        own = self._recent(session, npc)
         ctx = self._ctx(session, npc)
         facts = assemble(self._content, npc, ctx)
         posts = self.recall_posts(session, npc, text)
@@ -339,8 +393,8 @@ class NpcDialogue:
         messages = build_messages(
             npc,
             facts,
-            session.chat_log,
-            session.handle or "손님",
+            self._history(session, npc, channel, speaker, text),
+            speaker,
             text,
             clock_hhmm=ctx.clock_hhmm,
             memory=session.memory_of(npc.id).prompt_lines(),
@@ -366,7 +420,7 @@ class NpcDialogue:
             asked_author=asks_author(text),
             player_text=text,
         )
-        key = self._cache_key(session, npc, text)
+        key = self._cache_key(session, npc, f"{channel} <{speaker}> {text}")
         attempts = 0
         reasons: list[str] = []
         prompt = messages
@@ -384,6 +438,10 @@ class NpcDialogue:
                 reasons.append(f"llm:{type(e).__name__}")
                 break  # 상한 초과, Provider 장애 등. 같은 방법으로 다시 불러도 소용없다. 바로 fallback
             verdict = self._validator.check(reply, vctx)
+            if verdict.ok:
+                reply = drop_repeats(reply, own, text)
+                if not reply:
+                    verdict = Verdict(False, "repeat")
             if verdict.ok:
                 if hint is not None:
                     session.pending_hint = None
@@ -432,7 +490,7 @@ class NpcDialogue:
             session.npc_trust[npc.id] = after
         if self._human is not None:
             if is_meta(text):  # LLM에 넘기지 않는다. 인물로서 반응하거나 무시한다
-                reply = self._human.meta_reply(npc)
+                reply = self._human.meta_reply(npc, self._recent(session, npc))
                 if reply is not None:
                     async for ev in self._emit(session, npc, channel, to, [reply], human=True):
                         yield ev
@@ -444,23 +502,29 @@ class NpcDialogue:
                         yield ev
                 return
         mark = len(session.chat_log)
-        async for ev in self._speak(session, npc, channel, to, text):
+        async for ev in self._speak(session, npc, channel, to, text, player):
             yield ev
         # 연쇄 반응: 단체방에서만, 한 턴에 한 번. 첫 발화 전체를 보고 이어 말할 사람을 고른다
         first = " ".join(line.text for line in session.chat_log[mark:] if line.speaker == npc.handle)
         if channel == "room" and first:
-            chain = self._group.pick_chain(
-                self.present_npcs(session), Turn(npc, "primary", 0.0), first, text, session.chat_log
-            )
+            here = [n for n in self.present_npcs(session) if not self._away(session, n)]
+            public = [c for c in session.chat_log if c.channel != "whisper"]
+            chain = self._group.pick_chain(here, Turn(npc, "primary", 0.0), first, text, public)
             if chain is not None:
-                async for ev in self._speak(session, chain.npc, channel, to, first):
+                async for ev in self._speak(session, chain.npc, channel, to, first, npc.handle):
                     yield ev
 
     async def _speak(
-        self, session: GameSession, npc: Character, channel: Channel, to: str | None, text: str
+        self,
+        session: GameSession,
+        npc: Character,
+        channel: Channel,
+        to: str | None,
+        text: str,
+        speaker: str,
     ) -> AsyncIterator[SseEvent]:
         yield NpcTypingEvent(handle=npc.handle, typing=True)
-        body, _ = await self.generate(session, npc, text)
+        body, _ = await self.generate(session, npc, text, channel=channel, speaker=speaker)
         lines = self._human.shape(session, npc, body) if self._human else split_sentences(body) or [body]
         async for ev in self._emit(session, npc, channel, to, lines, human=False, typing_on=False):
             yield ev

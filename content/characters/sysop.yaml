@@ -1,5 +1,6 @@
 id: sysop
 handle: "0000"
+nicknames: [시삽]
 role: 별빛통신 시삽
 real_name_ref: real_names.sysop
 age: 24

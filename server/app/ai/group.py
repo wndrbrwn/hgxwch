@@ -73,7 +73,7 @@ class GroupOrchestrator:
 
     def score(self, npc: Character, text: str, log: Sequence[ChatLine]) -> float:
         total = BASE + chattiness(npc) + self._bonus.get(npc.id, 0.0)
-        if npc.handle in text:
+        if npc.called_in(text):
             total += MENTION
         context = " ".join([npc.profile or "", *npc.daily_life])
         hits = len(_bigrams(text) & _bigrams(context))
@@ -108,7 +108,7 @@ class GroupOrchestrator:
             key=lambda t: (-t[0], t[1]),
         )
         top_score, _, top = ranked[0]
-        mentioned = top.handle in text
+        mentioned = top.called_in(text)
         if top_score >= REPLY_THRESHOLD or mentioned:
             return Turn(top, "primary", top_score)
         if self._ignored_streak(log, player) >= FORCE_AFTER_IGNORED:
@@ -129,9 +129,9 @@ class GroupOrchestrator:
             if n.id == first.npc.id:
                 continue
             s = self.score(n, first_text, log)
-            if n.handle in first_text:
+            if n.called_in(first_text):
                 s += CHAIN_MENTION
-            if n.handle in player_text:  # 플레이어가 같이 부른 사람
+            if n.called_in(player_text):  # 플레이어가 같이 부른 사람
                 s += CHAIN_MENTION
             if s >= CHAIN_THRESHOLD and (best is None or s > best.score):
                 best = Turn(n, "chain", s)

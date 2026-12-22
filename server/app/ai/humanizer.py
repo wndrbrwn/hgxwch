@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import random
 import re
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import Literal
@@ -28,6 +29,7 @@ class Persona:
     room_p: float = 0.6  # 대화방에서 플레이어 말에 대답할 기본 확률
     whisper_p: float = 0.92
     meta: tuple[str, ...] = ("뭔 소리임ㅋㅋ", "통신 처음 하심?")
+    away: tuple[str | None, ...] = ("잠깐만", None)  # 자리를 비우며 남기는 말. None은 말없이 잠수
 
 
 # 은하수는 오타가 없다. 규칙 작성자의 버릇 단서(필히, 아니였다면 등)와 겹치는 표기는 쓰지 않는다
@@ -37,39 +39,59 @@ PERSONAS: dict[str, Persona] = {
         typos=(("어떡해", "어떻해"), ("안 돼", "안 되")),
         room_p=0.75,
         whisper_p=0.97,
-        meta=("ㅋㅋㅋ뭔소리얌", "갑자기 왜그래용ㅋㅋ"),
+        meta=(
+            "ㅋㅋㅋ뭔소리얌",
+            "갑자기 왜그래용ㅋㅋ",
+            "엥??",
+            "졸려용? 세수하고 와용ㅋㅋ",
+            "그거 무슨 만화예용?",
+        ),
+        away=("앗 전화왔당 잠깐만용", "라면 물 올리고 올게용^^", "잠깐만용!!", None),
     ),
     "britpop": Persona(
         cps=5.0,
-        typos=(("그런데", "근데"), ("하여튼", "하여든")),
+        typos=(("됐어", "됬어"), ("됐는데", "됬는데"), ("하여튼", "하여든")),
         room_p=0.6,
-        meta=("? 갑자기 뭔 소리야", "ㅋㅋ 피곤하냐"),
+        meta=("? 갑자기 뭔 소리야", "ㅋㅋ 피곤하냐", "Sorry 못 알아들음", "술 마심?", "공상과학 소설 쓰냐ㅋ"),
+        away=("담배 한 대 피우고 옴", "잠깐 전화 옴", "잠깐만", None, None),
     ),
     "chulgeun": Persona(
         cps=2.8,
         typos=(("있소", "잇소"), ("그렇구려", "그렇구료")),
         room_p=0.5,
-        meta=("허허, 무슨 소린지 모르겠구려.", "통신 처음이시오?"),
+        meta=(
+            "허허, 무슨 소린지 모르겠구려.",
+            "통신 처음이시오?",
+            "젊은 사람들 농담은 어렵구려.",
+            "나한테 하는 말이오?",
+        ),
+        away=("잠깐 전화 좀 받고 오겠소.", "물 좀 마시고 오겠소.", None),
     ),
     "sysop": Persona(
         cps=4.0,
         typos=(("확인", "확임"),),
         room_p=0.55,
         whisper_p=0.85,
-        meta=("※ 뭔 소린지 모르겠음", "무슨 말인지."),
+        meta=(
+            "※ 뭔 소린지 모르겠음",
+            "무슨 말인지.",
+            "질문이 성립 안 함 ※",
+            "도배로 간주함",
+            "다시 말하기 바람",
+        ),
+        away=("전화 옴. 3분 이탈 ※", "잠깐 자리 비움", None),
     ),
     "dawn3am": Persona(
         cps=1.6,
-        typos=(("그런", "그은"),),
+        typos=(("괜찮아요", "괞찮아요"), ("그래서요", "그레서요")),
         room_p=0.3,
         whisper_p=0.8,
-        meta=("...", "네?"),
+        meta=("...", "네?", "...저요?", "졸려서 잘못 봤나..."),
+        away=("순찰이요...", "잠깐 순찰 돌고 올게요", None, None),
     ),
-    "eunhasu": Persona(cps=5.0, room_p=0.55, meta=("무슨 소리야.",)),
+    "eunhasu": Persona(cps=5.0, room_p=0.55, meta=("무슨 소리야.", "문장이 이상해.", "그런 걸 왜 물어.")),
 }
 _DEFAULT = Persona(cps=5.0)
-
-_AWAY: tuple[str | None, ...] = ("잠깐 전화 옴", "밥 먹고 옴", "잠깐만", None, None)  # None은 말없이 잠수
 
 _META = re.compile(
     r"((?<![A-Za-z])AI(?![A-Za-z])|에이\s?아이|인공\s?지능|챗\s?봇|\bbot\b|로봇|프롬프트|시스템\s?(메시지|프롬프트|지시)|"
@@ -122,13 +144,13 @@ class Humanizer:
             del state.away_until[npc.id]
         persona = self.persona(npc)
         depth = self.depth(session)
-        # 자리 비움은 새벽이 깊을수록 잦다
-        if self._rng.random() < 0.03 + 0.05 * depth and npc.id != "eunhasu":
+        # 자리 비움은 새벽이 깊을수록 잦다. 한자리에 앉은 PC방에서는 말없이 사라지지 않는다
+        if channel != "offline" and npc.id != "eunhasu" and self._rng.random() < 0.03 + 0.05 * depth:
             state.away_until[npc.id] = session.clock.now + timedelta(minutes=self._rng.randint(3, 12))
             state.ignored_streak = 0
-            return Gate("away", self._rng.choice(_AWAY))
+            return Gate("away", self._rng.choice(persona.away))
         p = persona.whisper_p if channel == "whisper" else persona.room_p
-        if npc.handle in text:
+        if npc.called_in(text):
             p += 0.3
         if "?" in text or "？" in text:  # 전각 물음표도
             p += 0.1
@@ -143,11 +165,12 @@ class Humanizer:
 
     # ------------------------------------------------------------------ 메타 질문
 
-    def meta_reply(self, npc: Character) -> str | None:
-        """인물식 반응. 가끔은 그냥 무시한다 (None)."""
+    def meta_reply(self, npc: Character, said: Collection[str] = ()) -> str | None:
+        """인물식 반응. 가끔은 그냥 무시한다 (None). said(이 사람이 최근 한 말)는 되풀이하지 않는다."""
         if self._rng.random() < 0.25:
             return None
-        return self._rng.choice(self.persona(npc).meta)
+        fresh = [m for m in self.persona(npc).meta if m not in said]
+        return self._rng.choice(fresh) if fresh else None  # 다 했으면 상대하지 않는다
 
     # ------------------------------------------------------------------ 후처리
 

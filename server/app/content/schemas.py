@@ -278,6 +278,7 @@ class Appearance(Strict):
 class Character(Strict):
     id: str
     handle: str
+    nicknames: list[str] = []  # 대화명 말고 이 사람을 부르는 말 ('시삽', '아저씨')
     role: str
     # None(생략) = LLM이 연기하는 NPC. script = 정해진 문장만. none = 대사 없음
     controlled_by: Literal["script", "none"] | None = None
@@ -314,6 +315,10 @@ class Character(Strict):
     @property
     def uses_llm(self) -> bool:
         return self.controlled_by is None
+
+    def called_in(self, text: str) -> bool:
+        """이 말에서 이 사람을 불렀나 (대화명 또는 별명)."""
+        return any(name in text for name in (self.handle, *self.nicknames))
 
     @model_validator(mode="after")
     def _llm_npc_fields(self) -> Character:

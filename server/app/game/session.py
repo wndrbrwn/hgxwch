@@ -72,6 +72,10 @@ class HumanState:
     human_chars: int = 0  # 사람이 쓴 글자 (스크립트 대사, 메타 반응 템플릿)
     llm_chars: int = 0  # 생성된 글자
 
+    def is_away(self, npc_id: str, now: datetime) -> bool:
+        until = self.away_until.get(npc_id)
+        return until is not None and now < until
+
     @property
     def human_ratio(self) -> float:
         total = self.human_chars + self.llm_chars
@@ -110,6 +114,10 @@ class ChatLine:
     text: str
     channel: str = "room"
     to: str | None = None
+
+    def heard_by(self, handle: str) -> bool:
+        """이 사람이 볼 수 있었던 줄인가. 귓속말은 보낸 사람과 받은 사람만 안다."""
+        return self.channel != "whisper" or handle in (self.speaker, self.to)
 
 
 @dataclass
