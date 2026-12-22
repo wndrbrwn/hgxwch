@@ -478,3 +478,29 @@ def test_story_questions_never_get_a_small_talk_answer(text):
     """사건을 묻는 말에 잡담으로 답하면 정작 물은 것을 놓친다."""
     plain = {"drunk", "strange", "sorry", "hurt", "secret_ask", "honest", "again", "exam", "quiet", "tape"}
     assert not plain & set(small_talk(text)) and not {"rule_grow", "no_reply"} & set(small_talk(text))
+
+
+def test_dawn_answers_about_the_words_he_deleted_only_after_he_brings_them_up(content, pcbang):
+    npc, ask = content.characters["dawn3am"], "새벽세시님 그날 뭐라고 쳤어요"
+    lines = content.fallback["act4"].by_npc["dawn3am"]["deleted_words"]
+    pcbang.events_done.discard("ev_confront_dawn")
+    assert written_line(content, pcbang, npc, ask) not in lines
+    pcbang.events_done.add("ev_confront_dawn")
+    assert written_line(content, pcbang, npc, ask) in lines
+
+
+def test_a_question_ending_in_damyeonseoyo_is_a_question():
+    from app.textnorm import is_question
+
+    assert is_question("1997년에 정모 있었다면서요") and is_question("오늘 온다며")
+    assert not is_question("영화 보면서 귤 먹는 중")
+
+
+def test_everyone_takes_the_returned_log_seriously(content, s):
+    while s.act < 2:
+        s.clock.set_time(s.clock.night.end)
+        s.clock.next_night()
+    s.clues.add("c_old_log_1")
+    for who in ("byeolsatang", "britpop", "sysop", "chulgeun", "dawn3am"):
+        said = written_line(content, s, content.characters[who], "물고기자리? 재워달라는게 뭐에요")
+        assert said in content.fallback["act2"].by_npc[who]["old_log"]

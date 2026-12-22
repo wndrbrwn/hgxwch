@@ -48,6 +48,7 @@ _AFTER: dict[tuple[int, str], str] = {
     (4, "old_log"): "ev_confront",  # 각자 털어놓는 장면 뒤에
     (4, "meetup_1997"): "ev_confront",
     (4, "disk"): "ev_confront_dawn",
+    (4, "deleted_words"): "ev_confront_dawn",
 }
 _COUNTS = {"hgxwch_count"}
 MAX_HEARD = 32  # 긴 말은 주제 하나로 볼 수 없다
