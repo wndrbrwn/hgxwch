@@ -7,12 +7,14 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import TypeAdapter
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api.limits import RateLimiter
-from app.api.models import PLAIN_SSE_EVENTS, StoryEvent
+from app.api.models import PLAIN_SSE_EVENTS, ErrorBody, StoryEvent
 from app.api.routes import router
 
 API_VERSION = "0.1.0"
@@ -29,6 +31,16 @@ def create_app() -> FastAPI:
             allow_origins=origins,
             allow_methods=["GET", "POST"],
             allow_headers=["Content-Type", "X-Session-Token"],
+        )
+
+    @app.exception_handler(StarletteHTTPException)
+    async def http_error(request: Request, exc: StarletteHTTPException) -> JSONResponse:
+        """오류 응답을 명세의 ErrorBody {code, message} 모양으로 맞춘다."""
+        code = exc.detail if isinstance(exc.detail, str) else "http_error"
+        return JSONResponse(
+            ErrorBody(code=code, message=code).model_dump(),
+            status_code=exc.status_code,
+            headers=getattr(exc, "headers", None),
         )
 
     @app.get("/healthz", include_in_schema=False)

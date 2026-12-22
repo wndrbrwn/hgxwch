@@ -92,7 +92,7 @@ def test_api_returns_429_with_retry_after(content) -> None:  # type: ignore[no-u
     assert c.post("/api/sessions", json={}).status_code == 201
     r = c.post("/api/sessions", json={})
     assert r.status_code == 429
-    assert r.json()["detail"] == "rate_limited"
+    assert r.json()["code"] == "rate_limited"
     assert int(r.headers["Retry-After"]) >= 1
     # healthz는 제한 밖 (Render 헬스 체크)
     assert all(c.get("/healthz").status_code == 200 for _ in range(200))

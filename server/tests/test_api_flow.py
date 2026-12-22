@@ -146,7 +146,7 @@ def test_quit_before_222_is_interrupted_by_222(client):
     base, h = _start(client)
     _play_in(client, base, h)
     res = client.post(f"{base}/advance", headers=h)
-    assert res.status_code == 409 and res.json()["detail"] == "quit_interrupted"
+    assert res.status_code == 409 and res.json()["code"] == "quit_interrupted"
     s = _session(client, base, h)
     assert s.connected and "ev_222" in s.events_running | s.events_done
     assert s.clock.now.strftime("%H:%M") == "02:22"
@@ -174,7 +174,7 @@ def test_advance_walks_every_night_then_409_on_last(client):
         _finish_night(client, base, h)
         res = client.post(f"{base}/advance", headers=h)
         if res.status_code == 409:
-            assert res.json()["detail"] == "last_night"
+            assert res.json()["code"] == "last_night"
             return
         assert res.status_code == 200, res.json()
         back = client.post(f"{base}/actions", headers=h, json={"type": "move", "screen": "main_menu"})
