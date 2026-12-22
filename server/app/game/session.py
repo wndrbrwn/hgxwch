@@ -212,6 +212,7 @@ class GameSession:
             screen=self.screen,
             connected=self.connected,
             letters=self.visible_letters(),
+            rule_notes=[self.rule_notes[no] for no in sorted(self.rule_notes)],
             unlocked_areas=sorted(self.areas),
             ending=self.ending,
             room=self.room_view(),

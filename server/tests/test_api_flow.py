@@ -230,6 +230,18 @@ def test_stuck_player_gets_npc_hint_once(client):
     assert line in prompt and "슬쩍" in prompt
 
 
+def test_state_returns_saved_rule_notes(client):
+    base, h = _start(client)
+    _play_in(client, base, h)
+    _session(client, base, h).letters.append("v1")
+    for no in (5, 3):
+        entry = {"rule_no": no, "status": "fake", "memo": f"{no}번"}
+        r = client.post(f"{base}/actions", headers=h, json={"type": "rule_note", "entry": entry})
+        assert r.json()["accepted"]
+    notes = client.get(f"{base}/state", headers=h).json()["rule_notes"]
+    assert [(n["rule_no"], n["memo"]) for n in notes] == [(3, "3번"), (5, "5번")]
+
+
 def test_state_carries_anomalies_without_placeholder(client):
     base, h = _start(client)
     _play_in(client, base, h)
