@@ -681,3 +681,36 @@ def test_plans_get_a_listener(content, s):
     for who in ("byeolsatang", "britpop", "sysop", "chulgeun", "dawn3am"):
         said = chat_line(content, s, content.characters[who], "저 내일 이사 가요")
         assert said in content.smalltalk[who]["listen"]
+
+
+def test_nobody_knows_what_became_of_pisces(content, s, pcbang):
+    from app.ai.confirm import explains
+    from app.ai.written import unknown_line
+
+    for text in ("물고기자리 어떻게 됐어요?", "쌤 죽었어요?"):
+        for who in ("byeolsatang", "britpop", "sysop", "chulgeun", "dawn3am"):
+            said = unknown_line(content, s, content.characters[who], text)
+            assert said in content.smalltalk[who]["fate"] and not explains(said)
+        for who in ("byeolsatang", "britpop", "sysop", "dawn3am", "eunhasu"):
+            said = unknown_line(content, pcbang, content.characters[who], text)
+            assert said in content.fallback["act4"].by_npc[who]["fate"] and not explains(said)
+
+
+def test_eunhasu_stands_by_the_one_letter_she_sent(content, pcbang):
+    npc = content.characters["eunhasu"]
+    said = written_line(content, pcbang, npc, "은하수님 편지 왜 보냈어요?")
+    assert said in content.fallback["act4"].by_npc["eunhasu"]["letter_why"] and "한 번" in said
+
+
+def test_why_nobody_answered_waits_for_the_confessions(content, pcbang):
+    npc = content.characters["sysop"]
+    text = "다들 그날 왜 대답 안 했어요?"
+    lines = content.fallback["act4"].by_npc["sysop"]["why_silent"]
+    assert written_line(content, pcbang, npc, text) not in lines
+    pcbang.events_done.add("ev_confront_dawn")
+    assert written_line(content, pcbang, npc, text) in lines
+
+
+def test_a_disk_password_is_not_a_phone_number(content, s):
+    assert "phone_ask" not in small_talk("디스켓 비밀번호가 뭐예요?")
+    assert "phone_ask" in small_talk("전화번호 알려주세요")
