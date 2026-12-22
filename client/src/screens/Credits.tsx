@@ -31,7 +31,6 @@ export function Credits(props: { fx: number; ending?: string | null }) {
   return (
     <div className="of-walk credits" aria-label="크레딧">
       {props.fx > 0 && <SceneCanvas def={def} className="of-walk-scene" label="2007년 골목" />}
-      <div className="vhs" aria-hidden="true" />
       <div className="credits-text">
       {CREDIT_LINES.slice(0, n).map((l, i) => (
         <div key={i} className={l === "NO CARRIER" ? "sys" : undefined}>

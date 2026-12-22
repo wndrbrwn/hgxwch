@@ -4,7 +4,10 @@ import { MeshBuilder, place, rng, translation, type Atlas, type Light, type Tile
 import { cable, rbox } from "./props";
 import { loft, tube } from "./people";
 import type { SceneDef } from "./SceneCanvas";
-import { brick, grain, layers, sign, stains, text } from "./paint";
+import { grain, layers, sign, stains, text } from "./paint";
+import { bake, Occluders } from "../room3d/bake";
+import { INK_NIGHT } from "../room3d/ink";
+import { aged, bricks, concrete, snow } from "../room3d/materials";
 
 /** 부스가 비는 때 (타이틀을 켜 둔 초). 돌아오지 않는다 */
 export const BOOTH_EMPTY_SEC = 48;
@@ -41,18 +44,10 @@ export function alley(later?: Later): SceneDef {
   const T: Record<string, Tile> = {};
   return {
     prepaint(a: Atlas) {
-      T.brick = a.add(128, 128, layers(brick(3), stains(5, 14)));
-      T.wall = a.add(64, 64, layers(grain("#6b6a64", 0.16, 7), stains(8, 9)));
-      T.road = a.add(64, 64, (c, w, h) => {
-        grain("#3a3b40", 0.3, 11)(c, w, h);
-        // 다져진 눈
-        const r = rng(4);
-        for (let i = 0; i < 420; i++) {
-          c.fillStyle = r() < 0.5 ? "#8f95a3" : "#6c7280";
-          c.fillRect(Math.floor(r() * w), Math.floor(r() * h), 1 + Math.floor(r() * 4), 1);
-        }
-      });
-      T.snow = a.add(32, 32, grain("#b9c0cf", 0.1, 21));
+      T.brick = a.add(256, 256, aged(bricks([150, 74, 54], 3, 20), 5, 0.8));
+      T.wall = a.add(256, 256, aged(concrete([126, 124, 116], 7), 8, 1));
+      T.road = a.add(256, 256, snow(11, 0.5));
+      T.snow = a.add(256, 256, snow(21, 0));
       T.dark = a.add(16, 16, grain("#17181b", 0.3, 2));
       T.metal = a.add(16, 32, layers(grain("#5b5d60", 0.2, 6), stains(2, 4)));
       T.sky = a.add(16, 16, grain("#ffffff", 0, 1));
@@ -148,8 +143,8 @@ export function alley(later?: Later): SceneDef {
           text(c, "문의환영", 70, 46, "#202020", 16);
         });
         a.repaint(T.shopSign, sign("초록슈퍼", "#2b4a38", "#8f9484", 32));
-        a.repaint(T.road, layers(grain("#3f4146", 0.18, 11), stains(12, 5)));
-        a.repaint(T.snow, grain("#5a5a58", 0.12, 21));
+        a.repaint(T.road, aged(concrete([92, 94, 98], 11), 12, 0.8));
+        a.repaint(T.snow, concrete([112, 110, 106], 21));
       }
       T.booth = a.add(48, 96, (c, w, h) => {
         grain("#9fb3b8", 0.06, 17)(c, w, h);
@@ -273,6 +268,12 @@ export function alley(later?: Later): SceneDef {
       b.box([0.75, 3.46, -7.7], [1.05, 3.56, -7.48], { bottom: later ? t.dark! : t.sky!, all: t.dark! }, { glow: later ? 0 : 1, tint: [1, 0.72, 0.4] });
       for (const [y, x] of [[4.7, -2.2], [4.9, -2.2], [5.1, 3.4]] as const)
         b.quad([Math.min(1.55, x), y + 0.012, -7.6 + (x < 0 ? 5 : 0)], [Math.max(1.55, x), y + 0.012, -7.6 + (x < 0 ? 0 : 6)], [Math.max(1.55, x), y - 0.012, -7.6 + (x < 0 ? 0 : 6)], [Math.min(1.55, x), y - 0.012, -7.6 + (x < 0 ? 5 : 0)], t.dark!, { cell: 9 });
+      bake(b, new Occluders([b]), {
+        lights: later
+          ? [{ pos: [1.5, 5.5, 3], half: [1.5, 0.3, 1.5] }, { pos: [-0.5, 5, -11], half: [1.5, 0.3, 1] }]
+          : [{ pos: [0.9, 3.3, -7.3], half: [0.15, 0.05, 0.1] }, { pos: [-1.75, 0.5, -0.6], half: [0.05, 0.25, 0.5] }, { pos: [1.7, 1.5, -3.8], half: [0.1, 0.5, 1.6] }],
+        reach: 1, aoRays: 14, lightRays: 6,
+      });
       const world = mesh(b);
 
       // 부스 안의 사람: 마른 뒷모습, 긴 외투, 수화기를 들고 고개를 숙였다
@@ -292,16 +293,16 @@ export function alley(later?: Later): SceneDef {
         const y = r() * VOLUME.y;
         const z = VOLUME.z0 + r() * (VOLUME.z1 - VOLUME.z0) * 0.88;
         const s = 0.011 + r() * 0.012;
-        f.quad([x - s, y + s, z], [x + s, y + s, z], [x + s, y - s, z], [x - s, y - s, z], t.sky!, { cell: 9, glow: 0.35, tint: [0.85, 0.88, 1] });
+        f.quad([x - s, y + s, z], [x + s, y + s, z], [x + s, y - s, z], [x - s, y - s, z], t.sky!, { cell: 9, glow: 1, tint: [0.8, 0.84, 0.95] });
       }
       const flakes = mesh(f);
 
       const lights: Light[] = [
-        { pos: [0.9, 3.3, -7.3], color: [2.5, 1.5, 0.75], radius: 5 },
-        { pos: [-1.75, 0.5, -0.6], color: [0.4, 0.62, 2.1], radius: 1.7 },
-        { pos: [1.7, 1.5, -3.8], color: [1.1, 1.4, 1.15], radius: 2.9 },
+        { pos: [0.9, 3.3, -7.3], color: [4.6, 2.8, 1.4], radius: 6 },
+        { pos: [-1.75, 0.5, -0.6], color: [0.7, 1.0, 3.6], radius: 2 },
+        { pos: [1.7, 1.5, -3.8], color: [2.1, 2.6, 2.1], radius: 3.4 },
         { pos: [bx, 1.8, bz + 0.3], color: [0.6, 0.78, 0.9], radius: 1.3 },
-        { pos: [1.5, 4.5, 5], color: [0.5, 0.54, 0.75], radius: 6 },
+        { pos: [1.5, 4.5, 5], color: [0.9, 1.0, 1.4], radius: 7 },
       ];
       if (later) {
         const win = { dark: [0, 0, 0], screen: [0.4, 0.62, 2.1], lamp: [1.3, 0.9, 0.4] } as const;
@@ -313,7 +314,7 @@ export function alley(later?: Later): SceneDef {
         ];
         const items = [{ mesh: world }, ...(later.booth === "someone" ? [{ mesh: person, model: place(bx, 0, bz - 0.35) }] : [])];
         return (time) => ({
-          scene: { camera: alleyCamera(time), lights: dawn, ambient: [0.2, 0.23, 0.32], fog: { color: [0.2, 0.24, 0.33], near: 4, far: 26 }, time },
+          scene: { camera: alleyCamera(time), lights: dawn, ambient: [0.36, 0.4, 0.52], fog: { color: [0.2, 0.24, 0.33], near: 4, far: 26 }, ink: INK_NIGHT.n3!, time },
           items,
         });
       }
@@ -327,7 +328,7 @@ export function alley(later?: Later): SceneDef {
         ];
         if (time < BOOTH_EMPTY_SEC) items.push({ mesh: person, model: place(bx, 0, bz - 0.35) });
         return {
-          scene: { camera: alleyCamera(time), lights, ambient: [0.12, 0.13, 0.21], fog: { color: [0.035, 0.04, 0.075], near: 5, far: 24 }, time },
+          scene: { camera: alleyCamera(time), lights, ambient: [0.22, 0.24, 0.36], fog: { color: [0.035, 0.04, 0.075], near: 5, far: 24 }, ink: INK_NIGHT.n1! - 0.08, time },
           items,
         };
       };

@@ -90,7 +90,6 @@ export function PcbangWalk({ fx, onDone }: { fx: number; onDone: () => void }) {
   return (
     <div className="of-walk" onClick={onDone}>
       <SceneCanvas def={scene} className="of-walk-scene" label="PC방 통로" fallback={<div role="img" aria-label="PC방 통로" />} />
-      <div className="vhs" aria-hidden="true" />
       <span className="of-still-osd">▶ PLAY</span>
       <span className="of-walk-skip">스페이스 : 건너뛰기</span>
     </div>

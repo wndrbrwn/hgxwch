@@ -15,11 +15,20 @@ export function loft(b: MeshBuilder, rings: readonly Ring[], tile: Tile, o: Face
     const a = (i / n) * Math.PI * 2;
     return [cx + Math.cos(a) * rx, y, cz + Math.sin(a) * rz];
   };
+  // 천 한 장을 한 바퀴 두른다. 높이에 맞춰 이어 붙여 결이 끊기지 않게
+  const [lo, hi] = [rings[0]![0], rings[rings.length - 1]![0]];
+  const at = (y: number) => Math.min(1, Math.max(0, (hi - y) / (hi - lo || 1)));
+  b.smooth(() => {
   for (let k = 0; k + 1 < rings.length; k++)
-    for (let i = 0; i < n; i++) b.quad(p(rings[k + 1]!, i + 1), p(rings[k + 1]!, i), p(rings[k]!, i), p(rings[k]!, i + 1), tile, { cell: 9, ...o });
+    for (let i = 0; i < n; i++) {
+      const [v0, v1] = [at(rings[k + 1]![0]), at(rings[k]![0])];
+      const part: Tile = { ...tile, u: tile.u + (tile.w * i) / n, w: tile.w / n, v: tile.v + tile.h * v0, h: tile.h * Math.max(0.02, v1 - v0) };
+      b.quad(p(rings[k + 1]!, i + 1), p(rings[k + 1]!, i), p(rings[k]!, i), p(rings[k]!, i + 1), part, { cell: 9, ...o });
+    }
   const top = rings[rings.length - 1]!;
   const c: V3 = [top[4] ?? 0, top[0], top[3] ?? 0];
-  for (let i = 0; i < n; i++) b.quad(c, c, p(top, i + 1), p(top, i), tile, { cell: 9, ...o });
+  for (let i = 0; i < n; i++) b.quad(c, c, p(top, i + 1), p(top, i), { ...tile, h: tile.h * 0.1 }, { cell: 9, ...o });
+  });
 }
 
 /** 두 점을 잇는 가는 통 (팔, 다리, 끈) */
@@ -38,12 +47,14 @@ export function tube(b: MeshBuilder, from: V3, to: V3, r0: number, r1: number, t
     const [x, y] = [Math.cos(s) * r, Math.sin(s) * r];
     return [c[0] + u[0] * x + v[0] * y, c[1] + u[1] * x + v[1] * y, c[2] + u[2] * x + v[2] * y];
   };
+  b.smooth(() => {
   for (let i = 0; i < n; i++) {
     b.quad(p(to, r1, i + 1), p(to, r1, i), p(from, r0, i), p(from, r0, i + 1), tile, { cell: 9, ...o });
     // 양 끝을 막는다 (어깨, 손목에서 속이 보이지 않게)
     b.quad(to, to, p(to, r1, i), p(to, r1, i + 1), tile, { cell: 9, ...o });
     b.quad(from, from, p(from, r0, i + 1), p(from, r0, i), tile, { cell: 9, ...o });
   }
+  });
 }
 
 // ---------------------------------------------------------------- 누구인가

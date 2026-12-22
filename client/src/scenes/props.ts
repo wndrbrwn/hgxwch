@@ -3,27 +3,8 @@
 import { type FaceOpts, type MeshBuilder, type Tile, type V3 } from "../room3d/engine";
 import { loft, tube } from "./people";
 
-/** 모서리를 깎은 상자. 위아래와 네 귀퉁이가 둥글다 */
-export function rbox(b: MeshBuilder, lo: V3, hi: V3, r: number, tile: Tile, o: FaceOpts = {}): void {
-  const [x0, y0, z0] = lo;
-  const [x1, y1, z1] = hi;
-  const k = Math.min(r, (x1 - x0) / 2.01, (y1 - y0) / 2.01, (z1 - z0) / 2.01);
-  // 위에서 본 팔각형 (반시계 → loft와 같은 방향)
-  const ring = (y: number, d: number): V3[] => {
-    const [a, c, e, f] = [x0 + d, x1 - d, z0 + d, z1 - d];
-    const q = Math.max(0.0005, k - d);
-    return [[c, y, e + q], [c, y, f - q], [c - q, y, f], [a + q, y, f], [a, y, f - q], [a, y, e + q], [a + q, y, e], [c - q, y, e]];
-  };
-  const rings = [ring(y0, k), ring(y0 + k, 0), ring(y1 - k, 0), ring(y1, k)];
-  const opt = { cell: 9, ...o };
-  for (let j = 0; j < 3; j++)
-    for (let i = 0; i < 8; i++) {
-      const n = (i + 1) % 8;
-      b.quad(rings[j + 1]![n]!, rings[j + 1]![i]!, rings[j]![i]!, rings[j]![n]!, tile, opt);
-    }
-  b.quad([x0 + k, y1, z0 + k], [x1 - k, y1, z0 + k], [x1 - k, y1, z1 - k], [x0 + k, y1, z1 - k], tile, opt);
-  b.quad([x0 + k, y0, z1 - k], [x1 - k, y0, z1 - k], [x1 - k, y0, z0 + k], [x0 + k, y0, z0 + k], tile, opt);
-}
+/** 모서리를 깎은 상자 (엔진 rbox의 짧은 이름) */
+export const rbox = (b: MeshBuilder, lo: V3, hi: V3, r: number, tile: Tile, o: FaceOpts = {}): void => void b.rbox(lo, hi, r, tile, o);
 
 export interface PropTiles {
   plastic: Tile;
@@ -81,11 +62,13 @@ export function crt(b: MeshBuilder, t: PropTiles, screen: Tile, glow: number, se
     const v = (j / N) * 2 - 1;
     return [u * sx, s1 + ((s0 - s1) * j) / N, F - 0.03 + 0.02 * (1 - u * u * 0.55) * (1 - v * v * 0.55)];
   };
+  b.smooth(() => {
   for (let j = 0; j < N; j++)
     for (let i = 0; i < N; i++) {
       const cut: Tile = { ...screen, u: screen.u + (screen.w * i) / N, v: screen.v + (screen.h * j) / N, w: screen.w / N, h: screen.h / N };
-      b.quad(p(i, j), p(i + 1, j), p(i + 1, j + 1), p(i, j + 1), cut, { cell: 9, glow });
+      b.quad(p(i, j), p(i + 1, j), p(i + 1, j + 1), p(i, j + 1), cut, { cell: 9, glow, gloss: 0.6 });
     }
+  });
   // 단추 줄과 불 들어온 전원등
   for (let i = 0; i < 4; i++) b.box([-0.03 + i * 0.026, y0 + 0.018, F], [-0.014 + i * 0.026, y0 + 0.028, F + 0.004], t.dark);
   b.box([0.17, y0 + 0.018, F], [0.182, y0 + 0.027, F + 0.004], glow > 0 ? t.led : t.dark, { glow: glow > 0 ? 1 : 0 });

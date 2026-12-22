@@ -65,7 +65,6 @@ export function Title(props: { onStart(resume: boolean): void }) {
   return (
     <div className="title" data-screen="title">
       <SceneCanvas def={scene} className="title-scene" label="눈 오는 골목" fallback={<img className="title-scene" src={VHS_BLANK} alt="" />} />
-      <div className="vhs" aria-hidden="true" />
       <div className="title-front">
         <div className="title-osd" aria-hidden="true">
           <span>▶ PLAY</span>

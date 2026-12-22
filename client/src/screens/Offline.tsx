@@ -181,7 +181,6 @@ export function Still({ id, lights = null, turn = null, children }: { id: string
     return (
       <div className="of-still shot" aria-label="정지 화면">
         {SHOTS[id] ? <PcbangShot id={id} lights={lights} turn={turn} fallback={<Flat onMount={flatten} />} /> : <NightEndShot id={id} fallback={<Flat onMount={flatten} />} />}
-        <div className="vhs" />
         <span className="of-still-osd">▶ PLAY</span>
       </div>
     );
