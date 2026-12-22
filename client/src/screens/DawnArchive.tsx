@@ -56,7 +56,7 @@ export function DawnArchive({ onExit }: { onExit: () => void }) {
         if (res?.accepted) {
           opened.add(sid);
           setOpen(true);
-        } else setNote("비밀번호가 맞지 않습니다.");
+        } else setNote(res ? "비밀번호가 맞지 않습니다." : "*** 통신 상태가 고르지 않습니다 ***");
       });
       return;
     }

@@ -11,6 +11,8 @@ export const MODEM_FADE_SEC = 3;
 export const MONOLOGUE_LINE_MS = 2500;
 /** 새 막의 테이프 라벨을 보는 시간(ms) */
 export const TAPE_LABEL_MS = 3500;
+/** 접속하지 못했을 때 다시 거는 간격(ms) */
+export const REDIAL_MS = 4000;
 
 /**
  * 밤 끝 독백 위에 지난 밤이 끝난 내 방 정지 화면 (새 밤 id → 그림). 사람은 손까지만.
@@ -33,10 +35,22 @@ export function Modem() {
   useEffect(() => {
     if (label != null) markActSeen(label);
   }, [label, markActSeen]);
+  const [busy, setBusy] = useState(0);
   const wait = timing.modemMs > 0 ? timing.modemMs + asides.length * MONOLOGUE_LINE_MS + (label != null ? TAPE_LABEL_MS : 0) : 0;
   useEffect(() => {
-    const t = setTimeout(() => void move("main_menu"), wait);
-    return () => clearTimeout(t);
+    let live = true;
+    let t: ReturnType<typeof setTimeout>;
+    // 접속하지 못하면 통화 중으로 보고 다시 건다. 여기서 멈추면 게임을 이어 갈 길이 없다
+    const dial = async () => {
+      if ((await move("main_menu")) || !live) return;
+      setBusy((n) => n + 1);
+      t = setTimeout(() => void dial(), REDIAL_MS);
+    };
+    t = setTimeout(() => void dial(), wait);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
   }, [move, wait]);
   useEffect(() => {
     const stop = playSfx("modem_connect");
@@ -62,6 +76,12 @@ export function Modem() {
       <div>ATZ</div>
       <div>OK</div>
       <div>ATDT</div>
+      {busy > 0 && (
+        <>
+          <div>BUSY</div>
+          <div>{`ATDT${busy > 1 ? `   (${busy}번째 다시 거는 중)` : ""}`}</div>
+        </>
+      )}
       <div> </div>
       <div className="dim">접속 중입니다. 잠시만 기다리십시오...</div>
     </div>

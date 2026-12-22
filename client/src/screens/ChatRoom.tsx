@@ -15,6 +15,8 @@ import { Prompt } from "./Prompt";
 export const ROOM_COMMANDS: Record<string, Screen> = {
   "/나가기": "club",
   "/q": "club",
+  // 한글 자판 그대로 친 /q
+  "/ㅂ": "club",
   "/편지": "letter",
   "/규칙": "rule_note",
 };
@@ -43,9 +45,15 @@ export const ROOM_HINT = "※ " + ROOM_HINT_ITEMS.map((h) => h.label).join("   "
 
 /** 귓속말: "/w 대화명 할 말" (또는 /귓). 대화명은 띄어쓰기 없이 */
 export function parseWhisper(t: string): { to: string; text: string } | null {
-  const m = /^\/(?:w|귓)\s+(\S+)\s+(.+)$/.exec(t.trim());
+  const m = /^\/(?:w|ㅈ|귓|귓속말)\s+(\S+)\s+(.+)$/i.exec(t.trim());
   return m ? { to: m[1]!, text: m[2]!.trim() } : null;
 }
+
+/** 귓속말을 하려다 만 입력 ("/귓 별사탕"). 대화로 새어 나가면 안 된다. \b는 한글 뒤에서 맞지 않아 쓰지 않는다 */
+export const isWhisperTry = (t: string): boolean => /^\/(?:w|ㅈ|귓|귓속말)(?:\s|$)/i.test(t.trim());
+
+/** 모르는 명령. 대화로 보내지 않고 알려만 준다 */
+export const UNKNOWN_COMMAND = "*** 없는 명령입니다. 도움말은 /? ***";
 
 /** 대화명 바꾸기: "/대화명 새대화명" (또는 /nick). 띄어쓰기 없이 12자까지. 규칙 판정(★)은 서버가 한다 */
 export const HANDLE_MAX = 12;
@@ -235,8 +243,10 @@ export function ChatRoom() {
           if (h) return void changeHandle(h);
           const w = parseWhisper(t);
           if (w) return void whisper(w.to, w.text);
-          if (/^\/(?:w|귓)\b/.test(t.trim())) return void setWhisperHelp(true);
-          if (!command(t)) void say(t);
+          if (isWhisperTry(t)) return void setWhisperHelp(true);
+          if (command(t)) return;
+          if (/^\/\S/.test(t.trim())) return void setNotice(UNKNOWN_COMMAND);
+          void say(t);
         }}
       />
     </div>

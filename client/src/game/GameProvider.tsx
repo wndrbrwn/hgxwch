@@ -4,7 +4,8 @@ import type { ActionResult, ChoiceRequest, GameAction, BbsSearchResponse, Homepa
 import { loadSettings, saveSettings, fxIntensity, type Settings } from "./settings";
 import { finaleLines } from "../screens/Finale";
 import { clearSave, loadSave, loadView, writeSave, writeView } from "./save";
-import { initialGameState, reduce, type GameState } from "./state";
+import { keepStream } from "./stream";
+import { initialGameState, LOCAL_SCREENS, reduce, type GameState } from "./state";
 
 export interface Timing {
   /** 모뎀 접속 화면에 머무는 시간(ms) */
@@ -66,6 +67,9 @@ export function useGame(): GameApi {
 }
 
 const CONN_ERROR = "*** 통신 상태가 고르지 않습니다. 다시 시도하십시오 ***";
+export const LINE_DOWN = "*** 통신 상태가 고르지 않습니다. 잠시만 기다리십시오 ***";
+export const LINE_UP = "*** 다시 이어졌습니다 ***";
+export const LINE_GONE = "*** 접속이 끊어졌습니다. 처음부터 다시 접속하십시오 ***";
 
 let msgSeq = 0;
 const newMsgId = () => `c${Date.now().toString(36)}-${(++msgSeq).toString(36)}`;
@@ -142,16 +146,27 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
   useEffect(() => {
     if (!connected) return;
     const ctrl = new AbortController();
-    void (async () => {
-      try {
-        for await (const e of api.events(ctrl.signal)) if (!chosen.current) dispatch({ type: "sse", event: e });
-      } catch (err) {
-        if (!ctrl.signal.aborted) {
-          console.error(err);
-          dispatch({ type: "system", text: CONN_ERROR });
-        }
-      }
-    })();
+    void keepStream({
+      signal: ctrl.signal,
+      open: (signal) => api.events(signal),
+      sync: async () => {
+        // 엔딩 뒤에는 서버가 더 보낼 것이 없다. 다시 읽어 화면을 흔들지 않는다
+        if (chosen.current || latest.current.session?.ending) return false;
+        const session = await api.getState();
+        if (ctrl.signal.aborted) return false;
+        dispatch({ type: "session", session, keepScreen: true });
+        return session.connected;
+      },
+      onEvent: (event) => {
+        if (!chosen.current) dispatch({ type: "sse", event });
+      },
+      onDown: () => dispatch({ type: "system", text: LINE_DOWN }),
+      onUp: () => dispatch({ type: "system", text: LINE_UP }),
+      onGone: () => {
+        clearSave();
+        dispatch({ type: "system", text: LINE_GONE });
+      },
+    });
     return () => ctrl.abort();
   }, [api, connected]);
 
@@ -262,14 +277,27 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
       return "next";
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
-        if (err.body?.code === "quit_interrupted") return "held";
+        if (err.body?.code === "quit_interrupted") {
+          // 끊기지 않고 대화방에 있다. 메뉴에는 대화 줄이 없어서, 여기 두면 막은 일이 보이지 않는다.
+          // 서버는 동호회를 거쳐야 대화방에 들여보낸다. 동호회 화면은 그리지 않는다
+          const at = latest.current.session?.screen;
+          if (at && at !== "chat_room" && !LOCAL_SCREENS.has(at)) {
+            try {
+              const via = await api.action({ type: "move", screen: "club" });
+              if (via.accepted) await move("chat_room");
+            } catch (e) {
+              console.error(e);
+            }
+          }
+          return "held";
+        }
         return "no"; // last_night, game_over: 끊을 수 없다. 아무 말도 하지 않는다
       }
       console.error(err);
       dispatch({ type: "system", text: CONN_ERROR });
       return "no";
     }
-  }, [api]);
+  }, [api, move]);
 
   const value = useMemo(
     () => ({ state, timing, settings, setSettings, move, choose, act, say, whisper, refresh, trace, getLetter, getHomepage, searchBbs, clearSfx, markActSeen, readNote, deleteNote, showStill, endFinale, advance }),

@@ -111,7 +111,8 @@ export function Homepage() {
             // 판정은 서버가 한다. 맞으면 같은 페이지를 다시 읽는다.
             const locked = view.page;
             void act({ type: "password", target: locked.replace(/^hp_/, "homepage_"), value: t }).then((res) => {
-              if (res?.accepted) setReload((n) => n + 1);
+              if (!res) setView({ kind: "locked", page: locked, note: "*** 통신 상태가 고르지 않습니다 ***" });
+              else if (res.accepted) setReload((n) => n + 1);
               else setView({ kind: "locked", page: locked, note: "비밀번호가 맞지 않습니다." });
             });
             return;

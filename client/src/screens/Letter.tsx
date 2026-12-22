@@ -10,7 +10,7 @@ import { Pick } from "./Pick";
 import { Prompt } from "./Prompt";
 
 /** 편지함·규칙 노트에서 대화방으로 돌아가는 입력 */
-export const EXIT_INPUTS = new Set(["0", "/나가기", "/q"]);
+export const EXIT_INPUTS = new Set(["0", "/나가기", "/q", "/Q", "/ㅂ"]);
 export const EXIT_HINT = "※ 대화방으로 돌아가기 0 또는 /q";
 export const EXIT_FAILED = "대화방으로 돌아가지 못했습니다. 잠시 후 다시 입력하세요.";
 

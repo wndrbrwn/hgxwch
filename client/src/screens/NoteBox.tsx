@@ -12,7 +12,7 @@ export type NoteCmd = { kind: "read"; no: number } | { kind: "delete"; no: numbe
 
 export function parseNoteInput(t: string): NoteCmd {
   const s = t.trim();
-  if (s === "0" || s === "/나가기" || s === "/q") return { kind: "back" };
+  if (s === "0" || s === "/나가기" || s === "/q" || s === "/ㅂ") return { kind: "back" };
   if (/^\d+$/.test(s)) return { kind: "read", no: Number(s) };
   const m = /^\/?(?:지우기|삭제|d)\s*(\d+)$/i.exec(s);
   return m ? { kind: "delete", no: Number(m[1]) } : null;

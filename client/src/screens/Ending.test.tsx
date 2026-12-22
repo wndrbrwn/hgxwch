@@ -63,7 +63,9 @@ it("에필로그가 조용해지면 아무 키로 크레딧, 크레딧은 NO CAR
   fireEvent.keyDown(window, { key: "a" });
   const credits = await screen.findByLabelText("크레딧");
   expect(credits.textContent).toContain("HGXWCH");
-  expect(credits.textContent?.trim().endsWith("NO CARRIER")).toBe(true);
+  expect(credits.querySelector(".credits-text")?.textContent?.trim().endsWith("NO CARRIER")).toBe(true);
+  // 다 찍히면 처음 화면으로 돌아갈 수 있다
+  expect(await screen.findByText("[ 아무 키나 누르십시오 ]")).toBeTruthy();
   expect(CREDIT_LINES.join("\n")).not.toMatch(/AI|LLM|챗봇|인공지능/);
 });
 

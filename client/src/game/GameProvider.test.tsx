@@ -1,5 +1,6 @@
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { MockApiClient } from "../api/mock/server";
+import { ApiError } from "../api/client";
 import type { ActionResult, GameAction } from "../api/types";
 import { GameProvider, useGame } from "./GameProvider";
 
@@ -80,4 +81,52 @@ it("메인 메뉴 0. 접속 종료는 다음 밤으로 넘기고, 모뎀 화면�
   expect(document.body.textContent).toContain("행운의 편지라니.");
   // 지난 밤이 끝난 내 방 정지 화면 (1막 밤 → room_n1)
   expect(screen.getByLabelText("정지 화면").querySelector("img")?.getAttribute("src")).toContain("room_n1");
+});
+
+it("접속 종료가 가로막히면 대화방으로 돌아와 있다", async () => {
+  class HeldApi extends MockApiClient {
+    override async advance(): Promise<never> {
+      throw new ApiError(409, { code: "quit_interrupted", message: "" });
+    }
+  }
+  const { MainMenu } = await import("../screens/MainMenu");
+  function Screen() {
+    const { state, act: send, move } = useGame();
+    const s = state.session?.screen;
+    return (
+      <div>
+        <button onClick={() => void send({ type: "signup", real_name: "김철수", handle: "철수" }).then(() => move("main_menu"))}>in</button>
+        {s === "main_menu" && <MainMenu />}
+        <span data-testid="s">{s}</span>
+      </div>
+    );
+  }
+  render(
+    <GameProvider api={new HeldApi({ delayMs: 0, random: () => 0 })} timing={{ modemMs: 0, typeCps: 0, fx: 0 }}>
+      <Screen />
+    </GameProvider>,
+  );
+  await waitFor(() => expect(screen.getByTestId("s").textContent).toBe("member_check"));
+  await act(async () => screen.getByText("in").click());
+  await waitFor(() => expect(screen.getByTestId("s").textContent).toBe("main_menu"));
+  await act(async () => screen.getByText(/0\. 접속 종료/).click());
+  await waitFor(() => expect(screen.getByTestId("s").textContent).toBe("chat_room"));
+});
+
+it("모뎀에서 접속하지 못하면 BUSY를 보이고 다시 건다", async () => {
+  vi.useFakeTimers();
+  const { Modem, REDIAL_MS } = await import("../screens/Modem");
+  const api = new MockApiClient({ delayMs: 0, random: () => 0 });
+  const action = vi.spyOn(api, "action").mockRejectedValue(new TypeError("network"));
+  render(
+    <GameProvider api={api} timing={{ modemMs: 100, typeCps: 0, fx: 0 }}>
+      <Modem />
+    </GameProvider>,
+  );
+  await act(() => vi.advanceTimersByTimeAsync(20_000));
+  expect(document.body.textContent).toContain("BUSY");
+  const n = action.mock.calls.length;
+  await act(() => vi.advanceTimersByTimeAsync(REDIAL_MS));
+  expect(action.mock.calls.length).toBeGreaterThan(n);
+  vi.useRealTimers();
 });

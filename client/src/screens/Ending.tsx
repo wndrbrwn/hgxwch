@@ -14,6 +14,9 @@ export const QUIET_MS = 8000;
 
 export const NOTICE = "그동안 누리넷을 이용해 주셔서 감사합니다.";
 
+/** 처음 화면으로. 지난 게임의 흔적이 남지 않게 통째로 다시 연다 */
+const toTitle = () => window.location.reload();
+
 export function Ending() {
   const { state, timing, endFinale } = useGame();
   const [quiet, setQuiet] = useState(false);
@@ -31,7 +34,7 @@ export function Ending() {
     return () => window.removeEventListener("keydown", go);
   }, [quiet, credits, state.finale]);
   if (state.finale) return <Finale ending={state.session?.ending ?? ""} lines={state.finale} fx={timing.fx} onDone={endFinale} />;
-  if (credits) return <Credits fx={timing.fx} ending={state.session?.ending} />;
+  if (credits) return <Credits fx={timing.fx} ending={state.session?.ending} onDone={toTitle} />;
   const s = state.session;
   const handle = s?.handle ?? "";
   // 공지는 늘 틀(두 줄 사이) 안에 둔다. 서버 에필로그(system_msg)가 같은 공지를 보내면 그 줄은 아래 글줄에서 뺀다

@@ -43,17 +43,20 @@ export const FOCUS_LABELS: Record<string, { blurred: string; sharp: string }> = 
 export const FOCUS_MS = 4000;
 export const CASSETTE_IMG = "/assets/props/cassette.png";
 export const CASSETTE_FOCUS_IMG = "/assets/props/cassette_focus.png";
-let focusSeen = 0; // 이미 보여 준 초점 연출 번호 (화면을 다시 열어도 한 번만)
+// 이미 보여 준 초점 연출 (화면을 다시 열어도 한 번만). 번호는 밤마다 1부터 다시 세므로 연출 자체를 기억한다
+const focusSeen = new WeakSet<object>();
 
 function Cassette() {
   const { state } = useGame();
   const f = state.stage.focus;
   const [sharp, setSharp] = useState(false);
   useEffect(() => {
-    if (!f || f.n <= focusSeen || !FOCUS_LABELS[f.target]) return;
-    focusSeen = f.n;
+    if (!f || focusSeen.has(f) || !FOCUS_LABELS[f.target]) return;
     setSharp(true);
-    const t = setTimeout(() => setSharp(false), FOCUS_MS);
+    const t = setTimeout(() => {
+      focusSeen.add(f);
+      setSharp(false);
+    }, FOCUS_MS);
     return () => clearTimeout(t);
   }, [f]);
   const label = FOCUS_LABELS.cassette_label!;

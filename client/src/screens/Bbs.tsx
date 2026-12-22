@@ -24,8 +24,8 @@ export function parseBbsInput(t: string): BbsCmd {
   const m = /^(?:찾기|\/찾기)\s+(.+)$/.exec(s);
   if (m?.[1]) return { kind: "search", q: m[1].slice(0, 40) };
   if (s === "찾기" || s === "/찾기") return { kind: "search", q: "" };
-  if (s === "다음" || s === "n" || s === "N") return { kind: "page", delta: 1 };
-  if (s === "이전" || s === "p" || s === "P") return { kind: "page", delta: -1 };
+  if (s === "다음" || s === "n" || s === "N" || s === "ㅜ") return { kind: "page", delta: 1 };
+  if (s === "이전" || s === "p" || s === "P" || s === "ㅔ") return { kind: "page", delta: -1 };
   return null;
 }
 

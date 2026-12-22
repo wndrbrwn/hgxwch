@@ -20,7 +20,7 @@ export const CREDIT_LINES: readonly string[] = [
 export const CREDIT_STEP_MS = 1200;
 
 /** fx가 0(효과 끔)이면 한 번에 모두 보인다 */
-export function Credits(props: { fx: number; ending?: string | null }) {
+export function Credits(props: { fx: number; ending?: string | null; onDone?: () => void }) {
   // 첫 화면의 그 골목, 2007년 새벽. 무엇이 남아 있는지는 엔딩마다 다르다
   const def = useMemo(() => alley(LATER[props.ending ?? ""] ?? LATER.B), [props.ending]);
   useEffect(() => {
@@ -32,6 +32,26 @@ export function Credits(props: { fx: number; ending?: string | null }) {
     const t = setTimeout(() => setN((v) => v + 1), CREDIT_STEP_MS);
     return () => clearTimeout(t);
   }, [n]);
+  // 다 찍힌 뒤 아무 키나 누르면 처음 화면으로. 크레딧을 넘기려고 누르던 키가 바로 먹지 않게 잠깐 뒤부터 받는다
+  const [ready, setReady] = useState(false);
+  const { onDone } = props;
+  useEffect(() => {
+    if (n < CREDIT_LINES.length || !onDone) return;
+    const t = setTimeout(() => setReady(true), props.fx > 0 ? CREDIT_STEP_MS * 2 : 0);
+    return () => clearTimeout(t);
+  }, [n, onDone, props.fx]);
+  useEffect(() => {
+    if (!ready || !onDone) return;
+    const go = (e: Event) => {
+      if (!(e instanceof KeyboardEvent && e.repeat)) onDone();
+    };
+    window.addEventListener("keydown", go);
+    window.addEventListener("pointerdown", go);
+    return () => {
+      window.removeEventListener("keydown", go);
+      window.removeEventListener("pointerdown", go);
+    };
+  }, [ready, onDone]);
   return (
     <div className="of-walk credits" aria-label="크레딧">
       {props.fx > 0 && <SceneCanvas def={def} className="of-walk-scene" label="2007년 골목" />}
@@ -42,6 +62,7 @@ export function Credits(props: { fx: number; ending?: string | null }) {
         </div>
       ))}
       </div>
+      {ready && <span className="of-walk-skip">[ 아무 키나 누르십시오 ]</span>}
     </div>
   );
 }

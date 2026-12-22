@@ -15,6 +15,9 @@ export const isTypingKey = (key: string, repeat: boolean) =>
 export const PREFILL_SLOW_MS = 380;
 export const PREFILL_MS = 120;
 
+// 이미 스스로 쳐진 글. 편지·쪽지함을 보고 돌아와 입력창이 새로 생겨도 같은 글이 또 쳐지지 않게
+const typedOut = new WeakSet<object>();
+
 export function Prompt(props: {
   label?: string;
   maxLength?: number;
@@ -33,19 +36,26 @@ export function Prompt(props: {
   const back = useRef(props.onBack);
   back.current = props.onBack;
   const hasBack = props.onBack !== undefined;
+  // 플레이어가 손을 대면 스스로 쳐지던 글은 거기서 멈춘다 (친 글을 덮어쓰지 않는다)
+  const stopSelf = useRef<(() => void) | null>(null);
   const pre = props.prefill;
   const preN = pre?.n ?? 0;
   useEffect(() => {
-    if (!pre) return;
+    if (!pre || typedOut.has(pre)) return;
     const { text: full, slow } = pre;
-    if ((props.fx ?? 1) <= 0) return void setText(full);
+    if ((props.fx ?? 1) <= 0) {
+      typedOut.add(pre);
+      return void setText(full);
+    }
     let i = 0;
     setText("");
     const id = setInterval(() => {
+      typedOut.add(pre);
       i += 1;
       setText(Array.from(full).slice(0, i).join(""));
       if (i >= Array.from(full).length) clearInterval(id);
     }, slow ? PREFILL_SLOW_MS : PREFILL_MS);
+    stopSelf.current = () => clearInterval(id);
     return () => clearInterval(id);
     // n이 바뀔 때만 다시 친다
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -76,6 +86,7 @@ export function Prompt(props: {
           e.preventDefault();
           const t = text.trim();
           if (!t) return;
+          stopSelf.current?.();
           setText("");
           props.onSubmit(t); // 전송을 먼저 알린다. 흔적 수집기가 비움과 전송을 구분해야 한다.
           props.onChange?.("");
@@ -95,6 +106,7 @@ export function Prompt(props: {
             spellCheck={false}
             autoComplete="off"
             onChange={(e) => {
+              stopSelf.current?.();
               setText(e.target.value);
               props.onChange?.(e.target.value);
             }}

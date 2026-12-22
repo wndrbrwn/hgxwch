@@ -14,12 +14,12 @@ const SNAP = "hgxwch.view";
 const PLACE = "hgxwch.place";
 
 /** 다시 그릴 때 필요한 것만. 소리·효과·입력 중·스스로 쳐지는 글은 이어 붙이지 않는다 */
-export type View = Pick<GameState, "log" | "notes" | "noteSeq" | "stage" | "actSeen" | "clues"> & { localScreen: "room_vhs" | "offline" | null };
+export type View = Pick<GameState, "log" | "notes" | "noteSeq" | "storySeq" | "stage" | "actSeen" | "clues"> & { localScreen: "room_vhs" | "offline" | null };
 
 export function viewOf(s: GameState): View {
   const screen = s.session?.screen;
   return {
-    log: s.log.slice(-200), notes: s.notes, noteSeq: s.noteSeq, stage: { ...s.stage, prefill: null, focus: null }, actSeen: s.actSeen, clues: s.clues,
+    log: s.log.slice(-200), notes: s.notes, noteSeq: s.noteSeq, storySeq: s.storySeq, stage: { ...s.stage, prefill: null, focus: null }, actSeen: s.actSeen, clues: s.clues,
     localScreen: screen === "room_vhs" || screen === "offline" ? screen : null,
   };
 }
@@ -48,9 +48,9 @@ export function loadView(id: string): View | null {
   try {
     const v = readView(sessionStorage.getItem(SNAP), id) ?? readView(localStorage.getItem(PLACE), id);
     if (!v) return null;
-    const { log, notes, noteSeq, stage, actSeen, clues } = initialGameState;
+    const { log, notes, noteSeq, storySeq, stage, actSeen, clues } = initialGameState;
     return {
-      noteSeq: v.noteSeq ?? noteSeq, actSeen: v.actSeen ?? actSeen, clues: v.clues ?? clues, localScreen: v.localScreen ?? null,
+      noteSeq: v.noteSeq ?? noteSeq, storySeq: v.storySeq ?? storySeq, actSeen: v.actSeen ?? actSeen, clues: v.clues ?? clues, localScreen: v.localScreen ?? null,
       log: Array.isArray(v.log) ? v.log : log, notes: Array.isArray(v.notes) ? v.notes : notes, stage: { ...stage, ...v.stage },
     };
   } catch {

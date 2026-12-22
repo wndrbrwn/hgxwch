@@ -78,6 +78,8 @@ export interface GameState {
   notes: NoteItem[];
   /** 마지막으로 매긴 쪽지 번호 */
   noteSeq: number;
+  /** 대본 줄(chat)에 매긴 번호. 로그 길이로 매기면 로그를 비우거나 꽉 찬 뒤에 같은 번호가 나온다 */
+  storySeq: number;
   /** 자정에 고른 뒤 2007년 공지 전에 볼 장면 (screens/Finale.tsx) */
   finale: FinaleLine[] | null;
 }
@@ -171,6 +173,7 @@ export const initialGameState: GameState = {
   actSeen: null,
   notes: [],
   noteSeq: 0,
+  storySeq: 0,
   finale: null,
 };
 
@@ -227,7 +230,7 @@ export function reduce(state: GameState, msg: GameMsg): GameState {
     case "night": {
       let log: LogLine[] = [];
       for (const text of msg.monologue) log = pushLog(log, { kind: "aside", text });
-      return { ...initialGameState, session: msg.session, log, clues: state.clues, actSeen: state.actSeen, notes: state.notes, noteSeq: state.noteSeq };
+      return { ...initialGameState, session: msg.session, log, clues: state.clues, actSeen: state.actSeen, notes: state.notes, noteSeq: state.noteSeq, storySeq: state.storySeq };
     }
     case "note_read":
       return { ...state, notes: state.notes.map((x) => (x.n === msg.n ? { ...x, read: true } : x)) };
@@ -367,7 +370,7 @@ function reduceStory(state: GameState, e: StoryEvent): GameState {
       const handle = e.handle;
       const line: LogLine = {
         kind: "npc",
-        id: `story-${e.event_id}-${state.log.length}`,
+        id: `story-${e.event_id}-${state.storySeq + 1}`,
         handle,
         text: e.line,
         done: true,
@@ -375,6 +378,7 @@ function reduceStory(state: GameState, e: StoryEvent): GameState {
       };
       return {
         ...state,
+        storySeq: state.storySeq + 1,
         speaker: handle,
         typing: state.typing.filter((h) => h !== handle),
         stage: state.session?.screen === "offline" ? speakerStill(state.stage, handle, state.log.length) : state.stage,
