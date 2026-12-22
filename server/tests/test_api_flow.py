@@ -663,3 +663,53 @@ def test_replies_not_written_yet_are_not_shown():
     assert all(body_at(p, end) == p.body for p in posts.values())
     first = min(posts.values(), key=lambda p: p.meta.date)
     assert "꼬리말" not in body_at(first, datetime.strptime(first.meta.date, "%Y-%m-%d %H:%M"))
+
+
+def _break_rule_three_times(client, base, h):
+    for i in range(3):
+        body = {"channel": "room", "to": None, "text": f"제 이름은 김철수예요 {i}", "client_msg_id": f"v{i}"}
+        assert client.post(f"{base}/messages", headers=h, json=body).status_code == 200
+
+
+def _session_at(client, night):
+    state = client.app.state
+    state.dialogue = NpcDialogue(state.content, FakeProvider(["네"]), RuleValidator())
+    base, h = _start(client)
+    _play_in(client, base, h)
+    s = client.app.state.sessions.get(base.rsplit("/", 1)[1], h["X-Session-Token"])
+    while s.night != night:
+        s.clock.set_time(s.clock.night.end)
+        s.advance_night()
+        assert _move(client, base, h, "main_menu")
+    assert _move(client, base, h, "club") and _move(client, base, h, "chat_room")
+    s.letters[:] = ["v1"]
+    return base, h, s
+
+
+def _move(client, base, h, screen):
+    body = {"type": "move", "screen": screen}
+    return client.post(f"{base}/actions", headers=h, json=body).json()["accepted"]
+
+
+def test_after_a_forced_disconnect_one_advance_goes_to_the_next_night(client):
+    client.app.state.clock_scale = 0.0
+    base, h, s = _session_at(client, "n1")
+    _break_rule_three_times(client, base, h)
+    assert not s.connected
+    res = client.post(f"{base}/advance", headers=h)
+    assert res.status_code == 200 and s.night == "n2"
+    assert "ev_222" in s.events_done  # 못 본 연출도 끝난 것으로 남아 뒤 이야기가 이어진다
+
+
+def test_breaking_rules_on_the_last_night_leads_to_the_pcbang_not_a_dead_end(client):
+    client.app.state.clock_scale = 0.0
+    base, h, s = _session_at(client, "n5")
+    _break_rule_three_times(client, base, h)
+    assert s.connected and s.ending is None
+    assert "ev_leave_home" in s.events_running
+    client.app.state.clock_scale = 20000.0
+    with client.stream("GET", f"{base}/events", headers=h) as r:
+        for _ in r.iter_lines():
+            if s.scene == "sc_pcbang" or not s.connected:
+                break
+    assert s.scene == "sc_pcbang"

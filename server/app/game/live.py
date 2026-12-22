@@ -218,6 +218,11 @@ class LiveRules:
             )
         elif s.rule_state.forced_disconnect:
             s.rule_state.forced_disconnect = False
-            s.connected = False
-            out.append(StatePatchEvent(patch=SessionStatePatch(connected=False)))
+            if s.clock.is_last_night:
+                # 다음 밤이 없다. 끊어 버리면 엔딩까지 갈 길이 없으므로 집을 나서 PC방으로 간다.
+                # 이미 PC방이면 그대로 있는다 (위반은 세어 두었다)
+                self._runner.intercept_quit(s)
+            else:
+                s.connected = False
+                out.append(StatePatchEvent(patch=SessionStatePatch(connected=False)))
         return out
