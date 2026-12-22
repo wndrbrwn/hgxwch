@@ -3,6 +3,7 @@
 // 통로 양쪽에 모니터와 손님 뒷모습이 늘어서 있고, 끝에서 오른쪽 빈자리(양복 윗도리, 움직이는 커서)로 고개를 돌린다.
 // 움직임은 1/4초 계단식(부드러운 전환 없음), 밝기는 고정, 소리는 따로 내지 않는다. 얼굴은 그리지 않는다.
 import { useEffect, useState } from "react";
+import { clipPoly as clipP, FOCAL, HORIZON, NEAR, type P2, project as projectP, type ProjCam, quadX, toCam as toCamP, toScreen as toScreenP, type V3 } from "./proj";
 
 export const WALK_SEC = 30;
 /** 한 칸 움직이는 간격. 캠코더처럼 끊겨 보이게 */
@@ -11,8 +12,6 @@ export const WALK_STEP_MS = 250;
 /** 통로 자리 줄 (깊이). 빈자리는 오른쪽 EMPTY_ROW번째 */
 const ROWS = [3, 5, 7, 9, 11, 13, 15];
 export const EMPTY_ROW = 15;
-const FOCAL = 120;
-const HORIZON = 118;
 
 export interface WalkCamera {
   /** 앞으로 간 거리 */
@@ -40,51 +39,22 @@ export function walkCamera(progress: number): WalkCamera {
 /** 끝에서 오른쪽으로 도는 최대 각도 (라디안, 약 72도). 빈자리 모니터를 마주 본다 */
 export const MAX_YAW = 1.25;
 
-/** 카메라 바로 앞 자르는 거리. 이보다 가까운 부분은 잘라 낸다 (통째로 사라지지 않게) */
-const NEAR = 0.2;
+/** 걷기 카메라 → 공용 투영 카메라 (fx/proj.ts) */
+const pc = (cam: WalkCamera): ProjCam => ({ x: 0, z: cam.z, yaw: cam.pan * MAX_YAW, bob: cam.bob });
 
-type V = [number, number, number];
-type P = [number, number];
-
-/** 세상 좌표(x 옆, y 아래, z 앞) → 카메라 좌표 [옆, 아래, 깊이]. 오른쪽으로 돌면 오른쪽 것이 가운데로 온다 */
-function toCam(x: number, y: number, z: number, cam: WalkCamera): V {
-  const yaw = cam.pan * MAX_YAW;
-  const d0 = z - cam.z;
-  return [x * Math.cos(yaw) - d0 * Math.sin(yaw), y, x * Math.sin(yaw) + d0 * Math.cos(yaw)];
-}
-
-const toScreen = ([x, y, d]: V, cam: WalkCamera): P => [Math.round(160 + (x * FOCAL) / d), Math.round(HORIZON + (y * FOCAL) / d + cam.bob)];
+type V = V3;
 
 /** 세상 좌표를 화면으로. 카메라 뒤(가까운 면 앞)는 null */
-export function project(x: number, y: number, z: number, cam: WalkCamera): P | null {
-  const v = toCam(x, y, z, cam);
-  return v[2] < NEAR ? null : toScreen(v, cam);
+export function project(x: number, y: number, z: number, cam: WalkCamera): P2 | null {
+  return projectP([x, y, z], pc(cam));
 }
 
 /** 다각형을 가까운 면에서 잘라 화면 좌표 문자열로. 다 잘려 나가면 null */
 export function clipPoly(world: V[], cam: WalkCamera): string | null {
-  const vs = world.map(([x, y, z]) => toCam(x, y, z, cam));
-  const out: V[] = [];
-  vs.forEach((a, i) => {
-    const b = vs[(i + 1) % vs.length]!;
-    const ain = a[2] >= NEAR;
-    const bin = b[2] >= NEAR;
-    if (ain) out.push(a);
-    if (ain !== bin) {
-      const t = (NEAR - a[2]) / (b[2] - a[2]);
-      out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, NEAR]);
-    }
-  });
-  return out.length < 3 ? null : out.map((v) => toScreen(v, cam).join(",")).join(" ");
+  return clipP(world, pc(cam));
 }
 
-/** x가 일정한 세로 면 (z0~z1, y0~y1) */
-const sideQuad = (x: number, y0: number, y1: number, z0: number, z1: number): V[] => [
-  [x, y0, z0],
-  [x, y0, z1],
-  [x, y1, z1],
-  [x, y1, z0],
-];
+const sideQuad = (x: number, y0: number, y1: number, z0: number, z1: number): V[] => quadX(x, y0, y1, z0, z1);
 
 function Poly({ world, cam, fill }: { world: V[]; cam: WalkCamera; fill: string }) {
   const pts = clipPoly(world, cam);
@@ -103,9 +73,9 @@ function Seat({ side, z, cam, empty, blink }: { side: -1 | 1; z: number; cam: Wa
     [x1, 0.2, z + 0.6],
     [x0, 0.2, z + 0.6],
   ];
-  const head = toCam(x0 + side * 0.45, -0.55, z, cam);
+  const head = toCamP([x0 + side * 0.45, -0.55, z], pc(cam));
   const s = FOCAL / Math.max(NEAR, head[2]);
-  const h = head[2] >= NEAR ? toScreen(head, cam) : null;
+  const h = head[2] >= NEAR ? toScreenP(head, pc(cam)) : null;
   return (
     <g>
       <Poly world={desk} cam={cam} fill="#2d2a26" />
