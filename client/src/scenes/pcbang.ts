@@ -10,9 +10,16 @@ const CHAIR_X = 1.15;
 const WALL = 2.3;
 const FAR = 18.5;
 const CEIL = 2.45;
+/** 정전 때 다른 모니터들이 남기는 밝기 */
+const DARK_GLOW = 0.05;
 const HALF_PI = Math.PI / 2;
 /** 빈자리 모니터에 스스로 쳐지는 말 (act4 ev_arrive screen_insert) */
 export const EMPTY_SEAT_TEXT = "회사에서 잠깐 들어왔소.";
+
+/** 0000의 노트북 화면: 닫힘 / 트래커 / 대화방 / 정전 뒤 */
+export type LaptopView = "none" | "tracker" | "chat" | "midnight";
+/** 노트북이 나오는 컷 → 노트북 화면 */
+export const LAPTOP_SHOTS: Readonly<Record<string, LaptopView>> = { tracker_laptop: "tracker", laptop_lit: "chat", laptop_dark: "midnight" };
 
 /** 장면을 바꾸는 값. 매 장 읽는다 */
 export interface PcbangLive {
@@ -21,6 +28,8 @@ export interface PcbangLive {
   turn(t: number): number;
   /** 꺼진 형광등 수 0~4 */
   off(t: number): number;
+  /** 책상 위 노트북 */
+  laptop?: LaptopView;
   /** 빈자리 모니터에 쳐진 글자 수 */
   typed(t: number): number;
 }
@@ -47,6 +56,9 @@ export const SHOTS: Readonly<Record<string, Camera>> = {
   dawn3am_back: behind(-1, 11),
   eunhasu_hands: behind(-1, 9, 0.75, 0.55, 1.62),
   seat_23_back: behind(-1, EMPTY_ROW, 0.18, 1.35, 1.34),
+  tracker_laptop: { pos: [0.98, 1.36, -13.62], yaw: -1.32, pitch: -0.42, fov: 0.72 },
+  laptop_lit: { pos: [0.86, 1.42, -13.5], yaw: -1.2, pitch: -0.36, fov: 0.85 },
+  laptop_dark: { pos: [0.35, 1.5, -13.3], yaw: -1.1, pitch: -0.24, fov: 0.95 },
   counter_desk: { pos: [0.1, 1.5, -15.4], yaw: 0.02, pitch: -0.1, fov: 0.95 },
   counter_phone: { pos: [0.95, 1.62, -16.35], yaw: 0.46, pitch: -0.52, fov: 0.75 },
 };
@@ -191,6 +203,24 @@ export function pcbang(live: PcbangLive): SceneDef {
         grain("#847e6a", 0.1, 60)(c, w, h);
         text(c, "호프", 32, 0, "#77715d", 32);
       });
+      T.lap = a.add(96, 64, (c, w, h) => {
+        const v = live.laptop ?? "none";
+        c.fillStyle = v === "tracker" ? "#1c1c24" : v === "none" ? "#0b0d10" : "#0000a8";
+        c.fillRect(0, 0, w, h);
+        if (v === "tracker") {
+          // 네 줄로 흘러가는 음표 칸
+          for (let row = 0; row < 12; row++)
+            for (let ch = 0; ch < 4; ch++) {
+              c.fillStyle = row === 6 ? "#ffff55" : r() < 0.55 ? "#55c8a0" : "#40505a";
+              c.fillRect(4 + ch * 23, 5 + row * 5, 6 + Math.floor(r() * 3) * 4, 2);
+            }
+        } else if (v === "chat") {
+          c.fillStyle = "#a8a8a8";
+          c.fillRect(0, 0, w, 6);
+          c.fillStyle = "#d8d8d8";
+          for (let y = 11; y < 56; y += 6) c.fillRect(4, y, 16 + Math.floor(r() * 66), 2);
+        } else if (v === "midnight") text(c, "02:22", w / 2, 22, "#ffffff", 32, "center");
+      });
       T.jacket = a.add(32, 32, (c, w, h) => {
         grain("#30343f", 0.12, 61)(c, w, h);
         c.fillStyle = "#23262f";
@@ -296,6 +326,13 @@ export function pcbang(live: PcbangLive): SceneDef {
               b.box([0.24, 0.5, 0.14], [0.33, 0.95, 0.23], t.jacket!);
             } else person(k, LOOKS[k]?.longHair === true);
             if (g() < 0.5) b.cylinder(0.45, 0.73, -0.55, 0.04, 0.05, 0.1, t.red!, t.white!, {}, 6); // 컵라면
+            if (k === "1:13" && live.laptop) {
+              // 가방에서 꺼낸 노트북. 정전 때는 이 화면만 남으므로 어두워진 만큼 되돌려 밝힌다
+              const up = live.laptop === "midnight" ? 1 / DARK_GLOW : 1;
+              b.box([-0.82, 0.73, -0.86], [-0.42, 0.755, -0.56], { top: t.keys!, all: t.dark! });
+              b.box([-0.82, 0.755, -0.89], [-0.42, 1.03, -0.865], t.dark!);
+              b.quad([-0.8, 1.015, -0.852], [-0.44, 1.015, -0.852], [-0.44, 0.775, -0.852], [-0.8, 0.775, -0.852], t.lap!, { glow: 1, cell: 1, tint: [up, up, up] });
+            }
             if (k === "-1:9") b.box([0.28, 0.73, -0.6], [0.42, 0.75, -0.46], t.white!); // 작은 수첩
             if (k === "-1:13") b.box([-0.6, 0.73, -0.7], [-0.3, 0.78, -0.46], t.red!); // 앨범
             if (k === "-1:11") b.box([0.35, 0.73, -0.75], [0.55, 0.85, -0.55], t.part!); // 디스켓 통
@@ -320,6 +357,9 @@ export function pcbang(live: PcbangLive): SceneDef {
         const lights: Light[] = near.filter((f) => f.on).map((f) => ({ pos: [0, CEIL - 0.25, f.z] as V3, color: [1.0, 1.14, 0.98] as V3, radius: 3 }));
         // 모니터들이 비추는 푸른 빛
         lights.push({ pos: [0, 0.95, cam.pos[2] - 1.2], color: [0.14, 0.22, 0.5], radius: 2.4 });
+        if (off >= fixtures.length) lights.length = 0;
+        // 노트북 앞자리: 자리 안 좌표 (-0.62, 1, -0.6)를 세상으로
+        if (live.laptop && live.laptop !== "none") lights.unshift({ pos: [CHAIR_X + 0.55, 1.0, -13.62], color: [0.16, 0.24, 0.8], radius: 0.75 });
         const turn = Math.min(1, Math.max(0, live.turn(time)));
         return {
           scene: {
@@ -327,7 +367,7 @@ export function pcbang(live: PcbangLive): SceneDef {
             lights,
             ambient: off >= fixtures.length ? [0.05, 0.06, 0.1] : [0.27, 0.28, 0.3],
             fog: { color: [0.13, 0.14, 0.14], near: 3.5, far: 22 },
-            glow: off >= fixtures.length ? [0.07, 0.08, 0.12] : [1, 1, 1],
+            glow: off >= fixtures.length ? [DARK_GLOW, DARK_GLOW, DARK_GLOW] : [1, 1, 1],
             time,
           },
           items: [

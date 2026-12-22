@@ -53,8 +53,8 @@ test("2막 실서버: 다음 밤에 별사탕 글을 읽으면 GO HOME ~galaxy�
       { timeout: 10_000, intervals: [500] },
     )
     .toBe(true);
-  await page.getByRole("button", { name: "뒤로" }).click();
-  await page.getByRole("button", { name: "뒤로" }).click();
+  await page.getByRole("button", { name: "뒤로", exact: true }).click();
+  await page.getByRole("button", { name: "뒤로", exact: true }).click();
   await expect(page.locator("[data-screen=club]")).toBeVisible();
   // 서버가 이벤트로 주소를 열 때까지 GO HOME을 다시 친다
   await expect

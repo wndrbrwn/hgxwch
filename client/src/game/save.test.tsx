@@ -3,7 +3,8 @@ import { ApiError } from "../api/client";
 import { MockApiClient } from "../api/mock/server";
 import { App } from "../App";
 import type { SessionState } from "../api/types";
-import { loadSave, parseSave, saveLabel, writeSave } from "./save";
+import { initialGameState, reduce } from "./state";
+import { loadSave, loadView, parseSave, saveLabel, writeSave, writeView } from "./save";
 
 class SaveApi extends MockApiClient {
   resumed: string | null = null;
@@ -24,7 +25,10 @@ const start = async (api: MockApiClient, key: string, code = key) => {
   await act(async () => void fireEvent.keyDown(window, { key, code }));
 };
 
-beforeEach(() => localStorage.clear());
+beforeEach(() => {
+  localStorage.clear();
+  sessionStorage.clear();
+});
 afterEach(cleanup);
 
 it("깨진 저장은 없는 것으로 본다", () => {
@@ -53,4 +57,25 @@ it("서버에 없는 세션이면 저장을 지우고 처음부터 시작한다"
   await start(api, "Enter");
   expect(document.querySelector("[data-screen=member_check]")).not.toBeNull();
   expect(loadSave()).toBeNull();
+});
+
+it("새로 고치기 전 화면(대화 줄, 선택지, PC방)을 같은 세션에만 되돌리고, 스스로 쳐지던 글은 버린다", () => {
+  const session = { screen: "offline", ending: null } as unknown as SessionState;
+  const before = {
+    ...initialGameState,
+    session,
+    log: [{ kind: "me" as const, handle: "철수", text: "안녕" }],
+    stage: { ...initialGameState.stage, choice: [{ id: "mc_keep", label: "보내지 않는다" }], prefill: { text: "지운 말", slow: true, n: 1 } },
+  };
+  writeView("s1", before);
+  expect(loadView("다른 세션")).toBeNull();
+  const after = reduce(initialGameState, { type: "resume", session: { ...session, screen: "chat_room" }, view: loadView("s1") });
+  expect(after.session?.screen).toBe("offline");
+  expect(after.log).toEqual(before.log);
+  expect(after.stage.choice).toHaveLength(1);
+  expect(after.stage.prefill).toBeNull();
+  // 창을 닫으면 대화 줄은 사라지고 장면과 선택지만 남는다
+  sessionStorage.clear();
+  expect(JSON.stringify(localStorage.getItem("hgxwch.place"))).not.toContain("안녕");
+  expect(loadView("s1")).toMatchObject({ log: [], localScreen: "offline", stage: { choice: [{ id: "mc_keep" }] } });
 });
