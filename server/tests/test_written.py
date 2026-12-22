@@ -847,3 +847,10 @@ def test_repeating_what_someone_else_just_said_is_caught():
     said = ["26일 이후로는 접속 안 했어."]
     assert parrots("아니였어, 26일 이후로는 접속 안 했으니까^^;;", said)
     assert not parrots("26일이면 성탄절 다음날이네용", said)
+
+
+def test_someone_at_my_door_is_not_someone_in_the_chat_room():
+    assert "at_door" in small_talk("집에 누가 온 것 같아요")
+    for text in ("대화방에 누가 들어왔어요", "은하수 문 앞에 누가 있었어요", "사진에 문 앞에 누가 있어"):
+        assert "at_door" not in small_talk(text), text
+    assert "silent_call" not in small_talk("엄마가 전화 끊으래")

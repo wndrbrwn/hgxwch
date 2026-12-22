@@ -62,6 +62,7 @@ _AFTER: dict[tuple[int, str], str] = {
     (3, "photo"): "c_album_retro",
     (3, "hgxwch_count"): "c_count_table",
     (3, "that_night"): "c_log_plea",
+    (3, "own_name"): "c_count_own_name",
     (4, "why_silent"): "ev_confront_dawn",
     (4, "why_now"): "ev_confront",
     (4, "all_knew"): "ev_confront",
