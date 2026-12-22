@@ -294,7 +294,7 @@ def _is_online(request: Request, s: GameSession, handle: str) -> bool:
 
 def _handle_key(handle: str) -> str:
     """대화명 비교용: 전각·공백·대소문자와 ★을 무시한다 (★은 이름이 아니라 붙였다 뗐다 하는 표시다)."""
-    return "".join(nfkc(handle).replace("★", "").split()).casefold()
+    return "".join(nfkc(handle).translate(_ZERO_WIDTH).replace("★", "").split()).casefold()
 
 
 def _end_night_if_over(s: GameSession) -> list[StatePatchEvent]:
@@ -486,8 +486,8 @@ async def _do_action(request: Request, session_id: SessionId, token: Token, body
                 s.last_wall = time.monotonic()
             else:
                 s.move(body.screen)
-                if body.screen == "letter" and s.letters:
-                    tells.see_letter(s, request.app.state.content, s.letters[-1])
+                if body.screen == "letter" and (letters := s.visible_letters()):
+                    tells.see_letter(s, request.app.state.content, letters[-1])
                     return ActionResult(accepted=True, events=_tell_events(request, s))
         elif isinstance(body, ReadPostAction):
             post = request.app.state.bbs.get(body.post_id, s.clock.now)

@@ -374,7 +374,7 @@ def test_message_judged_at_current_clock(client):
     assert s.clock.now - before >= timedelta(minutes=9)
 
 
-@pytest.mark.parametrize("handle", ["별사탕", "hgxwch", " 0000 ", "   "])
+@pytest.mark.parametrize("handle", ["별사탕", "hgxwch", " 0000 ", "   ", "별사\u200b탕", "\u200b"])
 def test_signup_rejects_blank_or_character_handle(client, handle):
     base, h = _start(client)
     res = client.post(

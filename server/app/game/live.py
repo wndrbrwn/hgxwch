@@ -76,7 +76,7 @@ class LiveRules:
         return self._observe(s, LetterEdit(kind))  # type: ignore[arg-type]
 
     def on_handle(self, s: GameSession, handle: str) -> list[SseEvent]:
-        s.handle = handle
+        s.rename(handle)
         return [*self._observe(s, StarChanged(None, STAR in handle)), *s.room_patch()]
 
     def tick(self, s: GameSession, emitted: list[SseEvent] | None = None) -> list[SseEvent]:
