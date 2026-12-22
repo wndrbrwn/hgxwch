@@ -16,7 +16,7 @@ from app.content import load_content
 from app.content.loader import default_content_dir
 from app.game import SessionStore
 from app.game.session import ChatLine
-from app.game.topics import SMALL_TALK, small_talk
+from app.game.topics import MODERN, SMALL_TALK, small_talk
 from app.llm.fake import FakeProvider
 
 
@@ -99,9 +99,24 @@ def test_every_small_talk_line_is_clean(content):
     v = RuleValidator()
     names = [n for k, n in content.truth.real_names.items() if k != "player" and not n.startswith("{")]
     for npc, topics in content.smalltalk.items():
-        assert set(topics) <= set(SMALL_TALK), npc
-        ctx = ValidationContext(npc_id=npc, forbidden_terms=tuple(names), others=others_of(content, npc))
+        assert set(topics) <= {*SMALL_TALK, MODERN}, npc
+        ctx = ValidationContext(
+            npc_id=npc, forbidden_terms=tuple(names), others=others_of(content, npc), player_text="카톡 해요"
+        )
         for lines in topics.values():
-            for line in lines:
+            for line in (x.replace("{word}", "카톡") for x in lines):
                 assert v.check(line, ctx).ok, (npc, line, v.check(line, ctx))
                 assert keep_own_words(line, npc) == line, (npc, line)  # 남의 버릇을 쓰지 않는다
+
+
+def test_modern_words_get_a_puzzled_answer_from_everyone(content, s):
+    p = FakeProvider(["안 나와야 함"])
+    d = NpcDialogue(content, p, RuleValidator())
+    for npc in (c for c in content.characters.values() if c.uses_llm):
+        got = set()
+        for _ in content.smalltalk[npc.id][MODERN]:
+            line, _n = asyncio.run(d.generate(s, npc, "유튜브 봤어요?"))
+            s.chat_log.append(ChatLine(npc.handle, line))
+            got.add(line)
+        assert len(got) == len(content.smalltalk[npc.id][MODERN]), npc.id  # 돌아가며 쓴다
+    assert p.calls == [] and d.fallbacks == 0

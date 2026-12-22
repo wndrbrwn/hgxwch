@@ -10,12 +10,24 @@ from __future__ import annotations
 
 from app.ai.attribution import asks_author
 from app.ai.confirm import is_confirm_bait, is_unexplained_question
+from app.ai.validator import modern_word
 from app.content import ContentBundle
 from app.content.schemas import Character
 from app.game.session import GameSession
 from app.game.topics import loose_topics, small_talk
 
 MAX_HEARD = 32  # 긴 말은 주제 하나로 볼 수 없다
+
+
+def puzzled_line(content: ContentBundle, s: GameSession, npc: Character, text: str) -> str | None:
+    """2000년 이후의 말을 들었을 때의 반응. 모델에게 맡기면 그 낱말을 아는 것처럼 따라 쓴다."""
+    word = modern_word(text)
+    lines = content.smalltalk.get(npc.id, {}).get("modern", [])
+    if word is None or not lines:
+        return None
+    ready = [line.replace("{word}", word) for line in lines]
+    said = [c.text for c in s.chat_log if c.speaker == npc.handle]
+    return min(ready, key=said.count)  # 덜 쓴 것부터
 
 
 def written_line(content: ContentBundle, s: GameSession, npc: Character, text: str) -> str | None:

@@ -31,7 +31,7 @@ from app.ai.prompt import build_messages, member_lines, system_prompt
 from app.ai.rag import BbsIndex
 from app.ai.validator import NAME_TAIL, ReplyValidator, ValidationContext, Verdict, modern_word, squash
 from app.ai.warm import PromptWarmer
-from app.ai.written import written_line
+from app.ai.written import puzzled_line, written_line
 from app.api.models import Channel, NpcMessageEvent, NpcTypingEvent, SseEvent
 from app.content import ContentBundle
 from app.content.schemas import Character
@@ -519,6 +519,10 @@ class NpcDialogue:
 
         speaker는 text를 말한 사람 (연쇄 반응이면 다른 NPC). 비우면 플레이어.
         """
+        puzzled = puzzled_line(self._content, session, npc, text)
+        if puzzled is not None:
+            self._report(session, npc, 1, [], ok=True)
+            return puzzled, 1
         speaker = speaker or session.handle or "손님"
         own = self._recent(session, npc)
         ctx = self._ctx(session, npc)

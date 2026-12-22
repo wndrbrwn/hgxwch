@@ -110,6 +110,7 @@ def loose_topics(text: str) -> set[str]:
     return found
 
 
+MODERN = "modern"  # 잡담이 아니라 요즘 말을 들었을 때 (ai/written.py puzzled_line)
 # 잡담 주제 (content/smalltalk.yaml). 말 전체가 그 얘기일 때만 맞게 좁게 잡는다. 앞에 적힌 것이 먼저다
 SMALL_TALK: dict[str, str] = {
     "bye": r"(잘자|안녕히|이만가|먼저가|나갈게|나가볼|자러갈|내일봐|갈게요?$|들어가볼)",
