@@ -68,6 +68,8 @@ export function useStickToBottom(ref: React.RefObject<HTMLElement | null>) {
     const mo = new MutationObserver(() => {
       if (pinned.current) el.scrollTop = el.scrollHeight;
     });
+    // 처음 열 때 이미 있던 줄도 맨 아래부터 보여 준다 (밤 끝 독백 같은 마지막 줄이 가려지지 않게)
+    el.scrollTop = el.scrollHeight;
     el.addEventListener("scroll", onScroll);
     mo.observe(el, { childList: true, subtree: true, characterData: true });
     return () => {
