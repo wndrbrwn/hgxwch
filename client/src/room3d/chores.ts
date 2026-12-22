@@ -17,9 +17,13 @@ export interface RoomState {
   ramenAt: number;
   /** 오늘 밤 할 일 종이의 덧붙은 줄을 했다 */
   opened: boolean;
+  /** 리모컨에서 뺀 건전지. 밤이 바뀌어도 갖고 있다 */
+  battery: boolean;
+  /** 카세트가 돌고 있다 */
+  playing: boolean;
 }
 export const newNight = (prev?: RoomState): RoomState => ({
-  light: prev?.light ?? true, doorOpen: false, locked: false, curtain: prev?.curtain ?? false, boiler: false, ramen: "none", ramenAt: 0, opened: false,
+  light: prev?.light ?? true, doorOpen: false, locked: false, curtain: prev?.curtain ?? false, boiler: false, ramen: "none", ramenAt: 0, opened: false, battery: prev?.battery ?? false, playing: false,
 });
 
 export const BOIL_MS = 25_000;
@@ -41,6 +45,8 @@ export interface Ctx {
   clues: readonly { id: string; name: string }[];
   /** 창밖에 지금 발이 보인다 */
   feetVisible: boolean;
+  /** 방금 누가 문을 두드렸다 */
+  knock: boolean;
 }
 
 export interface Chore {
@@ -66,8 +72,8 @@ export function label(id: SpotId, s: RoomState, c: Ctx): string {
     case "calendar": return "달력";
     case "window": return s.curtain ? "커튼 걷기" : "커튼 치기";
     case "books": return "책꽂이";
-    case "cassette": return "카세트";
-    case "door": return s.doorOpen ? "문 닫기" : c.ajar ? "문 닫기" : s.locked ? "문 열기" : "문 잠그기";
+    case "cassette": return s.playing ? "멈춤" : s.battery ? "틀기" : "카세트";
+    case "door": return c.knock && !s.doorOpen ? "문 열기" : s.doorOpen ? "문 닫기" : c.ajar ? "문 닫기" : s.locked ? "문 열기" : "문 잠그기";
     case "boiler": return s.boiler ? "보일러 끄기" : "보일러 켜기";
     case "light": return s.light ? "불 끄기" : "불 켜기";
     case "ramen":
@@ -85,7 +91,13 @@ export interface Use {
   lines: string[];
   sound?: Sound;
   sit?: boolean;
+  /** 테이프를 튼다 / 끈다 */
+  tape?: "play" | "stop";
 }
+
+/** 테이프가 씹히기까지 (초). 이 테이프를 끝까지 들은 적은 없다 */
+export const TAPE_SEC = 26;
+export const TAPE_END = ["테이프가 늘어졌다.", "늘 여기서 멈춘다."] as const;
 
 const BED: Readonly<Record<string, string[]>> = {
   n1: ["눕지 않는다.", "누우면 아침이다."],
@@ -106,6 +118,7 @@ export function use(id: SpotId, s: RoomState, c: Ctx): Use {
       return { state: { ...s, curtain: !s.curtain }, lines, sound: "click" };
     }
     case "door":
+      if (c.knock && !s.doorOpen) return { state: { ...s, doorOpen: true, opened: true }, lines: ["아무도 없다.", "신발은 두 켤레다."], sound: "door" };
       if (s.doorOpen) return { state: { ...s, doorOpen: false }, lines: [], sound: "door" };
       if (c.ajar) return { state: { ...s, locked: true }, lines: s.locked ? ["잠갔는데."] : ["엄마가 열어 봤나."], sound: "door" };
       if (s.locked) return { state: { ...s, doorOpen: true, opened: true }, lines: ["엄마는 잔다.", "신발장에 신발이 두 켤레 있다."], sound: "door" };
@@ -124,8 +137,12 @@ export function use(id: SpotId, s: RoomState, c: Ctx): Use {
       return c.odd.calendar === 1997 ? say("12월.", "21일에 동그라미가 쳐져 있다.") : say("원서 접수가 28일부터다.");
     case "books": return say("수리탐구 II는 재작년 거다.", "앨범은 맨 끝에 꽂혀 있다.");
     case "cassette":
-      return c.clues.some((x) => x.id === "c_mod_familiar") ? say("쌤 곡.", "아까 그 멜로디를 어디서 들었더라.", "건전지가 없다.") : say("쌤 곡. 볼펜 글씨다.", "건전지는 리모컨에 빼 썼다.");
-    case "bed": return say(...(BED[c.night] ?? ["눕지 않는다."]));
+      if (s.playing) return { state: { ...s, playing: false }, lines: [], sound: "click", tape: "stop" };
+      if (s.battery) return { state: { ...s, playing: true }, lines: ["쌤 곡."], sound: "click", tape: "play" };
+      return say("쌤 곡. 볼펜 글씨다.", "건전지가 없다. 리모컨에 빼 썼다.");
+    case "bed":
+      if (!s.battery && c.night !== "n1") return { state: { ...s, battery: true }, lines: ["이불 밑에 리모컨이 있다.", "건전지 두 개를 뺐다."], sound: "click" };
+      return say(...(BED[c.night] ?? ["눕지 않는다."]));
     case "wardrobe": return c.night === "n3" || c.night === "n4" ? say("지퍼가 열려 있다.", "올렸다.") : say("고3 때 입던 잠바가 아직 있다.");
     case "poster": return say("천문대에서 받은 거다.", "간 적은 없다. 별사탕이 우편으로 보냈다.");
     case "slips": {

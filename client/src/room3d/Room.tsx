@@ -3,15 +3,15 @@
 // WebGL을 못 쓰면 방 없이 통신 화면만 보인다.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { fitScale, SCREEN_H } from "../fx/crt";
-import { audioEngine } from "../fx/sound";
+import { audioEngine, playMod, playSfx } from "../fx/sound";
 import { Atlas, createEngine, place, translation, type Camera, type Light, type Mesh, type V3 } from "./engine";
-import { chores, label, newNight, settle, use, type Ctx } from "./chores";
+import { chores, label, newNight, settle, TAPE_END, TAPE_SEC, use, type Ctx, type RoomState } from "./chores";
 import {
   buildChair, buildCurtain, buildDoor, buildFlake, buildFoot, buildFootShadow, buildFurniture, buildLamp, buildRamen, buildShell, buildSlips, CHAIR_IN, CHAIR_OUT,
   deskCamera, doorModel, FLAKES, flakeAt, GROUND_Y, SCREEN, STAND, type SpotId,
 } from "./room";
 import { beep, footstep, mySteps, roomSound } from "./roomSound";
-import { strange } from "./strange";
+import { knocking, strange } from "./strange";
 import { boilerPaint, calendarPaint, memoPaint, paintRoom, SCREEN_COLS, screenPaint } from "./textures";
 import { bobbed, feetAt, inWindow, look, mix, pick, stepCamera } from "./walk";
 
@@ -60,6 +60,8 @@ export function osdClock(clock: string | null): string {
 type Mode = "desk" | "rise" | "walk" | "sit";
 const MOVE_MS = 1100;
 const LINE_MS = 3800;
+/** 앞 노크 뒤 다음 노크까지 (초) */
+const KNOCK_GAPS = [0, 9, 21] as const;
 const KEYMAP: Readonly<Record<string, readonly ["forward" | "side" | "turn", number]>> = {
   KeyW: ["forward", 1], ArrowUp: ["forward", 1], KeyS: ["forward", -1], ArrowDown: ["forward", -1],
   KeyA: ["side", -1], KeyD: ["side", 1], ArrowLeft: ["turn", -1], ArrowRight: ["turn", 1],
@@ -76,6 +78,7 @@ export function Room(props: { info: RoomInfo; children: ReactNode }) {
   const world = useRef({
     mode: "desk" as Mode, t0: 0, from: STAND as Camera, cam: STAND as Camera, keys: new Set<string>(), room: newNight(), spot: null as SpotId | null,
     queue: [] as string[], lineAt: 0, doorAngle: 0, ajar: false, satAt: 0, walked: 0, feetVisible: false,
+    knocks: 0, knockAt: 0, stopTape: null as ((fadeSec?: number) => void) | null, tapeAt: 0,
   });
 
   const stand = useCallback(() => {
@@ -111,6 +114,13 @@ export function Room(props: { info: RoomInfo; children: ReactNode }) {
     if (w.spot === "light") hum(u.state.light);
     w.room = u.state;
     if (u.sound) roomSound(u.sound);
+    if (u.tape === "play") {
+      w.stopTape = playMod({ gain: 0.45 });
+      w.tapeAt = now;
+    } else if (u.tape === "stop") {
+      w.stopTape?.(0.3);
+      w.stopTape = null;
+    }
     w.queue = [...u.lines];
     w.lineAt = now;
     if (u.sit) sit();
@@ -121,6 +131,9 @@ export function Room(props: { info: RoomInfo; children: ReactNode }) {
     const w = world.current;
     w.room = newNight(w.room);
     w.ajar = false;
+    w.knocks = 0;
+    w.stopTape?.(1);
+    w.stopTape = null;
     w.doorAngle = 0;
     w.satAt = performance.now();
   }, [props.info.night]);
@@ -257,6 +270,23 @@ export function Room(props: { info: RoomInfo; children: ReactNode }) {
           }
         }
 
+        // 테이프는 늘 같은 데서 씹힌다
+        if (w.room.playing && now - w.tapeAt > TAPE_SEC * 1000) {
+          w.room = { ...w.room, playing: false };
+          w.stopTape?.(3);
+          w.stopTape = null;
+          if (w.mode === "walk") {
+            w.queue = [...TAPE_END];
+            w.lineAt = now;
+          }
+        }
+        // 노크: 세 번까지, 문을 열면 그친다. 작고 드문드문
+        if (knocking(i.night, i.clock) && !w.room.opened && w.knocks < KNOCK_GAPS.length && now - w.knockAt > KNOCK_GAPS[w.knocks]! * 1000) {
+          w.knocks++;
+          w.knockAt = now;
+          playSfx("door_knock_soft", { gain: 0.6 });
+        }
+
         // 방 상태. 틀어지는 것은 등지고 앉아 있을 때만 바뀐다
         w.room = settle(w.room, now);
         if (w.mode === "desk") {
@@ -340,6 +370,8 @@ export function Room(props: { info: RoomInfo; children: ReactNode }) {
       raf = requestAnimationFrame(frame);
       setReady(true);
       dispose = () => {
+        world.current.stopTape?.(1);
+        world.current.stopTape = null;
         for (const x of [...Object.values(m), ...(slips ? [slips] : [])]) eng.free(x);
         eng.dispose();
       };
@@ -419,8 +451,8 @@ const count_ = (l: readonly string[]) => l.join("\n");
 /** 불을 꺼도 완전히 캄캄하지는 않다 */
 const ambient = (f: number): V3 => [0.07 + 0.2 * f, 0.075 + 0.22 * f, 0.13 + 0.15 * f];
 
-function context(w: { ajar: boolean; feetVisible: boolean }, i: RoomInfo, now: number): Ctx {
-  return { night: i.night, connected: i.connected, now, odd: strange(i.night, i.clock), ajar: w.ajar, clues: i.clues, feetVisible: w.feetVisible };
+function context(w: { ajar: boolean; feetVisible: boolean; knocks: number; room: RoomState }, i: RoomInfo, now: number): Ctx {
+  return { night: i.night, connected: i.connected, now, odd: strange(i.night, i.clock), ajar: w.ajar, clues: i.clues, feetVisible: w.feetVisible, knock: w.knocks > 0 && !w.room.opened };
 }
 
 let humGain: number | null = null;
