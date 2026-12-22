@@ -150,7 +150,8 @@ export class MeshBuilder {
     const nx = Math.max(1, Math.ceil(w / cell));
     const ny = Math.max(1, Math.ceil(h / cell));
     const e1 = sub(bl, tl);
-    const e2 = sub(tr, tl);
+    // 세모(위 두 점이 같음)면 아랫변으로 법선을 구한다. 0이면 빛을 못 받아 까맣게 나온다
+    const e2 = w > 1e-6 ? sub(tr, tl) : sub(br, bl);
     const n: V3 = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
     const nl = len(n) || 1;
     const o0 = apply(m, [0, 0, 0]);

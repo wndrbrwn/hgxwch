@@ -38,12 +38,17 @@ export function tube(b: MeshBuilder, from: V3, to: V3, r0: number, r1: number, t
     const [x, y] = [Math.cos(s) * r, Math.sin(s) * r];
     return [c[0] + u[0] * x + v[0] * y, c[1] + u[1] * x + v[1] * y, c[2] + u[2] * x + v[2] * y];
   };
-  for (let i = 0; i < n; i++) b.quad(p(to, r1, i + 1), p(to, r1, i), p(from, r0, i), p(from, r0, i + 1), tile, { cell: 9, ...o });
+  for (let i = 0; i < n; i++) {
+    b.quad(p(to, r1, i + 1), p(to, r1, i), p(from, r0, i), p(from, r0, i + 1), tile, { cell: 9, ...o });
+    // 양 끝을 막는다 (어깨, 손목에서 속이 보이지 않게)
+    b.quad(to, to, p(to, r1, i), p(to, r1, i + 1), tile, { cell: 9, ...o });
+    b.quad(from, from, p(from, r0, i + 1), p(from, r0, i), tile, { cell: 9, ...o });
+  }
 }
 
 // ---------------------------------------------------------------- 누구인가
 
-export type Hair = "tuft" | "mop" | "pigtails" | "cap" | "long" | "wet" | "short" | "ponytail" | "bleach" | "beanie" | "headset";
+export type Hair = "tuft" | "mop" | "pigtails" | "cap" | "long" | "wet" | "short" | "ponytail" | "bleach" | "beanie" | "headset" | "comb";
 export interface Look {
   /** 어깨 반폭, 허리 반폭 (m) */
   shoulder: number;
@@ -59,9 +64,9 @@ export interface Look {
   coat: string;
   pants: string;
   hairColor: string;
-  /** 두 손: 자판 위 / 무릎 / 한 손은 귀 / 그냥 늘어뜨림 */
-  hands: "keys" | "lap" | "ear" | "down";
-  extra?: "bank" | "scarf" | "padding" | "guard" | "cardigan";
+  /** 두 손: 자판 위 / 무릎 / 한 손은 귀 / 그냥 늘어뜨림. 사진용: 눈가에 브이 / 두 손으로 앨범을 들어 얼굴을 가림 / 턱 밑에 꽃받침 / 손바닥으로 렌즈를 막음 */
+  hands: "keys" | "lap" | "ear" | "down" | "peace" | "album" | "chin" | "block";
+  extra?: "bank" | "scarf" | "padding" | "guard" | "cardigan" | "suit";
 }
 
 export const MEMBERS: Readonly<Record<"sysop" | "britpop" | "byeolsatang" | "dawn3am" | "eunhasu" | "seat23", Look>> = {
@@ -78,6 +83,9 @@ export const MEMBERS: Readonly<Record<"sysop" | "britpop" | "byeolsatang" | "daw
   // 23번: 목이 조금 길고, 팔을 자판에 올리지 않는다
   seat23: { shoulder: 0.148, waist: 0.088, tall: 0.99, lean: -0.01, nod: 0, tilt: 0, hair: "wet", coat: "#17171b", pants: "#131316", hairColor: "#070707", hands: "down" },
 };
+
+/** 출근중: 양복에 넥타이, 단정하게 넘긴 머리. PC방에서는 빈자리라 사진에만 나온다 */
+export const CHULGEUN: Look = { shoulder: 0.18, waist: 0.135, tall: 0.97, lean: 0, nod: 0, tilt: 0, hair: "comb", coat: "#2c3140", pants: "#2c3140", hairColor: "#1c1a1a", hands: "down", extra: "suit" };
 
 const pick = <T,>(r: () => number, xs: readonly T[]): T => xs[Math.floor(r() * xs.length)]!;
 
@@ -163,7 +171,7 @@ export function paintPerson(a: Atlas, look: Look, seed: number): Skin {
         c.fillRect(x, 0, 1, h);
       }
     }),
-    skin: a.add(8, 8, grain("#b88a6a", 0.08, seed + 4)),
+    skin: a.add(8, 8, grain("#cda07f", 0.08, seed + 4)),
     dark: a.add(8, 8, grain("#17171a", 0.25, seed + 5)),
     accent: a.add(16, 16, accent),
     back: back && a.add(64, 24, back),
@@ -176,7 +184,7 @@ export function paintPerson(a: Atlas, look: Look, seed: number): Skin {
 const shoulderZ = (l: Look) => 0.05 - l.lean;
 
 /** 머리가 놓이는 자리 (목 아래) */
-export const neckAt = (l: Look): V3 => [0, l.tall + 0.03, shoulderZ(l) - 0.02 - Math.max(0, l.nod) * 0.08];
+export const neckAt = (l: Look): V3 => [0, l.tall + (l.hair === "wet" ? 0.03 : 0.008), shoulderZ(l) - 0.02 - Math.max(0, l.nod) * 0.08];
 
 export function buildBody(b: MeshBuilder, l: Look, t: Skin): void {
   const sz = shoulderZ(l);
@@ -203,13 +211,30 @@ export function buildBody(b: MeshBuilder, l: Look, t: Skin): void {
   // 팔
   const arm = 0.036 * puff;
   for (const x of [-1, 1]) {
-    const sh: V3 = [x * (s - 0.012), y(0.9), at(0.92)];
+    const sh: V3 = [x * (s - 0.022), y(0.875), at(0.9)];
+    tube(b, [x * s * 0.5, y(0.945), at(0.95)], sh, 0.036 * puff, arm * 1.22, t.coat); // 둥근 어깨
     let el: V3;
     let hand: V3;
     if (l.hands === "ear" && x === 1) {
       el = [x * (s + 0.1), y(0.72), sz - 0.13];
       hand = [0.1, H + 0.12, sz - 0.05];
-    } else if (l.hands === "lap" || l.hands === "ear") {
+    } else if (l.hands === "peace" && x === 1) {
+      el = [s + 0.07, y(0.5), sz - 0.12];
+      hand = [0.115, H + 0.1, sz - 0.13];
+      for (const d of [-1, 1]) tube(b, [0.115, H + 0.165, sz - 0.135], [0.115 + d * 0.026, H + 0.235, sz - 0.14], 0.0105, 0.008, t.skin, {}, 5);
+    } else if (l.hands === "block" && x === 1) {
+      // 렌즈를 막는 손바닥
+      el = [s + 0.05, y(0.62), sz - 0.2];
+      hand = [0.05, H + 0.09, sz - 0.36];
+      for (let i = 0; i < 4; i++) tube(b, [0.012 + i * 0.024, H + 0.16, sz - 0.41], [-0.004 + i * 0.034, H + 0.24, sz - 0.42], 0.0115, 0.009, t.skin, {}, 5);
+      b.box([0.004, H + 0.1, sz - 0.42], [0.1, H + 0.17, sz - 0.395], t.skin);
+    } else if (l.hands === "album") {
+      el = [x * (s + 0.055), y(0.5), sz - 0.13];
+      hand = [x * 0.1, H + 0.0, sz - 0.18];
+    } else if (l.hands === "chin") {
+      el = [x * (s + 0.02), y(0.42), sz - 0.17];
+      hand = [x * 0.05, H + 0.02, sz - 0.12];
+    } else if (l.hands === "lap" || l.hands === "ear" || l.hands === "peace" || l.hands === "block") {
       el = [x * (s + 0.035), y(0.42), sz + 0.0];
       hand = [x * 0.07, 0.58, -0.24];
     } else if (l.hands === "down") {
@@ -219,7 +244,7 @@ export function buildBody(b: MeshBuilder, l: Look, t: Skin): void {
       el = [x * (s + 0.045), y(0.46), sz - 0.03];
       hand = [x * 0.1, 0.8, -0.5];
     }
-    tube(b, sh, el, arm * 1.2, arm, t.coat);
+    tube(b, [sh[0], sh[1] + 0.02, sh[2]], el, arm * 1.18, arm, t.coat);
     tube(b, el, hand, arm, arm * 0.72, t.coat);
     const dir = [hand[0] - el[0], hand[1] - el[1], hand[2] - el[2]] as const;
     const dl = Math.hypot(...dir) || 1;
@@ -235,13 +260,36 @@ export function buildBody(b: MeshBuilder, l: Look, t: Skin): void {
     loft(b, [[H - 0.015, 0.088, 0.085, sz], [H + 0.03, 0.094, 0.09, sz], [H + 0.075, 0.07, 0.07, sz]], t.accent, {}, 9);
     b.box([0.02, y(0.42), at(0.7) + 0.085], [0.09, H + 0.02, at(0.7) + 0.105], t.accent); // 등 뒤로 넘긴 끝
   }
+  if (l.hands === "album") {
+    // 얼굴 앞에 든 별빛 앨범
+    b.box([-0.12, H + 0.0, sz - 0.225], [0.12, H + 0.165, sz - 0.2], t.accent);
+    b.box([-0.03, H + 0.06, sz - 0.23], [0.03, H + 0.11, sz - 0.224], t.coat);
+  }
+  if (l.extra === "suit") {
+    // 셔츠 깃과 넥타이, 접은 깃
+    loft(b, [[H - 0.012, 0.062, 0.06, sz], [H + 0.028, 0.048, 0.048, sz]], t.accent, {}, 8);
+    b.quad([0.055, H - 0.005, sz - 0.085], [-0.055, H - 0.005, sz - 0.085], [-0.008, y(0.55), at(0.6) - 0.105], [0.008, y(0.55), at(0.6) - 0.105], t.accent, { cell: 1 });
+    b.box([-0.015, y(0.56), at(0.62) - 0.116], [0.015, H - 0.01, sz - 0.088], t.dark, { tint: [5, 1.2, 1.4] });
+  }
   if (l.extra === "cardigan") loft(b, [[H - 0.005, 0.07, 0.066, sz], [H + 0.03, 0.05, 0.05, sz]], t.dark, {}, 8);
   if (l.extra === "padding") loft(b, [[H - 0.005, 0.088, 0.08, sz], [H + 0.045, 0.082, 0.075, sz]], t.coat, {}, 9); // 세운 깃
   if (l.extra === "guard") for (const x of [-1, 1]) b.box([x * s * 0.62 - 0.035, y(0.95), sz - 0.03], [x * s * 0.62 + 0.035, y(0.95) + 0.012, sz + 0.035], t.accent); // 견장
 }
 
-/** 머리. 원점은 목 아래(neckAt), -z가 앞 */
-export function buildHead(l: Look, t: Skin): MeshBuilder {
+/** 이마를 덮는 앞머리 (사진용). 가닥마다 [뿌리 x, 끝 x, 끝 높이] */
+const FRINGE: Readonly<Partial<Record<Hair, readonly (readonly [number, number, number])[]>>> = {
+  tuft: [[-0.05, -0.062, 0.175], [-0.025, -0.03, 0.155], [0, 0.006, 0.168], [0.025, 0.036, 0.15], [0.05, 0.064, 0.172]],
+  mop: [[-0.06, -0.068, 0.128], [-0.038, -0.042, 0.112], [-0.014, -0.016, 0.118], [0.012, 0.012, 0.108], [0.036, 0.04, 0.114], [0.058, 0.068, 0.126]],
+  pigtails: [[-0.004, -0.05, 0.158], [-0.008, -0.068, 0.12], [0.004, 0.05, 0.158], [0.008, 0.068, 0.12], [0, -0.022, 0.172]],
+  long: [[-0.004, -0.052, 0.14], [-0.01, -0.074, 0.06], [0.004, 0.052, 0.14], [0.01, 0.074, 0.06]],
+  comb: [[0.045, -0.02, 0.212], [0.04, -0.05, 0.2], [0.045, 0.064, 0.19], [0.045, 0.02, 0.215]],
+  ponytail: [[-0.05, -0.064, 0.15], [-0.02, -0.024, 0.16], [0.01, 0.014, 0.156], [0.04, 0.062, 0.15]],
+  bleach: [[-0.045, -0.07, 0.19], [-0.015, -0.03, 0.165], [0.02, 0.022, 0.172], [0.045, 0.074, 0.18]],
+  short: [[-0.045, -0.055, 0.185], [-0.015, -0.018, 0.178], [0.015, 0.018, 0.182], [0.045, 0.055, 0.188]],
+};
+
+/** 머리. 원점은 목 아래(neckAt), -z가 앞. front면 사진용으로 앞머리까지 심는다 */
+export function buildHead(l: Look, t: Skin, front = false): MeshBuilder {
   const b = new MeshBuilder();
   const lift = l.hair === "wet" ? 0.03 : 0;
   const y = (v: number) => v + lift;
@@ -253,7 +301,11 @@ export function buildHead(l: Look, t: Skin): MeshBuilder {
   // 뒤통수를 덮는 머리: 앞(-z)은 비워 둔다
   const cap = (grow: number, low: number, tile = t.hair) =>
     loft(b, [[y(low), 0.05 * grow, 0.045, 0.038], [y(low + 0.045), 0.074 * grow, 0.07, 0.028], [y(0.17), 0.08 * grow, 0.086 * grow, 0.018], [y(0.225), 0.075 * grow, 0.086 * grow, 0.006], [y(0.264), 0.052 * grow, 0.06 * grow, 0.004], [y(0.285), 0.018, 0.02, 0.006]], tile, {}, 10);
+  if (front) for (const [x0, x1, y1] of FRINGE[l.hair] ?? []) tube(b, [x0, y(0.25), -0.05], [x1, y(y1), -0.092 + Math.abs(x1) * 0.45], 0.021, 0.009, t.hair, {}, 5);
   switch (l.hair) {
+    case "comb":
+      cap(1.0, 0.09);
+      break;
     case "tuft":
       cap(1.02, 0.075);
       tube(b, [0.01, y(0.27), 0.03], [0.035, y(0.335), 0.065], 0.014, 0.002, t.hair, {}, 4);

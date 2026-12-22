@@ -223,7 +223,7 @@ export const doorModel = (angle: number) => place(DOOR.x1, 0, Z + 0.01, -angle);
 export function buildChair(t: RoomTiles): MeshBuilder {
   const b = new MeshBuilder();
   b.box([-0.21, 0.42, -0.2], [0.21, 0.48, 0.21], t.chair, { cell: 0.2 });
-  b.box([-0.19, 0.58, 0.19], [0.19, 0.95, 0.23], t.chair, { cell: 0.2 });
+  b.box([-0.165, 0.6, 0.19], [0.165, 0.9, 0.22], t.chair, { cell: 0.2 });
   b.box([-0.02, 0.44, 0.2], [0.02, 0.6, 0.24], t.metal);
   b.box([-0.025, 0.08, -0.025], [0.025, 0.42, 0.025], t.metal);
   b.box([-0.22, 0.04, -0.02], [0.22, 0.08, 0.02], t.chair);

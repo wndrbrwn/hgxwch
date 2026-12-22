@@ -25,6 +25,10 @@ describe("엔진", () => {
     expect(b.data.length).toBe(6 * STRIDE);
     expect(b.data.slice(3, 6)).toEqual([0, 0, 1]);
   });
+  it("위가 한 점인 세모 면(컵 뚜껑, 어깨 끝)도 법선이 있다", () => {
+    const d = new MeshBuilder().cylinder(0, 0, 0, 1, 1, 1, tile, tile, {}, 6).data;
+    for (let i = 0; i < d.length; i += STRIDE) expect(Math.hypot(d[i + 3]!, d[i + 4]!, d[i + 5]!)).toBeCloseTo(1);
+  });
   it("상자의 모든 면은 바깥을 향한다", () => {
     const d = new MeshBuilder().box([-1, -1, -1], [1, 1, 1], tile, { cell: 9 }).data;
     expect(d.length / STRIDE).toBe(36);
