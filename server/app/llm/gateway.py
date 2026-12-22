@@ -6,17 +6,22 @@
 - 같은 NPC + 같은 상태 + 같은 질문이면 캐시된 원문을 돌려준다.
   캐시는 검증 전의 원문이므로 검증기는 그대로 거친다.
   검증에 실패한 원문은 `invalidate`로 지운다.
+- 하루 비용은 UTC 날짜가 바뀌면 0부터 다시 센다.
+  재시작해도 이어지게 하려면 `spent_today`로 오늘 쓴 비용을 넘긴다.
+- 호출 기록은 `sink`로 내보낸다 (llm_calls 테이블, `app.llm.calllog`).
 - Provider가 재시도할 만한 오류(연결 실패, 시간 초과, 한도 초과)를 내면 다음 Provider로 넘어간다.
 """
 
 from __future__ import annotations
 
 import hashlib
+import logging
 import re
 import time
 from collections import OrderedDict, deque
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from typing import Literal
 
 from app.llm.base import (
@@ -30,6 +35,12 @@ from app.llm.base import (
 )
 
 Task = Literal["npc", "classify", "summary"]
+
+log = logging.getLogger(__name__)
+
+
+def utc_today() -> str:
+    return datetime.now(UTC).date().isoformat()
 
 
 class LLMBudgetExceeded(LLMError):
@@ -61,6 +72,7 @@ class CallRecord:
     total_ms: float | None
     cached: bool = False
     error: str | None = None
+    first_token_ms: float | None = None
 
 
 def normalize_question(text: str) -> str:
@@ -82,6 +94,10 @@ class LLMGateway:
         providers: Sequence[LLMProvider],
         config: GatewayConfig | None = None,
         now: Callable[[], float] = time.monotonic,
+        *,
+        today: Callable[[], str] | None = None,
+        spent_today: float = 0.0,
+        sink: Callable[[CallRecord], None] | None = None,
     ) -> None:
         if not providers:
             raise ValueError("Provider가 하나는 있어야 한다")
@@ -90,7 +106,10 @@ class LLMGateway:
         self._now = now
         self._cache: OrderedDict[str, tuple[float, str]] = OrderedDict()
         self._session_calls: dict[str, int] = {}
-        self.spent_usd = 0.0
+        self._today = today or utc_today
+        self._day = self._today()
+        self.spent_usd = spent_today  # 오늘(UTC) 쓴 비용
+        self._sink = sink
         self.calls: deque[CallRecord] = deque(maxlen=2000)
 
     # ------------------------------------------------------------------ 상태
@@ -105,7 +124,14 @@ class LLMGateway:
     def session_cost(self, session_id: str) -> float:
         return sum(c.cost_usd for c in self.calls if c.session_id == session_id)
 
+    def _roll_day(self) -> None:
+        day = self._today()
+        if day != self._day:
+            self._day = day
+            self.spent_usd = 0.0
+
     def _over_daily_limit(self) -> bool:
+        self._roll_day()
         limit = self.config.daily_cost_limit_usd
         return self.spent_usd >= limit and (limit > 0 or self.spent_usd > 0)
 
@@ -176,7 +202,7 @@ class LLMGateway:
     def _cached(self, task: str, session_id: str, text: str) -> Completion:
         stats = CallStats(provider="cache", model="cache")
         stats.finish()
-        self.calls.append(CallRecord(task, session_id, "cache", "cache", 0, 0, 0.0, 0.0, cached=True))
+        self._append(CallRecord(task, session_id, "cache", "cache", 0, 0, 0.0, 0.0, cached=True))
         return Completion(text=text, stats=stats)
 
     def _record(
@@ -197,8 +223,9 @@ class LLMGateway:
             if error
             else pt / 1000 * self.config.price_in_per_1k + ct / 1000 * self.config.price_out_per_1k
         )
+        self._roll_day()
         self.spent_usd += cost
-        self.calls.append(
+        self._append(
             CallRecord(
                 task,
                 session_id,
@@ -209,8 +236,17 @@ class LLMGateway:
                 cost,
                 getattr(stats, "total_ms", None),
                 error=error,
+                first_token_ms=getattr(stats, "first_token_ms", None),
             )
         )
+
+    def _append(self, record: CallRecord) -> None:
+        self.calls.append(record)
+        if self._sink is not None:
+            try:
+                self._sink(record)
+            except Exception:  # 기록 실패로 게임이 멈추면 안 된다
+                log.exception("llm_calls 기록 실패")
 
     async def aclose(self) -> None:
         for p in self._providers:
