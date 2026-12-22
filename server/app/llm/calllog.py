@@ -17,8 +17,12 @@ import sys
 import threading
 import time
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from app.llm.gateway import CallRecord, utc_today
+
+if TYPE_CHECKING:
+    from app.ai.dialogue import ReplyOutcome
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS llm_calls (
@@ -38,6 +42,18 @@ CREATE TABLE IF NOT EXISTS llm_calls (
     error TEXT
 );
 CREATE INDEX IF NOT EXISTS llm_calls_day ON llm_calls(day);
+-- NPC 대사 한 번의 결과: 검증 거절 사유, 시도 수, 대체 대사 여부
+CREATE TABLE IF NOT EXISTS npc_replies (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    at REAL NOT NULL,
+    day TEXT NOT NULL,
+    session_id TEXT NOT NULL,
+    npc_id TEXT NOT NULL,
+    attempts INTEGER NOT NULL,
+    reasons TEXT NOT NULL,         -- 쉼표 구분, 시도 순서
+    fallback INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS npc_replies_day ON npc_replies(day);
 """
 
 
@@ -86,6 +102,42 @@ class CallLog:
                     r.error,
                 ),
             )
+
+    def reply(self, o: ReplyOutcome) -> None:
+        """NpcDialogue outcome_sink."""
+        with self._lock:
+            self._db.execute(
+                "INSERT INTO npc_replies (at, day, session_id, npc_id, attempts, reasons, fallback)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (
+                    time.time(),
+                    utc_today(),
+                    o.session_id,
+                    o.npc_id,
+                    o.attempts,
+                    ",".join(o.reasons),
+                    int(o.fallback),
+                ),
+            )
+
+    def reply_summary(self, since_day: str) -> dict[str, object]:
+        """대사 수, 대체 대사 비율, 첫 시도 통과율, 평균 시도 수, 거절 사유 분포."""
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT attempts, reasons, fallback FROM npc_replies WHERE day >= ?", (since_day,)
+            ).fetchall()
+        reasons: dict[str, int] = {}
+        for _, rs, _ in rows:
+            for r in filter(None, str(rs).split(",")):
+                reasons[r] = reasons.get(r, 0) + 1
+        n = len(rows)
+        return {
+            "replies": n,
+            "fallback_rate": round(sum(r[2] for r in rows) / n, 4) if n else None,
+            "first_try_pass": round(sum(1 for r in rows if r[0] == 1 and not r[2]) / n, 4) if n else None,
+            "mean_attempts": round(sum(r[0] for r in rows) / n, 2) if n else None,
+            "reasons": dict(sorted(reasons.items(), key=lambda kv: -kv[1])),
+        }
 
     def spent_on(self, day: str) -> float:
         with self._lock:
@@ -166,6 +218,11 @@ def main(argv: list[str] | None = None) -> int:
     for row in log.summary(since):
         print("\t".join("-" if row[c] is None else str(row[c]) for c in cols))
     print(f"오늘(UTC) 비용: ${log.spent_on(utc_today()):.4f}")
+    rs = log.reply_summary(since)
+    print(
+        f"NPC 대사 {rs['replies']}개, 대체 대사 비율 {rs['fallback_rate']},"
+        f" 첫 시도 통과 {rs['first_try_pass']}, 평균 시도 {rs['mean_attempts']}, 거절 사유 {rs['reasons']}"
+    )
     log.close()
     return 0
 

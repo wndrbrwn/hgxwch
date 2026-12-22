@@ -114,6 +114,7 @@ def _wire_game(app: FastAPI) -> None:
     from app.llm.calllog import CallLog
 
     content = load_content()
+    call_log = CallLog.from_env()  # DATABASE_URL(sqlite)이 있을 때만 llm_calls·npc_replies 기록
     app.state.content = content
     app.state.sessions = SessionStore.from_env(content)
     app.state.events = EventRunner(content)
@@ -122,11 +123,12 @@ def _wire_game(app: FastAPI) -> None:
     app.state.bbs = BbsIndex(content.bbs)
     app.state.dialogue = NpcDialogue(
         content,
-        create_gateway(LLMSettings.from_env(), call_log=CallLog.from_env()),
+        create_gateway(LLMSettings.from_env(), call_log=call_log),
         RuleValidator(),
         chars_per_sec=8.0,
         humanizer=Humanizer(),
         bbs_index=app.state.bbs,
+        outcome_sink=call_log.reply if call_log else None,
     )
 
 

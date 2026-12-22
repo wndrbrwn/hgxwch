@@ -79,3 +79,18 @@ def test_report_cli(tmp_path: Path, capsys) -> None:  # type: ignore[no-untyped-
     out = capsys.readouterr().out
     assert "npc\t1\t0\t0" in out and "오늘(UTC) 비용" in out
     assert main(["--db", str(tmp_path / "none.db")]) == 1
+
+
+def test_reply_outcomes(tmp_path: Path) -> None:
+    from app.ai.dialogue import ReplyOutcome
+
+    log = CallLog(tmp_path / "c.db")
+    log.reply(ReplyOutcome("s", "britpop", 1, (), False))
+    log.reply(ReplyOutcome("s", "britpop", 2, ("anachronism",), False))
+    log.reply(ReplyOutcome("s", "sysop", 3, ("leak_term", "leak_term", "anachronism"), True))
+    log.reply(ReplyOutcome("s", "sysop", 1, ("llm:LLMTimeout",), True))
+    rs = log.reply_summary(utc_today())
+    assert rs["replies"] == 4 and rs["fallback_rate"] == 0.5 and rs["first_try_pass"] == 0.25
+    assert rs["reasons"] == {"anachronism": 2, "leak_term": 2, "llm:LLMTimeout": 1}
+    cols = {r[1] for r in log._db.execute("PRAGMA table_info(npc_replies)")}
+    assert not cols & {"text", "reply", "prompt"}

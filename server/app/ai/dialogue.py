@@ -13,7 +13,7 @@ import logging
 import re
 import uuid
 from collections.abc import AsyncIterator, Callable
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from typing import Any
 
 from app.ai.attribution import asks_author, others_of
@@ -92,6 +92,17 @@ def leak_terms_for(facts: PublicFacts, player_text: str) -> tuple[str, ...]:
     return (*facts.withheld_terms, *(t for t in facts.unknown_terms if squash(t) not in said))
 
 
+@dataclass(frozen=True)
+class ReplyOutcome:
+    """NPC 대사 한 번의 결과. 본문은 담지 않는다."""
+
+    session_id: str
+    npc_id: str
+    attempts: int
+    reasons: tuple[str, ...]  # 검증 거절 사유(또는 llm:오류 이름), 시도 순서대로
+    fallback: bool
+
+
 class NpcDialogue:
     def __init__(
         self,
@@ -104,6 +115,7 @@ class NpcDialogue:
         bbs_index: BbsIndex | None = None,
         sleep: Callable[[float], asyncio.Future[None] | None] | None = None,
         humanizer: Humanizer | None = None,
+        outcome_sink: Callable[[ReplyOutcome], None] | None = None,
     ) -> None:
         self._content = content
         self._provider = provider
@@ -115,6 +127,17 @@ class NpcDialogue:
         self._group = GroupOrchestrator()
         self._human = humanizer
         self.fallbacks = 0  # 대체 대사를 낸 횟수 (평가·로그용. 게임 상태에는 쓰지 않는다)
+        self._outcome_sink = outcome_sink  # npc_replies 기록 (architecture 7: 검증 결과·재시도 수)
+
+    def _report(
+        self, session: GameSession, npc: Character, attempts: int, reasons: list[str], ok: bool
+    ) -> None:
+        if self._outcome_sink is None:
+            return
+        try:
+            self._outcome_sink(ReplyOutcome(session.session_id, npc.id, attempts, tuple(reasons), not ok))
+        except Exception:  # 기록 실패로 대사가 막히면 안 된다
+            log.exception("npc_replies 기록 실패")
 
     # ------------------------------------------------------------------ 누가 말하나
 
@@ -301,6 +324,7 @@ class NpcDialogue:
         )
         key = self._cache_key(session, npc, text)
         attempts = 0
+        reasons: list[str] = []
         prompt = messages
         for _ in range(1 + MAX_RETRIES):
             attempts += 1
@@ -308,13 +332,16 @@ class NpcDialogue:
                 # 재시도는 캐시를 쓰지 않는다 (같은 원문이 또 나오므로)
                 raw = await self._complete(session, prompt, key if attempts == 1 else None)
                 reply = _clean(raw, npc.handle)
-            except LLMError:
+            except LLMError as e:
+                reasons.append(f"llm:{type(e).__name__}")
                 break  # 상한 초과, Provider 장애 등. 같은 방법으로 다시 불러도 소용없다. 바로 fallback
             verdict = self._validator.check(reply, vctx)
             if verdict.ok:
                 if hint is not None:
                     session.pending_hint = None
+                self._report(session, npc, attempts, reasons, ok=True)
                 return reply, attempts
+            reasons.append(verdict.reason or "rejected")
             # 원문은 남기지 않는다 (플레이어 말이 섞일 수 있다). 사유와 길이만
             log.info(
                 "reply rejected npc=%s attempt=%d reason=%s len=%d",
@@ -335,6 +362,7 @@ class NpcDialogue:
             if key is not None and isinstance(self._provider, LLMGateway):
                 self._provider.invalidate(key)  # 검증을 못 넘은 원문은 캐시에 남기지 않는다
         self.fallbacks += 1
+        self._report(session, npc, attempts, reasons, ok=False)
         log.info("fallback npc=%s attempts=%d", npc.id, attempts)
         return self.fallback_line(npc, session, text), attempts
 

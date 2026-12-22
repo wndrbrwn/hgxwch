@@ -297,6 +297,30 @@ def test_llm_failure_falls_back_to_topic_line(content):
     assert body == "편지는 모르오."
 
 
+def test_outcome_sink_gets_reasons_and_fallback_without_text(content):
+    _, s = _room(content)
+    got = []
+    d = NpcDialogue(content, FakeProvider([HIDDEN] * 5), RuleValidator(), outcome_sink=got.append)
+    npc = d.present_npcs(s)[0]
+    asyncio.run(d.generate(s, npc, "쪽지 받으셨어요?"))
+    ok = NpcDialogue(content, FakeProvider(["허허."]), RuleValidator(), outcome_sink=got.append)
+    asyncio.run(ok.generate(s, npc, "안녕하세요"))
+    bad, good = got
+    assert bad.fallback and bad.attempts == len(bad.reasons) > 1 and all(bad.reasons)
+    assert not good.fallback and good.attempts == 1 and good.reasons == ()
+    assert HIDDEN not in repr(got)
+
+
+def test_outcome_sink_errors_do_not_block_replies(content):
+    _, s = _room(content)
+
+    def broken(_):
+        raise OSError("disk full")
+
+    d = NpcDialogue(content, FakeProvider(["허허."]), RuleValidator(), outcome_sink=broken)
+    assert asyncio.run(d.generate(s, d.present_npcs(s)[0], "안녕"))[0] == "허허."
+
+
 @pytest.mark.parametrize(
     ("raw", "want"),
     [
