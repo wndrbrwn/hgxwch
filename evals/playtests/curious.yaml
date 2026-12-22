@@ -17,6 +17,7 @@ nights:
       - { at: "01:20", say: "HGXWCH 검색하니까 7명 나오는데 이거 뭐에요 시삽님" }
   - lines:
       - { at: "23:10", say: "아저씨 왜 안와요?" }
+      - { at: "23:18", action: { type: change_handle, handle: "붕어빵★" } }
       - { at: "23:25", say: "다들 이름에 별 왜 붙였어요" }
       - { at: "00:20", whisper: "0000", text: "표 계산 맞아요? 49명?" }
       - { at: "00:50", whisper: "별사탕", text: "98년 사진에도 그사람 있던데" }
