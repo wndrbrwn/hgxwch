@@ -124,7 +124,7 @@ git worktree add ../hgxwch-server -b agent/server
 | ✅ | 게임 UI 고증 점검 (style-guide 2.2) | A | 체크리스트 통과 |
 | ⬜ | 블라인드 플레이 테스트 | 사람 | AI 같다는 응답 20% 미만 |
 | ⬜ | 트레일러(VHS 예고편 형식), itch.io 페이지(1999 홈페이지 형식) | 사람 | |
-| 🔶 qwen2.5:3b(CPU) 기준 누설 100%·모순 98.8%·말투/메타/작성자/설명 100%·PII 150/150·규칙 72/72 달성. 미달: fallback 5~9%와 p95 15~23초(CPU 시간 초과, Provider 결정 필요), topic_classify 사람 라벨 200개, style_mimic 사람 평가 | 전체 평가 실행, 목표 지표 달성 | B | eval.md 목표 충족 |
+| 🔶 qwen2.5:3b(CPU) 기준 누설 100%·모순 98.8%·말투/메타/작성자/설명 100%·PII 150/150·규칙 72/72 달성. fallback 2.5%(llm_health 160개, 2026-12-22 실제 경로 기준) 달성. 미달: p95 13~14초(CPU 시간 초과, Provider 결정 필요), topic_classify 사람 라벨 200개, style_mimic 사람 평가 | 전체 평가 실행, 목표 지표 달성 | B | eval.md 목표 충족 |
 | 🔶 설정 메뉴, 방 소리 루프(형광등·방 울림·전화선 잡음), 다른 사람 타자 소리, 층 별칭 완료. PC방 웅성거림·게임 소리 녹음은 사람이 나중에 | 사운드 정리, 설정 메뉴(음량, 효과 강도) | A | |
 | 🔶 Dockerfile·render.yaml 초안 | 서버 배포 (Render/Oracle), itch.io 업로드 | 사람 + B | 외부에서 플레이 가능 |
 | ⬜ | 플레이 테스트 5명 이상, 버그 수정 | 사람 | |
