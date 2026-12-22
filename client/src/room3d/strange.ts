@@ -23,6 +23,11 @@ export function nightMinutes(clock: string | null | undefined): number {
   const v = Number(m[1]) * 60 + Number(m[2]);
   return v < 720 ? v + 1440 : v;
 }
+/** 셋째 밤 01:40~02:10, 누가 방문을 조용히 두드린다 */
+export const knocking = (night: string, clock: string | null | undefined): boolean => {
+  const t = nightMinutes(clock);
+  return night === "n3" && t >= 25 * 60 + 40 && t < 26 * 60 + 10;
+};
 const T222 = 26 * 60 + 22;
 
 export function strange(night: string, clock: string | null | undefined): Strange {

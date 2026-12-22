@@ -57,6 +57,15 @@ export function loadView(id: string): View | null {
     return null;
   }
 }
+export function parseSave(raw: string | null): Save | null {
+  try {
+    const o = raw ? (JSON.parse(raw) as Record<string, unknown>) : null;
+    if (!o || typeof o.id !== "string" || typeof o.token !== "string" || !o.id || !o.token) return null;
+    return { id: o.id, token: o.token, handle: typeof o.handle === "string" ? o.handle : "", clock: typeof o.clock === "string" ? o.clock : "" };
+  } catch {
+    return null;
+  }
+}
 export function loadSave(): Save | null {
   try {
     return parseSave(localStorage.getItem(KEY));

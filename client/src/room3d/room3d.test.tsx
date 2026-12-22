@@ -7,7 +7,7 @@ import { apply, forward, innerSize, MeshBuilder, NEAR, Packer, rayBox, STRIDE, v
 import { roomInfo } from "./info";
 import { osdClock, Room, wrapCols } from "./Room";
 import { BOUNDS, deskCamera, DOOR, doorModel, SCREEN, SOLIDS, SPOTS, STAND } from "./room";
-import { strange } from "./strange";
+import { knocking, strange } from "./strange";
 import { FEET_EVERY, feetAt, mix, pick, stepCamera, STOP_X } from "./walk";
 
 afterEach(cleanup);
@@ -117,7 +117,7 @@ describe("틀어지는 것", () => {
 });
 
 describe("방에서 하는 일", () => {
-  const ctx = (o: Partial<Ctx> = {}): Ctx => ({ night: "n1", connected: true, now: 0, odd: strange("n1", null), ajar: false, clues: [], feetVisible: false, ...o });
+  const ctx = (o: Partial<Ctx> = {}): Ctx => ({ night: "n1", connected: true, now: 0, odd: strange("n1", null), ajar: false, clues: [], feetVisible: false, knock: false, ...o });
   it("컵라면: 물을 올리고, 끓으면 붓고, 익으면 먹는다", () => {
     let s = use("ramen", newNight(), ctx()).state;
     expect(boiled(s, BOIL_MS - 1)).toBe(false);
@@ -140,6 +140,22 @@ describe("방에서 하는 일", () => {
     const u = use("door", { ...newNight(), locked: true }, ctx({ ajar: true }));
     expect(u.lines).toEqual(["잠갔는데."]);
     expect(label("door", u.state, ctx({ ajar: true }))).toBe("문 닫기");
+  });
+  it("테이프: 둘째 밤부터 이불 밑 리모컨에서 건전지를 빼면 틀 수 있다", () => {
+    expect(use("bed", newNight(), ctx()).state.battery).toBe(false);
+    expect(use("cassette", newNight(), ctx()).tape).toBeUndefined();
+    const s = use("bed", newNight(), ctx({ night: "n2" })).state;
+    const on = use("cassette", s, ctx({ night: "n2" }));
+    expect(on).toMatchObject({ tape: "play", state: { playing: true } });
+    expect(use("cassette", on.state, ctx({ night: "n2" })).tape).toBe("stop");
+    expect(newNight(on.state)).toMatchObject({ battery: true, playing: false });
+  });
+  it("노크는 셋째 밤 02:22 전에만 나고, 열어도 아무도 없다", () => {
+    expect(knocking("n3", "1999-12-30T01:45:00")).toBe(true);
+    for (const [n, h] of [["n3", "01:30"], ["n3", "02:22"], ["n2", "01:45"], ["n4", "01:45"]] as const) expect(knocking(n, `1999-12-30T${h}:00`)).toBe(false);
+    const u = use("door", { ...newNight(), locked: true }, ctx({ night: "n3", knock: true }));
+    expect(u.state).toMatchObject({ doorOpen: true, opened: true });
+    expect(u.lines[0]).toBe("아무도 없다.");
   });
   it("모든 물건에 이름이 있고 만지면 오류가 없다", () => {
     for (const night of ["n1", "n2", "n3", "n4", "n5"])

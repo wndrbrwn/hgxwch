@@ -454,3 +454,32 @@ def test_blank_message_is_refused(client, text):
         f"{base}/messages", headers=h, json={"channel": "room", "text": text, "client_msg_id": "b"}
     )
     assert res.status_code == 422 and s.messages_sent == 0
+
+
+def test_night_waits_while_no_tab_reads_the_stream(client, monkeypatch):
+    """탭을 닫으면 1분 뒤부터 밤이 멈춘다. 다시 열면 멈춘 데서 이어진다."""
+    from app.api import routes
+
+    base, h = _start(client)
+    _play_in(client, base, h)
+    for screen in ("club", "chat_room"):
+        client.post(f"{base}/actions", headers=h, json={"type": "move", "screen": screen})
+    client.app.state.clock_scale = 0.1
+    s = client.app.state.sessions.get(base.rsplit("/", 1)[1], h["X-Session-Token"])
+    now = s.last_stream = s.last_wall = 1000.0
+    start = s.clock.now
+    monkeypatch.setattr(routes.time, "monotonic", lambda: now)
+
+    def minutes():
+        client.get(f"{base}/state", headers=h)
+        return round((s.clock.now - start).total_seconds() / 60, 1)
+
+    now += 30
+    assert minutes() == 3.0
+    now += 3600  # 한 시간 닫아 둠
+    assert minutes() == 6.0
+    now += 3600
+    assert minutes() == 6.0
+    s.last_stream = now  # 다시 열었다
+    now += 10
+    assert minutes() == 7.0
