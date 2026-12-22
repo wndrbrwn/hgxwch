@@ -878,3 +878,11 @@ def test_period_chat_shorthand_is_understood():
     ):  # fmt: skip
         assert small_talk(text) == [topic], text
     assert "greeting" not in small_talk("하이텔")
+
+
+def test_how_to_questions_name_the_real_command(content, s):
+    for text, command in (
+        ("편지는 어디서 읽어요?", "/편지"), ("규칙은 어디서 봐요?", "/규칙"),
+        ("귓속말 어떻게 해요?", "/w"), ("여기 어떻게 나가요?", "/q"),
+    ):  # fmt: skip
+        assert command in written_line(content, s, content.characters["sysop"], text), text
