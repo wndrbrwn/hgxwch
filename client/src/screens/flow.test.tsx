@@ -46,7 +46,7 @@ describe("화면 전환 (mock)", () => {
     await toChatRoom(s);
     await s.type("하이루");
     expect(screen.getByText("[나그네] 하이루")).toBeTruthy();
-    await waitFor(() => expect(screen.getByText("[0000] 공지 정리 중임. 나중에.")).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole("log").textContent).toContain("[0000] 공지 정리 중임. 나중에."));
   });
 
   it("/w 대화명 말은 귓속말로 보내고, 그 사람의 귓속말 답이 따로 찍힌다", async () => {

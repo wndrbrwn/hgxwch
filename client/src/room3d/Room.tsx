@@ -7,8 +7,8 @@ import { audioEngine } from "../fx/sound";
 import { Atlas, createEngine, place, translation, type Camera, type Light, type Mesh, type V3 } from "./engine";
 import { chores, label, newNight, settle, use, type Ctx } from "./chores";
 import {
-  buildChair, buildCurtain, buildDoor, buildFoot, buildFootShadow, buildFurniture, buildLamp, buildRamen, buildShell, buildSlips, CHAIR_IN, CHAIR_OUT,
-  deskCamera, doorModel, GROUND_Y, SCREEN, STAND, type SpotId,
+  buildChair, buildCurtain, buildDoor, buildFlake, buildFoot, buildFootShadow, buildFurniture, buildLamp, buildRamen, buildShell, buildSlips, CHAIR_IN, CHAIR_OUT,
+  deskCamera, doorModel, FLAKES, flakeAt, GROUND_Y, SCREEN, STAND, type SpotId,
 } from "./room";
 import { beep, footstep, mySteps, roomSound } from "./roomSound";
 import { strange } from "./strange";
@@ -198,7 +198,7 @@ export function Room(props: { info: RoomInfo; children: ReactNode }) {
       const m = {
         shell: eng.mesh(buildShell(tiles)), furniture: eng.mesh(buildFurniture(tiles)), lampOn: eng.mesh(buildLamp(tiles, true)), lampOff: eng.mesh(buildLamp(tiles, false)),
         door: eng.mesh(buildDoor(tiles)), chair: eng.mesh(buildChair(tiles)), open: eng.mesh(buildCurtain(tiles, false)), closed: eng.mesh(buildCurtain(tiles, true)),
-        sneaker: eng.mesh(buildFoot(tiles, false)), dress: eng.mesh(buildFoot(tiles, true)), shadow: eng.mesh(buildFootShadow(tiles)),
+        sneaker: eng.mesh(buildFoot(tiles, false)), dress: eng.mesh(buildFoot(tiles, true)), flake: eng.mesh(buildFlake(tiles)), shadow: eng.mesh(buildFootShadow(tiles)),
         cup: eng.mesh(buildRamen(tiles, false)), cupOpen: eng.mesh(buildRamen(tiles, true)),
       };
       let slips: Mesh | null = null;
@@ -315,6 +315,11 @@ export function Room(props: { info: RoomInfo; children: ReactNode }) {
           if (key && key !== planted && planted) footstep((walk.feet[0].x - 0.9) / 1.8, odd.shoes === "dress");
           planted = key;
         } else planted = "";
+        if (!w.room.curtain)
+          for (let n = 0; n < FLAKES; n++) {
+            const p = flakeAt(n, time);
+            if (p[1] > GROUND_Y) items.push({ mesh: m.flake, model: translation(...p) });
+          }
         if (slips) items.push({ mesh: slips });
         if (w.room.ramen === "steeping" || w.room.ramen === "ready") items.push({ mesh: m.cup });
         if (w.room.ramen === "eaten") items.push({ mesh: m.cupOpen });

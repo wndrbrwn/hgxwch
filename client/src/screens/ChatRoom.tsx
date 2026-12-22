@@ -73,6 +73,18 @@ export const ROOM_HELP = [
 // 메시지마다 화면에 찍힌 글자 수. 쪽지함·편지를 보고 돌아와도 이미 나온 대사를 처음부터 다시 치지 않는다
 const typedSoFar = new Map<string, number>();
 
+/** 회원별 글자색 번호 (styles.css .nick-N). 여기 없는 이름은 색이 없다 */
+export const NICK_COLOR: Readonly<Record<string, number>> = { "0000": 0, 별사탕: 1, 브릿팝: 2, 출근중: 3, 새벽세시: 4 };
+export const nickClass = (handle: string): string | undefined => {
+  const n = NICK_COLOR[handle.replace(/★/g, "").trim()];
+  return n === undefined ? undefined : `nick-${n}`;
+};
+/** 늘 드나드는 회원의 입장·퇴장 줄은 흐리게. 나머지 알림은 눈에 띄게 둔다 */
+export const quietNotice = (text: string): boolean => {
+  const m = /^\*\*\*\s*(.+?)\s*님이 (?:입장|퇴장)하셨습니다/.exec(text);
+  return !!m && nickClass(m[1]!) !== undefined;
+};
+
 function NpcLine({ line }: { line: Extract<LogLine, { kind: "npc" }> }) {
   const { timing } = useGame();
   const body = useTypewriter(line.text, timing.typeCps, typedSoFar.get(line.id) ?? 0);
@@ -83,13 +95,19 @@ function NpcLine({ line }: { line: Extract<LogLine, { kind: "npc" }> }) {
   // 날짜가 찍힌 사람(예: 새벽세시 [97/12/21 01:15])은 서버가 준 날짜·시각을 그대로 앞에 붙인다
   const stamp = line.stamp ? `[${line.stamp}] ` : "";
   if (line.whisper) return <div className="whisper">{`${stamp}[${line.handle}님의 귓속말] ${body}`}</div>;
-  return <div>{`${stamp}[${line.handle}] ${body}`}</div>;
+  return (
+    <div>
+      {stamp}
+      <span className={nickClass(line.handle)}>{`[${line.handle}]`}</span>
+      {` ${body}`}
+    </div>
+  );
 }
 
 export function Line({ line }: { line: LogLine }) {
   switch (line.kind) {
     case "system":
-      return <div className="sys">{line.text}</div>;
+      return <div className={quietNotice(line.text) ? "sys quiet" : "sys"}>{line.text}</div>;
     case "note":
       return <div className="note">{`┌ 쪽지 (${line.handle}) ┐ ${line.text}`}</div>;
     case "insert":
@@ -164,7 +182,14 @@ export function ChatRoom() {
       <div className="hi">
         {`[대화방 3] 새벽 수다방 (${room?.displayed_count ?? 0}명)`}
       </div>
-      <div className="dim">{room?.members.join("  ") ?? ""}</div>
+      <div className="dim">
+        {room?.members.map((m, i) => (
+          <span key={m}>
+            {i > 0 && "  "}
+            <span className={nickClass(m)}>{m}</span>
+          </span>
+        ))}
+      </div>
       <div className="dim">
         {"※ "}
         {ROOM_HINT_ITEMS.map((h, i) => (

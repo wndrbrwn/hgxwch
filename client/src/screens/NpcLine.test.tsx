@@ -24,8 +24,8 @@ it("다른 화면에 갔다 돌아와도 이미 찍힌 대사를 처음부터 �
       await vi.advanceTimersByTimeAsync(150);
     });
   }
-  expect(screen.getByText(/\[0000\]/).textContent).toBe("[0000] 343명.");
+  expect(screen.getByText(/\[0000\]/).parentElement?.textContent).toBe("[0000] 343명.");
   first.unmount();
   view();
-  expect(screen.getByText(/\[0000\]/).textContent).toBe("[0000] 343명.");
+  expect(screen.getByText(/\[0000\]/).parentElement?.textContent).toBe("[0000] 343명.");
 });

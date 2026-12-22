@@ -1,5 +1,5 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
-import { PcbangWalk, project, walkCamera, WALK_SEC } from "./PcbangWalk";
+import { LOOK_YAW, MAX_YAW, PcbangWalk, walkCamera, walkView, WALK_SEC } from "./PcbangWalk";
 
 afterEach(() => {
   cleanup();
@@ -11,19 +11,19 @@ it("카메라는 걷고, 빈자리 앞에서 오른쪽으로 돌고, 멈춘다",
   const mid = walkCamera(0.35);
   expect(mid.z).toBeGreaterThan(0);
   expect(mid.pan).toBe(0);
-  expect(Math.abs(mid.bob)).toBeLessThanOrEqual(2);
+  expect(Math.abs(mid.bob)).toBeLessThanOrEqual(0.03);
   expect(walkCamera(0.7).pan).toBe(0);
-  expect(walkCamera(0.85).pan).toBe(1);
+  expect(walkCamera(0.85).pan).toBeCloseTo(1);
   const end = walkCamera(1);
   expect(end).toEqual({ ...walkCamera(0.9), bob: 0 });
 });
 
-it("카메라 뒤는 그리지 않고, 고개를 돌리면 장면이 왼쪽으로 밀린다", () => {
-  const cam = { z: 5, pan: 0, bob: 0 };
-  expect(project(0, 0, 5, cam)).toBeNull();
-  const front = project(1, 0, 7, cam)!;
-  const turned = project(1, 0, 7, { ...cam, pan: 1 })!;
-  expect(turned[0]).toBeLessThan(front[0]);
+it("마우스로는 조금만 둘러보고, 끝에서는 빈자리(오른쪽)를 본다", () => {
+  const mid = walkView(0.3, { x: 1, y: 0 });
+  expect(mid.yaw).toBeCloseTo(-LOOK_YAW);
+  expect(walkView(1, { x: 0, y: 0 }).yaw).toBeCloseTo(-MAX_YAW);
+  // 뒤를 돌아볼 수는 없다
+  expect(Math.abs(walkView(1, { x: 1, y: 0 }).yaw)).toBeLessThan(Math.PI * 0.6);
 });
 
 it("30초가 지나면 끝나고, 효과를 끄면 바로 끝난다", () => {

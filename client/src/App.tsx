@@ -4,9 +4,9 @@ import { GameProvider, useGame, type Timing } from "./game/GameProvider";
 import { Monitor } from "./fx/Monitor";
 import { AMBIENCE, MOD_ASSETS, QUIET_GAIN, armAudioUnlock, audioEngine, onAudioReady, othersClick, playLoop, playMod, playSfx } from "./fx/sound";
 import { fxBoost } from "./fx/crt";
-import { fxIntensity, loadSettings, soundGain } from "./game/settings";
+import { soundGain } from "./game/settings";
+import { roomInfo } from "./room3d/info";
 import { Room } from "./room3d/Room";
-import { roomInfo, TITLE_ROOM } from "./room3d/info";
 import { ScreenRouter } from "./screens/ScreenRouter";
 import { Title } from "./screens/Title";
 
@@ -112,14 +112,7 @@ function AudioLayer() {
 export function App(props: { api: ApiClient; timing?: Partial<Timing>; title?: boolean }) {
   // 타이틀은 실제 실행(main.tsx)에서만 켠다. 세션은 타이틀을 지나야 만든다
   const [started, setStarted] = useState(!props.title);
-  if (!started)
-    return (
-      <Room info={TITLE_ROOM}>
-        <Monitor intensity={fxIntensity(loadSettings().fx)}>
-          <Title onStart={() => setStarted(true)} />
-        </Monitor>
-      </Room>
-    );
+  if (!started) return <Title onStart={() => setStarted(true)} />;
   return (
     <GameProvider api={props.api} timing={props.timing}>
       <GameMonitor>

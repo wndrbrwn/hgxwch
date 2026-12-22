@@ -1,5 +1,5 @@
 // 박스 문자 메뉴와 번호 입력. 메뉴 입력줄에서는 통신식 GO 명령도 받는다 (GO HOME → 주소 → 개인 홈페이지).
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { Screen } from "../api/types";
 import { useGame } from "../game/GameProvider";
 import { Pick } from "./Pick";
@@ -82,7 +82,7 @@ export function parseGo(t: string): { address: string } | null {
   return m ? { address: (m[1] ?? "").toLowerCase() } : null;
 }
 
-export function Menu(props: { title: string; items: MenuItem[]; header?: string[] }) {
+export function Menu(props: { title: string; items: MenuItem[]; header?: string[]; art?: ReactNode; side?: { title: string; rows: readonly string[] } }) {
   const { move, state } = useGame();
   const [asking, setAsking] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -103,12 +103,25 @@ export function Menu(props: { title: string; items: MenuItem[]; header?: string[
   };
   return (
     <div>
+      {props.art}
       {props.header?.map((h, i) => (
         <div key={i} className="dim">
           {h}
         </div>
       ))}
+      <div className="menu-cols">
+      <div>
       <BoxMenu title={props.title} rows={props.items.map((i) => ({ input: i.key, text: `${i.key}. ${i.label}` }))} onPick={choose} />
+      </div>
+      {props.side && (
+        <div className="menu-side">
+          <div className="hi">{props.side.title}</div>
+          {props.side.rows.map((r) => (
+            <div key={r}>{r}</div>
+          ))}
+        </div>
+      )}
+      </div>
       <div className="dim">GO HOME : 개인 홈페이지</div>
       {note && <div className="sys">{note}</div>}
       <Prompt

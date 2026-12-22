@@ -3,8 +3,8 @@ import type { Screen } from "../api/types";
 import type { GameState, LogLine } from "../game/state";
 import type { RoomInfo } from "./Room";
 
-/** 타이틀: 아직 접속 전, 첫날 밤 방 */
-export const TITLE_ROOM: RoomInfo = {
+/** 세션을 받기 전: 첫날 밤 방 */
+export const BEFORE_SESSION: RoomInfo = {
   night: "n1", clock: null, connected: false, title: "접속 대기", lines: [], dim: false, canStand: false, elsewhere: false, clues: [],
 };
 
@@ -26,7 +26,7 @@ export function screenLine(l: LogLine): string {
 
 export function roomInfo(state: GameState): RoomInfo {
   const s = state.session;
-  if (!s) return TITLE_ROOM;
+  if (!s) return BEFORE_SESSION;
   const chat = s.screen === "chat_room";
   // 다른 메뉴에 있을 때는 대화가 비치지 않는다 (그 화면을 보고 있지 않으니)
   const lines = chat ? state.log.slice(-10).map(screenLine) : [];

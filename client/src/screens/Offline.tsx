@@ -1,8 +1,10 @@
 // 오프라인 장면 (4막 PC방). VHS로 찍은 화면 위에 날짜·재생 표시, 형광등, 노트북, 대화창이 얹힌다.
 // 정전은 조용히: 형광등은 하나씩 꺼지고, 소리·번쩍임·부드러운 전환은 없다 (horror_direction).
-import { type CSSProperties, type ReactNode, useCallback, useEffect, useState } from "react";
+import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollPane } from "../fx/Monitor";
 import { PcbangWalk } from "../fx/PcbangWalk";
+import { pcbang, SHOTS } from "../scenes/pcbang";
+import { SceneCanvas } from "../scenes/SceneCanvas";
 import { useGame } from "../game/GameProvider";
 import { PHONE_STILL, RULE_NOTE_STILL, STILL_ZOOM, TURN_STILL } from "../game/stills";
 import type { Stage } from "../game/state";
@@ -128,9 +130,50 @@ export function stillDimStyle(lights: Stage["lights"]): CSSProperties | undefine
     : { animation: "of-still-dim 0.01s steps(1) forwards" };
 }
 
-export function Still({ id, lights = null, children }: { id: string; lights?: Stage["lights"]; children?: ReactNode }) {
+function Flat({ onMount }: { onMount(): void }) {
+  useEffect(onMount, [onMount]);
+  return null;
+}
+
+/** PC방 안의 정지 화면은 걷기 장면과 같은 방을 그 자리 카메라로 찍는다. WebGL이 없으면 그림 파일로 */
+function PcbangShot({ id, lights, turn, fallback }: { id: string; lights: Stage["lights"]; turn: Stage["turn"]; fallback: ReactNode }) {
+  const now = useRef({ lights, turn, lightsAt: 0, turnAt: 0 });
+  const live = now.current;
+  if (live.lights !== lights) Object.assign(live, { lights, lightsAt: performance.now() });
+  if (live.turn !== turn) Object.assign(live, { turn, turnAt: performance.now() });
+  const def = useMemo(() => {
+    const shot = SHOTS[id]!;
+    return pcbang({
+      camera: (t) => ({ ...shot, yaw: shot.yaw + Math.sin(t * 0.4) * 0.006, pitch: shot.pitch + Math.sin(t * 0.63) * 0.005 }),
+      turn: () => {
+        const l = now.current;
+        if (!l.turn) return 0;
+        const p = Math.min(1, (performance.now() - l.turnAt) / 1000 / Math.max(1, l.turn.sec));
+        return (Math.floor(p * TURN_STEPS) / TURN_STEPS) * TURN_MAX;
+      },
+      off: () => {
+        const l = now.current;
+        if (!l.lights) return 0;
+        const sec = (performance.now() - l.lightsAt) / 1000;
+        return l.lights.oneByOne ? Math.min(5, Math.floor((sec / Math.max(1, l.lights.overSec)) * 5)) : 5;
+      },
+      typed: (t) => Math.floor(t * 1.5),
+    });
+  }, [id]);
+  return <SceneCanvas def={def} className="room-scene" label="PC방" fallback={fallback} />;
+}
+
+export function Still({ id, lights = null, turn = null, children }: { id: string; lights?: Stage["lights"]; turn?: Stage["turn"]; children?: ReactNode }) {
   const [missing, setMissing] = useState(false);
   const style = stillDimStyle(lights);
+  const [flat, setFlat] = useState(false);
+  if (SHOTS[id] && !flat)
+    return (
+      <div className="of-still shot" aria-label="정지 화면">
+        <PcbangShot id={id} lights={lights} turn={turn} fallback={<Flat onMount={() => setFlat(true)} />} />
+        <span className="of-still-osd">▶ PLAY</span>
+      </div>
+    );
   return (
     <div className="of-still" aria-label="정지 화면">
       {missing ? (
@@ -309,7 +352,7 @@ export function Offline() {
       {/* 그림 오른쪽 칸에 확대·노트북을 둔다. 아래로 쌓으면 화면을 넘쳐 그림이 위로 밀려난다 */}
       <div className="of-top">
         {walking ? <PcbangWalk fx={timing.fx} onDone={endWalk} /> : stage.still && (
-            <Still key={stage.still.n} id={stage.still.id} lights={stage.lights}>
+            <Still key={stage.still.n} id={stage.still.id} lights={stage.lights} turn={stage.still.id === TURN_STILL ? stage.turn : null}>
               {stage.turn && stage.still.id === TURN_STILL && <TurnOnStill turn={stage.turn} />}
             </Still>
           )}

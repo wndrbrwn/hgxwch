@@ -40,10 +40,14 @@ body,
   box-sizing: content-box;
   width: 640px;
   height: 480px;
-  padding: 16px;
-  background: #101010;
-  border: 1px solid #2a2a2a;
+  padding: 10px;
+  background: #000;
+  border: 6px solid #101010;
   transform-origin: center;
+}
+/* 통신 화면일 때는 유리 가장자리까지 파랗다 (글자가 없는 바깥 줄) */
+.bezel.lit {
+  background: var(--blue);
 }
 .screen {
   position: relative;
@@ -54,10 +58,10 @@ body,
 }
 .crt-overlay {
   position: absolute;
-  top: 16px;
-  left: 16px;
-  width: 640px;
-  height: 480px;
+  top: 0;
+  left: 0;
+  width: 660px;
+  height: 500px;
   pointer-events: none;
 }
 /* 위 메뉴 막대 (시험판과 같은 회색 줄) */
@@ -290,21 +294,53 @@ body,
   color: #202020;
 }
 
-/* 타이틀 */
-/* 1280x480 원본을 화면 폭 640에 정확히 1/2로 놓는다 (화면 2배 확대에서 1:1) */
-.title-logo {
-  display: block;
-  width: 640px;
-  height: 240px;
-  margin: -8px -8px 0;
+/* 타이틀: 골목 장면이 창 전체를 채우고, 캠코더 표시와 로고를 위에 얹는다 */
+.title {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: #000;
+  color: #e8e8e8;
+  white-space: pre-wrap;
+  font: 32px/1.25 "NeoDunggeunmo", "HgxSymbols", "GulimChe", monospace;
+  -webkit-font-smoothing: none;
+}
+.title-scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   image-rendering: pixelated;
 }
-
-/* 모니터 화면 구석에 붙여 둔 스티커사진 낱장: 살짝 비뚤게, 테두리·그림자 없이 */
-.title-sticker {
+.title-front {
+  position: absolute;
+  inset: 5vh 6vw;
+}
+.title-osd {
+  display: flex;
+  justify-content: space-between;
+}
+.title-osd-low {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  align-items: flex-end;
+}
+.title-press {
+  text-align: right;
+}
+.title-logo {
   display: block;
-  margin: 28px 40px 0 auto;
-  width: 132px;
+  width: min(92vh, 70vw);
+  margin: -9vh auto 0;
+}
+/* 화면 유리에 붙여 둔 스티커사진 낱장: 살짝 비뚤게, 테두리·그림자 없이 */
+.title-sticker {
+  position: absolute;
+  right: 0;
+  bottom: 88px;
+  width: 15vh;
   transform: rotate(5deg);
 }
 
@@ -321,6 +357,7 @@ body,
 }
 .vhs-frame .room-scene {
   display: block;
+  image-rendering: pixelated;
   width: 100%;
   height: 100%;
 }
@@ -396,6 +433,47 @@ body,
   border-style: inset;
 }
 
+/* 위 막대에 이미 [뒤로]가 있는 화면에서는 아래 단추를 접고 그 자리를 글에 준다 */
+.bar ~ .term .back-row {
+  display: none;
+}
+
+/* 메뉴 위 도트 그림: 312x62를 정확히 2배로 */
+.menu-art {
+  display: block;
+  width: 624px;
+  height: 124px;
+  margin-bottom: 8px;
+  image-rendering: pixelated;
+}
+.menu-cols {
+  display: flex;
+  gap: 16px;
+}
+.menu-side {
+  padding-top: 10px;
+}
+
+/* 대화방: 사람마다 정해 둔 글자색 (16색 안에서). 색이 없는 이름은 바탕 글자색 그대로 */
+.nick-0 {
+  color: #55ff55;
+}
+.nick-1 {
+  color: #ff55ff;
+}
+.nick-2 {
+  color: #55ffff;
+}
+.nick-3 {
+  color: #ffffff;
+}
+.nick-4 {
+  color: #a8a8a8;
+}
+.term .sys.quiet {
+  color: #a8a8a8;
+}
+
 /* 쪽지와 끼워 넣은 글 (note_from, text_insert) */
 .note {
   color: #ffff80;
@@ -416,6 +494,15 @@ body,
 }
 .of-top > .of-still {
   flex: none;
+}
+/* PC방 안을 찍은 화면은 옆 칸이 비면 가로로 넓게 */
+.of-top > .of-still.shot {
+  flex: 1 1 320px;
+  width: auto;
+  height: 250px;
+}
+.of-side:empty {
+  display: none;
 }
 .of-side {
   flex: 1;
@@ -454,13 +541,33 @@ body,
 }
 .of-still .room-scene {
   display: block;
+  image-rendering: pixelated;
   width: 100%;
   height: 100%;
 }
 .of-walk-skip {
   position: absolute;
-  bottom: 6px;
-  right: 8px;
+  bottom: 14px;
+  right: 18px;
+  color: #a8a8a8;
+}
+/* 걷는 동안에는 모니터 유리 전체가 그 장면이다 (.bezel이 기준이라 fixed가 유리를 채운다) */
+.of-walk {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  background: #000;
+  cursor: pointer;
+}
+.of-walk .of-still-osd {
+  top: 14px;
+  left: 18px;
+}
+.of-walk-scene {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
 }
 /* 자료실 사진: 320x240 틀 안에서 확대 영역만 픽셀 그대로 */
 .photo {
@@ -501,7 +608,7 @@ body,
   align-items: flex-end;
 }
 .rv-top .vhs-frame {
-  width: 320px;
+  width: 400px;
   flex: none;
 }
 .rv-play > .rv-log {

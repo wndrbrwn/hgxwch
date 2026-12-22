@@ -360,7 +360,7 @@ const radio: Paint = (c, w, h) => {
 };
 /** 창밖: 가로등 받은 옆집 담벼락 */
 const alley: Paint = (c, w, h) => {
-  grime(c, w, h, [128, 82, 44], 14, 181);
+  grime(c, w, h, [132, 66, 40], 16, 181);
   c.fillStyle = "rgba(40,22,12,.7)";
   for (let y = 0; y < h; y += 8) {
     c.fillRect(0, y, w, 1);
@@ -375,10 +375,15 @@ const alley: Paint = (c, w, h) => {
 const curtain: Paint = (c, w, h) => {
   for (let x = 0; x < w; x++) {
     const k = Math.sin(x * 0.55) * 16;
-    c.fillStyle = css([112 + k, 96 + k, 78 + k]);
+    c.fillStyle = css([52 + k * 0.7, 62 + k * 0.7, 104 + k]);
     c.fillRect(x, 0, 1, h);
   }
-  stains(c, w, h, "rgba(50,36,26,.2)", 20, 191, 5);
+  stains(c, w, h, "rgba(16,16,36,.25)", 20, 191, 5);
+};
+/** 눈이 얇게 깔린 골목 바닥 */
+const snow: Paint = (c, w, h) => {
+  grime(c, w, h, [92, 88, 92], 16, 205);
+  stains(c, w, h, "rgba(214,216,236,.8)", 90, 206, 9);
 };
 const concrete: Paint = (c, w, h) => {
   grime(c, w, h, [96, 92, 88], 18, 201);
@@ -440,6 +445,7 @@ export function paintRoom(a: Atlas) {
     radio: t(96, 44, radio),
     alley: t(128, 64, alley),
     curtain: t(64, 64, curtain),
+    snow: t(64, 64, snow),
     concrete: t(64, 64, concrete),
     chair: t(32, 32, chair),
     metal: t(16, 16, metal),

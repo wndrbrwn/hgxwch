@@ -12,6 +12,8 @@ it("날짜가 찍힌 NPC 줄은 [날짜 시각] [대화명] 글 모양", () => {
       <Line line={{ kind: "npc", id: "n", handle: "별사탕", text: "안뇽", done: true, stamp: null }} />
     </GameProvider>,
   );
-  expect(screen.getByText("[97/12/21 01:15] [새벽세시] ...")).toBeTruthy();
-  expect(screen.getByText("[별사탕] 안뇽")).toBeTruthy();
+  expect(screen.getByText("[새벽세시]").parentElement?.textContent).toBe("[97/12/21 01:15] [새벽세시] ...");
+  const nick = screen.getByText("[별사탕]");
+  expect(nick.parentElement?.textContent).toBe("[별사탕] 안뇽");
+  expect(nick.className).toBe("nick-1");
 });

@@ -111,7 +111,7 @@ export function buildShell(t: RoomTiles): MeshBuilder {
   b.box([DOOR.x1, 0, Z - 0.02], [DOOR.x1 + 0.05, DOOR.y1 + 0.05, Z + 0.1], t.dark);
   b.box([DOOR.x0, DOOR.y1, Z - 0.02], [DOOR.x1, DOOR.y1 + 0.05, Z + 0.1], t.dark);
   // 바깥 골목: 땅, 담벼락 (가로등을 받아 스스로 빛나는 것처럼)
-  b.quad([-2.5, GROUND_Y - 0.02, -3.6], [4.5, GROUND_Y - 0.02, -3.6], [4.5, GROUND_Y - 0.02, -Z - 0.2], [-2.5, GROUND_Y - 0.02, -Z - 0.2], t.concrete, { size: 1, glow: 0.7, tint: [0.75, 0.5, 0.3] });
+  b.quad([-2.5, GROUND_Y - 0.02, -3.6], [4.5, GROUND_Y - 0.02, -3.6], [4.5, GROUND_Y - 0.02, -Z - 0.2], [-2.5, GROUND_Y - 0.02, -Z - 0.2], t.snow, { size: 1, glow: 0.7, tint: [0.8, 0.62, 0.5] });
   b.quad([-2.5, 4.2, -3.6], [4.5, 4.2, -3.6], [4.5, GROUND_Y - 0.02, -3.6], [-2.5, GROUND_Y - 0.02, -3.6], t.alley, { size: 2.4, glow: 0.85, cell: 1 });
   // 문밖: 어두운 부엌 겸 현관. 신발장 위아래에 신발 두 켤레
   b.quad([0.3, 0, Z + 0.1], [1.8, 0, Z + 0.1], [1.8, 0, Z + 1.5], [0.3, 0, Z + 1.5], t.concrete, { size: 0.8 });
@@ -261,6 +261,18 @@ export function buildFootShadow(t: RoomTiles): MeshBuilder {
     .quad([-0.06, WIN.y1 + 0.08, z], [0.07, WIN.y1 + 0.08, z], [0.07, WIN.y0 + 0.04, z], [-0.06, WIN.y0 + 0.04, z], t.curtain, { tint: [0.4, 0.36, 0.36] })
     .quad([-0.06, WIN.y0 + 0.06, z + 0.001], [0.17, WIN.y0 + 0.06, z + 0.001], [0.17, WIN.y0, z + 0.001], [-0.06, WIN.y0, z + 0.001], t.curtain, { tint: [0.4, 0.36, 0.36] });
 }
+
+/** 창밖에 내리는 눈송이 하나 */
+export const buildFlake = (t: RoomTiles) => new MeshBuilder().quad([-0.018, 0.018, 0], [0.018, 0.018, 0], [0.018, -0.018, 0], [-0.018, -0.018, 0], t.light, { glow: 1, tint: [0.8, 0.74, 0.72] });
+/** t초일 때 n번째 눈송이 자리. 창 바로 밖에서 천천히 비껴 내린다 */
+export function flakeAt(n: number, t: number): V3 {
+  const r = (k: number) => (((n * 7919 + k * 104729) % 997) / 997);
+  const fall = 0.16 + r(1) * 0.12;
+  const h = WIN.y1 - WIN.y0 + 0.5;
+  const y = WIN.y1 + 0.25 - ((t * fall + r(2) * h) % h);
+  return [WIN.x0 - 0.3 + r(3) * 1.6 + Math.sin(t * 0.7 + n) * 0.05, y, -2.3 - r(4) * 0.9];
+}
+export const FLAKES = 22;
 
 export function buildRamen(t: RoomTiles, open: boolean): MeshBuilder {
   const b = new MeshBuilder();

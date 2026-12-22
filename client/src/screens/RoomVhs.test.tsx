@@ -88,14 +88,14 @@ describe("동생 방 영상 길이·카메라 (서버 room_vhs_play)", () => {
       expect(document.querySelector(".room-scene")).not.toBeNull();
       await run(len + 5);
       expect(osd()).toBe(`■ STOP ${tapeCounter(len)}`);
-      expect(document.querySelector(".room-door-light")).toBeNull();
+      expect(document.querySelector("[data-door=light]")).toBeNull();
     }
     await play();
     await run(70 - LIGHT_LAST_SEC - 1);
-    expect(document.querySelector(".room-door-light")).toBeNull();
+    expect(document.querySelector("[data-door=light]")).toBeNull();
     await run(LIGHT_LAST_SEC + 1);
     expect(osd()).toBe("■ STOP 0:01:10");
-    expect(document.querySelector(".room-door-light")).not.toBeNull();
+    expect(document.querySelector("[data-door=light]")).not.toBeNull();
   });
 });
 
