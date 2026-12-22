@@ -224,7 +224,11 @@ def _sync_clock(request: Request, s: GameSession) -> None:
         if s.playbacks:  # 연출이 도는 동안 게임 시계는 멈춘다 (02:22는 다 보고 나서야 02:23이 된다)
             s.show_sec += passed * max(1.0, scale)  # 시계를 빨리 돌리는 테스트에서는 연출도 그만큼 빨리
         else:
-            s.clock.advance(passed * scale)
+            minutes = passed * scale
+            if request.app.state.events.pending_choice(s):  # 고를 때까지 밤이 끝나지 않는다
+                left = (s.clock.night.end - s.clock.now).total_seconds() / 60 - 1
+                minutes = min(minutes, max(0.0, left))
+            s.clock.advance(minutes)
 
 
 def _anomalies(request: Request, s: GameSession) -> AnomalyView:
@@ -439,6 +443,8 @@ async def stream_events(request: Request, session_id: SessionId, token: Token) -
     async def stream() -> AsyncIterator[str]:
         last_sent = time.monotonic()
         clock_sent = [s.clock.iso()[:16]]
+        if s.connected and (choice := runner.pending_choice(s)):
+            yield f"data: {choice.model_dump_json(by_alias=True, exclude_none=True)}\n\n"
         while s.connected and s.ending is None and s.stream_gen == gen:
             _sync_clock(request, s)  # 멈춰 있던 동안은 흘리지 않고, 지금부터 다시 흐른다
             s.last_stream = time.monotonic()
