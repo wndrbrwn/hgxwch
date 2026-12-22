@@ -640,6 +640,10 @@ async def make_choice(
     except GameError as e:
         raise HTTPException(status_code=409, detail=e.code) from e
     s.screen = "ending"
+    judge = _endings(request)
     return ChoiceResponse(
-        ending=ending, epilogue=_endings(request).epilogue(ending, s), state=_state(request, s)
+        ending=ending,
+        scene=judge.scene(ending, s),
+        epilogue=judge.epilogue(ending),
+        state=_state(request, s),
     )

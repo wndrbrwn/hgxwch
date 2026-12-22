@@ -96,11 +96,12 @@ def test_partial_confession_falls_to_b_with_marker(judge, s):
     s.flags.add("player_confessed")
     assert judge.choose(s, "mc_tell") == "B"
     assert "eunhasu_said_only_ok" in s.flags
-    # 에필로그 앞에 은하수의 '응.'과 떠나는 장면이 붙는다. 다른 B 엔딩에는 없다
-    steps = judge.epilogue("B", s)
+    # 엔딩 장면 앞에 은하수의 '응.'과 떠나는 장면이 붙는다. 다른 B 엔딩에는 없다
+    steps = judge.scene("B", s)
     assert steps[0].step == "chat" and steps[0].line == "응."
     assert steps[1].step == "narration"
-    assert all(x.step != "chat" for x in judge.epilogue("B"))
+    s.flags.discard("eunhasu_said_only_ok")
+    assert all(x.step != "chat" for x in judge.scene("B", s))
 
 
 def test_ending_d_needs_both_conditions(judge, s):
@@ -338,3 +339,22 @@ def test_note_and_accuse_accept_loose_handle_spelling(judge, s):
     s.clues.add("c_tell_oldword")
     s.rule_notes.pop(7)
     assert judge.accuse(s, 7, "출근중 ").verdict == "acknowledged"
+
+
+@pytest.mark.parametrize("ending", ["A", "B", "C", "D"])
+def test_every_ending_has_a_scene_with_filled_placeholders(judge, s, ending):
+    s.ending_record["d_reply"] = "나 왔어. 늦어서 미안해"
+    steps = judge.scene(ending, s)
+    assert len(steps) >= 6
+    text = " ".join(str(getattr(x, "text", "") or getattr(x, "line", "")) for x in steps)
+    assert "{" not in text
+    if ending == "D":
+        assert f"[97/12/21 02:24] {s.handle}: 나 왔어. 늦어서 미안해" in text
+    if ending == "C":
+        assert s.real_name in text
+
+
+def test_reply_text_cannot_inject_another_placeholder(judge, s):
+    s.ending_record["d_reply"] = "{player_real_name}"
+    text = " ".join(getattr(x, "text", "") for x in judge.scene("D", s) if x.step == "text_insert")
+    assert s.real_name not in text

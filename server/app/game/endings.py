@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from typing import Literal
+from typing import Any, Literal
 
 from app.api.models import (
     ChoiceId,
@@ -20,6 +20,7 @@ from app.api.models import (
     StoryNarrationStep,
     StoryScreenInsertStep,
     StorySystemMsgStep,
+    StoryTextInsertStep,
 )
 from app.content import ContentBundle
 from app.game.rules import RuleEngine
@@ -37,6 +38,7 @@ NOTE_GUESS_MAX = 12  # 작성자 추측은 대화명 길이까지
 _EXTRA_EVIDENCE: dict[int, tuple[str, ...]] = {5: ("c_rule5_trace",)}
 _BLANK = "…"
 _EPILOGUE_EVENT = "ev_epilogue_2007"
+_SCENE_EVENT = "ev_ending"
 _NOTICE = re.compile(r"공지 '([^']+)'")  # epilogue_frame 안의 서비스 종료 공지 문구
 
 
@@ -61,12 +63,14 @@ class EndingJudge:
         self._canon = {squash(h): h for h in self._by_handle}
         self._evidence = self._collect_evidence()
         self._epilogues: dict[str, str] = {}
+        self._scenes: dict[str, list[dict[str, Any]]] = {}
         self._notice: str | None = None
         for act in content.acts.values():
             if act.endings:
                 m = _NOTICE.search(act.endings.epilogue_frame)
                 self._notice = m.group(1) if m else None
                 self._epilogues = {e.id: e.epilogue_2007 for e in act.endings.items}
+                self._scenes = {e.id: e.scene for e in act.endings.items}
 
     # ------------------------------------------------------------------ 근거 단서
 
@@ -237,27 +241,53 @@ class EndingJudge:
         s.ending = ending
         return ending
 
-    def epilogue(self, ending: EndingId, s: GameSession | None = None) -> list[StoryEvent]:
-        """2007년 서비스 종료일의 마지막 접속. content 문장을 그대로 내보내고 설명을 덧붙이지 않는다.
+    def scene(self, ending: EndingId, s: GameSession) -> list[StoryEvent]:
+        """고른 뒤 2007년 공지 전에 나오는 장면 (act4 endings.scene). 자리표시자만 채운다.
 
-        고백을 다 하지 않고 '은하수에게 말한다'를 고르면 (act4 endings.C note) 그 전에
-        은하수가 '응.'이라고만 하고 떠나는 장면이 붙는다.
+        고백을 다 하지 않고 '은하수에게 말한다'를 골랐으면 (endings.C note)
+        은하수가 '응.'이라고만 하고 떠나는 장면이 먼저 온다.
         """
+        out: list[StoryEvent] = []
+        e = {"event_id": _SCENE_EVENT}
+        if "eunhasu_said_only_ok" in s.flags:
+            out.append(self._chat("eunhasu", "응."))
+            out.append(StoryNarrationStep(**e, text="은하수가 수첩을 덮고 일어나 나간다."))
+        for step in self._scenes.get(ending, []):
+            (name, arg), *_ = step.items()
+            match name:
+                case "npc_scripted":
+                    out.append(self._chat(arg["npc"], arg["line"]))
+                case "narration":
+                    out.append(StoryNarrationStep(**e, text=arg))
+                case "text_insert":
+                    out.append(StoryTextInsertStep(**e, text=self._fill(arg, s)))
+                case "screen_insert":
+                    out.append(StoryScreenInsertStep(**e, text=arg["text"]))
+                case "system_msg":
+                    out.append(StorySystemMsgStep(**e, text=arg))
+                case "monologue":
+                    out.append(StoryMonologueStep(**e, lines=arg))
+                case _:
+                    raise ValueError(f"엔딩 장면에서 쓰지 않는 단계: {name}")
+        return out
+
+    def _chat(self, npc: str, line: str) -> StoryChatStep:
+        who = self._content.characters[npc].handle
+        return StoryChatStep(event_id=_SCENE_EVENT, npc=npc, handle=who, line=line, scripted=True)
+
+    @staticmethod
+    def _fill(text: str, s: GameSession) -> str:
+        """플레이어 본인의 대화명·본명·답장(PII 필터를 거친 것)만 채운다."""
+        values = {
+            "{player_handle}": s.handle or "",
+            "{player_real_name}": s.real_name or "",
+            "{player_text}": s.ending_record.get("d_reply", _BLANK),
+        }
+        return re.sub(r"\{player_\w+\}", lambda m: values.get(m.group(), m.group()), text)
+
+    def epilogue(self, ending: EndingId) -> list[StoryEvent]:
+        """2007년 서비스 종료일의 마지막 접속. content 문장을 그대로 내보내고 설명을 덧붙이지 않는다."""
         steps: list[StoryEvent] = []
-        if s is not None and "eunhasu_said_only_ok" in s.flags:
-            eunhasu = self._content.characters.get("eunhasu")
-            steps.append(
-                StoryChatStep(
-                    event_id=_EPILOGUE_EVENT,
-                    npc="eunhasu",
-                    handle=eunhasu.handle if eunhasu else None,
-                    line="응.",
-                    scripted=True,
-                )
-            )
-            steps.append(
-                StoryNarrationStep(event_id=_EPILOGUE_EVENT, text="은하수가 수첩을 덮고 일어나 나간다.")
-            )
         if self._notice:
             steps.append(StorySystemMsgStep(event_id=_EPILOGUE_EVENT, text=self._notice))
         if ending in self._epilogues:

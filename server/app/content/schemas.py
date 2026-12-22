@@ -466,7 +466,8 @@ class Ending(Strict):
     title: str
     when: Condition
     can_trigger_anytime: bool = False
-    ending: str
+    ending: str  # 설계 요약. 화면에는 scene이 나온다
+    scene: list[Step] = []
     epilogue_2007: str
     note: str | None = None
     system: str | None = None
