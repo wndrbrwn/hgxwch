@@ -61,6 +61,10 @@ it("에필로그가 조용해지면 아무 키로 크레딧, 크레딧은 NO CAR
   show({ ending: "A" });
   await screen.findByText("[ 아무 키나 누르십시오 ]");
   fireEvent.keyDown(window, { key: "a" });
+  // 공지 → 마지막 접속 → 크레딧
+  expect((await screen.findByLabelText("마지막 접속")).textContent).toContain("왔어? 기다렸는데.");
+  await screen.findByText("[ 아무 키나 누르십시오 ]");
+  fireEvent.keyDown(window, { key: "a" });
   const credits = await screen.findByLabelText("크레딧");
   expect(credits.textContent).toContain("HGXWCH");
   expect(credits.querySelector(".credits-text")?.textContent?.trim().endsWith("NO CARRIER")).toBe(true);

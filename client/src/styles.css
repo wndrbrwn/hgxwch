@@ -968,3 +968,16 @@ body,
   line-height: 20px;
   color: #a8a8a0;
 }
+
+/* 2007년 마지막 접속 (LastLogin.tsx) */
+.ll-clock {
+  float: right;
+  color: #a8a8a8;
+}
+.ll-gap {
+  height: 290px;
+}
+.ll-input {
+  border-top: 1px solid #5555ff;
+  padding-top: 4px;
+}

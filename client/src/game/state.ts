@@ -78,6 +78,8 @@ export interface GameState {
   notes: NoteItem[];
   /** 마지막으로 매긴 쪽지 번호 */
   noteSeq: number;
+  /** 3막에서 입력창에 스스로 쳐졌던 내 글 (서버가 거른 것). 마지막 접속에서 다시 쳐진다. 저장하지 않는다 */
+  ownWords: string | null;
   /** 대본 줄(chat)에 매긴 번호. 로그 길이로 매기면 로그를 비우거나 꽉 찬 뒤에 같은 번호가 나온다 */
   storySeq: number;
   /** 자정에 고른 뒤 2007년 공지 전에 볼 장면 (screens/Finale.tsx) */
@@ -174,6 +176,7 @@ export const initialGameState: GameState = {
   notes: [],
   noteSeq: 0,
   storySeq: 0,
+  ownWords: null,
   finale: null,
 };
 
@@ -230,7 +233,7 @@ export function reduce(state: GameState, msg: GameMsg): GameState {
     case "night": {
       let log: LogLine[] = [];
       for (const text of msg.monologue) log = pushLog(log, { kind: "aside", text });
-      return { ...initialGameState, session: msg.session, log, clues: state.clues, actSeen: state.actSeen, notes: state.notes, noteSeq: state.noteSeq, storySeq: state.storySeq };
+      return { ...initialGameState, session: msg.session, log, clues: state.clues, actSeen: state.actSeen, notes: state.notes, noteSeq: state.noteSeq, storySeq: state.storySeq, ownWords: state.ownWords };
     }
     case "note_read":
       return { ...state, notes: state.notes.map((x) => (x.n === msg.n ? { ...x, read: true } : x)) };
@@ -475,6 +478,7 @@ function reduceStory(state: GameState, e: StoryEvent): GameState {
     case "input_prefill":
       return {
         ...state,
+        ownWords: e.text,
         stage: { ...state.stage, prefill: { text: e.text, slow: (e.typing ?? "slow") === "slow", n: (state.stage.prefill?.n ?? 0) + 1 } },
       };
     case "room_vhs_focus":
