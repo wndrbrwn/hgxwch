@@ -290,12 +290,14 @@ export class MockApiClient implements ApiClient {
 
   private enterRoom(): ActionResult {
     const s = this.need();
+    // 편지함·규칙 노트는 대화방 위에 잠깐 연 화면이라, 돌아올 때 입장 줄을 다시 내지 않는다
+    const back = s.screen === "letter" || s.screen === "rule_note" || s.screen === "chat_room";
     const members = [s.handle ?? "", ...MOCK_PRESENT];
     const res = this.apply({
       screen: "chat_room",
       room: { room_id: MOCK_ROOM_ID, members, displayed_count: members.length },
     });
-    res.events.push({ type: "system", text: `*** ${s.handle ?? ""}님이 입장하셨습니다 ***` });
+    if (!back) res.events.push({ type: "system", text: `*** ${s.handle ?? ""}님이 입장하셨습니다 ***` });
     return res;
   }
 
