@@ -5,6 +5,7 @@ import type { Screen } from "../api/types";
 import { InputTracer } from "../game/inputTrace";
 import { useGame } from "../game/GameProvider";
 import type { LogLine } from "../game/state";
+import { ScrollPane } from "../fx/Monitor";
 import { useTypewriter } from "../fx/useTypewriter";
 import { NoteBox } from "./NoteBox";
 import { Pick } from "./Pick";
@@ -158,7 +159,7 @@ export function ChatRoom() {
   if (noteBox) return <NoteBox onExit={() => setNoteBox(false)} />;
   const typers = state.mirror && typingNow && !state.typing.includes(state.mirror) ? [...state.typing, state.mirror] : state.typing;
   return (
-    <div>
+    <div className="cr-play">
       <div className="hi">
         {`[대화방 3] 새벽 수다방 (${room?.displayed_count ?? 0}명)`}
       </div>
@@ -175,18 +176,21 @@ export function ChatRoom() {
         ))}
       </div>
       <div>{HR}</div>
-      <div role="log">
-        {state.log.map((l, i) => (
-          <Line key={l.kind === "npc" ? l.id : `${l.kind}-${i}`} line={l} />
-        ))}
-      </div>
-      {help && (
-        <div className="sys" role="note">
-          {ROOM_HELP.join("\n")}
+      {/* 머리줄과 입력줄은 고정, 대화 줄·도움말·알림만 이 칸에서 스크롤한다 (새 줄이 오면 맨 아래로) */}
+      <ScrollPane className="cr-scroll">
+        <div role="log">
+          {state.log.map((l, i) => (
+            <Line key={l.kind === "npc" ? l.id : `${l.kind}-${i}`} line={l} />
+          ))}
         </div>
-      )}
-      {whisperHelp && <div className="sys">귓속말 : /w 대화명 할 말</div>}
-      {notice && <div className="sys">{notice}</div>}
+        {help && (
+          <div className="sys" role="note">
+            {ROOM_HELP.join("\n")}
+          </div>
+        )}
+        {whisperHelp && <div className="sys">귓속말 : /w 대화명 할 말</div>}
+        {notice && <div className="sys">{notice}</div>}
+      </ScrollPane>
       {typers.length > 0 && <div className="dim">{`${typers.join(", ")}님이 입력 중…`}</div>}
       <Prompt
         prefill={state.stage.prefill}

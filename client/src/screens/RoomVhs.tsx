@@ -1,7 +1,7 @@
 // 방 VHS 뷰어. vhs/ 이미지 틀 위에 데크 표시를 얹고, 서버가 돌려준 글줄은 틀 아래에 보여 준다.
 // 재생·거꾸로·확대는 서버에 MediaAction으로 보내고, 돌아온 이벤트의 글줄을 그대로 보여 준다.
-import { useEffect, useRef, useState } from "react";
-import { useStickToBottom } from "../fx/Monitor";
+import { useEffect, useState } from "react";
+import { ScrollPane } from "../fx/Monitor";
 import { RoomScene } from "../fx/RoomScene";
 import { VhsFrame } from "../fx/VhsFrame";
 import { useGame } from "../game/GameProvider";
@@ -91,8 +91,6 @@ export function RoomVhs() {
   const showTape = mode === "1" && tape !== null;
   const ended = showTape && sec >= tape.durationSec;
   const lines = state.log.slice(-8);
-  const logRef = useRef<HTMLDivElement>(null);
-  useStickToBottom(logRef);
   const submit = (t: string) => {
     // 밤이 끝나 접속이 끊긴 뒤의 방이면 테이프를 끄고 다음 밤으로 간다
     if (t === "0" || t === "/나가기") return void (state.session?.connected ? move("main_menu") : advance());
@@ -119,11 +117,11 @@ export function RoomVhs() {
         </VhsFrame>
         <Cassette />
       </div>
-      <div className="rv-log" ref={logRef}>
+      <ScrollPane className="rv-log">
         {lines.map((l, i) => (
           <div key={i}>{"text" in l ? l.text : ""}</div>
         ))}
-      </div>
+      </ScrollPane>
       <div>
         {[
           ["1", "1 재생"],

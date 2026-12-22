@@ -79,6 +79,17 @@ export function useStickToBottom(ref: React.RefObject<HTMLElement | null>) {
   }, [ref]);
 }
 
+/** 새 줄이 오면 맨 아래로 따라가는 스크롤 칸. 칸이 다시 그려질 때(겹친 화면을 닫고 돌아올 때) 함께 다시 붙는다 */
+export function ScrollPane(props: { className?: string; label?: string; role?: string; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useStickToBottom(ref);
+  return (
+    <div ref={ref} className={props.className} role={props.role} aria-label={props.label}>
+      {props.children}
+    </div>
+  );
+}
+
 export function Monitor(props: { screen?: Screen | null; clock?: string | null; intensity: number; children: ReactNode }) {
   const scale = useViewportScale();
   const p = monitorParams(props.intensity);

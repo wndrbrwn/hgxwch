@@ -333,8 +333,24 @@ body,
 .of-vhs {
   position: relative;
 }
-[data-screen="offline"] {
+[data-screen="offline"],
+[data-screen="chat_room"] {
   height: 100%;
+}
+/* 대화방: 머리줄(방·인원·명령)과 입력줄은 고정, 대화 줄만 스크롤 */
+.cr-play {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.cr-play > * {
+  flex: none;
+}
+.cr-play > .cr-scroll {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
 }
 /* 오프라인 장면: 화면 높이에 맞춰 위(그림·선택)는 고정, 로그 칸만 스크롤 */
 .of-play {

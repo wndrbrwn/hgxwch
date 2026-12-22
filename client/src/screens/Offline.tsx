@@ -1,7 +1,7 @@
 // 오프라인 장면 (4막 PC방). VHS로 찍은 화면 위에 날짜·재생 표시, 형광등, 노트북, 대화창이 얹힌다.
 // 정전은 조용히: 형광등은 하나씩 꺼지고, 소리·번쩍임·부드러운 전환은 없다 (horror_direction).
-import { type CSSProperties, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { useStickToBottom } from "../fx/Monitor";
+import { type CSSProperties, type ReactNode, useCallback, useEffect, useState } from "react";
+import { ScrollPane } from "../fx/Monitor";
 import { PcbangWalk } from "../fx/PcbangWalk";
 import { useGame } from "../game/GameProvider";
 import { PHONE_STILL, RULE_NOTE_STILL, STILL_ZOOM, TURN_STILL } from "../game/stills";
@@ -259,9 +259,6 @@ export function Offline() {
   };
   // PC방에서도 규칙 노트(4막 작성자 지목)와 편지함은 화면 위에 겹쳐 연다. 서버 화면은 그대로 오프라인
   const [overlay, setOverlay] = useState<"rule_note" | "letter" | null>(null);
-  // 그림은 위에 두고 로그 칸만 스크롤한다 (새 줄이 오면 맨 아래로)
-  const logRef = useRef<HTMLDivElement>(null);
-  useStickToBottom(logRef);
   // PC방 카운터에 말을 건다 (서버가 대답과 효과를 정한다. 한 번만 대답한다)
   const talkCounter = () => void act({ type: "command", command: TALK_COMMAND, target: "counter" });
   const submit = (t: string) => {
@@ -350,11 +347,12 @@ export function Offline() {
         )}
       </div>
       <div>{"─".repeat(60)}</div>
-      <div role="log" className="of-log" ref={logRef}>
+      {/* 그림은 위에 두고 로그 칸만 스크롤한다 (새 줄이 오면 맨 아래로) */}
+      <ScrollPane role="log" className="of-log">
         {shownLog.map((l, i) => (
           <Line key={l.kind === "npc" ? l.id : `${l.kind}-${i}`} line={l} />
         ))}
-      </div>
+      </ScrollPane>
       {stage.choice ? <Choices options={stage.choice} /> : <Prompt onSubmit={submit} prefill={stage.prefill} fx={timing.fx} />}
     </div>
   );
