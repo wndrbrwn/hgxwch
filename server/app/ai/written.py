@@ -19,6 +19,7 @@ from app.content.schemas import Character
 from app.game.session import GameSession
 from app.game.topics import (
     AUTHOR,
+    BAIT,
     HOUR,
     HURT,
     LISTEN,
@@ -62,6 +63,9 @@ _AFTER: dict[tuple[int, str], str] = {
     (3, "hgxwch_count"): "c_count_table",
     (3, "that_night"): "c_log_plea",
     (4, "why_silent"): "ev_confront_dawn",
+    (4, "why_now"): "ev_confront",
+    (4, "all_knew"): "ev_confront",
+    (4, "fault"): "ev_confront",
     (4, "that_night"): "ev_confront",
     (4, "police"): "ev_confront",
     (4, "our_house"): "ev_confront_eunhasu",
@@ -264,13 +268,15 @@ def chat_line(content: ContentBundle, s: GameSession, npc: Character, text: str)
 
     작은 모델은 이런 말에 엉뚱한 대답을 한다. 모델이 좋으면 모델에게 맡기고, 답이 버려졌을 때만 쓴다.
     """
-    if modern_word(text) or is_confirm_bait(text) or is_unexplained_question(text):
+    if modern_word(text) or is_unexplained_question(text) or asks_author(text):
         return None
-    if _told_all(content, s, npc, text):
+    if is_confirm_bait(text):
+        topic = BAIT
+    elif _told_all(content, s, npc, text):
         topic = TOLD
     else:
         topic = LISTEN if own_story(text) else SHRUG if idle_question(text) else None
-    if topic is None or asks_author(text):
+    if topic is None:
         return None
     said = [c.text for c in s.chat_log if c.speaker == npc.handle]
     if s.act >= 4:  # 마주 앉아서 하는 말은 따로 있다

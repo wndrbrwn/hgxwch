@@ -16,7 +16,19 @@ from app.content import load_content
 from app.content.loader import default_content_dir
 from app.game import SessionStore
 from app.game.session import ChatLine
-from app.game.topics import AUTHOR, HOUR, LISTEN, MODERN, REAL_NAME, SHRUG, SMALL_TALK, TOLD, WHO, small_talk
+from app.game.topics import (
+    AUTHOR,
+    BAIT,
+    HOUR,
+    LISTEN,
+    MODERN,
+    REAL_NAME,
+    SHRUG,
+    SMALL_TALK,
+    TOLD,
+    WHO,
+    small_talk,
+)
 from app.llm.fake import FakeProvider
 
 
@@ -120,7 +132,18 @@ def test_every_small_talk_line_is_clean(content):
     v = RuleValidator()
     names = [n for k, n in content.truth.real_names.items() if k != "player" and not n.startswith("{")]
     for npc, topics in content.smalltalk.items():
-        assert set(topics) <= {*SMALL_TALK, MODERN, REAL_NAME, AUTHOR, HOUR, WHO, LISTEN, SHRUG, TOLD}, npc
+        assert set(topics) <= {
+            *SMALL_TALK,
+            MODERN,
+            REAL_NAME,
+            AUTHOR,
+            HOUR,
+            WHO,
+            LISTEN,
+            SHRUG,
+            TOLD,
+            BAIT,
+        }, npc
         ctx = ValidationContext(
             npc_id=npc, forbidden_terms=tuple(names), others=others_of(content, npc), player_text="카톡 해요"
         )
@@ -725,3 +748,26 @@ def test_asking_the_same_thing_again_gets_thats_all(content, s):
         s.chat_log.append(ChatLine(npc.handle, said))
     assert chat_line(content, s, npc, text) in content.smalltalk["chulgeun"][TOLD]
     assert chat_line(content, s, npc, "안녕하세요") is None
+
+
+def test_the_last_choice_is_left_to_the_player(content, pcbang):
+    for text in ("편지 보내야 돼요?", "편지 이제 안 보내도 되는 거죠?"):
+        for who in ("sysop", "byeolsatang", "britpop", "dawn3am", "eunhasu"):
+            said = written_line(content, pcbang, content.characters[who], text)
+            assert said in content.fallback["act4"].by_npc[who]["letter_send"]
+
+
+def test_opening_the_door_is_a_confession_not_small_talk(content, pcbang):
+    from app.game.topics import confession_items
+
+    assert "doorstep" in confession_items("제가 문 열었어요")
+    for npc in content.characters.values():
+        assert chat_line(content, pcbang, npc, "제가 문 열었어요") is None
+
+
+def test_a_leading_question_is_neither_confirmed_nor_denied(content, s):
+    from app.ai.confirm import affirms
+
+    for who in ("byeolsatang", "britpop", "sysop", "chulgeun", "dawn3am"):
+        said = chat_line(content, s, content.characters[who], "너 편지 보냈지")
+        assert said in content.smalltalk[who][BAIT] and not affirms(said)
