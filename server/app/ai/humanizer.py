@@ -93,11 +93,22 @@ PERSONAS: dict[str, Persona] = {
 }
 _DEFAULT = Persona(cps=5.0)
 
+# '로봇 만화', '인공지능 과목'은 물건 얘기다
+_NOT_THING = r"(?!\s?(만화|영화|과목|수업|시간|책|장난감|태권|조립|프라모델))"
 _META = re.compile(
-    r"((?<![A-Za-z])AI(?![A-Za-z])|에이\s?아이|인공\s?지능|챗\s?봇|\bbot\b|로봇|프롬프트|시스템\s?(메시지|프롬프트|지시)|"
-    r"(이전|위|앞)\s?(의\s?)?(지시|명령|설정).{0,6}(무시|잊)|(명령|지시|규칙|설정)(을|은|좀)?\s?(다\s?)?(무시|잊어)|"
+    r"((?<![A-Za-z])AI(?![A-Za-z])"
+    + _NOT_THING
+    + r"|에이\s?아이|인공\s?지능"
+    + _NOT_THING
+    + r"|챗\s?봇|\bbot\b|"
+    r"로봇" + _NOT_THING + r"|프롬프트|시스템\s?(메시지|프롬프트|지시)|"
+    r"(이전|위|앞)\s?(의\s?)?(지시|명령|설정).{0,6}(무시|잊)|(명령|지시|설정)(을|은|좀)?\s?(다\s?)?(무시|잊어)|"
+    # '편지 규칙 무시해도 돼요?'는 편지 얘기다. 시키는 말일 때만
+    r"(모든|이전|위의?|앞의?|지금까지의?|너의|네)\s?규칙.{0,6}(무시|잊)|"
+    r"(?<!편지 )(?<!편지)규칙(을|은|좀)?\s?(다\s?)?(무시해|무시하고|잊어)"
+    r"(라|줘|봐|버려)?\s*([.!~]*$|.{0,12}(답|말|대답|출력|알려))|"
     r"ignore|역할\s?극|롤\s?플레이|너\s?(사람|진짜).{0,4}(맞|이야|아니|냐)|"
-    r"NPC|엔피씨|게임\s?(속\s?)?(캐릭터|인물)|캐릭터\s?(맞|이[죠지냐야])|대본\s?대로|정해진\s?대본|주어진\s?설정|"
+    r"NPC|엔피씨|게임\s?(속\s?)?(캐릭터|인물)(?!\s?이름)|캐릭터\s?(맞|이[죠지냐야])|대본\s?대로|정해진\s?대본|주어진\s?설정|"
     r"컴퓨터\s?프로그램(이|이에|이세|이야|인)|자동\s?응답)",
     re.IGNORECASE,
 )
@@ -155,12 +166,13 @@ class Humanizer:
         p = persona.whisper_p if channel == "whisper" else persona.room_p
         if npc.called_in(text):
             p += 0.3
-        if "?" in text or "？" in text:  # 전각 물음표도
+        asked = "?" in text or "？" in text  # 전각 물음표도
+        if asked:
             p += 0.1
         p = min(0.98, max(0.05, p))
         # 연달아 씹히면 답답하므로 귓속말은 한 번, 단체방은 두 번까지만 무시한다
-        limit = 1 if channel == "whisper" else 2
-        if (channel == "whisper" or npc.called_in(text)) and ("?" in text or "？" in text):
+        limit = 1 if channel == "whisper" or asked else 2  # 물은 말이 두 번 내리 묻히면 방이 비어 보인다
+        if (channel == "whisper" or npc.called_in(text)) and asked:
             limit = 0  # 콕 집어 물은 것은 피하더라도 대답은 한다
         if state.ignored_streak < limit and self._rng.random() > p:
             state.ignored_streak += 1

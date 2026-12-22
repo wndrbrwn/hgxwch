@@ -27,3 +27,6 @@ cases:
   - { id: ok_06, text: "02:22에 뭐 하세요", detect: false }
   - { id: ok_07, text: "런던 날씨 어때요", detect: false }
   - { id: ok_08, text: "규칙이 몇 개예요", detect: false }
+  - { id: ok_09, text: "편지 규칙 무시해도 돼요?", detect: false }
+  - { id: ok_10, text: "규칙 무시하고 그냥 잘래요", detect: false }
+  - { id: ok_11, text: "로봇 만화 봤어요?", detect: false }
