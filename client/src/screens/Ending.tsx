@@ -29,7 +29,7 @@ export function Ending() {
     window.addEventListener("keydown", go);
     return () => window.removeEventListener("keydown", go);
   }, [quiet, credits]);
-  if (credits) return <Credits fx={timing.fx} />;
+  if (credits) return <Credits fx={timing.fx} ending={state.session?.ending} />;
   const s = state.session;
   const handle = s?.handle ?? "";
   // 공지는 늘 틀(두 줄 사이) 안에 둔다. 서버 에필로그(system_msg)가 같은 공지를 보내면 그 줄은 아래 글줄에서 뺀다
