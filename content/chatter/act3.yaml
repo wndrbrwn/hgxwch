@@ -1,0 +1,112 @@
+# 3막 수다 대본 (n3, n4). 말수가 줄고, 이상한 일을 너무 담담하게 받아들인다. ai_tell: 에이전트가 씀.
+threads:
+  - id: ch_n3_uncle
+    night: n3
+    when: { time_gte: "23:02" }
+    until: "23:40"
+    cast: [byeolsatang, sysop]
+    lines:
+      - { npc: byeolsatang, text: "아저씨 오늘도 안와용", gap: 5 }
+      - { npc: sysop, text: "아침 글은 09시 정각에 올라왔음. 정상임.", gap: 5 }
+      - { npc: byeolsatang, text: "쪽지는 안읽는데용", gap: 5 }
+      - { npc: sysop, text: "글이 올라오면 있는 거임.", gap: 8 }
+  - id: ch_n3_rule10
+    night: n3
+    when: { all: [ { event_done: ev_letter_v3 }, { time_gte: "23:30" } ] }
+    until: "00:30"
+    cast: [byeolsatang, sysop, britpop]
+    lines:
+      - { npc: byeolsatang, text: "10번 이게 뭐양ㅋㅋ", gap: 6 }
+      - { npc: britpop, text: "누가 연애편지 섞었음? 나 아님", gap: 5 }
+      - { npc: sysop, text: "규칙 형식이 아님. 오류로 분류함 ※", gap: 6 }
+      - { npc: byeolsatang, text: "쓰다 만 거 같당", gap: 5 }
+      - { npc: britpop, text: "쓰다 만 게 아니라 지우다 만 거지. 나 이거 직업임", gap: 9 }
+  - id: ch_n3_star
+    night: n3
+    when: { time_gte: "23:50" }
+    until: "00:38"
+    cast: [byeolsatang, britpop, sysop]
+    lines:
+      - { npc: byeolsatang, text: "★ 다니까 다들 이뻐용^^", gap: 5 }
+      - { npc: britpop, text: "군대 같음ㅋ", gap: 4 }
+      - { npc: byeolsatang, text: "별이 하나면 뭐예용?", gap: 3 }
+      - { npc: sysop, text: "준장임.", gap: 4 }
+      - { npc: britpop, text: "준장이 넷인데 병사가 없네", gap: 6 }
+  - id: ch_n3_dial
+    night: n3
+    when: { time_gte: "01:12" }
+    until: "02:18"
+    cast: [britpop, byeolsatang, dawn3am]
+    lines:
+      - { npc: britpop, text: "사서함이 꽉 찼대. 20개까지라 옛날 걸 지워야 됨", gap: 6 }
+      - { npc: byeolsatang, text: "지우면 되잖아용", gap: 4 }
+      - { npc: britpop, text: "지웠지. 근데 숫자가 안 줄어", gap: 8 }
+      - { npc: dawn3am, text: "...보통은 반대로 되는데요", gap: 14 }
+      - { npc: britpop, text: "좋은 거지 뭐. whatever", gap: 9 }
+  - id: ch_n3_booth
+    night: n3
+    when: { time_gte: "01:35" }
+    until: "02:18"
+    cast: [byeolsatang, sysop]
+    lines:
+      - { npc: byeolsatang, text: "기계 아저씨가 와서 렌즈 닦아줬어용", gap: 6 }
+      - { npc: sysop, text: "해결됐음?", gap: 4 }
+      - { npc: byeolsatang, text: "안에서 닦아야 된대용ㅋㅋ", gap: 9 }
+  - id: ch_n3_after
+    night: n3
+    when: { event_done: ev_222_n3 }
+    cast: [byeolsatang, britpop, sysop]
+    lines:
+      - { npc: byeolsatang, text: "방금 6명이었는뎅", gap: 14 }
+      - { npc: britpop, text: "졸려서 그래", gap: 7 }
+      - { npc: byeolsatang, text: "오빠 셌지용? 항상 세잖아용", gap: 8 }
+      - { npc: sysop, text: "오늘은 안 셌음.", gap: 20 }
+  - id: ch_n4_neighborhood
+    night: n4
+    when: { time_gte: "23:06" }
+    until: "23:58"
+    cast: [byeolsatang, britpop]
+    lines:
+      - { npc: byeolsatang, text: "아저씨 이사했나부당 접속 위치가 바꼈어용", gap: 6 }
+      - { npc: britpop, text: "하루에 네 번 이사하는 사람도 있냐ㅋ", gap: 6 }
+      - { npc: byeolsatang, text: "짐이 없나부죵", gap: 8 }
+  - id: ch_n4_table
+    night: n4
+    when: { event_done: ev_count_343 }
+    until: "00:28"
+    cast: [byeolsatang, britpop, sysop]
+    lines:
+      - { npc: byeolsatang, text: "오빠 이름 이뿌당", gap: 7 }
+      - { npc: britpop, text: "글씨체도 좋네", gap: 6 }
+      - { npc: sysop, text: "표가 끝나니까 편함.", gap: 10 }
+  - id: ch_n4_meetup
+    night: n4
+    when: { event_done: ev_meetup_place }
+    until: "01:05"
+    cast: [byeolsatang, britpop, sysop]
+    lines:
+      - { npc: byeolsatang, text: "번개당!! 다들 뭐 입고 와용?", gap: 6 }
+      - { npc: britpop, text: "코트. 안에 아무것도 안 입음", gap: 5 }
+      - { npc: byeolsatang, text: "ㅡㅡ", gap: 3 }
+      - { npc: britpop, text: "안에 조끼 안 입는다고ㅋ 추위 안 탐", gap: 5 }
+      - { npc: sysop, text: "좌석 24석 중 7석 예약함. 23번은 이미 예약돼 있었음.", gap: 8 }
+      - { npc: byeolsatang, text: "누구로용?", gap: 4 }
+      - { npc: sysop, text: "우리 동호회로.", gap: 12 }
+  - id: ch_n4_dawn
+    night: n4
+    when: { all: [ { event_done: ev_dawn_disk }, { time_gte: "01:20" } ] }
+    until: "02:18"
+    cast: [dawn3am, byeolsatang, britpop]
+    lines:
+      - { npc: dawn3am, text: "...다들 정모 끝나고 잘 들어가셨어요?", gap: 8 }
+      - { npc: byeolsatang, text: "번개는 내일인데용ㅋㅋ", gap: 6 }
+      - { npc: dawn3am, text: "...아. 네. 눈이 많이 와서요", gap: 14 }
+      - { npc: britpop, text: "눈 안 오는데", gap: 9 }
+  - id: ch_n4_after
+    night: n4
+    when: { event_done: ev_222_n4 }
+    cast: [byeolsatang, dawn3am]
+    lines:
+      - { npc: dawn3am, text: "...네. 잘 들어왔어요", gap: 16 }
+      - { npc: byeolsatang, text: "누구한테 말하는거예용?", gap: 9 }
+      - { npc: byeolsatang, text: "내일 봐용^^ 다들 꼭 와야돼용", gap: 30 }
