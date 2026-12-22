@@ -250,6 +250,7 @@ state_patch     {partial_state}
 > shared/ 변경 기록: 2026-12-21 `ViewServerLogsAction`(`type: view_server_logs`, `month?: YYYY-MM`), `ServerLogView`(`months[{month, connections}]`, `opened`), `ActionResult.server_log` 추가. 근거: `act3.yaml` dawn_archive.server_gap, c_log_gap unlock_when. 기간·건수는 content에 없어 서버 상수(1997-01~1999-12, 1997-12만 0건, 3막부터).
 > shared/ 변경 기록: 2026-12-22 `ListLogsAction`(`type: list_logs`), `ActionResult.log_ids`(날짜순 자료실 파일 id, 닫혀 있으면 accepted=false) 추가. 근거: `act3.yaml` dawn_archive.files(log_filler count 14 포함). 일상 로그는 `content/logs/**/log_f_YYMMDD.log`.
 > shared/ 변경 기록: 2026-12-22 `StoryEvent`에 `room_vhs_play` step 추가 (`duration_sec`, `camera`: center·toward_door·at_door, `door_light`). 영상 길이·카메라 위치는 서버가 `room_video_views`와 막으로 정한다. 근거: `act2.yaml` ev_room_video_1 note, `act3.yaml` ev_room_video_door.
+> shared/ 변경 기록: 2026-12-22 `LetterEditAction`(`type: letter_edit`, `version`, `kind`: delete_letter·delete_line, `line_no`) 추가. 위반 판정과 편지가 남는지는 서버가 정하고 바뀌면 `state_patch(letters)`. 근거: `rules.yaml` r2 detection("편지 삭제, 본문 줄 삭제"), 서버 `rules.py` `LetterEdit`. 서버 처리는 아직 없음 (에이전트 B).
 
 ## 7. 관측
 
