@@ -3,8 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { playMod, unlockAudio } from "../fx/sound";
 import { loadSettings, soundGain } from "../game/settings";
-import { loadSave, saveLabel } from "../game/save";
-import { alley } from "../scenes/alley";
+import { loadAfter, loadSave, nightOf, saveLabel } from "../game/save";
+import { alley, LATER } from "../scenes/alley";
 import { SceneCanvas } from "../scenes/SceneCanvas";
 import { VHS_BLANK } from "../fx/VhsFrame";
 
@@ -28,8 +28,13 @@ export function Title(props: { onStart(resume: boolean): void }) {
   const stopMusic = useRef<((fadeSec?: number) => void) | null>(null);
   const onStart = useRef(props.onStart);
   onStart.current = props.onStart;
-  const scene = useMemo(alley, []);
   const [save] = useState(loadSave);
+  // 이어할 게임이 있으면 그 밤의 골목, 없고 엔딩을 봤으면 2007년의 골목
+  const [after] = useState(() => {
+    const e = save ? null : loadAfter();
+    return e && LATER[e] ? e : null;
+  });
+  const scene = useMemo(() => alley(after ? LATER[after] : undefined, save ? nightOf(save.clock) : "n1"), [after, save]);
   const [sec, setSec] = useState(0);
 
   useEffect(() => {
@@ -72,7 +77,7 @@ export function Title(props: { onStart(resume: boolean): void }) {
         </div>
         <img className="title-logo" src={TITLE_LOGO} alt="HGXWCH" />
         <div className="title-osd title-osd-low">
-          <span aria-hidden="true">{`${camcorderTime(sec)}\n1999.12.27`}</span>
+          <span aria-hidden="true">{after ? "2007" : `${camcorderTime(sec)}\n1999.12.${save ? 26 + Number(nightOf(save.clock)[1]) : 27}`}</span>
           {armed ? (
             <span className="title-press">
               {save ? `${saveLabel(save)}\nN : 처음부터\n엔터 : 이어서 접속` : "엔터를 누르면 접속합니다"}

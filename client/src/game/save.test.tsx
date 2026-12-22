@@ -79,3 +79,12 @@ it("새로 고치기 전 화면(대화 줄, 선택지, PC방)을 같은 세션�
   expect(JSON.stringify(localStorage.getItem("hgxwch.place"))).not.toContain("안녕");
   expect(loadView("s1")).toMatchObject({ log: [], localScreen: "offline", stage: { choice: [{ id: "mc_keep" }] } });
 });
+
+it("저장된 시각이 몇째 밤인지 센다 (자정이 지나도 그 밤)", async () => {
+  const { nightOf } = await import("./save");
+  expect(nightOf("1999-12-27T23:10:00")).toBe("n1");
+  expect(nightOf("1999-12-28T02:22:00")).toBe("n1");
+  expect(nightOf("1999-12-30T23:00:00")).toBe("n4");
+  expect(nightOf("2000-01-01T00:01:00")).toBe("n5");
+  expect(nightOf("")).toBe("n1");
+});

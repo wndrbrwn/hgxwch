@@ -1,7 +1,7 @@
 // 클라이언트 쪽 게임 상태. 서버 상태(SessionState)를 그대로 비추고,
 // 화면에 찍힌 줄(log)만 클라이언트가 따로 갖는다.
 import type { Screen, SessionState, SessionStatePatch, SseEvent } from "../api/types";
-import type { FinaleLine } from "../screens/Finale";
+import { BAD_SCENE, type FinaleLine } from "../screens/Finale";
 import type { View } from "./save";
 import { LAST_LOG_STILL, SCREEN_STILLS, showStill, speakerStill, STILL_ZOOM, TURN_STILL } from "./stills";
 
@@ -277,6 +277,9 @@ function reduceEvent(state: GameState, e: SseEvent): GameState {
         state.session.screen === "chat_room" && session.screen !== "chat_room" && !ROOM_OVERLAYS.has(session.screen);
       // 모뎀 화면은 지난 밤 끝 독백을 보여 주고 끝난다. 접속한 뒤(자료실의 동생방.avi 등)에 그 줄이 다시 보이지 않게 비운다
       const leftModem = state.session.screen === "modem" && session.screen !== "modem";
+      // 규칙을 너무 많이 어겨 접속이 끊겼다. 하던 대화를 걷고 끊긴 뒤의 방을 먼저 보여 준다
+      if (session.ending === "bad" && !state.session.ending)
+        return { ...state, session, log: [], typing: [], fx: null, finale: [...BAD_SCENE] };
       return { ...state, session, ...(leftRoom || leftModem ? { log: [], typing: [] } : {}) };
     }
     case "system":
@@ -352,7 +355,7 @@ function reduceStory(state: GameState, e: StoryEvent): GameState {
         duck: { layers: e.layers, sec: e.sec ?? 0, hold: !!e.hold, oneByOne: !!e.one_by_one },
       };
     case "audio_release":
-      return { ...state, duck: null };
+      return { ...state, duck: null, fx: null };
     case "typing": {
       // handle이 없으면 대화명을 알 수 없으므로 건너뛴다 (npc id를 화면에 내지 않는다)
       if (!e.handle) return state;

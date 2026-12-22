@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isShot } from "./Offline";
-import { Finale, FINALE_SHOTS, finaleLines, lineMs, shotFor } from "./Finale";
+import { BAD_SCENE, Finale, FINALE_SHOTS, finaleLines, lineMs, shotFor } from "./Finale";
 
 afterEach(() => {
   cleanup();
@@ -25,7 +25,10 @@ it("서버 장면을 줄로 바꾼다. 독백은 나누고 모르는 단계는 �
 
 it("컷 수는 content의 엔딩 장면 줄 수와 같고, 컷은 모두 있다", () => {
   const yaml = readFileSync(join(__dirname, "../../../content/acts/act4.yaml"), "utf8");
+  expect(FINALE_SHOTS.bad).toHaveLength(BAD_SCENE.length);
   for (const [id, shots] of Object.entries(FINALE_SHOTS)) {
+    for (const s of shots) expect(s === "dark" || s === "tape" || isShot(s), s).toBe(true);
+    if (id === "bad") continue; // 접속이 끊기며 오는 엔딩이라 content에 장면이 없다
     const block = new RegExp(`- id: ${id}\\n[\\s\\S]*?      scene:\\n([\\s\\S]*?)      epilogue_2007`).exec(yaml)![1]!;
     expect([id, block.split("\n").filter((l) => l.startsWith("        - ")).length]).toEqual([id, shots.length]);
     for (const s of shots) expect(s === "dark" || s === "tape" || isShot(s), s).toBe(true);

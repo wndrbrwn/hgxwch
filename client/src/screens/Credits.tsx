@@ -2,6 +2,7 @@
 // 확인할 수 있는 것만 적는다 (글꼴·재생기 라이선스, 허구 고지). 만든 사람 줄은 사람이 나중에 넣는다 (AI_TELLS.md).
 // 놀래키기 금지: 소리 없음, 줄은 일정한 간격으로만 늘어난다.
 import { useEffect, useMemo, useState } from "react";
+import { writeAfter } from "../game/save";
 import { alley, LATER } from "../scenes/alley";
 import { SceneCanvas } from "../scenes/SceneCanvas";
 
@@ -22,6 +23,9 @@ export const CREDIT_STEP_MS = 1200;
 export function Credits(props: { fx: number; ending?: string | null }) {
   // 첫 화면의 그 골목, 2007년 새벽. 무엇이 남아 있는지는 엔딩마다 다르다
   const def = useMemo(() => alley(LATER[props.ending ?? ""] ?? LATER.B), [props.ending]);
+  useEffect(() => {
+    if (props.ending) writeAfter(props.ending);
+  }, [props.ending]);
   const [n, setN] = useState(props.fx > 0 ? 0 : CREDIT_LINES.length);
   useEffect(() => {
     if (n >= CREDIT_LINES.length) return;

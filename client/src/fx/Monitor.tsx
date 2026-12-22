@@ -139,7 +139,7 @@ export function ScrollPane(props: { className?: string; label?: string; role?: s
   );
 }
 
-export function Monitor(props: { screen?: Screen | null; clock?: string | null; intensity: number; children: ReactNode }) {
+export function Monitor(props: { screen?: Screen | null; clock?: string | null; intensity: number; creep?: number; children: ReactNode }) {
   const scale = useViewportScale();
   const p = monitorParams(props.intensity, scale);
   const mapUrl = useBarrelMapUrl(p.barrel);
@@ -168,7 +168,7 @@ export function Monitor(props: { screen?: Screen | null; clock?: string | null; 
             {props.children}
           </main>
         </div>
-        <CrtOverlay intensity={props.intensity} scale={scale} />
+        <CrtOverlay intensity={props.intensity} scale={scale} creep={props.creep} />
       </div>
       {curved && (
         <svg width="0" height="0" aria-hidden="true" style={{ position: "absolute" }}>

@@ -26,11 +26,26 @@ export function finaleLines(events: readonly unknown[]): FinaleLine[] {
   });
 }
 
+/**
+ * 배드 엔딩의 장면. 서버가 고른 순간이 아니라 접속이 끊기며 오므로 클라이언트가 갖고 있다.
+ * 발자국은 타이틀의 골목에 난 그것이다. 무슨 일인지는 말하지 않는다. ai_tell: 에이전트가 씀
+ */
+export const BAD_SCENE: readonly FinaleLine[] = [
+  { kind: "screen", text: "NO CARRIER" },
+  { kind: "narration", text: "다시 건다. 신호가 가지 않는다." },
+  { kind: "narration", text: "전화선은 꽂혀 있다." },
+  { kind: "narration", text: "눈이 그쳤다. 발자국이 창 앞에서 끝나 있다." },
+  { kind: "narration", text: "엄마가 방문을 연다." },
+  { kind: "narration", text: "불을 켜 보고, 끄고, 닫는다." },
+  { kind: "narration", text: "나는 의자에 앉아 있다." },
+];
+
 /** 엔딩별 컷. content/acts/act4.yaml endings.scene의 줄 순서와 맞춘다. "tape"는 동생 방, "dark"는 아무것도 없는 화면 */
 export const FINALE_SHOTS: Readonly<Record<string, readonly string[]>> = {
   A: ["pcbang_entrance", "chulgeun_seat", "byeolsatang_back", "britpop_back", "sysop_back", "sysop_back", "room_n1", "room_n1", "room_n1", "room_n1"],
   B: ["dark", "chulgeun_seat", "byeolsatang_back", "britpop_back", "britpop_back", "room_n3", "home_hallway"],
   C: ["eunhasu_hands", "tape", "tape", "tape", "tape", "tape", "tape", "chulgeun_seat"],
+  bad: ["room_n1", "room_n1", "room_n0", "room_n2", "room_n4", "room_n4", "room_n3"],
   D: ["counter_phone", "dawn3am_back", "dawn3am_back", "dawn3am_back", "eunhasu_hands", "notebook_reply", "notebook_reply"],
 };
 /** i번째 줄의 컷. 앞에 줄이 더 붙어 오면(은하수가 "응."이라고만 하고 나가는 장면) 그 줄들은 은하수 자리다 */

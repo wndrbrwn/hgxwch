@@ -94,3 +94,27 @@ export function saveLabel(s: Save): string {
   const m = /^\d{4}-(\d\d)-(\d\d)T(\d\d:\d\d)/.exec(s.clock);
   return `${s.handle}${m ? `  ${Number(m[1])}월 ${Number(m[2])}일 ${m[3]}` : ""}`.trim();
 }
+
+/** 저장된 게임 시각이 몇째 밤인가. 자정이 지나도 그 밤이다 */
+export function nightOf(clock: string): string {
+  const m = /^1999-12-(\d\d)T(\d\d)/.exec(clock);
+  if (!m) return clock.startsWith("2000-01-01") ? "n5" : "n1";
+  return `n${Math.min(5, Math.max(1, Number(m[1]) - (Number(m[2]) < 12 ? 1 : 0) - 26))}`;
+}
+
+const AFTER = "hgxwch.after";
+/** 마지막으로 본 엔딩. 타이틀의 골목이 그 뒤 모습으로 남는다 */
+export function loadAfter(): string | null {
+  try {
+    return localStorage.getItem(AFTER);
+  } catch {
+    return null;
+  }
+}
+export function writeAfter(ending: string): void {
+  try {
+    localStorage.setItem(AFTER, ending);
+  } catch {
+    /* 저장이 막히면 타이틀은 늘 1999년이다 */
+  }
+}

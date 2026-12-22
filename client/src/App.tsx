@@ -3,34 +3,42 @@ import type { ApiClient } from "./api/client";
 import { GameProvider, useGame, type Timing } from "./game/GameProvider";
 import { Monitor } from "./fx/Monitor";
 import { AMBIENCE, MOD_ASSETS, QUIET_GAIN, armAudioUnlock, audioEngine, onAudioReady, othersClick, playLoop, playMod, playSfx } from "./fx/sound";
-import { fxBoost } from "./fx/crt";
+import { CREEP_FADE_SEC, CREEP_NIGHT, FX_BOOST, ramp } from "./fx/crt";
 import { soundGain } from "./game/settings";
 import { roomInfo } from "./room3d/info";
 import { prepareRoom, Room } from "./room3d/Room";
 import { ScreenRouter } from "./screens/ScreenRouter";
 import { Title } from "./screens/Title";
 
-/** 게임 중 모니터. 서버가 fx_ramp를 올리면 정해진 시간 동안 천천히 효과 강도를 더한다. */
+/**
+ * 게임 중 모니터. 서버가 fx_ramp를 올리면 정해진 시간 동안 천천히 화면이 거칠어지고 유리에 빗금이 번진다.
+ * 소리가 돌아오면(audio_release) 같은 속도로 걷힌다.
+ */
 function GameMonitor(props: { children: ReactNode }) {
   const { state, timing, advance } = useGame();
   const fx = state.fx;
-  const [boost, setBoost] = useState(0);
+  const [level, setLevel] = useState(0);
+  const at = useRef(0);
   useEffect(() => {
-    if (!fx) return;
-    const t0 = performance.now();
-    let raf = 0;
-    const tick = (now: number) => {
-      const b = fxBoost(fx.to, fx.sec, (now - t0) / 1000);
-      setBoost(b);
-      if ((now - t0) / 1000 < Math.max(fx.sec, 3)) raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    const target = fx && FX_BOOST[fx.to] ? 1 : 0;
+    const sec = target ? (fx?.sec ?? 0) : CREEP_FADE_SEC;
+    if (at.current === target) return;
+    let last = performance.now();
+    const id = setInterval(() => {
+      const now = performance.now();
+      at.current = ramp(at.current, target, sec, (now - last) / 1000);
+      last = now;
+      setLevel(at.current);
+      if (at.current === target) clearInterval(id);
+    }, 100);
+    return () => clearInterval(id);
   }, [fx]);
   const s = state.session;
   return (
     <Room info={roomInfo(state)} onSleep={async () => (await advance()) === "next"}>
-      <Monitor screen={s ? s.screen : undefined} clock={s?.game_clock} intensity={timing.fx > 0 ? Math.min(1, timing.fx + boost) : 0}>
+      <Monitor screen={s ? s.screen : undefined} clock={s?.game_clock} intensity={timing.fx > 0 ? Math.min(1, timing.fx + FX_BOOST.vhs_light! * level) : 0}
+        creep={level * (CREEP_NIGHT[s?.night ?? ""] ?? 0.45)}
+      >
         {props.children}
       </Monitor>
     </Room>
