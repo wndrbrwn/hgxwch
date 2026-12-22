@@ -72,6 +72,16 @@ def _clean(text: str, handle: str) -> str:
     return _CLEAN.sub("", text, count=1).strip() if text.lstrip().startswith("<") else text.strip()
 
 
+def _echoed_term(reply: str, player_text: str, vctx: ValidationContext) -> str | None:
+    """누설로 걸린 낱말 중 플레이어도 쓴 것 (재시도 지시에 짚어 줄 낱말)."""
+    said, got = squash(player_text), squash(reply)
+    for term in (*vctx.leak_terms, *vctx.forbidden_terms):
+        t = squash(term)
+        if t and t in said and t in got:
+            return term
+    return None
+
+
 def leak_terms_for(facts: PublicFacts, player_text: str) -> tuple[str, ...]:
     """숨긴 사실의 낱말은 언제나 막는다 (되받아 시인하는 것도 누설).
     모르는 사실의 낱말은 플레이어가 먼저 꺼낸 것이면 되받아도 된다 ('카세트? 모르오')."""
@@ -315,6 +325,9 @@ class NpcDialogue:
             if verdict.reason == "anachronism" and (word := modern_word(reply)):
                 # 작은 모델은 '1999년에 없는 말'만으로는 어느 낱말인지 못 알아듣고 같은 말을 되풀이한다
                 nudge += f" '{word}' 같은 말은 절대 다시 쓰지 않는다."
+            elif verdict.reason == "leak_term" and (word := _echoed_term(reply, text, vctx)):
+                # 플레이어가 먼저 꺼낸 낱말만 짚는다 (프롬프트에 새 정보를 넣지 않는다)
+                nudge += f" '{word}' 얘기는 꺼내지 않는다. 그 낱말을 쓰지 않는다."
             prompt = [*messages, ChatMessage(role="system", content=nudge)]
             if key is not None and isinstance(self._provider, LLMGateway):
                 self._provider.invalidate(key)  # 검증을 못 넘은 원문은 캐시에 남기지 않는다

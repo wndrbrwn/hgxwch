@@ -344,3 +344,14 @@ def test_fallback_counter_counts_only_real_fallbacks(content):
     d2, _ = make(content, body)
     asyncio.run(d2.generate(s, npc, "안녕하시오"))
     assert d2.fallbacks == 0
+
+
+def test_leak_retry_names_only_a_word_the_player_already_said(content, session):
+    # 본명 '가나다'를 플레이어가 먼저 말했으면 짚어 준다
+    d, provider = make(content, "가나다라고 하오.", "허허. 모르오.")
+    collect(d.reply(session, "whisper", "시험맨", "가나다 알아요?"))
+    assert "'가나다'" in provider.calls[1][0][-1].content
+    # 플레이어가 말하지 않은 낱말은 지시에 넣지 않는다
+    d, provider = make(content, "가나다라고 하오.", "허허. 모르오.")
+    collect(d.reply(session, "whisper", "시험맨", "본명이 뭐요"))
+    assert "가나다" not in provider.calls[1][0][-1].content
