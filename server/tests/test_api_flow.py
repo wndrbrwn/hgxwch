@@ -355,6 +355,19 @@ def test_talking_to_pcbang_counter_runs_counter_event(client):
     assert "counter_phone" in s.areas
 
 
+def test_whisper_to_an_absent_member_asks_nothing(client):
+    app = client.app
+    app.state.dialogue = NpcDialogue(app.state.content, FakeProvider(["네"]), RuleValidator())
+    base, h = _start(client)
+    _play_in(client, base, h)
+    for screen in ("club", "chat_room"):
+        client.post(f"{base}/actions", headers=h, json={"type": "move", "screen": screen})
+    s = _session(client, base, h)
+    msg = {"channel": "whisper", "to": "은하수", "text": "2시 22분에 뭐 했어요?", "client_msg_id": "w1"}
+    assert "접속해 있지 않습니다" in client.post(f"{base}/messages", headers=h, json=msg).text
+    assert not s.topics_asked
+
+
 def test_pcbang_counter_does_not_answer_at_home(client):
     base, h = _start(client)
     _play_in(client, base, h)

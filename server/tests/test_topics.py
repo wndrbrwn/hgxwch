@@ -96,6 +96,12 @@ def test_confession_counts_branches_and_sets_confessed_all(content, s):
     assert "confessed_all" in s.flags
 
 
+def test_whispered_confession_before_the_last_night_does_not_count(content, s):
+    t = TopicTracker(content)
+    t.hear(s, "whisper", "은하수", "사실 저 삼수생이에요. 오타도 제가 일부러 냈어요")
+    assert ("eunhasu", "confession") not in s.topics_asked and not s.confession_items
+
+
 def test_loose_topics_cover_every_fallback_topic_in_content():
     """content/fallback의 주제 줄은 플레이어 말로 고를 수 있어야 한다 (아니면 영영 안 나옴)."""
     from pathlib import Path

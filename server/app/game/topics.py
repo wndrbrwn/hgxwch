@@ -206,6 +206,8 @@ class TopicTracker:
 
     def hear(self, s: GameSession, channel: str, to: str | None, text: str) -> set[str]:
         topics = classify(text)
+        if channel != "offline":  # 고백은 마주 앉은 자리에서 한 것만 (02:22의 아이디에게 한 말은 세지 않는다)
+            topics.discard("confession")
         if not topics:
             return topics
         who = self.listeners(s, channel, to)
