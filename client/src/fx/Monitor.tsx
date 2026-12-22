@@ -104,11 +104,34 @@ function useWholeLines(ref: React.RefObject<HTMLElement | null>) {
   }, [ref]);
 }
 
+/** PageUp/PageDown 한 번에 넘길 거리: 보이는 줄 수에서 한 줄을 남기고 줄 단위로 */
+export function pageStep(clientHeight: number, linePx: number): number {
+  if (!(linePx > 0)) return Math.max(0, clientHeight);
+  return Math.max(1, Math.floor(clientHeight / linePx) - 1) * linePx;
+}
+
+/** 입력줄에 글자를 치는 중에도 PageUp/PageDown으로 이 칸을 위아래로 넘긴다 (지나간 대화·편지 앞줄 다시 보기) */
+export function usePageKeys(ref: React.RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      const el = ref.current;
+      if (!el || (e.key !== "PageUp" && e.key !== "PageDown")) return;
+      if (el.scrollHeight <= el.clientHeight) return; // 넘칠 때만 (안 넘치는 바깥 칸은 가만히)
+      e.preventDefault();
+      const step = pageStep(el.clientHeight, parseFloat(getComputedStyle(el).lineHeight));
+      el.scrollTop += e.key === "PageUp" ? -step : step;
+    };
+    window.addEventListener("keydown", on);
+    return () => window.removeEventListener("keydown", on);
+  }, [ref]);
+}
+
 /** 새 줄이 오면 맨 아래로 따라가는 스크롤 칸. 칸이 다시 그려질 때(겹친 화면을 닫고 돌아올 때) 함께 다시 붙는다 */
 export function ScrollPane(props: { className?: string; label?: string; role?: string; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   useStickToBottom(ref);
   useWholeLines(ref);
+  usePageKeys(ref);
   return (
     <div ref={ref} className={props.className} role={props.role} aria-label={props.label}>
       {props.children}
@@ -123,6 +146,7 @@ export function Monitor(props: { screen?: Screen | null; clock?: string | null; 
   const fid = `crt-${useId().replace(/:/g, "")}`;
   const term = useRef<HTMLElement>(null);
   useStickToBottom(term);
+  usePageKeys(term);
   const curved = p.barrel > 0 && mapUrl !== null;
   const title = props.screen === undefined ? "접속 대기" : props.screen ? BAR_TITLES[props.screen] : undefined;
 

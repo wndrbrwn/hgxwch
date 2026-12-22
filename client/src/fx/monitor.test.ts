@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { barrelMap, barrelOffset, CURVE_MIN_SCALE, displacementScale, fitScale, monitorParams, MONITOR_LIMITS, SCREEN_H, SCREEN_W } from "./crt";
-import { barClock, wholeLinePad } from "./Monitor";
+import { barClock, pageStep, wholeLinePad } from "./Monitor";
 
 describe("fitScale", () => {
   it("창에 들어가는 가장 큰 0.5 단위 배율이고 1배 밑으로 줄이지 않는다", () => {
@@ -77,5 +77,13 @@ describe("wholeLinePad", () => {
   it("값을 못 읽으면 여백을 두지 않는다", () => {
     expect(wholeLinePad(150, Number.NaN)).toBe(0);
     expect(wholeLinePad(0, 20)).toBe(0);
+  });
+});
+
+describe("pageStep", () => {
+  it("보이는 줄에서 한 줄을 겹쳐 남기고 줄 단위로 넘긴다", () => {
+    expect(pageStep(160, 20)).toBe(140);
+    expect(pageStep(150, 20)).toBe(120);
+    expect(pageStep(20, 20)).toBe(20);
   });
 });
