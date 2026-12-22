@@ -16,7 +16,7 @@ from app.ai.validator import given_name_hit, modern_word
 from app.content import ContentBundle
 from app.content.schemas import Character
 from app.game.session import GameSession
-from app.game.topics import AUTHOR, REAL_NAME, loose_topics, small_talk
+from app.game.topics import AUTHOR, HOUR, REAL_NAME, classify, loose_topics, small_talk
 from app.textnorm import squash
 
 # 막이 바뀌어도 그대로인 얘기. 2~3막에서 그 막의 대사가 없으면 1막 것을 쓴다
@@ -94,6 +94,14 @@ def author_line(
     if s.act >= 4 or not lines or "c_letter_v1" not in s.clues or not asks_author(text):
         return None
     if any(sec.rule_author and sec.id in opened for sec in npc.secrets):
+        return None
+    return _least_said(s, npc, lines)
+
+
+def hour_line(content: ContentBundle, s: GameSession, npc: Character, text: str) -> str | None:
+    """02:22를 물었을 때 (1~3막). 못 봤거나 모른다고만 한다. 새벽세시는 자기 대사가 따로 있다."""
+    lines = content.smalltalk.get(npc.id, {}).get(HOUR, [])
+    if s.act >= 4 or not lines or len(text) > MAX_HEARD or HOUR not in classify(text):
         return None
     return _least_said(s, npc, lines)
 

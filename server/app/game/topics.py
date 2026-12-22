@@ -157,6 +157,7 @@ def loose_topics(text: str) -> set[str]:
 
 MODERN = "modern"  # 잡담이 아니라 요즘 말을 들었을 때 (ai/written.py puzzled_line)
 REAL_NAME = "real_name"  # 회원의 본명을 들었을 때 (ai/written.py real_name_line)
+HOUR = "time_222"  # 02:22를 물었을 때 모른다고만 하는 말 (ai/written.py hour_line)
 AUTHOR = "author"  # 규칙을 누가 썼냐고 물었을 때 (ai/written.py author_line)
 # 잡담 주제 (content/smalltalk.yaml). 말 전체가 그 얘기일 때만 맞게 좁게 잡는다. 앞에 적힌 것이 먼저다
 SMALL_TALK: dict[str, str] = {
