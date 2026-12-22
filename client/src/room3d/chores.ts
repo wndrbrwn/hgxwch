@@ -23,7 +23,7 @@ export interface RoomState {
   playing: boolean;
 }
 export const newNight = (prev?: RoomState): RoomState => ({
-  light: prev?.light ?? true, doorOpen: false, locked: false, curtain: prev?.curtain ?? false, boiler: false, ramen: "none", ramenAt: 0, opened: false, battery: prev?.battery ?? false, playing: false,
+  light: true, doorOpen: false, locked: false, curtain: prev?.curtain ?? false, boiler: false, ramen: "none", ramenAt: 0, opened: false, battery: prev?.battery ?? false, playing: false,
 });
 
 export const BOIL_MS = 25_000;
@@ -47,6 +47,8 @@ export interface Ctx {
   feetVisible: boolean;
   /** 방금 누가 문을 두드렸다 */
   knock: boolean;
+  /** 밤이 깊어 누울 수 있다 */
+  sleepy: boolean;
 }
 
 export interface Chore {
@@ -78,7 +80,7 @@ export function label(id: SpotId, s: RoomState, c: Ctx): string {
     case "light": return s.light ? "불 끄기" : "불 켜기";
     case "ramen":
       return s.ramen === "none" ? "물 올리기" : s.ramen === "boiling" ? (boiled(s, c.now) ? "물 붓기" : "커피포트") : s.ramen === "steeping" ? "컵라면" : s.ramen === "ready" ? "먹기" : "빈 컵";
-    case "bed": return "이부자리";
+    case "bed": return c.sleepy ? "눕기" : "이부자리";
     case "wardrobe": return "옷장";
     case "slips": return "벽";
     case "poster": return "포스터";
@@ -91,6 +93,8 @@ export interface Use {
   lines: string[];
   sound?: Sound;
   sit?: boolean;
+  /** 누워서 밤을 끝낸다 */
+  sleep?: boolean;
   /** 테이프를 튼다 / 끈다 */
   tape?: "play" | "stop";
 }
@@ -141,7 +145,8 @@ export function use(id: SpotId, s: RoomState, c: Ctx): Use {
       if (s.battery) return { state: { ...s, playing: true }, lines: ["쌤 곡."], sound: "click", tape: "play" };
       return say("쌤 곡. 볼펜 글씨다.", "건전지가 없다. 리모컨에 빼 썼다.");
     case "bed":
-      if (!s.battery && c.night !== "n1") return { state: { ...s, battery: true }, lines: ["이불 밑에 리모컨이 있다.", "건전지 두 개를 뺐다."], sound: "click" };
+      if (!s.battery && c.night !== "n1" && !c.sleepy) return { state: { ...s, battery: true }, lines: ["이불 밑에 리모컨이 있다.", "건전지 두 개를 뺐다."], sound: "click" };
+      if (c.sleepy) return { state: { ...s, light: false }, lines: ["불을 껐다."], sound: "click", sleep: true };
       return say(...(BED[c.night] ?? ["눕지 않는다."]));
     case "wardrobe": return c.night === "n3" || c.night === "n4" ? say("지퍼가 열려 있다.", "올렸다.") : say("고3 때 입던 잠바가 아직 있다.");
     case "poster": return say("천문대에서 받은 거다.", "간 적은 없다. 별사탕이 우편으로 보냈다.");

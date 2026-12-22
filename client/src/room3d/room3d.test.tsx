@@ -7,7 +7,7 @@ import { apply, forward, innerSize, MeshBuilder, NEAR, Packer, rayBox, STRIDE, v
 import { roomInfo } from "./info";
 import { osdClock, Room, wrapCols } from "./Room";
 import { BOUNDS, deskCamera, DOOR, doorModel, SCREEN, SOLIDS, SPOTS, STAND } from "./room";
-import { knocking, strange } from "./strange";
+import { canSleep, knocking, strange } from "./strange";
 import { FEET_EVERY, feetAt, mix, pick, stepCamera, STOP_X } from "./walk";
 
 afterEach(cleanup);
@@ -117,7 +117,7 @@ describe("틀어지는 것", () => {
 });
 
 describe("방에서 하는 일", () => {
-  const ctx = (o: Partial<Ctx> = {}): Ctx => ({ night: "n1", connected: true, now: 0, odd: strange("n1", null), ajar: false, clues: [], feetVisible: false, knock: false, ...o });
+  const ctx = (o: Partial<Ctx> = {}): Ctx => ({ night: "n1", connected: true, now: 0, odd: strange("n1", null), ajar: false, clues: [], feetVisible: false, knock: false, sleepy: false, ...o });
   it("컵라면: 물을 올리고, 끓으면 붓고, 익으면 먹는다", () => {
     let s = use("ramen", newNight(), ctx()).state;
     expect(boiled(s, BOIL_MS - 1)).toBe(false);
@@ -150,6 +150,13 @@ describe("방에서 하는 일", () => {
     expect(use("cassette", on.state, ctx({ night: "n2" })).tape).toBe("stop");
     expect(newNight(on.state)).toMatchObject({ battery: true, playing: false });
   });
+  it("눕기: 02:30부터 불을 끄고 누울 수 있다. 그 전에는 눕지 않는다", () => {
+    expect(canSleep("1999-12-28T02:22:00")).toBe(false);
+    expect(canSleep("1999-12-28T02:30:00")).toBe(true);
+    expect(canSleep("1999-12-27T23:30:00")).toBe(false);
+    expect(use("bed", newNight(), ctx()).sleep).toBeUndefined();
+    expect(use("bed", newNight(), ctx({ sleepy: true, night: "n3" }))).toMatchObject({ sleep: true, state: { light: false } });
+  });
   it("노크는 셋째 밤 02:22 전에만 나고, 열어도 아무도 없다", () => {
     expect(knocking("n3", "1999-12-30T01:45:00")).toBe(true);
     for (const [n, h] of [["n3", "01:30"], ["n3", "02:22"], ["n2", "01:45"], ["n4", "01:45"]] as const) expect(knocking(n, `1999-12-30T${h}:00`)).toBe(false);
@@ -165,9 +172,9 @@ describe("방에서 하는 일", () => {
         expect(use(s.id, newNight(), c).lines.every((l) => l.length > 0)).toBe(true);
       }
   });
-  it("새 밤에는 할 일이 다시 비고 불과 커튼은 그대로다", () => {
+  it("새 밤에는 할 일이 다시 비고 불이 켜져 있다. 커튼은 그대로다", () => {
     const n = newNight({ ...newNight(), light: false, curtain: true, locked: true, ramen: "eaten" });
-    expect(n).toMatchObject({ light: false, curtain: true, locked: false, ramen: "none" });
+    expect(n).toMatchObject({ light: true, curtain: true, locked: false, ramen: "none" });
   });
 });
 

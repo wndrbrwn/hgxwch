@@ -8,10 +8,10 @@ import { Atlas, createEngine, place, translation, type Camera, type Light, type 
 import { chores, label, newNight, settle, TAPE_END, TAPE_SEC, use, type Ctx, type RoomState } from "./chores";
 import {
   buildChair, buildCurtain, buildDoor, buildFlake, buildFoot, buildFootShadow, buildFurniture, buildLamp, buildRamen, buildShell, buildSlips, CHAIR_IN, CHAIR_OUT,
-  deskCamera, doorModel, FLAKES, flakeAt, GROUND_Y, SCREEN, STAND, type SpotId,
+  deskCamera, doorModel, FLAKES, flakeAt, GROUND_Y, LIE, SCREEN, STAND, type SpotId,
 } from "./room";
 import { beep, footstep, mySteps, roomSound } from "./roomSound";
-import { knocking, strange } from "./strange";
+import { canSleep, knocking, strange } from "./strange";
 import { boilerPaint, calendarPaint, memoPaint, paintRoom, SCREEN_COLS, screenPaint } from "./textures";
 import { bobbed, feetAt, inWindow, look, mix, pick, stepCamera } from "./walk";
 
@@ -57,8 +57,11 @@ export function osdClock(clock: string | null): string {
   return `${m[1]}.${m[2]}.${m[3]}  ${h < 12 ? "AM" : "PM"}${String(h % 12 || 12).padStart(3)}:${m[5]}`;
 }
 
-type Mode = "desk" | "rise" | "walk" | "sit";
+type Mode = "desk" | "rise" | "walk" | "sit" | "lie" | "getup";
 const MOVE_MS = 1100;
+/** 눕는 데 걸리는 시간과 누워서 천장을 보는 시간 */
+const LIE_MS = 2600;
+const LIE_HOLD_MS = 2600;
 const LINE_MS = 3800;
 /** 앞 노크 뒤 다음 노크까지 (초) */
 const KNOCK_GAPS = [0, 9, 21] as const;
@@ -68,17 +71,20 @@ const KEYMAP: Readonly<Record<string, readonly ["forward" | "side" | "turn", num
 };
 const USE_KEYS = new Set(["KeyE", "Space", "Enter", "NumpadEnter"]);
 
-export function Room(props: { info: RoomInfo; children: ReactNode }) {
+/** onSleep: 이부자리에 누웠다. 밤이 끝났으면 true, 아직 잘 수 없으면 false */
+export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; children: ReactNode }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const info = useRef(props.info);
   info.current = props.info;
+  const onSleep = useRef(props.onSleep);
+  onSleep.current = props.onSleep;
   const [away, setAway] = useState(false);
   const [ready, setReady] = useState(false);
   const [hud, setHud] = useState<{ label: string | null; line: string | null }>({ label: null, line: null });
   const world = useRef({
     mode: "desk" as Mode, t0: 0, from: STAND as Camera, cam: STAND as Camera, keys: new Set<string>(), room: newNight(), spot: null as SpotId | null,
     queue: [] as string[], lineAt: 0, doorAngle: 0, ajar: false, satAt: 0, walked: 0, feetVisible: false,
-    knocks: 0, knockAt: 0, stopTape: null as ((fadeSec?: number) => void) | null, tapeAt: 0,
+    asked: false, knocks: 0, knockAt: 0, stopTape: null as ((fadeSec?: number) => void) | null, tapeAt: 0,
   });
 
   const stand = useCallback(() => {
@@ -123,12 +129,20 @@ export function Room(props: { info: RoomInfo; children: ReactNode }) {
     }
     w.queue = [...u.lines];
     w.lineAt = now;
+    if (u.sleep && onSleep.current) {
+      hum(false);
+      w.mode = "lie";
+      w.t0 = now;
+      w.from = w.cam;
+      w.asked = false;
+    }
     if (u.sit) sit();
   }, [sit]);
 
-  // 새 밤이면 방을 새로 (불과 커튼은 두고 나간 대로)
+  // 새 밤이면 방을 새로 (커튼과 건전지는 어젯밤 그대로)
   useEffect(() => {
     const w = world.current;
+    if (!w.room.light) hum(true);
     w.room = newNight(w.room);
     w.ajar = false;
     w.knocks = 0;
@@ -257,6 +271,23 @@ export function Room(props: { info: RoomInfo; children: ReactNode }) {
             mySteps();
           }
           w.cam = { ...next, pos: [next.pos[0], moved > 0 ? bobbed(w.walked) : w.cam.pos[1], next.pos[2]] };
+        } else if (w.mode === "lie") {
+          w.cam = mix(w.from, LIE, Math.min(1, (now - w.t0) / LIE_MS));
+          if (!w.asked && now - w.t0 > LIE_MS + LIE_HOLD_MS) {
+            w.asked = true;
+            // 넘어갔으면 다음 밤 화면이 오면서 자리로 돌아간다 (canStand). 아니면 도로 일어난다
+            void onSleep.current?.().then((ok) => {
+              if (ok || w.mode !== "lie") return;
+              w.mode = "getup";
+              w.t0 = performance.now();
+              w.queue = ["잠이 안 온다."];
+              w.lineAt = w.t0;
+            });
+          }
+        } else if (w.mode === "getup") {
+          const t = Math.min(1, (now - w.t0) / LIE_MS);
+          w.cam = mix(LIE, w.from, t);
+          if (t >= 1) w.mode = "walk";
         } else {
           const t = Math.min(1, (now - w.t0) / MOVE_MS);
           w.cam = w.mode === "rise" ? mix(desk, STAND, t) : mix(w.from, desk, t);
@@ -453,7 +484,7 @@ const count_ = (l: readonly string[]) => l.join("\n");
 const ambient = (f: number): V3 => [0.085 + 0.19 * f, 0.09 + 0.2 * f, 0.16 + 0.12 * f];
 
 function context(w: { ajar: boolean; feetVisible: boolean; knocks: number; room: RoomState }, i: RoomInfo, now: number): Ctx {
-  return { night: i.night, connected: i.connected, now, odd: strange(i.night, i.clock), ajar: w.ajar, clues: i.clues, feetVisible: w.feetVisible, knock: w.knocks > 0 && !w.room.opened };
+  return { night: i.night, connected: i.connected, now, odd: strange(i.night, i.clock), ajar: w.ajar, clues: i.clues, feetVisible: w.feetVisible, knock: w.knocks > 0 && !w.room.opened, sleepy: canSleep(i.clock) };
 }
 
 let humGain: number | null = null;

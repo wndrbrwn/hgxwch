@@ -28,6 +28,8 @@ export const knocking = (night: string, clock: string | null | undefined): boole
   const t = nightMinutes(clock);
   return night === "n3" && t >= 25 * 60 + 40 && t < 26 * 60 + 10;
 };
+/** 02:22이 지나고 방이 조용해진 뒤에야 누울 수 있다 */
+export const canSleep = (clock: string | null | undefined): boolean => nightMinutes(clock) >= 26 * 60 + 30;
 const T222 = 26 * 60 + 22;
 
 export function strange(night: string, clock: string | null | undefined): Strange {

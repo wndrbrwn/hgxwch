@@ -61,6 +61,8 @@ export function deskCamera(cssH: number, viewH: number): Camera {
   const d = SCREEN.h / 2 / (Math.tan(DESK_FOV / 2) * frac);
   return { pos: [SCREEN.c[0], SCREEN.c[1], SCREEN.c[2] + d], yaw: 0, pitch: 0, fov: DESK_FOV };
 }
+/** 누운 자리: 베개에서 천장과 창 쪽을 본다 */
+export const LIE: Camera = { pos: [-1.33, 0.32, -0.3], yaw: -0.9, pitch: 0.55, fov: FOV };
 /** 일어선 자리 */
 export const STAND: Camera = { pos: [0.05, EYE, -0.95], yaw: 0, pitch: -0.25, fov: FOV };
 

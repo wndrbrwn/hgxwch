@@ -12,7 +12,7 @@ import { Title } from "./screens/Title";
 
 /** 게임 중 모니터. 서버가 fx_ramp를 올리면 정해진 시간 동안 천천히 효과 강도를 더한다. */
 function GameMonitor(props: { children: ReactNode }) {
-  const { state, timing } = useGame();
+  const { state, timing, advance } = useGame();
   const fx = state.fx;
   const [boost, setBoost] = useState(0);
   useEffect(() => {
@@ -29,7 +29,7 @@ function GameMonitor(props: { children: ReactNode }) {
   }, [fx]);
   const s = state.session;
   return (
-    <Room info={roomInfo(state)}>
+    <Room info={roomInfo(state)} onSleep={async () => (await advance()) === "next"}>
       <Monitor screen={s ? s.screen : undefined} clock={s?.game_clock} intensity={timing.fx > 0 ? Math.min(1, timing.fx + boost) : 0}>
         {props.children}
       </Monitor>
