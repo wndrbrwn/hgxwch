@@ -93,6 +93,9 @@ def test_reading_byeol_post_opens_homepage_hint(content):
     runner.poll(s)
     assert "homepage_galaxy" not in s.areas
     s.read_posts.add("bbs_a1_byeol_worried")
+    runner.poll(s)
+    assert "homepage_galaxy" not in s.areas  # 별사탕은 23:10에 들어온다. 없는 사람이 말하지 않는다
+    s.clock.advance(10)
     ev = runner.poll(s)
     assert "homepage_galaxy" in s.areas
     assert any("GO HOME" in (getattr(e, "line", "") or "") for e in ev)
