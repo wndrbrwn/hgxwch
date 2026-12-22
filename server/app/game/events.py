@@ -114,6 +114,14 @@ def _holds(cond: dict[str, Any], s: GameSession, done: set[str], act: dict[str, 
     return True
 
 
+def conditions_hold(cond: dict[str, Any], s: GameSession) -> bool:
+    """세션 상태만으로 보는 조건 (행동 조건은 거짓, 모르는 조건은 불충족)."""
+    try:
+        return _holds(cond, s, s.events_done)
+    except _Unsupported:
+        return False
+
+
 def _mentions_on(cond: Any) -> bool:
     if isinstance(cond, dict):
         return "on" in cond or any(_mentions_on(v) for v in cond.values())

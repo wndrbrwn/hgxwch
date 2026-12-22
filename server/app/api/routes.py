@@ -15,6 +15,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Body, Depends, Header, HTTPException, Path, Query, Request
 from fastapi.responses import StreamingResponse
 
+from app.ai.humanizer import Humanizer
 from app.api.limits import enforce_rate_limit
 from app.api.models import (
     AccuseAction,
@@ -57,6 +58,7 @@ from app.game import GameError, GameSession, room_tape, tells
 from app.game.anomalies import PLACEHOLDER as NEIGHBORHOOD
 from app.game.anomalies import AnomalyScheduler
 from app.game.archive import list_logs, open_log
+from app.game.chatter import ChatterPlayer
 from app.game.director import StoryDirector
 from app.game.endings import EndingJudge
 from app.game.events import EventRunner
@@ -135,6 +137,14 @@ def _live(request: Request) -> LiveRules:
         runner = getattr(st, "events", None) or EventRunner(st.content)
         live = st.live = LiveRules(st.content, runner, _endings(request))
     return live
+
+
+def _chatter(request: Request) -> ChatterPlayer:
+    c: ChatterPlayer | None = getattr(request.app.state, "chatter", None)
+    if c is None:
+        st = request.app.state
+        c = st.chatter = ChatterPlayer(st.content, st.events, Humanizer().typing_seconds)
+    return c
 
 
 def _topics(request: Request) -> TopicTracker:
@@ -255,6 +265,16 @@ def _end_night_if_over(s: GameSession) -> list[StatePatchEvent]:
     return []
 
 
+def _clock_patch(s: GameSession, sent: list[str]) -> list[StatePatchEvent]:
+    """게임 시각의 분이 바뀌면 알린다 (상태 막대 시계). sent는 마지막으로 알린 분."""
+    minute = s.clock.iso()[:16]
+    if not s.connected or minute == sent[0]:
+        return []
+    sent[0] = minute
+    patch = SessionStatePatch(game_clock=s.clock.iso(), countdown_seconds=s.clock.countdown_seconds())
+    return [StatePatchEvent(patch=patch)]
+
+
 @router.post("/sessions", response_model=CreateSessionResponse, status_code=201, tags=["session"])
 async def create_session(request: Request, body: CreateSessionRequest) -> CreateSessionResponse:
     """새 게임 시작."""
@@ -308,6 +328,7 @@ async def send_message(
             return SseResponse(_replay(list(sent.lines)))
         return SseResponse(_answer(request, session, body, sent))
     session.messages_sent += 1
+    session.last_said = time.monotonic()
     # 규칙 판정이 먼저다 (코드). 위반 반응이 NPC 대답보다 앞에 나간다
     judged = _live(request).on_message(session, body.channel, body.text, body.to)
     # 주제 분류(코드)는 NPC 대답 전에. 이 말로 풀리는 이벤트·단서는 다음 events 폴링과 디렉터가 처리한다
@@ -356,6 +377,7 @@ async def stream_events(request: Request, session_id: SessionId, token: Token) -
     s = _find(request, session_id, token)
     runner = request.app.state.events
     live = _live(request)
+    chatter = _chatter(request)
     interval: float = request.app.state.events_interval
 
     # 재연결하면 새 스트림만 이벤트를 받는다. 끊긴 줄 모르는 옛 스트림이 이벤트를 가져가 잃어버리지 않게
@@ -364,12 +386,13 @@ async def stream_events(request: Request, session_id: SessionId, token: Token) -
 
     async def stream() -> AsyncIterator[str]:
         last_sent = time.monotonic()
+        clock_sent = [s.clock.iso()[:16]]
         while s.connected and s.stream_gen == gen:
             request.app.state.sessions.touch(s.session_id)  # 스트림을 열어 둔 동안은 쉬는 세션이 아니다
             _sync_clock(request, s)
             polled = runner.poll(s)
-            ticked = [*polled, *live.tick(s, polled), *_story_tick(request, s)]
-            for event in [*ticked, *_end_night_if_over(s)]:
+            ticked = [*polled, *live.tick(s, polled), *_story_tick(request, s), *chatter.tick(s)]
+            for event in [*ticked, *_end_night_if_over(s), *_clock_patch(s, clock_sent)]:
                 yield f"data: {event.model_dump_json(by_alias=True, exclude_none=True)}\n\n"
                 last_sent = time.monotonic()
             if time.monotonic() - last_sent >= HEARTBEAT_SEC:
