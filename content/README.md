@@ -15,8 +15,8 @@
 | `logs/*.log`, `logs/filler/log_f_YYMMDD.log` | 새벽세시 자료실 로그 본문 (act3 dawn_archive.files, 일상 로그 14개). summary 인용 대사는 본문에 그대로 |
 
 ## 작성 현황
-- 완료: 진실, 규칙, 인물 9개, 1~4막 구조와 엔딩, 공포 연출 원칙, 플레이어 흔적 시스템, 1막 필수 게시판 글 9개, 1~4막 대체 대사(주제별 줄, 신뢰 0 기준 검증기 통과 테스트), 난이도
-- 남음: 2~3막 필수 게시판 글 5개 + 분위기용 약 50개, 은하수 홈페이지 페이지·방명록, 런던.wav 대사, 자료실 로그 본문 2개(log_971118, log_971220: `_drafts/logs/` 제안, 시각 충돌 결정 필요), 2007 에필로그 화면 문안
+- 완료: 진실, 규칙, 인물 9개, 1~4막 구조와 엔딩, 공포 연출 원칙, 플레이어 흔적 시스템, 1막 게시판(필수 9 + filler 20), 2막 필수 글 2개, 3막 필수 글 3개, 은하수 홈페이지 12쪽·방명록, 1~4막 대체 대사(주제별 줄, 신뢰 0 기준 검증기 통과 테스트), 난이도
+- 남음: 2막 filler 9개, 3막 filler 8개, 자료실 로그 본문 2개(log_971118, log_971220: `_drafts/logs/` 제안, 시각 충돌 결정 필요), 2007 에필로그 화면 문안
 
 ## 조건·효과 문법 요약
 - 조건: `all`, `any`, `not`, `clue`, `flag`, `trust_gte/lte`, `time_gte/lte`, `act_gte`, `topic_asked`, `topic_said`, `event_done`, `read_post`, `view_page`, `rule_violated`, `rule_note_author`, `counter_gte` (`{이름: n}`), `letters_sent_*`
