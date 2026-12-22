@@ -48,7 +48,7 @@ from app.content.schemas import Character
 from app.game.confession import LISTENER, confession_answer
 from app.game.memory import classify
 from app.game.session import CHAT_LOG_KEEP, ChatLine, GameSession
-from app.game.topics import HURT, loose_topics, small_talk
+from app.game.topics import EMERGENCY, HURT, loose_topics, small_talk
 from app.llm import ChatMessage, GenerationParams, LLMError, LLMGateway, LLMProvider, complete
 from app.llm.gateway import cache_key
 from app.textnorm import is_question
@@ -188,6 +188,22 @@ def drop_repeats(reply: str, own_recent: list[str], heard: str) -> str:
     parts = split_sentences(reply)
     kept = [p for p in parts if len(squash(p)) < _REPEAT_MIN or squash(p) not in said]
     return reply if len(kept) == len(parts) else " ".join(kept)
+
+
+def _to_the_table(channel: Channel, text: str) -> bool:
+    """마주 앉은 자리에서 다 같이 들은 말. 묻는 말이나 아는 주제면 누군가는 받는다 ('이제 어떡하죠')."""
+    return channel == "offline" and (is_question(text) or bool(loose_topics(text) or small_talk(text)))
+
+
+PARROT_MIN = 10  # 이만큼 똑같이 이어지면 우연이 아니다 (띄어쓰기 뺀 글자 수)
+PARROT_LINES = 12
+
+
+def parrots(reply: str, others_said: list[str]) -> bool:
+    """남이 방금 한 말을 제 얘기처럼 옮겼나 ('26일 이후로는 접속 안 했으니까'). 작은 모델이 자주 한다."""
+    r = squash(reply)
+    pieces = {r[i : i + PARROT_MIN] for i in range(len(r) - PARROT_MIN + 1)}
+    return any(p in squash(t) for t in others_said for p in pieces)
 
 
 BRIEF_CHARS = 50
@@ -351,7 +367,7 @@ class NpcDialogue:
         self, session: GameSession, channel: Channel, to: str | None, text: str
     ) -> Character | None:
         present = self.present_npcs(session, lurkers=channel == "whisper")
-        serious = HURT in small_talk(text)  # 죽고 싶다는 말은 누구든 반드시 받는다
+        serious = bool({HURT, EMERGENCY} & set(small_talk(text)))  # 이런 말은 누구든 반드시 받는다
         if channel == "room":
             called = [n for n in self.present_npcs(session, lurkers=True) if n.called_in(text)]
             present = list({n.id: n for n in [*present, *called]}.values())
@@ -373,7 +389,7 @@ class NpcDialogue:
             public,
             session.handle or "손님",
             facing=facing,
-            force=serious or self._first_words(session, channel),
+            force=serious or self._first_words(session, channel) or _to_the_table(channel, text),
         )
         return turn.npc if turn else None
 
@@ -571,6 +587,11 @@ class NpcDialogue:
             return fixed, 1
         speaker = speaker or session.handle or "손님"
         own = self._recent(session, npc)
+        others_said = [
+            c.text
+            for c in session.chat_log[-PARROT_LINES:]
+            if c.speaker not in (npc.handle, session.handle) and c.heard_by(npc.handle)
+        ]
         ctx = self._ctx(session, npc)
         facts = assemble(self._content, npc, ctx)
         if speaker == session.handle:
@@ -654,6 +675,8 @@ class NpcDialogue:
                     verdict = Verdict(False, "repeat")
                 elif session.act < 4 and "은하수" not in session.live.room and false_arrival(reply):
                     verdict = Verdict(False, "false_arrival")
+                elif parrots(reply, others_said):
+                    verdict = Verdict(False, "repeat")
                 elif broken(reply, npc.id, text):
                     verdict = Verdict(False, "broken")
                 elif spare is None and not self._slow and off_style(reply, npc.id):
@@ -736,7 +759,9 @@ class NpcDialogue:
             opening = self._first_words(session, channel)
             gate = Gate("reply") if opening else self._human.gate(session, npc, channel, text)
             # 이 동호회 얘기를 꺼냈고 할 말이 써 있으면 못 본 척하지 않는다 ("사진에 뒤에 사람 있는데")
-            if gate.kind == "ignore" and (is_question(text) or loose_topics(text)):
+            if gate.kind == "ignore" and (
+                is_question(text) or loose_topics(text) or _to_the_table(channel, text)
+            ):
                 if written_line(self._content, session, npc, text) or unknown_line(
                     self._content, session, npc, text
                 ):
@@ -768,7 +793,13 @@ class NpcDialogue:
                 if self._slow
                 else self._group.pick_chain(here, Turn(npc, "primary", 0.0), first, text, public)
             )
-            if chain is not None:
+            if chain is not None and self._chat_first:
+                # 작은 모델은 남의 말을 이어받으면 자주 엉뚱해진다. 써 둔 대사가 있을 때만 끼어든다
+                line = written_line(self._content, session, chain.npc, text)
+                if line is not None:
+                    async for ev in self._emit(session, chain.npc, channel, to, [line], human=True):
+                        yield ev
+            elif chain is not None:
                 async for ev in self._speak(session, chain.npc, channel, to, first, npc.handle):
                     yield ev
 

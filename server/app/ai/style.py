@@ -70,6 +70,9 @@ def drop_clock(text: str, player_text: str) -> str:
     return "..." + text[m.end() :].strip()
 
 
+_PAST_TENSE = "".join(chr(0xAC00 + i * 28 + 20) for i in range(399))  # 받침이 ㅆ인 글자
+
+
 def broken(text: str, npc_id: str, player_text: str = "") -> bool:
     """작은 모델이 말을 맺지 못했거나 뜻 없는 조각만 낸 대답인가 ('그요', 'Oh,', '02시 01분 15초...')."""
     t = text.strip()
@@ -78,6 +81,10 @@ def broken(text: str, npc_id: str, player_text: str = "") -> bool:
     if t.endswith((",", "、", "~주용")) or re.search(r"요요[.!?]*$|임임|용용[.!?]*$", t):
         return True
     if re.search(r"(대답|답|말|생각|침묵|입력)(을|만)?\s?한다[.]?$", t):  # 소설의 지문
+        return True
+    if npc_id not in ("britpop", "eunhasu") and re.search(rf"[{_PAST_TENSE}]다\.$", t):  # 해라체 서술문
+        return True
+    if re.search(r"(버려|줘|켜|꺼|봐)함(?![가-힣])", t):  # 어미가 어긋난 말 ('켜버려함')
         return True
     if re.search(r"대화(가|는)?\s*(시작|없음|종료)", t):  # 지시문에 있던 상황 설명을 읊은 것
         return True

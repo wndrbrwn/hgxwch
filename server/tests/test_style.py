@@ -147,3 +147,9 @@ def test_parroting_and_stage_directions_are_broken(npc, said, reply):
 
 def test_stage_narration_is_broken():
     assert broken("약간 기대를 건너뛰고 대답한다.", "britpop", "뭐라고 했어")
+
+
+@pytest.mark.parametrize("text", ["별사탕은 아니지만, 이 시기에 눈 이야기를 꺼냈다.", "불 켜버려함."])
+def test_novel_style_and_wrong_endings_are_broken(text):
+    assert broken(text, "byeolsatang", "밖에 눈 와요?") and broken(text, "sysop", "무서워요")
+    assert not broken("나도 무서워함 ※", "sysop", "안녕")

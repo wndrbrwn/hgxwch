@@ -7,7 +7,7 @@ title: 사람이 쓴 규칙
 night: { id: n2, start: "1999-12-28T23:00", end: "1999-12-29T04:00" }
 
 situation: "은하수가 사흘째 안 보인다. 어젯밤 편지는 아직 장난이라고들 한다."
-topics: [letter_v2, rule_7, rule_gap, photo, london_message, hgxwch_count, old_log, homepage, room_video, eunhasu, britpop_message, girlfriend, why_me, elevator_5]
+topics: [letter_v2, rule_7, rule_gap, photo, london_message, hgxwch_count, old_log, homepage, room_video, eunhasu, britpop_message, girlfriend, why_me, elevator_5, his_work]
 
 presence:
   - { npc: sysop, join: "23:00", leave: "03:10" }

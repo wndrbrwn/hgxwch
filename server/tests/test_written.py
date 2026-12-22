@@ -8,10 +8,11 @@ import pytest
 
 from app.ai import NpcDialogue, RuleValidator
 from app.ai.attribution import others_of
+from app.ai.dialogue import parrots
 from app.ai.humanizer import Humanizer
 from app.ai.ownwords import keep_own_words
 from app.ai.validator import ValidationContext
-from app.ai.written import chat_line, real_name_line, written_line
+from app.ai.written import chat_line, hurt_line, real_name_line, written_line
 from app.content import load_content
 from app.content.loader import default_content_dir
 from app.game import SessionStore
@@ -771,3 +772,135 @@ def test_a_leading_question_is_neither_confirmed_nor_denied(content, s):
     for who in ("byeolsatang", "britpop", "sysop", "chulgeun", "dawn3am"):
         said = chat_line(content, s, content.characters[who], "너 편지 보냈지")
         assert said in content.smalltalk[who][BAIT] and not affirms(said)
+
+
+def test_ordinary_numbers_and_teachers_are_not_the_case():
+    from app.game.topics import loose_topics
+
+    assert "letter_v2" not in loose_topics("비밀번호 까먹어서 메일 못 봐요")
+    assert "letter_v2" in loose_topics("번호가 왜 비어 있어요")
+    assert "fate" not in small_talk("선생님이 저 죽이려고 해요")
+    assert "chulgeun_missing" not in loose_topics("9시에 글 쓸게요")
+
+
+def test_a_small_model_does_not_join_in_without_a_written_line(content, s):
+    from app.ai.group import Turn
+
+    async def nosleep(_):
+        return None
+
+    class Yes(random.Random):
+        def random(self):
+            return 0.2
+
+    model = FakeProvider(["엉뚱한 말"] * 5)
+    d = NpcDialogue(
+        content, model, RuleValidator(), humanizer=Humanizer(Yes()), sleep=nosleep, chat_first=True
+    )
+    other = content.characters["sysop"]
+    d._group.pick_chain = lambda *_a, **_k: Turn(other, "chain", 0.0)
+
+    async def go(text):
+        return [e async for e in d.reply(s, "room", None, text) if e.type == "npc_message"]
+
+    said = asyncio.run(go("별사탕님 춥지 않아요?"))
+    assert said and model.calls == []
+    assert all(e.chunk != "엉뚱한 말" for e in said)
+
+
+def test_asking_who_sangwoo_is_at_the_pcbang_is_answered_without_telling(content, pcbang):
+    for who in ("sysop", "byeolsatang", "britpop", "dawn3am", "eunhasu"):
+        said = written_line(content, pcbang, content.characters[who], "상우가 누구예요?")
+        assert said in content.fallback["act4"].by_npc[who]["sangwoo"] and "동생" not in said
+
+
+def test_losing_a_job_gets_sympathy(content, s):
+    for who in ("byeolsatang", "britpop", "sysop", "chulgeun", "dawn3am"):
+        said = written_line(content, s, content.characters[who], "저 오늘 알바 잘렸어요 ㅠㅠ")
+        assert said in content.smalltalk[who]["fired_me"]
+    assert "fired_me" not in small_talk("출근중 아저씨 회사 잘렸어요?")
+
+
+def test_small_talk_at_the_pcbang_survives_a_case_word(content, pcbang):
+    npc = content.characters["eunhasu"]
+    said = written_line(content, pcbang, npc, "2000년 되면 컴퓨터 다 멈춰요?")
+    assert said in content.fallback["act4"].by_npc["eunhasu"]["y2k"]
+    said = written_line(content, pcbang, npc, "고마워요")
+    assert said in content.fallback["act4"].by_npc["eunhasu"]["thanks"]
+
+
+def test_everyday_talk_at_the_pcbang_has_an_answer_for_everyone(content, pcbang):
+    for text in (
+        "ㅋㅋㅋ",
+        "뭐해요",
+        "여기 처음 와봐요",
+        "화장실 어디예요",
+        "손이 떨려요",
+        "라면 드실래요",
+        "심심해요",
+    ):
+        for who in ("sysop", "byeolsatang", "britpop", "dawn3am", "eunhasu"):
+            assert written_line(content, pcbang, content.characters[who], text), (who, text)
+
+
+def test_repeating_what_someone_else_just_said_is_caught():
+    said = ["26일 이후로는 접속 안 했어."]
+    assert parrots("아니였어, 26일 이후로는 접속 안 했으니까^^;;", said)
+    assert not parrots("26일이면 성탄절 다음날이네용", said)
+
+
+def test_someone_at_my_door_is_not_someone_in_the_chat_room():
+    assert "at_door" in small_talk("집에 누가 온 것 같아요")
+    for text in ("대화방에 누가 들어왔어요", "은하수 문 앞에 누가 있었어요", "사진에 문 앞에 누가 있어"):
+        assert "at_door" not in small_talk(text), text
+    assert "silent_call" not in small_talk("엄마가 전화 끊으래")
+
+
+def test_asking_about_the_struck_rule_gets_no_explanation(content, pcbang):
+    for who in ("sysop", "byeolsatang", "britpop", "dawn3am", "eunhasu"):
+        said = written_line(content, pcbang, content.characters[who], "13번 규칙이 뭐예요?")
+        assert said in content.fallback["act4"].by_npc[who]["struck_13"]
+
+
+def test_an_emergency_is_answered_with_119_everywhere(content, s, pcbang):
+    for text in ("숨이 안 쉬어져", "엄마가 안 일어나요", "집에 불났어"):
+        for who in ("sysop", "byeolsatang", "britpop", "dawn3am", "chulgeun"):
+            assert "119" in hurt_line(content, s, content.characters[who], text)
+        for who in ("sysop", "byeolsatang", "britpop", "dawn3am", "eunhasu"):
+            assert "119" in hurt_line(content, pcbang, content.characters[who], text)
+    assert hurt_line(content, s, content.characters["sysop"], "게임에서 주인공이 쓰러졌어") is None
+
+
+def test_period_chat_shorthand_is_understood():
+    for text, topic in (
+        ("ㄱㅅ", "thanks"), ("ㅂㅂ", "bye"), ("즐팅", "bye"), ("ㅊㅋ", "congrats"), ("ㅈㅅ", "sorry"),
+        ("하2", "greeting"), ("어솨요", "greeting"), ("ㄴㄴ", "no"), ("ㅇㅋ", "filler"),
+    ):  # fmt: skip
+        assert small_talk(text) == [topic], text
+    assert "greeting" not in small_talk("하이텔")
+
+
+def test_how_to_questions_name_the_real_command(content, s):
+    for text, command in (
+        ("편지는 어디서 읽어요?", "/편지"), ("규칙은 어디서 봐요?", "/규칙"),
+        ("귓속말 어떻게 해요?", "/w"), ("여기 어떻게 나가요?", "/q"),
+    ):  # fmt: skip
+        assert command in written_line(content, s, content.characters["sysop"], text), text
+
+
+@pytest.mark.parametrize("seed", range(12))
+def test_a_remark_to_the_table_is_never_left_hanging(content, pcbang, seed):
+    """마주 앉아서 아는 얘기를 했는데 아무도 대꾸하지 않으면 방이 비어 보인다."""
+
+    async def nosleep(_):
+        return None
+
+    human = Humanizer(random.Random(seed))
+    d = NpcDialogue(content, FakeProvider(["응."]), RuleValidator(), humanizer=human, sleep=nosleep)
+    pcbang.human.greeted_night = "used"
+
+    async def go(text):
+        return [e async for e in d.reply(pcbang, "offline", None, text) if e.type == "npc_message"]
+
+    for text in ("이제 어떡하죠", "다들 무사히 집에 가면 좋겠다"):
+        assert asyncio.run(go(text)), text
