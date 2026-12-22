@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import os
 import secrets
+import time
+from collections import OrderedDict
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -271,9 +274,56 @@ class GameSession:
 class SessionStore:
     """메모리 세션 저장소. 토큰으로만 접근한다."""
 
-    def __init__(self, content: ContentBundle, clock_factory: Callable[[], GameClock] | None = None) -> None:
+    def __init__(
+        self,
+        content: ContentBundle,
+        clock_factory: Callable[[], GameClock] | None = None,
+        *,
+        max_sessions: int = 0,
+        idle_ttl_sec: float = 0.0,
+        now: Callable[[], float] = time.monotonic,
+    ) -> None:
+        """max_sessions·idle_ttl_sec가 0이면 제한 없음 (테스트 기본값)."""
         self._clock_factory = clock_factory or (lambda: build_clock(content))
-        self._sessions: dict[str, GameSession] = {}
+        # 마지막으로 쓴 순서대로 (앞이 가장 오래 안 쓴 세션)
+        self._sessions: OrderedDict[str, GameSession] = OrderedDict()
+        self._last_seen: dict[str, float] = {}
+        self.max_sessions = max_sessions
+        self.idle_ttl_sec = idle_ttl_sec
+        self._now = now
+
+    @classmethod
+    def from_env(cls, content: ContentBundle) -> SessionStore:
+        """공개 서버용. 세션은 메모리에만 있으므로 수와 유휴 시간을 묶어 둔다."""
+        return cls(
+            content,
+            max_sessions=int(os.environ.get("SESSION_MAX", "500")),
+            idle_ttl_sec=float(os.environ.get("SESSION_IDLE_HOURS", "24")) * 3600,
+        )
+
+    def __len__(self) -> int:
+        return len(self._sessions)
+
+    def _touch(self, sid: str) -> None:
+        self._sessions.move_to_end(sid)
+        self._last_seen[sid] = self._now()
+
+    def _drop(self, sid: str) -> None:
+        self._sessions.pop(sid, None)
+        self._last_seen.pop(sid, None)
+
+    def _evict(self) -> None:
+        """유휴 시간이 지난 세션을 버리고, 그래도 가득하면 가장 오래 안 쓴 세션부터 버린다."""
+        if self.idle_ttl_sec > 0:
+            cutoff = self._now() - self.idle_ttl_sec
+            while self._sessions:
+                sid = next(iter(self._sessions))
+                if self._last_seen[sid] > cutoff:
+                    break
+                self._drop(sid)
+        if self.max_sessions > 0:
+            while len(self._sessions) >= self.max_sessions:
+                self._drop(next(iter(self._sessions)))
 
     def create(self, difficulty: Difficulty = "normal", record_input: bool = True) -> GameSession:
         sid = secrets.token_urlsafe(9)
@@ -285,7 +335,9 @@ class SessionStore:
             clock=self._clock_factory(),
             traces=PlayerTraces(enabled=record_input),
         )
+        self._evict()
         self._sessions[sid] = s
+        self._touch(sid)
         return s
 
     def get(self, session_id: str, token: str) -> GameSession:
@@ -294,6 +346,10 @@ class SessionStore:
             raise GameError("session_not_found")
         if not secrets.compare_digest(s.token, token):
             raise GameError("invalid_token")
+        if self.idle_ttl_sec > 0 and self._now() - self._last_seen[session_id] > self.idle_ttl_sec:
+            self._drop(session_id)
+            raise GameError("session_not_found")
+        self._touch(session_id)
         return s
 
 

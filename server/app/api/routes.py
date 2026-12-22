@@ -12,9 +12,10 @@ import time
 from collections.abc import AsyncIterator
 from typing import Annotated, Any, NoReturn
 
-from fastapi import APIRouter, Body, Header, HTTPException, Path, Query, Request
+from fastapi import APIRouter, Body, Depends, Header, HTTPException, Path, Query, Request
 from fastapi.responses import StreamingResponse
 
+from app.api.limits import enforce_rate_limit
 from app.api.models import (
     AccuseAction,
     Action,
@@ -88,7 +89,7 @@ COMMON_ERRORS: dict[int | str, dict[str, Any]] = {
     429: {"model": ErrorBody, "description": "요청 제한"},
 }
 
-router = APIRouter(prefix="/api", responses=COMMON_ERRORS)
+router = APIRouter(prefix="/api", responses=COMMON_ERRORS, dependencies=[Depends(enforce_rate_limit)])
 
 SessionId = Annotated[str, Path(description="세션 id")]
 Token = Annotated[str, Header(alias="X-Session-Token", description="세션 생성 때 받은 토큰")]

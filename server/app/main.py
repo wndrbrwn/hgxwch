@@ -11,6 +11,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import TypeAdapter
 
+from app.api.limits import RateLimiter
 from app.api.models import PLAIN_SSE_EVENTS, StoryEvent
 from app.api.routes import router
 
@@ -37,6 +38,8 @@ def create_app() -> FastAPI:
     # 게임 시계 배속(게임 분/실제 초)과 이벤트 스트림 확인 간격. 테스트가 바꿀 수 있다
     app.state.clock_scale = float(os.environ.get("CLOCK_SCALE", "0.2"))
     app.state.events_interval = 1.0
+    # IP별 요청 제한 (architecture 8). 환경변수 값 0이면 그 제한을 끈다
+    app.state.limits = RateLimiter.from_env()
     app.openapi = lambda: build_openapi(app)  # type: ignore[method-assign]
     return app
 
@@ -95,7 +98,7 @@ def _wire_game(app: FastAPI) -> None:
 
     content = load_content()
     app.state.content = content
-    app.state.sessions = SessionStore(content)
+    app.state.sessions = SessionStore.from_env(content)
     app.state.events = EventRunner(content)
     app.state.puzzle = PuzzleJudge(content, app.state.events)
     app.state.tells = TellUnlocker(content)
