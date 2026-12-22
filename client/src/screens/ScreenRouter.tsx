@@ -7,6 +7,7 @@ import { ChatRoom } from "./ChatRoom";
 import { Archive } from "./Archive";
 import { Bbs } from "./Bbs";
 import { Club } from "./Club";
+import { CutOff, isCutOff } from "./CutOff";
 import { Homepage } from "./Homepage";
 import { Letter } from "./Letter";
 import { MainMenu } from "./MainMenu";
@@ -48,10 +49,11 @@ export function ScreenRouter() {
       </div>
     );
   }
-  const View = SCREEN_VIEWS[s.screen];
+  const cut = isCutOff(s);
+  const View = cut ? CutOff : SCREEN_VIEWS[s.screen];
   // key로 화면이 바뀔 때 입력 상태를 새로 시작한다 (즉시 다시 그리기)
   return (
-    <div data-screen={s.screen} key={s.screen}>
+    <div data-screen={cut ? "cut_off" : s.screen} key={cut ? "cut_off" : s.screen}>
       <View />
     </div>
   );
