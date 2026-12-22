@@ -1,6 +1,7 @@
 // 오프라인 장면 (4막 PC방). VHS로 찍은 화면 위에 날짜·재생 표시, 형광등, 노트북, 대화창이 얹힌다.
 // 정전은 조용히: 형광등은 하나씩 꺼지고, 소리·번쩍임·부드러운 전환은 없다 (horror_direction).
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { PcbangWalk } from "../fx/PcbangWalk";
 import { useGame } from "../game/GameProvider";
 import type { Stage } from "../game/state";
 import { Line } from "./ChatRoom";
@@ -182,6 +183,11 @@ function Choices({ options }: { options: { id: string; label: string }[] }) {
   );
 }
 
+/** 이 정지 화면이 처음 오면 그 자리에 입구에서 자리까지 걷는 장면을 먼저 보여준다 (act4 ev_arrive) */
+export const WALK_STILL = "pcbang_entrance";
+// 세션마다 한 번만 걷는다 (다시 들어와도 되풀이하지 않는다)
+const walked = new Set<string>();
+
 export function Offline() {
   const { state, say, timing, act } = useGame();
   const s = state.session;
@@ -206,6 +212,15 @@ export function Offline() {
     if (zoomRegion && ZOOM_INPUTS.has(c)) return void zoom();
     void say(t, "offline");
   };
+  const sid = s?.session_id ?? "";
+  const [walking, setWalking] = useState(false);
+  useEffect(() => {
+    if (stage.still?.id === WALK_STILL && !walked.has(sid)) {
+      walked.add(sid);
+      setWalking(true);
+    }
+  }, [stage.still, sid]);
+  const endWalk = useCallback(() => setWalking(false), []);
   const [left, setLeft] = useState<number | null>(s?.countdown_seconds ?? null);
   useEffect(() => {
     setLeft(s?.countdown_seconds ?? null);
@@ -226,7 +241,7 @@ export function Offline() {
       {left != null && <div className="hi">{`남은 시간 ${fmtCountdown(left)}`}</div>}
       <Lights lights={stage.lights} />
       {stage.turn && <Turn turn={stage.turn} />}
-      {stage.still && <Still key={stage.still.n} id={stage.still.id} />}
+      {walking ? <PcbangWalk fx={timing.fx} onDone={endWalk} /> : stage.still && <Still key={stage.still.n} id={stage.still.id} />}
       {zoomRegion && !stage.choice && (
         <div className="dim">
           <Pick input="확대" onPick={submit}>

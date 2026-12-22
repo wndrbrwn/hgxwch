@@ -372,6 +372,16 @@ body,
   left: 8px;
   color: #e8e8e8;
 }
+.of-still .room-scene {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.of-walk-skip {
+  position: absolute;
+  bottom: 6px;
+  right: 8px;
+}
 .of-list {
   margin: 4px 0;
   padding: 2px 8px;

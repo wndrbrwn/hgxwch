@@ -233,3 +233,36 @@ describe("PC방 카운터", () => {
     await screen.findByText(/전화\? 저기 카운터 거 써/);
   });
 });
+
+describe("PC방 입구 1인칭 걷기", () => {
+  const setup = (fx: number) => {
+    const api = new MockApiClient({ delayMs: 0, random: () => 0 });
+    const create = api.createSession.bind(api);
+    vi.spyOn(api, "createSession").mockImplementation(async (req) => {
+      const res = await create(req);
+      return { ...res, state: { ...res.state, connected: true, screen: "offline", scene: "sc_pcbang" } };
+    });
+    vi.spyOn(api, "events").mockImplementation(async function* () {
+      yield { type: "event", event_id: "ev_arrive", step: "vhs_still", still: "pcbang_entrance" } as never;
+    });
+    render(
+      <GameProvider api={api} timing={{ modemMs: 0, typeCps: 0, fx }}>
+        <Offline />
+      </GameProvider>,
+    );
+  };
+
+  it("입구 정지 화면이 처음 오면 그 자리에 걷기 장면, 스페이스로 건너뛰면 정지 화면", async () => {
+    setup(1);
+    await screen.findByRole("img", { name: "PC방 통로" });
+    fireEvent.keyDown(window, { key: " " });
+    await screen.findByLabelText("정지 화면");
+    expect(screen.queryByRole("img", { name: "PC방 통로" })).toBeNull();
+  });
+
+  it("효과를 끄면 걷지 않고 바로 정지 화면", async () => {
+    setup(0);
+    await screen.findByLabelText("정지 화면");
+    expect(screen.queryByRole("img", { name: "PC방 통로" })).toBeNull();
+  });
+});
