@@ -21,6 +21,7 @@ TALKATIVE = 3.0
 QUIET = -3.0
 BASE = 2.0
 RECENT_PENALTY = 6.0  # 바로 직전에 말했으면 감점
+FACE_TO_FACE = 50.0  # 마주 앉은 자리에서 방금 말한 사람. 이름을 부르면 그쪽이 먼저다
 GAP_BONUS = 0.5  # 안 말한 줄 수당 가산 (상한 GAP_CAP줄)
 GAP_CAP = 6
 REPLY_THRESHOLD = 4.0
@@ -106,12 +107,19 @@ class GroupOrchestrator:
         player: str,
         *,
         force: bool = False,
+        facing: str | None = None,
     ) -> Turn | None:
-        """force면 아무도 끌리지 않는 말이어도 가장 점수 높은 사람이 답한다."""
+        """force면 아무도 끌리지 않는 말이어도 가장 점수 높은 사람이 답한다.
+
+        facing은 방금 말해서 플레이어가 마주 보고 있는 사람의 대화명 (PC방).
+        """
         if not present:
             return None
         ranked = sorted(
-            ((self.score(n, text, log), i, n) for i, n in enumerate(present)),
+            (
+                (self.score(n, text, log) + (FACE_TO_FACE if n.handle == facing else 0.0), i, n)
+                for i, n in enumerate(present)
+            ),
             key=lambda t: (-t[0], t[1]),
         )
         top_score, _, top = ranked[0]

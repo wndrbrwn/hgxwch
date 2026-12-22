@@ -9,6 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
+Y2K = datetime(2000, 1, 1)
 COUNTDOWN_HOURS = 96
 _FMT = "%Y-%m-%dT%H:%M"
 
@@ -85,9 +86,13 @@ class GameClock:
         return self._deadline is not None
 
     def start_countdown(self, hours: int = COUNTDOWN_HOURS) -> None:
-        """현재 시각부터 hours시간. 이미 시작했으면 무시한다 (편지 재수신으로 늘어나지 않음)."""
+        """현재 시각부터 hours시간. 이미 시작했으면 무시한다 (편지 재수신으로 늘어나지 않음).
+
+        마감은 2000년 1월 1일 0시를 넘지 않는다. 1막을 일찍 끝내면 편지가 밤 끝(04:00)에 처리되는데,
+        그래도 자정에 0이 되어야 한다.
+        """
         if self._deadline is None:
-            self._deadline = self.now + timedelta(hours=hours)
+            self._deadline = min(self.now + timedelta(hours=hours), Y2K)
 
     @property
     def deadline(self) -> datetime | None:

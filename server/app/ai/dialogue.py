@@ -303,8 +303,16 @@ class NpcDialogue:
         if channel not in ("room", "offline") or not present:
             return None
         public = [c for c in session.chat_log if c.channel != "whisper"]
+        facing = None
+        if channel == "offline":
+            facing = next((c.speaker for c in reversed(public) if c.speaker != session.handle), None)
         turn = self._group.pick_primary(
-            present, text, public, session.handle or "손님", force=self._first_words(session, channel)
+            present,
+            text,
+            public,
+            session.handle or "손님",
+            facing=facing,
+            force=self._first_words(session, channel),
         )
         return turn.npc if turn else None
 

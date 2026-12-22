@@ -140,6 +140,9 @@ class Player:
             self.say("offline", line["offline"], line.get("to"))
         elif "choose" in line:
             res = self.call("POST", f"{self.path}/choices", line["choose"])
+            for ev in res.get("scene") or []:
+                self.show(ev)
+            self.log("    ---- 2007 ----")
             for ev in res.get("epilogue") or []:
                 self.show(ev)
             self.log(f"    [choice] {line['choose']} → {res.get('ending') or res}")
@@ -166,6 +169,7 @@ def main() -> None:
     ap.add_argument("--base", default="http://127.0.0.1:8151")
     ap.add_argument("--script", type=Path, default=DEFAULT)
     ap.add_argument("--out", type=Path)
+    ap.add_argument("--start-after", type=float, default=0, help="가입하고 접속까지 쉬는 초 (모델 예열)")
     ap.add_argument("--nights", type=int, default=99, help="앞에서부터 몇 밤만")
     args = ap.parse_args()
     script = yaml.safe_load(args.script.read_text(encoding="utf-8"))
@@ -174,10 +178,14 @@ def main() -> None:
     made = p.call("POST", "/api/sessions", {})
     p.token, p.path = made["token"], f"/api/sessions/{made['session_id']}"
     p.act({"type": "signup", "real_name": script["real_name"], "handle": script["handle"]})
+    time.sleep(args.start_after)
     for i, night in enumerate(script["nights"][: args.nights]):
         if i:
-            p.connected = False
             res = p.call("POST", f"{p.path}/advance")
+            while "quit_interrupted" in res.get("detail", ""):  # 02:22 전에 나가려 하면 그 장면이 먼저 온다
+                time.sleep(1)
+                res = p.call("POST", f"{p.path}/advance")
+            p.connected = False
             p.log(f"==== 다음 밤 {res.get('monologue') or res}")
         p.night(night["lines"])
     p.log(f"==== 끝 {json.dumps(p.call('GET', f'{p.path}/state'), ensure_ascii=False)[:3000]}")
