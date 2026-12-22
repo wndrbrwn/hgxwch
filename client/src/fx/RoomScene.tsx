@@ -50,6 +50,7 @@ export function RoomScene(props: { camera: Camera; progress: number; doorLight: 
         zoom = zoom === null || want < zoom - 0.3 ? want : zoom + (want - zoom) * 0.08;
         return roomCam(zoom, t);
       },
+      ink: () => 0.35 + Math.max(0, (zoom ?? 1) - 1) * 0.25,
       doorLight: () => live.current.doorLight,
     });
   }, []);

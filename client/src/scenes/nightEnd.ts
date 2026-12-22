@@ -48,7 +48,7 @@ export function nightEnd(shot: NightEnd, today: number): SceneDef {
       return (time) => ({
         scene: {
           camera: { ...shot.camera, yaw: shot.camera.yaw + Math.sin(time * 0.35) * 0.008 },
-          lights, ambient: [0.1, 0.11, 0.18], fog: { color: [0.015, 0.015, 0.03], near: 2.5, far: 9 }, time,
+          lights, ambient: [0.1, 0.11, 0.18], fog: { color: [0.015, 0.015, 0.03], near: 2.5, far: 9 }, ink: 0.35 + (today - 27) * 0.1, time,
         },
         items: [...still, ...Array.from({ length: FLAKES }, (_, n) => ({ mesh: flake, model: translation(...flakeAt(n, time)) }))],
       });
