@@ -199,6 +199,11 @@ class LLMGateway:
         assert last is not None
         raise last
 
+    async def warm(self, messages: list[ChatMessage]) -> None:
+        """로컬 모델이 앞부분을 미리 읽게 한다. 대사가 아니므로 호출 수·비용·기록에 넣지 않는다."""
+        params = self._routed("npc", GenerationParams(max_tokens=1, timeout_sec=180))
+        await complete(self._providers[0], messages, params)
+
     def _routed(self, task: Task, params: GenerationParams | None) -> GenerationParams:
         params = params or GenerationParams()
         model = self.config.model_by_task.get(task)

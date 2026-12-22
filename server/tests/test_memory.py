@@ -90,6 +90,6 @@ def test_memory_reaches_prompt(content):
     from app.ai.facts import PublicFacts
 
     pf = PublicFacts([], [], [], frozenset())
-    text = system_prompt(npc, pf, clock_hhmm="01:00", memory=["n1 밤: 그 사람이 말을 2번 걸었다."])
+    text = system_prompt(npc, pf, memory=["n1 밤: 그 사람이 말을 2번 걸었다."])
     assert "[기억]" in text and "n1 밤" in text
-    assert "[기억]" not in system_prompt(npc, pf, clock_hhmm="01:00")
+    assert "[기억]" not in system_prompt(npc, pf)

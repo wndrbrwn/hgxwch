@@ -125,6 +125,12 @@ def _find(request: Request, session_id: str, token: str) -> GameSession:
 TALK_COMMAND = "/말걸기"
 
 
+def _warm_up(request: Request, s: GameSession) -> None:
+    dialogue = getattr(request.app.state, "dialogue", None)
+    if dialogue is not None:
+        dialogue.warm_up(s)
+
+
 def _endings(request: Request) -> EndingJudge:
     judge: EndingJudge | None = getattr(request.app.state, "endings", None)
     if judge is None:
@@ -428,6 +434,7 @@ async def do_action(
         if isinstance(body, SignupAction):
             _check_handle(request, body.handle)
             s.signup(body.real_name, body.handle)
+            _warm_up(request, s)  # 프롤로그와 모뎀 접속을 보는 동안
             return ActionResult(accepted=True, events=request.app.state.events.open_game(s))
         elif isinstance(body, MoveAction):
             if s.screen == "modem" and body.screen == "main_menu":
@@ -588,6 +595,7 @@ async def advance(request: Request, session_id: SessionId, token: Token) -> Adva
         s.advance_night()
     except GameError as e:
         raise HTTPException(status_code=409, detail=e.code) from e
+    _warm_up(request, s)
     return AdvanceResponse(state=_state(request, s), monologue=monologue)
 
 

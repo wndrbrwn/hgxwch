@@ -5,7 +5,7 @@ import pytest
 from app.ai import NpcDialogue, RuleValidator
 from app.ai.conditions import CondContext
 from app.ai.facts import PublicFacts, assemble
-from app.ai.prompt import system_prompt
+from app.ai.prompt import build_messages, system_prompt
 from app.ai.validator import ValidationContext, given_name_hit
 from app.content import load_content
 from app.content.loader import default_content_dir
@@ -26,7 +26,7 @@ def test_voiced_characters_have_a_clean_public_profile(npc):
 
 def test_prompt_uses_public_profile_not_design_notes():
     npc = CONTENT.characters["chulgeun"]
-    prompt = system_prompt(npc, PublicFacts([], [], [], frozenset()), clock_hhmm="01:00")
+    prompt = system_prompt(npc, PublicFacts([], [], [], frozenset()))
     assert npc.public_profile.split(".")[0] in prompt
     assert "해고" not in prompt
 
@@ -122,7 +122,7 @@ def test_members_reach_the_system_prompt():
 
     npc = CONTENT.characters["dawn3am"]
     members = member_lines(CONTENT.characters, npc.id)
-    prompt = system_prompt(npc, PublicFacts([], [], [], frozenset()), clock_hhmm="01:00", members=members)
+    prompt = system_prompt(npc, PublicFacts([], [], [], frozenset()), members=members)
     assert "[회원들]" in prompt and "별사탕: 오락실 스티커사진" in prompt
 
 
@@ -131,17 +131,19 @@ def test_prompt_states_the_date_and_days_to_y2k():
 
     npc = CONTENT.characters["sysop"]
     empty = PublicFacts([], [], [], frozenset())
-    prompt = system_prompt(npc, empty, clock_hhmm="01:00", today=date(1999, 12, 28))
+    prompt = build_messages(npc, empty, [], "손님", "안녕", clock_hhmm="01:00", today=date(1999, 12, 28))[
+        1
+    ].content
     assert "1999년 12월 28일 01:00" in prompt and "4일 남짓" in prompt
 
 
 def test_static_prompt_prefix_does_not_change_with_clock_or_facts():
     """로컬 모델의 프롬프트 캐시가 먹도록 시각·사실은 뒤에 둔다."""
-    from datetime import date
-
     npc = CONTENT.characters["sysop"]
     fa, fb = PublicFacts(["사실 A"], [], [], frozenset()), PublicFacts(["사실 B"], [], [], frozenset())
-    a = system_prompt(npc, fa, clock_hhmm="01:00", today=date(1999, 12, 28))
-    b = system_prompt(npc, fb, clock_hhmm="02:17", today=date(1999, 12, 29))
+    a = system_prompt(npc, fa)
+    b = system_prompt(npc, fb)
     head = a.split("[아는 것]")[0]
-    assert b.startswith(head) and "[규칙]" in head and "01:00" not in head
+    assert b.startswith(head) and "[규칙]" in head
+    other = system_prompt(CONTENT.characters["dawn3am"], fa)
+    assert other.startswith(a.split("[인물]")[0])  # 규칙은 모두에게 같은 앞부분

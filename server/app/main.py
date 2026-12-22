@@ -109,6 +109,7 @@ def _wire_game(app: FastAPI) -> None:
     """콘텐츠, 세션 저장소, NPC 대화를 앱에 연결한다. 콘텐츠가 틀리면 시작 실패 (5.3.2)."""
     from app.ai import BbsIndex, NpcDialogue, RuleValidator
     from app.ai.humanizer import Humanizer
+    from app.ai.warm import PromptWarmer
     from app.content import load_content
     from app.game import EventRunner, PuzzleJudge, SessionStore
     from app.game.tells import TellUnlocker
@@ -122,6 +123,9 @@ def _wire_game(app: FastAPI) -> None:
     if settings.provider != "ollama" and not os.environ.get("CORS_ORIGINS", "").strip():
         log.warning("설정 확인: CORS_ORIGINS가 비어 있다 (다른 출처의 클라이언트가 부를 수 없다)")
     call_log = CallLog.from_env()  # DATABASE_URL(sqlite)이 있을 때만 llm_calls·npc_replies 기록
+    gateway = create_gateway(settings, call_log=call_log)
+    # 로컬 모델은 앞부분을 미리 읽혀 둔다 (LLM_WARMUP=0이면 끈다). 유료 API에는 비용만 들어 켜지 않는다
+    warm = settings.provider == "ollama" and os.environ.get("LLM_WARMUP", "1") != "0"
     app.state.content = content
     app.state.sessions = SessionStore.from_env(content)
     app.state.events = EventRunner(content)
@@ -130,12 +134,13 @@ def _wire_game(app: FastAPI) -> None:
     app.state.bbs = BbsIndex(content.bbs)
     app.state.dialogue = NpcDialogue(
         content,
-        create_gateway(settings, call_log=call_log),
+        gateway,
         RuleValidator(),
         chars_per_sec=8.0,
         humanizer=Humanizer(),
         bbs_index=app.state.bbs,
         outcome_sink=call_log.reply if call_log else None,
+        warmer=PromptWarmer(gateway.warm) if warm else None,
     )
 
 

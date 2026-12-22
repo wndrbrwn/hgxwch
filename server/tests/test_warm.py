@@ -1,0 +1,126 @@
+"""프롬프트 예열: 순서, 중복, 플레이어에게 비켜 주기, 실제 프롬프트와 앞부분이 같은지."""
+
+import asyncio
+
+import pytest
+
+from app.ai import NpcDialogue, RuleValidator
+from app.ai.prompt import HISTORY_MIN, HISTORY_STEP, recent
+from app.ai.warm import FORGET_SEC, PromptWarmer
+from app.content import load_content
+from app.content.loader import default_content_dir
+from app.game import SessionStore
+from app.game.session import ChatLine
+from app.llm import ChatMessage, LLMUnavailable
+from app.llm.fake import FakeProvider
+
+
+def head(text):
+    return lambda: [ChatMessage(role="system", content=text)]
+
+
+def test_reads_each_head_once_in_order():
+    async def go():
+        got = []
+
+        async def read(m):
+            got.append(m[0].content)
+
+        w = PromptWarmer(read)
+        w.add([head("a"), head("b"), head("a")])
+        await w._worker
+        w.add([head("b")])
+        await w._worker
+        return got
+
+    assert asyncio.run(go()) == ["a", "b"]
+
+
+def test_steps_aside_for_the_player_then_resumes():
+    async def go():
+        log = []
+
+        async def read(m):
+            log.append("start")
+            await asyncio.sleep(0.02)
+            log.append("end")
+
+        w = PromptWarmer(read)
+        w.add([head("a")])
+        await asyncio.sleep(0.005)
+        with w.paused():
+            await asyncio.sleep(0.03)
+            log.append("reply")
+        await w._worker
+        return log
+
+    assert asyncio.run(go()) == ["start", "reply", "start", "end"]
+
+
+def test_failure_is_quiet_and_unloaded_model_is_warmed_again():
+    async def go():
+        calls = []
+        t = [0.0]
+
+        async def read(m):
+            calls.append(m[0].content)
+            raise LLMUnavailable("down")
+
+        w = PromptWarmer(read, now=lambda: t[0])
+        w.add([head("a")])
+        await w._worker
+        t[0] += FORGET_SEC + 1
+        w.add([head("a")])
+        await w._worker
+        return calls
+
+    assert asyncio.run(go()) == ["a", "a"]
+
+
+@pytest.fixture(scope="module")
+def content():
+    return load_content(default_content_dir())
+
+
+def test_warmed_head_is_a_real_prefix_of_the_reply_prompt(content):
+    provider = FakeProvider(["네"])
+    s = SessionStore(content).create()
+    s.signup("김철수", "철수")
+
+    async def go():
+        warmed = []
+
+        async def read(m):
+            warmed.append(m)
+
+        w = PromptWarmer(read)
+        d = NpcDialogue(content, provider, RuleValidator(), warmer=w)
+        d.warm_up(s)
+        await w._worker
+        await d.generate(s, content.characters["sysop"], "안녕하세요")
+        return warmed
+
+    warmed = asyncio.run(go())
+    assert len(warmed) >= 5
+    system, user = provider.calls[0][0]
+    mine = next(m for m in warmed if m[0].content == system.content)
+    assert user.content.startswith(mine[1].content)
+
+
+def test_history_window_moves_in_steps():
+    lines = [ChatLine("a", str(i)) for i in range(40)]
+    starts = [int(recent(lines[:n])[0].text) for n in range(1, 41)]
+    assert len(set(starts)) <= 40 / HISTORY_STEP + 1  # 앞부분은 STEP줄마다 한 번만 바뀐다
+    assert all(HISTORY_MIN <= len(recent(lines[:n])) < HISTORY_MIN + HISTORY_STEP for n in range(8, 41))
+    assert recent([]) == []
+
+
+def test_shared_head_is_under_half_of_every_prompt(content):
+    """절반을 넘으면 llama.cpp가 앞 사람 것을 덮어써서 사람이 바뀔 때마다 처음부터 읽는다."""
+    s = SessionStore(content).create()
+    s.signup("김철수", "철수")
+    d = NpcDialogue(content, FakeProvider(["네"]), RuleValidator())
+    heads = [d._head(s, n)[0].content for n in d._tonight(s)]
+    shared = heads[0].split("[인물]")[0]
+    assert all(h.startswith(shared) for h in heads)
+    assert all(len(shared) < 0.45 * len(h) for h in heads)

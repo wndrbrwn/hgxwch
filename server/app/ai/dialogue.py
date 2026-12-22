@@ -15,7 +15,9 @@ import re
 import time
 import uuid
 from collections.abc import AsyncIterator, Callable
+from contextlib import nullcontext
 from dataclasses import dataclass, replace
+from functools import partial
 from typing import Any
 
 from app.ai.attribution import asks_author, others_of
@@ -24,9 +26,11 @@ from app.ai.confirm import is_confirm_bait, is_unexplained_question
 from app.ai.facts import PublicFacts, assemble
 from app.ai.group import GroupOrchestrator, Turn
 from app.ai.humanizer import Gate, Humanizer, is_meta
-from app.ai.prompt import build_messages, member_lines
+from app.ai.ownwords import keep_own_words
+from app.ai.prompt import build_messages, member_lines, system_prompt
 from app.ai.rag import BbsIndex
 from app.ai.validator import NAME_TAIL, ReplyValidator, ValidationContext, Verdict, modern_word, squash
+from app.ai.warm import PromptWarmer
 from app.api.models import Channel, NpcMessageEvent, NpcTypingEvent, SseEvent
 from app.content import ContentBundle
 from app.content.schemas import Character
@@ -58,14 +62,22 @@ RETRY_NUDGES: dict[str, str] = {
     "repeat": "방금 한 말이나 상대가 한 말을 되풀이하지 않는다. 다른 말로 짧게.",
     "explains": "왜 그런지, 누가 그랬는지는 모른다. 단정하지 말고 모르겠다는 듯, 꺼림칙하다는 듯 짧게.",
 }
-RAG_TOP_K = 2  # NPC 프롬프트에 넣는 게시글 수
-RAG_CHARS = 160  # 글당 최대 글자 수
+REPLY_TOKENS = 64
+RAG_TOP_K = 1  # NPC 프롬프트에 넣는 게시글 수
+RAG_CHARS = 80  # 글당 최대 글자 수
+RAG_MIN_SCORE = 4.5  # 이보다 낮으면 흔한 어미만 겹친 글이다 ('다들 뭐해요' ↔ '다들 힘내시오')
 _SENTENCE_END = re.compile(r"(?<=[.!?…~])\s+|\n+")
 _CLEAN = re.compile(r"^\s*<?[^>\s]{1,12}>\s*")  # 모델이 붙이는 "<대화명> " 머리말
 
 
 def split_sentences(text: str) -> list[str]:
     return [p.strip() for p in _SENTENCE_END.split(text.strip()) if p.strip()]
+
+
+def _whole(text: str) -> str:
+    """길이 제한에 걸려 끊긴 말은 마지막으로 끝난 문장까지만 쓴다. 끝난 문장이 없으면 그대로 둔다."""
+    ends = [m.end() for m in re.finditer(r"[.!?…~※]|[ㅋㅎㅠㅜ]{2,}", text)]
+    return text[: ends[-1]] if ends else text
 
 
 def _clean(text: str, handle: str) -> str:
@@ -160,11 +172,14 @@ class NpcDialogue:
         outcome_sink: Callable[[ReplyOutcome], None] | None = None,
         reply_budget_sec: float | None = None,
         clock: Callable[[], float] = time.monotonic,
+        warmer: PromptWarmer | None = None,
     ) -> None:
         self._content = content
+        self._members = member_lines(content.characters)  # 모두에게 같은 목록 (앞부분 캐시를 나눠 쓴다)
         self._provider = provider
         self._validator = validator
-        self._params = params or GenerationParams()
+        # 한 줄이면 충분하다. 길게 쓰기 시작하면 어차피 검증에서 걸리고, 로컬 CPU에서는 한 글자가 아깝다
+        self._params = params or GenerationParams(max_tokens=REPLY_TOKENS, stop=["\n"], temperature=0.6)
         self._cps = chars_per_sec
         self._bbs = bbs_index
         self._sleep = sleep or asyncio.sleep
@@ -178,7 +193,37 @@ class NpcDialogue:
             else float(os.environ.get("REPLY_BUDGET_SEC", "30"))
         )
         self._clock = clock
+        self._warmer = warmer
         self._outcome_sink = outcome_sink  # npc_replies 기록 (architecture 7: 검증 결과·재시도 수)
+
+    # ------------------------------------------------------------------ 예열
+
+    def warm_up(self, session: GameSession) -> None:
+        """이 밤에 나올 사람들의 프롬프트 앞부분을 온 순서대로 미리 읽힌다 (로컬 모델에서만)."""
+        if self._warmer is not None:
+            self._warmer.add([partial(self._head, session, npc) for npc in self._tonight(session)])
+
+    def _tonight(self, session: GameSession) -> list[Character]:
+        act = self._content.acts.get(f"act{session.act}")
+        if act is None:
+            return []
+        presence = act.presence
+        if isinstance(presence, dict):
+            presence = presence.get(session.night, [])
+        coming = sorted((p for p in presence if p.join != "never"), key=lambda p: _clock_key(p.join))
+        ids = list(dict.fromkeys([*(p.npc for p in coming), *act.offline_cast]))
+        cast = (self._content.characters.get(i) for i in ids)
+        return [c for c in cast if c is not None and c.uses_llm]
+
+    def _head(self, session: GameSession, npc: Character) -> list[ChatMessage]:
+        facts = assemble(self._content, npc, self._ctx(session, npc))
+        facts = replace(facts, facts=[self._unname(t) for t in facts.facts])
+        memory = session.memory_of(npc.id).prompt_lines()
+        system = system_prompt(npc, facts, memory=memory, members=self._members)
+        return [
+            ChatMessage(role="system", content=system),
+            ChatMessage(role="user", content="[최근 대화]\n"),
+        ]
 
     def _report(
         self, session: GameSession, npc: Character, attempts: int, reasons: list[str], ok: bool
@@ -353,6 +398,7 @@ class NpcDialogue:
             f"게시판 글 '{h.post.title}' ({h.post.meta.handle}, {h.post.meta.date}): "
             + " ".join(h.post.body.split("---")[0].split())[:RAG_CHARS]
             for h in hits
+            if h.score >= RAG_MIN_SCORE  # 검색어가 없으면('ㅋㅋㅋ') 최신 글이 점수 0으로 온다
         ]
 
     async def _complete(self, session: GameSession, messages: list[ChatMessage], key: str | None) -> str:
@@ -360,7 +406,7 @@ class NpcDialogue:
             done = await self._provider.run("npc", session.session_id, messages, self._params, key=key)
         else:
             done = await complete(self._provider, messages, self._params)
-        return done.text
+        return _whole(done.text) if done.stats.finish_reason == "length" else done.text
 
     def _cache_key(self, session: GameSession, npc: Character, text: str) -> str | None:
         if not isinstance(self._provider, LLMGateway):
@@ -395,7 +441,8 @@ class NpcDialogue:
         ctx = self._ctx(session, npc)
         facts = assemble(self._content, npc, ctx)
         posts = self.recall_posts(session, npc, text)
-        facts = replace(facts, facts=[self._unname(t) for t in [*facts.facts, *posts]])
+        facts = replace(facts, facts=[self._unname(t) for t in facts.facts])
+        posts = [self._unname(t) for t in posts]
         hint = session.pending_hint[1] if session.pending_hint and session.pending_hint[0] == npc.id else None
         messages = build_messages(
             npc,
@@ -406,14 +453,15 @@ class NpcDialogue:
             clock_hhmm=ctx.clock_hhmm,
             memory=session.memory_of(npc.id).prompt_lines(),
             hint=hint,
-            members=member_lines(self._content.characters, npc.id),
+            members=self._members,
+            posts=posts,
             today=session.clock.now.date(),
         )
         vctx = ValidationContext(
             npc_id=npc.id,
             withheld_fact_ids=facts.withheld_fact_ids,
             withheld_texts=facts.withheld_texts,
-            public_texts=tuple(facts.facts),
+            public_texts=(*facts.facts, *posts),
             forbidden_terms=self._forbidden_terms(npc),
             given_names=self._given_names(npc),
             others=others_of(self._content, npc.id),
@@ -440,7 +488,7 @@ class NpcDialogue:
             try:
                 # 재시도는 캐시를 쓰지 않는다 (같은 원문이 또 나오므로)
                 raw = await self._complete(session, prompt, key if attempts == 1 else None)
-                reply = _clean(raw, npc.handle)
+                reply = keep_own_words(_clean(raw, npc.handle), npc.id, text)
             except LLMError as e:
                 reasons.append(f"llm:{type(e).__name__}")
                 break  # 상한 초과, Provider 장애 등. 같은 방법으로 다시 불러도 소용없다. 바로 fallback
@@ -534,7 +582,8 @@ class NpcDialogue:
         speaker: str,
     ) -> AsyncIterator[SseEvent]:
         yield NpcTypingEvent(handle=npc.handle, typing=True)
-        body, _ = await self.generate(session, npc, text, channel=channel, speaker=speaker)
+        with self._warmer.paused() if self._warmer else nullcontext():
+            body, _ = await self.generate(session, npc, text, channel=channel, speaker=speaker)
         lines = self._human.shape(session, npc, body) if self._human else split_sentences(body) or [body]
         async for ev in self._emit(session, npc, channel, to, lines, human=False, typing_on=False):
             yield ev

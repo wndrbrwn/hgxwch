@@ -10,7 +10,9 @@ from app.content.schemas import Character
 from app.game.session import ChatLine
 from app.llm import ChatMessage
 
-HISTORY_LINES = 8
+# 최근 대화는 줄마다 한 칸씩 밀지 않고 묶음으로 민다. 창이 매번 밀리면 앞부분 캐시가 매번 깨진다
+HISTORY_MIN = 3
+HISTORY_STEP = 3  # 넣는 줄 수는 HISTORY_MIN ~ HISTORY_MIN+HISTORY_STEP-1
 _Y2K = date(2000, 1, 1)
 
 _FORMAT_RULES = [
@@ -28,48 +30,77 @@ def system_prompt(
     npc: Character,
     facts: PublicFacts,
     *,
-    clock_hhmm: str,
     memory: list[str] | None = None,
-    hint: str | None = None,
     members: list[str] | None = None,
-    today: date | None = None,
 ) -> str:
-    # 순서: 바뀌지 않는 것(인물·말투·회원·규칙)을 앞에, 바뀌는 것(사실·기억·시각)을 뒤에.
-    # 로컬 모델은 앞부분이 같으면 계산을 재사용한다 (첫 줄에 분 단위 시각이 있으면 매분 처음부터 다시 읽는다)
-    out = [f"너는 PC통신 동호회 대화방의 '{npc.handle}'이다. ({npc.role}) 때는 1999년 12월.", ""]
+    """바뀌지 않는 앞부분. 로컬 모델은 앞에서부터 같은 만큼만 계산을 다시 쓴다 (CPU에서는 이게 응답 시간이다).
+
+    모두에게 같은 것(규칙) → 인물마다 같은 것 → 단서가 풀릴 때만 바뀌는 것(사실·기억) 순서.
+    모두에게 같은 앞부분은 전체의 절반을 넘지 않게 둔다. llama.cpp(Ollama)는 앞 프롬프트와 절반 넘게
+    겹치면 앞의 것을 따로 저장하지 않고 덮어써서, 사람이 바뀔 때마다 처음부터 다시 읽는다.
+    말할 때마다 바뀌는 것(시각, 게시글, 이번에 꺼낼 말)은 여기 넣지 않고 turn_prompt에 둔다.
+    """
+    out = ["1999년 12월, PC통신 동호회 별빛통신의 대화방. 너는 아래 [인물] 한 사람으로 말한다.", "", "[규칙]"]
+    out += [f"- {r}" for r in _FORMAT_RULES]
     # profile은 비밀이 섞인 설계 메모라 넣지 않는다. 공개용 소개만 (CLAUDE.md 원칙 3)
+    out += ["", "[인물]", f"너는 '{npc.handle}'이다. ({npc.role})"]
     if npc.public_profile:
-        out += ["[인물]", npc.public_profile.strip(), ""]
+        out.append(npc.public_profile.strip())
     if npc.speech:
-        out.append("[말투]")
+        out += ["", "[말투]"]
         out += [f"- {r}" for r in npc.speech.rules]
         out.append("예시:")
         out += [f"  {e}" for e in npc.speech.examples]
-        out.append("")
     if members:
-        # 다른 회원의 공개 소개 한 줄. 남의 일을 지어내지 않게 (public_profile은 비밀이 없다)
-        out += ["[회원들] (동호회에 알려진 것만)", *[f"- {m}" for m in members], ""]
-    out.append("[규칙]")
-    out += [f"- {r}" for r in _FORMAT_RULES]
+        # 회원의 공개 소개 한 줄. 남의 일을 지어내지 않게 (public_profile은 비밀이 없다)
+        out += ["", "[회원들] (동호회에 알려진 것만)", *[f"- {m}" for m in members]]
     out += ["", "[아는 것]"]
     out += [f"- {t}" for t in facts.facts] or ["- (특별히 말할 것 없음)"]
+    if facts.lies:
+        out += ["", "[그 일을 물어보면 이렇게 둘러댄다] (묻기 전에 먼저 꺼내지 않는다)"]
+        out += [f"- {c}" for c in facts.lies]
     if memory:
         out += ["", "[기억] (지난 밤들에 이 사람과 있었던 일. 말투와 태도에만 반영한다)"]
         out += [f"- {m}" for m in memory]
-    if facts.lies:
-        out += ["", "[이 사람이 사실처럼 말하는 것]"]
-        out += [f"- {c}" for c in facts.lies]
-    if hint:
-        out += ["", "[이번에 슬쩍 꺼낼 이야기] (자세히 설명하지 않는다. 지나가듯 한 마디)", f"- {hint}"]
-    when = f"1999년 {today.month}월 {today.day}일 {clock_hhmm}" if today else f"1999년 12월 {clock_hhmm}"
-    out += ["", f"[지금] {when}."]
-    if today and today < _Y2K:
-        out.append(f"2000년 1월 1일 0시(Y2K)까지 {(_Y2K - today).days}일 남짓 남았다.")
     return "\n".join(out)
 
 
-def member_lines(characters: dict[str, Character], npc_id: str) -> list[str]:
-    """npc_id를 뺀 대화하는 회원들의 '대화명: 공개 소개 첫 문장'."""
+def _now_line(clock_hhmm: str, today: date | None) -> str:
+    if today is None:
+        return f"[지금] 1999년 12월 {clock_hhmm}"
+    now = f"[지금] {today.year}년 {today.month}월 {today.day}일 {clock_hhmm}"
+    return f"{now}. 2000년까지 {(_Y2K - today).days}일 남짓" if today < _Y2K else now
+
+
+def turn_prompt(
+    npc: Character,
+    history: list[ChatLine],
+    speaker: str,
+    text: str,
+    *,
+    clock_hhmm: str,
+    posts: list[str] | None = None,
+    hint: str | None = None,
+    today: date | None = None,
+) -> str:
+    """이번 말에만 해당하는 것. 덜 바뀌는 최근 대화가 앞, 매번 바뀌는 것이 뒤."""
+    log = "\n".join(f"<{_line(h.speaker)}> {_line(h.text)}" for h in recent(history)) or "(아직 대화 없음)"
+    out = ["[최근 대화]", log, ""]
+    if posts:
+        out += ["[떠오른 게시글]", *[f"- {p}" for p in posts]]
+    if hint:
+        out += ["[이번에 슬쩍 꺼낼 이야기] (자세히 설명하지 않는다. 지나가듯 한 마디)", f"- {hint}"]
+    out += [_now_line(clock_hhmm, today), f"<{_line(speaker)}> {_line(text)}", ""]
+    return "\n".join(out) + f"\n{npc.handle}의 다음 대사 한 줄만 쓴다."
+
+
+def recent(history: list[ChatLine]) -> list[ChatLine]:
+    start = max(0, (len(history) - HISTORY_MIN) // HISTORY_STEP * HISTORY_STEP)
+    return history[start:]
+
+
+def member_lines(characters: dict[str, Character], npc_id: str | None = None) -> list[str]:
+    """대화하는 회원들의 '대화명: 공개 소개 첫 문장'. npc_id를 주면 그 사람은 뺀다."""
     out = []
     for c in characters.values():
         if c.id == npc_id or not c.uses_llm or not c.public_profile:
@@ -91,26 +122,21 @@ def build_messages(
     npc: Character,
     facts: PublicFacts,
     history: list[ChatLine],
-    player_handle: str,
-    player_text: str,
+    speaker: str,
+    text: str,
     *,
     clock_hhmm: str,
     memory: list[str] | None = None,
     hint: str | None = None,
     members: list[str] | None = None,
+    posts: list[str] | None = None,
     today: date | None = None,
 ) -> list[ChatMessage]:
-    """최근 대화는 한 덩어리 데이터로 넣고, 플레이어 말은 마지막 user 메시지에 인용 형태로 둔다."""
-    recent = history[-HISTORY_LINES:]
-    log = "\n".join(f"<{_line(h.speaker)}> {_line(h.text)}" for h in recent) or "(아직 대화 없음)"
-    said = f"<{_line(player_handle)}> {_line(player_text)}"
-    user = f"[최근 대화]\n{log}\n\n{said}\n\n{npc.handle}의 다음 대사만 쓴다."
+    """최근 대화는 한 덩어리 데이터로 넣고, 지금 들은 말은 마지막 user 메시지에 인용 형태로 둔다."""
+    turn = turn_prompt(
+        npc, history, speaker, text, clock_hhmm=clock_hhmm, posts=posts, hint=hint, today=today
+    )
     return [
-        ChatMessage(
-            role="system",
-            content=system_prompt(
-                npc, facts, clock_hhmm=clock_hhmm, memory=memory, hint=hint, members=members, today=today
-            ),
-        ),
-        ChatMessage(role="user", content=user),
+        ChatMessage(role="system", content=system_prompt(npc, facts, memory=memory, members=members)),
+        ChatMessage(role="user", content=turn),
     ]

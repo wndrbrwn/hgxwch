@@ -205,8 +205,7 @@ def test_reading_post_unlocks_clue_via_director(client):
 
 
 def test_stuck_player_gets_npc_hint_once(client):
-    from app.ai.facts import PublicFacts
-    from app.ai.prompt import system_prompt
+    from app.ai.prompt import turn_prompt
 
     base, h = _start(client)
     _play_in(client, base, h)
@@ -224,8 +223,7 @@ def test_stuck_player_gets_npc_hint_once(client):
     assert s.pending_hint is not None and s.pending_hint[0] == "sysop"
     npc_id, line = s.pending_hint
     npc = client.app.state.content.characters[npc_id]
-    facts = PublicFacts(facts=[], lies=[], revealed_secret_ids=[], withheld_fact_ids=frozenset())
-    prompt = system_prompt(npc, facts, clock_hhmm="00:30", hint=line)
+    prompt = turn_prompt(npc, [], "철수", "네", clock_hhmm="00:30", hint=line)
     assert line in prompt and "슬쩍" in prompt
 
 
