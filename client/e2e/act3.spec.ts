@@ -27,6 +27,13 @@ test("3막 실서버: 넷째 밤 새벽세시가 알려 준 자료실을 0412로
       { timeout: 120_000, intervals: [1000] },
     )
     .toContain("비밀번호 0412");
+  // 서버 시계는 이벤트 스트림이 열려 있을 때만 간다. 자료실을 보는 사이 밤이 끝나지 않게 스트림을 막고 이어서 접속한다
+  await page.route("**/events", (r) => r.fulfill({ status: 200, contentType: "text/event-stream", body: ": \n\n" }));
+  await page.reload();
+  await expect(page.locator("[data-screen=title] img.title-logo")).toBeVisible();
+  await page.keyboard.press("Space");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("[data-screen=chat_room]")).toBeVisible({ timeout: 20_000 });
   // 날짜가 멈춘 사람: 새벽세시 말 앞에 [97/12/21 HH:MM]이 찍힌다 (이후 말부터)
   await page.getByRole("button", { name: "뒤로", exact: true }).click();
   await expect(page.locator("[data-screen=club]")).toBeVisible();

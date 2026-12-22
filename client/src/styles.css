@@ -118,6 +118,8 @@ body,
   color: var(--ink);
   font: 16px/1.25 "NeoDunggeunmo", "HgxSymbols", "GulimChe", monospace;
   white-space: pre-wrap;
+  /* 띄어쓰기 없이 길게 친 글도 화면 안에서 꺾는다 */
+  overflow-wrap: anywhere;
   -webkit-font-smoothing: none;
   font-smooth: never;
 }
