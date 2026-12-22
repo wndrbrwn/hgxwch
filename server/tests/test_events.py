@@ -373,7 +373,8 @@ def test_effects_only_timed_event_sets_flag_in_act4(play):
     _to_act(s, 4)
     _night_at(s, "22:00")
     runner.poll(s)
-    assert "confront_done" in s.flags and "c_notice_author" in s.clues
+    # 고백 장면이 시작되면 그날 얘기가 열린다. confront_done은 모두 말한 뒤 (test_act4_scenes)
+    assert "confront_started" in s.flags and "c_notice_author" in s.clues
 
 
 def test_trust_condition_and_whisper_channel(play):

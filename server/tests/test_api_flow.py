@@ -266,6 +266,7 @@ def test_pcbang_accepts_offline_messages(client):
 
 
 def test_resent_message_is_not_judged_or_answered_twice(client):
+    client.app.state.clock_scale = 0.0  # 느린 PC에서 요청 사이에 밤이 끝나 버리지 않게
     base, h = _start(client)
     _play_in(client, base, h)
     for screen in ("club", "chat_room"):
@@ -288,6 +289,7 @@ def test_resent_message_whose_first_stream_was_never_read_gets_an_answer(client)
     """연결이 먼저 끊겨 첫 스트림이 안 읽혔으면, 재전송 때 판정은 되풀이하지 않고 대답만 만든다."""
     from app.game.session import SentMessage
 
+    client.app.state.clock_scale = 0.0
     base, h = _start(client)
     _play_in(client, base, h)
     for screen in ("club", "chat_room"):

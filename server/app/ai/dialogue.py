@@ -51,6 +51,7 @@ RETRY_NUDGES: dict[str, str] = {
     "too_long": "더 짧게. 한두 문장.",
     "too_many_sentences": "더 짧게. 한두 문장.",
     "format": "꾸밈 없이 대화방에 치듯 한 줄로.",
+    "narration": "지문이나 설명 없이, 키보드로 직접 친 말만 쓴다.",
     "meta_word": "대화방 사람으로서 짧게 받아친다. 자기 정체 얘기는 하지 않는다.",
     "anachronism": "1999년에 없는 말은 모른다. 그 낱말을 다시 쓰지 말고, 못 알아들은 듯 짧게 되묻는다.",
     "english": (
@@ -80,8 +81,22 @@ def _whole(text: str) -> str:
     return text[: ends[-1]] if ends else text
 
 
+def _spoken(text: str, handle: str) -> str:
+    """소설처럼 쓴 답('별사탕은 웃으면서 "그랬어용"라고')이면 따옴표 속 말만 꺼낸다.
+
+    답 전체를 감싼 따옴표도 벗긴다.
+    """
+    quoted = re.search(r'["“]([^"“”]{2,})(["”]|$)', text)
+    if quoted is None:
+        return text
+    before = text[: quoted.start()].strip()
+    if not before or re.match(rf"{re.escape(handle)}\s*(은|는|이|가|님)", before):
+        return quoted.group(1)
+    return text
+
+
 def _clean(text: str, handle: str) -> str:
-    text = text.strip()
+    text = _spoken(text.strip(), handle)
     # 모델이 자기 대화명에 어미만 붙여 첫 문장으로 쓰는 경우 ('출근중하오. 이런 때인가구려.')
     m = re.match(rf"{re.escape(handle)}[가-힣]{{0,3}}([.?!]+\s*|$)", text)
     if m:
