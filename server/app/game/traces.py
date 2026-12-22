@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 
@@ -84,8 +85,30 @@ _PROFANITY = (
     "nigger",
     "faggot",
 )
+# 한글로 읽은 숫자 (공일공 일이삼사). 세 글자 이상 이어질 때만 숫자로 바꾼다 (과차단 쪽)
+_KO_DIGIT = {
+    "공": "0",
+    "영": "0",
+    "빵": "0",
+    "일": "1",
+    "이": "2",
+    "삼": "3",
+    "사": "4",
+    "오": "5",
+    "육": "6",
+    "륙": "6",
+    "칠": "7",
+    "팔": "8",
+    "구": "9",
+}
+_KO_DIGIT_RUN = re.compile(f"[{''.join(_KO_DIGIT)}]{{3,}}")
 _ZERO_WIDTH = re.compile(r"[\u200b-\u200f\u2060\ufeff]")
 _SEP = re.compile(r"[\s.\-_,~*^'\"`!?]+")
+
+
+def _nfkc(text: str) -> str:
+    """전각·호환 문자를 보통 문자로. 한글 호환 자모(ㅅㅂ)는 NFKC가 조합용 자모로 바꿔 버리므로 그대로 둔다."""
+    return "".join(c if "\u3130" <= c <= "\u318f" else unicodedata.normalize("NFKC", c) for c in text)
 
 
 def _fold(text: str) -> str:
@@ -105,7 +128,10 @@ class PiiFilter:
         t = _ZERO_WIDTH.sub("", text)
         if not t.strip():
             return PiiVerdict(False, "empty")
-        t = self._strip_own_name(t, own_name).replace("공일공", "010").replace("공일일", "011")
+        t = self._strip_own_name(t, own_name)
+        # 전각 숫자·기호(０１０－, ＠)는 반각으로, 한글로 읽은 숫자는 숫자로 바꿔 본다
+        t = _nfkc(t)
+        t = _KO_DIGIT_RUN.sub(lambda m: "".join(_KO_DIGIT[c] for c in m.group()), t)
         if _URL.search(t):
             return PiiVerdict(False, "url")
         if _EMAIL.search(t) or _EMAIL_AT.search(t):

@@ -21,6 +21,10 @@ PII = PiiFilter()
         ("서울시 마포구 서교동", "address"),
         ("씨 발", "profanity"),
         ("   ", "empty"),
+        ("０１０－１２３４－５６７８", "phone"),
+        ("abc＠naver．com", "email"),
+        ("공일공 일이삼사 오육칠팔", "phone"),
+        ("ㅅㅂ", "profanity"),
     ],
 )
 def test_pii_blocks(text, reason):
