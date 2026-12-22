@@ -16,7 +16,7 @@ from app.ai.validator import given_name_hit, modern_word
 from app.content import ContentBundle
 from app.content.schemas import Character
 from app.game.session import GameSession
-from app.game.topics import AUTHOR, HOUR, REAL_NAME, classify, loose_topics, small_talk
+from app.game.topics import AUTHOR, HOUR, POINTED, REAL_NAME, classify, loose_topics, small_talk
 from app.textnorm import squash
 
 # 막이 바뀌어도 그대로인 얘기. 2~3막에서 그 막의 대사가 없으면 1막 것을 쓴다
@@ -124,6 +124,11 @@ def written_line(content: ContentBundle, s: GameSession, npc: Character, text: s
     act = content.fallback.get(f"act{s.act}")
     by_topic = act.by_npc.get(npc.id, {}) if act is not None else {}
     asked = loose_topics(text)
+    pointed = [t for t in small_talk(text) if t in POINTED] if s.act < 4 and not odd else []
+    if pointed:  # 무엇을 묻는지 뚜렷하다. 낱말만 겹치는 막별 대사는 보지 않는다
+        mine = content.smalltalk.get(npc.id, {})
+        by_topic, asked = {}, set()
+        pools += [mine[t] for t in pointed if t in mine]
     for topic, lines in by_topic.items():
         if odd and topic not in _COUNTS:
             continue

@@ -73,8 +73,6 @@ def test_small_talk_is_recognised(text, topic):
         "물고기자리가 누구에요",
         "이 규칙 지켜야 돼요?",
         "로그 왜 지웠어요",
-        "네",
-        "그렇구나",
         "HGXWCH 대화명 뜻이 뭐에요",
         "거기 뭐하는 사람이에요",
         "스타일 좋네요",
@@ -360,3 +358,31 @@ def test_before_the_album_a_photo_question_is_about_the_booth_photo(content, s):
     assert written_line(content, s, npc, ask) in content.fallback["act2"].by_npc["byeolsatang"]["photo"]
     s.clues.add("c_album_retro")
     assert written_line(content, s, npc, ask) in content.fallback["act3"].by_npc["byeolsatang"]["photo"]
+
+
+@pytest.mark.parametrize(
+    ("text", "topic"),
+    [
+        ("편지 안 보내면 어떻게 돼요", "letter_skip"),
+        ("컴퓨터가 멈췄어요", "glitch"),
+        ("전화번호 알려주세요", "phone_ask"),
+        ("은하수님이랑 친했어요?", "about_her"),
+        ("그렇구나", "filler"),
+    ],
+)
+def test_a_pointed_question_is_not_answered_by_a_line_that_only_shares_a_word(content, s, text, topic):
+    s.clues |= {"c_letter_v1", "c_letter_v2"}
+    for act in (1, 2, 3):
+        while s.act < act:
+            s.clock.set_time(s.clock.night.end)
+            s.clock.next_night()
+        for npc in content.characters.values():
+            if npc.uses_llm and npc.id != "eunhasu":
+                assert written_line(content, s, npc, text) in content.smalltalk[npc.id][topic]
+
+
+def test_every_pointed_topic_has_a_line_for_everyone_in_the_room(content):
+    from app.game.topics import POINTED
+
+    for npc in ("byeolsatang", "britpop", "sysop", "chulgeun", "dawn3am"):
+        assert set(POINTED) <= set(content.smalltalk[npc]), npc
