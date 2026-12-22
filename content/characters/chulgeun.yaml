@@ -30,7 +30,7 @@ uncanny:
   act3_n3: "그와 연락이 끊긴다. 귓속말에도 답이 없다. 그런데 아침 인사는 계속 올라온다."
   act3_n4: "인사의 접속 위치가 바뀐다. '회사' → 'PC방' → '집' → '{player_neighborhood} 반지하'"
   act4: "PC방 그의 자리는 비어 있다. 양복 윗도리만 의자에 걸려 있고, 모니터 속 커서가 '회사에서 잠깐 들어왔소'를 치고 있다."
-knows: [f_meetup_1997, f_meetup_attendees, f_plea]
+knows: [f_meetup_1997, f_meetup_attendees, f_plea, f_chulgeun_fired]
 lies:
   - { about: f_chulgeun_fired, claim: "회사는 요즘 Y2K 때문에 바쁘오." }
 secrets:

@@ -29,7 +29,7 @@ uncanny:
   act3_n3: "49명. 표를 만들어 올리고 안심한다. '※계산상 1월 5일이면 남한 인구를 넘음.'"
   act3_n4: "343명. 표의 마지막 칸에 자기 본명을 적어 넣는다. 왜 그랬는지 모른다."
   act4: "자정, 그의 노트북 카운트다운이 0을 지나 1997.12.21 02:22로 넘어간다. 그는 고개를 끄덕인다."
-knows: [f_meetup_1997, f_meetup_attendees, f_plea, f_last_post, f_logs_deleted, f_britpop_message]
+knows: [f_meetup_1997, f_meetup_attendees, f_plea, f_plea_reactions, f_last_post, f_logs_deleted, f_britpop_message]
 lies:
   - { about: f_logs_deleted, claim: "로그는 1년 지나면 자동 삭제됨." }
   - { about: f_meetup_1997, claim: "97년 12월엔 정모 없었음. 착각하신 듯." }

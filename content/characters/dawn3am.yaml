@@ -27,7 +27,7 @@ rules_written: [r6]
 uncanny:
   act3_n4: "그가 쓴 적 없는 '97.12.21' 라벨의 디스켓이 생긴다. 안에 그날 그가 지운 문장이 있다. 그걸 읽은 뒤 그의 대화방 메시지가 1997년 날짜로 찍히기 시작한다."
   act4: "PC방에서도 그의 메시지는 [97/12/21]로 찍힌다. 본인은 모른다."
-knows: [f_meetup_1997, f_meetup_attendees, f_plea, f_plea_reactions, f_last_post, f_dawn_deleted_1997, f_typo_signature]
+knows: [f_meetup_1997, f_meetup_attendees, f_plea, f_plea_reactions, f_last_post, f_dawn_deleted_1997, f_typo_signature, f_logs_deleted]
 lies:
   - { about: f_dawn_deleted_1997, claim: "그날은... 접속 안 했어요." }
 secrets:

@@ -29,7 +29,7 @@ uncanny:
   act2: "런던 애인의 음성 메시지가 사서함에 왔다며 자료실에 '런던.wav'를 올린다. 영어 같은데 알아들을 수 없다. 역재생하면 한국어로 플레이어의 본명을 부른다 (플레이어만 역재생 가능)."
   act3: "메시지가 매일 쌓인다. 그는 행복하게 들려준다. 아무도 애인이 없다는 말을 꺼내지 못한다."
   act4: "PC방에서 이어폰 한쪽을 내민다. '들어볼래? 오늘 거.' 소리가 나지 않는다. 그는 웃고 있다."
-knows: [f_meetup_1997, f_meetup_attendees, f_plea, f_britpop_message]
+knows: [f_meetup_1997, f_meetup_attendees, f_plea, f_plea_reactions, f_britpop_message, f_britpop_lie]
 lies:
   - { about: f_britpop_lie, claim: "런던에 여자친구 있어. 내년에 다시 갈 거야." }
   - { about: f_plea_reactions, claim: "그날 난 일찍 취해서 기억 안 나." }
