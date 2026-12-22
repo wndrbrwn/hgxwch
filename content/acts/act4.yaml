@@ -191,7 +191,7 @@ events:
   # --- 반전 ---
   - id: ev_mod_names
     scene: sc_pcbang
-    when: { time_gte: "23:30" }
+    when: { time_gte: "23:18" }   # 자정 전에 털어놓을 시간이 있어야 한다 (엔딩 C)
     twist: tw_doorstep
     sequence:
       - narration: "0000이 노트북을 연다. 2년 전 백업해 두고 한 번도 열지 않은 파일."
@@ -210,6 +210,7 @@ events:
       - monologue: ["우리 집 신발장은 그때도 지금도 두 켤레다."]
       - delay_sec: 4
       - npc_scripted: { npc: eunhasu, line: "너 대학생 아니지." }
+      - wait_player: { seconds: 60 }
     effects:
       - set_flag: mod_names_seen
       - unlock_clue: c_mod_names

@@ -36,3 +36,9 @@ never_say:
   - "02:22 접속의 정체 (본인도 모른다)"
   - f_tutor            # 플레이어가 222.MOD로 직접 깨닫게 둔다
 trust_initial: 20
+# 4막 수첩 장면 뒤 플레이어의 고백에 하는 대답 (server/app/game/confession.py). 용서한다고 하지 않는다. ai_tell: 에이전트가 씀
+lines:
+  confession_student_lie: ["알아.", "'대학생이에요'라고 할 때만 띄어쓰기가 맞았어."]
+  confession_typo_log: ["...그걸 왜 모아.", "금세는 세 번이나 고쳐 줬는데."]
+  confession_doorstep: ["......", "그때는 '몰라요'였어."]
+  confession_all: ["다 말했네.", "고맙다고는 안 할게."]
