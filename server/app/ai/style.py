@@ -77,6 +77,8 @@ def broken(text: str, npc_id: str, player_text: str = "") -> bool:
         return False
     if t.endswith((",", "、", "~주용")) or re.search(r"요요[.!?]*$|임임|용용[.!?]*$", t):
         return True
+    if re.search(r"(대답|답|말|생각|침묵|입력)(을|만)?\s?한다[.]?$", t):  # 소설의 지문
+        return True
     if re.search(r"대화(가|는)?\s*(시작|없음|종료)", t):  # 지시문에 있던 상황 설명을 읊은 것
         return True
     if len(said_it := _bare(t)) >= 4 and said_it in _bare(player_text):  # 들은 말을 그대로 따라 한 것
@@ -95,7 +97,7 @@ def broken(text: str, npc_id: str, player_text: str = "") -> bool:
 
 
 _CAME = re.compile(
-    r"하수(님|언니|누나|씨|야)?(가|이|도|는)?(지금|방금|막|드디어|다시)*(왔(?!던|었|다갔|다가|을)|들어왔(?!던|었|다갔|다가|을)|입장|접속중|여기있)"
+    r"하수(님|언니|누나|씨|야)?(가|이|도|는)?(지금|방금|막|드디어|다시)*(왔(?!던|었|다갔|다가|을)|(들어|돌아)왔(?!던|었|다갔|다가|을)|입장|접속중|여기있)"
 )
 _PAST_VISIT = re.compile(r"어제|그제|새벽|2:22|2시22분|그때|아까|밤에|안왔|안들어")
 

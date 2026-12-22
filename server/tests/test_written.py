@@ -602,3 +602,82 @@ def test_idle_chat_at_the_pcbang_has_its_own_lines(content, pcbang):
         lines, npc = content.fallback["act4"].by_npc[who], content.characters[who]
         assert chat_line(content, pcbang, npc, "안경 새로 맞췄어요") in lines["listen"]
         assert chat_line(content, pcbang, npc, "붕어빵 팥이에요 슈크림이에요?") in lines["shrug"]
+
+
+@pytest.mark.parametrize(
+    ("text", "topic"),
+    [("요즘 힘들지 않으세요? 괜찮으세요?", "you_ok"), ("인원이 한명 많던데 나만 봤어요?", "one_more")],
+)
+def test_worries_and_the_extra_member_are_answered(content, s, text, topic):
+    from app.ai.written import unknown_line
+
+    assert small_talk(text)[0] == topic
+    assert "drink" not in small_talk("키보드에 콜라 쏟았어요")
+    for who in ("byeolsatang", "britpop", "sysop", "chulgeun", "dawn3am"):
+        npc = content.characters[who]
+        said = written_line(content, s, npc, text) or unknown_line(content, s, npc, text)
+        assert said in content.smalltalk[who][topic]
+
+
+def test_at_the_pcbang_nobody_leaves_when_asked_about_the_hour(content, pcbang):
+    from app.ai.confirm import explains
+    from app.ai.written import unknown_line
+
+    for who in ("sysop", "byeolsatang", "britpop", "dawn3am", "eunhasu"):
+        said = unknown_line(
+            content, pcbang, content.characters[who], "그럼 매일 2시 22분에 들어온건 누구에요"
+        )
+        assert said in content.fallback["act4"].by_npc[who]["time_222"] and not explains(said)
+
+
+@pytest.mark.parametrize(
+    "text", ["전화기에서 숨소리가 들려요", "모니터에 제 얼굴이 비쳐요", "편지 봉투가 젖어 있었어요"]
+)
+def test_something_eerie_is_taken_as_eerie(content, s, text):
+    for who in ("byeolsatang", "britpop", "sysop", "chulgeun", "dawn3am"):
+        assert written_line(content, s, content.characters[who], text) in content.smalltalk[who]["eerie"]
+
+
+def test_a_karaoke_room_is_not_a_greeting():
+    assert "greeting" not in small_talk("노래방 가면 뭐 불러요?") and "greeting" in small_talk("방가방가")
+
+
+def test_a_remark_about_the_photo_is_not_ignored(content, s):
+    class Shy(random.Random):
+        def random(self):
+            return 0.99  # 평소라면 무시한다
+
+    async def nosleep(_):
+        return None
+
+    while s.act < 2:
+        s.clock.set_time(s.clock.night.end)
+        s.clock.next_night()
+    s.clock.set_time(s.clock.night.end - timedelta(hours=2))
+    s.clues.add("c_photo_plus1")
+    d = NpcDialogue(content, FakeProvider([]), RuleValidator(), humanizer=Humanizer(Shy()), sleep=nosleep)
+
+    async def go():
+        return [
+            e
+            async for e in d.reply(s, "room", None, "별사탕님 사진에 뒤에 사람 있는데")
+            if e.type == "npc_message"
+        ]
+
+    d._first_words = lambda *_: False
+    assert asyncio.run(go())
+
+
+def test_asking_about_the_plea_in_act_3_gets_an_evasion(content, s):
+    while s.act < 3:
+        s.clock.set_time(s.clock.night.end)
+        s.clock.next_night()
+    for who in ("byeolsatang", "britpop", "sysop", "dawn3am"):
+        said = written_line(content, s, content.characters[who], "그날 왜 아무도 안 재워줬어요")
+        assert said in content.fallback["act3"].by_npc[who]["pisces"]
+
+
+def test_plans_get_a_listener(content, s):
+    for who in ("byeolsatang", "britpop", "sysop", "chulgeun", "dawn3am"):
+        said = chat_line(content, s, content.characters[who], "저 내일 이사 가요")
+        assert said in content.smalltalk[who]["listen"]

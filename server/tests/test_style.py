@@ -106,7 +106,8 @@ def test_no_written_line_is_broken(content):
 
 
 @pytest.mark.parametrize(
-    "reply", ["은하수가 왔어용^^;;", "02시 03분 05초... 은하수가 왔다.", "하수 방금 들어왔어"]
+    "reply",
+    ["은하수가 왔어용^^;;", "02시 03분 05초... 은하수가 왔다.", "하수 방금 들어왔어", "...은하수가 돌아왔어"],
 )
 def test_nobody_says_eunhasu_is_here_now(reply):
     assert false_arrival(reply)
@@ -142,3 +143,7 @@ def test_a_clock_nobody_asked_for_is_dropped():
 )
 def test_parroting_and_stage_directions_are_broken(npc, said, reply):
     assert broken(reply, npc, said)
+
+
+def test_stage_narration_is_broken():
+    assert broken("약간 기대를 건너뛰고 대답한다.", "britpop", "뭐라고 했어")
