@@ -29,6 +29,9 @@ export const AMBIENCE: readonly { file: string; layer: Layer; gain: number; conn
   { file: "sfx/room_tone.wav", layer: "room", gain: 0.4 },
   // PC방(4막 sc_pcbang)의 키보드들. pcbangOnly
   { file: "sfx/keyboard_typing.wav", layer: "keyboard_others", gain: 0.2, pcbangOnly: true },
+  // PC방 게임 효과음·웅성거림. scripts/gen_pcbang.mjs로 만든 대체물 (사람이 녹음해 바꾼다, AI_TELLS.md)
+  { file: "sfx/pcbang_game.wav", layer: "game_sfx", gain: 0.3, pcbangOnly: true },
+  { file: "sfx/pcbang_crowd.wav", layer: "crowd", gain: 0.25, pcbangOnly: true },
   // scripts/gen_modem_hiss.mjs로 만든다
   { file: "sfx/modem_hiss.wav", layer: "modem_hiss", gain: 0.3, connectedOnly: true },
 ];
