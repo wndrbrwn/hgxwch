@@ -1,6 +1,7 @@
 // 방 VHS 뷰어. vhs/ 이미지 틀 위에 데크 표시를 얹고, 서버가 돌려준 글줄은 틀 아래에 보여 준다.
 // 재생·거꾸로·확대는 서버에 MediaAction으로 보내고, 돌아온 이벤트의 글줄을 그대로 보여 준다.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useStickToBottom } from "../fx/Monitor";
 import { RoomScene } from "../fx/RoomScene";
 import { VhsFrame } from "../fx/VhsFrame";
 import { useGame } from "../game/GameProvider";
@@ -90,6 +91,8 @@ export function RoomVhs() {
   const showTape = mode === "1" && tape !== null;
   const ended = showTape && sec >= tape.durationSec;
   const lines = state.log.slice(-8);
+  const logRef = useRef<HTMLDivElement>(null);
+  useStickToBottom(logRef);
   const submit = (t: string) => {
     // 밤이 끝나 접속이 끊긴 뒤의 방이면 테이프를 끄고 다음 밤으로 간다
     if (t === "0" || t === "/나가기") return void (state.session?.connected ? move("main_menu") : advance());
@@ -100,22 +103,27 @@ export function RoomVhs() {
     }
   };
   return (
-    <div>
+    <div className="rv-play">
       <div className="hi">방 영상</div>
-      <VhsFrame
-        tracking={mode === "2"}
-        scene={
-          showTape ? (
-            <RoomScene camera={tape.camera} progress={sec / tape.durationSec} doorLight={tape.doorLight && sec >= tape.durationSec - LIGHT_LAST_SEC} />
-          ) : undefined
-        }
-      >
-        {showTape ? `${ended ? "■ STOP" : "▶ PLAY"} ${tapeCounter(sec)}` : mode ? DECK_OSD[mode] : "■ STOP"}
-      </VhsFrame>
-      <Cassette />
-      {lines.map((l, i) => (
-        <div key={i}>{"text" in l ? l.text : ""}</div>
-      ))}
+      {/* 영상은 위에 고정하고 카세트는 오른쪽에. 아래로 쌓으면 화면을 넘쳐 영상이 위로 밀려난다 */}
+      <div className="rv-top">
+        <VhsFrame
+          tracking={mode === "2"}
+          scene={
+            showTape ? (
+              <RoomScene camera={tape.camera} progress={sec / tape.durationSec} doorLight={tape.doorLight && sec >= tape.durationSec - LIGHT_LAST_SEC} />
+            ) : undefined
+          }
+        >
+          {showTape ? `${ended ? "■ STOP" : "▶ PLAY"} ${tapeCounter(sec)}` : mode ? DECK_OSD[mode] : "■ STOP"}
+        </VhsFrame>
+        <Cassette />
+      </div>
+      <div className="rv-log" ref={logRef}>
+        {lines.map((l, i) => (
+          <div key={i}>{"text" in l ? l.text : ""}</div>
+        ))}
+      </div>
       <div>
         {[
           ["1", "1 재생"],

@@ -465,6 +465,33 @@ body,
   background: #000;
   color: #c0c0c0;
 }
+/* 방 영상 화면: 영상(320px)과 카세트는 위에 고정, 로그 칸만 스크롤 */
+[data-screen="room_vhs"] {
+  height: 100%;
+}
+.rv-play {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.rv-play > * {
+  flex: none;
+}
+.rv-top {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+}
+.rv-top .vhs-frame {
+  width: 320px;
+  flex: none;
+}
+.rv-play > .rv-log {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
 .rv-cassette {
   text-align: right;
   color: #a0a0a0;
