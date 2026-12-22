@@ -50,6 +50,13 @@ events:
     when: { on: player_command, command: "/저장로그" }
     type: screen
     description: "플레이어 개인 폴더의 저장 로그. 은하수가 플레이어의 오타를 고쳐준 대화들 (common.yaml saved_typo_log)"
+    # 규칙 버릇 단어('몇일', '마십시요', '아니였다면', '필히', '안되')는 쓰지 않는다 (규칙 작성자 단서와 섞이지 않게)
+    sequence:
+      - text_insert: "[저장한 로그]"
+      - text_insert: "[98/06/14 02:31] 은하수 : '되요'가 아니라 '돼요'. 되어요, 돼요."
+      - text_insert: "[98/09/02 01:58] 은하수 : 어의없다 아니고 어이없다. 어의는 임금님 옷이야."
+      - text_insert: "[99/03/08 02:12] 은하수 : 웬지 말고 왠지."
+      - text_insert: "[99/11/27 02:20] 은하수 : 금새 말고 금세. 너 이거 세 번째야."
     effects: [ { unlock_clue: c_saved_typo_log } ]
     hint: "23:40쯤 독백으로 유도. '은하수가 고쳐준 로그를 또 열어봤다.'"
 
