@@ -11,6 +11,7 @@ from app.api.models import SseEvent
 from app.content import ContentBundle
 from app.game.events import EventRunner
 from app.game.session import GameSession
+from app.textnorm import nfkc
 
 # 대상 → 먼저 열려 있어야 하는 영역
 _REQUIRES = {"homepage_secret": "homepage_galaxy", "dawn_archive": "dawn_archive"}
@@ -28,7 +29,7 @@ class PuzzleJudge:
             return False, []
         if f"{target}_open" in s.flags or (target != need and target in s.areas):  # 이미 열었다
             return True, []
-        value = value.strip()
+        value = nfkc(value).strip()  # 한글 입력기의 전각 숫자(１００４)도 같은 답으로 본다
         if target == "dawn_archive":
             ok = self._archive_password() == value
             if ok:
