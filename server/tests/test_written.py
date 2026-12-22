@@ -16,7 +16,7 @@ from app.content import load_content
 from app.content.loader import default_content_dir
 from app.game import SessionStore
 from app.game.session import ChatLine
-from app.game.topics import AUTHOR, HOUR, LISTEN, MODERN, REAL_NAME, SHRUG, SMALL_TALK, WHO, small_talk
+from app.game.topics import AUTHOR, HOUR, LISTEN, MODERN, REAL_NAME, SHRUG, SMALL_TALK, TOLD, WHO, small_talk
 from app.llm.fake import FakeProvider
 
 
@@ -120,7 +120,7 @@ def test_every_small_talk_line_is_clean(content):
     v = RuleValidator()
     names = [n for k, n in content.truth.real_names.items() if k != "player" and not n.startswith("{")]
     for npc, topics in content.smalltalk.items():
-        assert set(topics) <= {*SMALL_TALK, MODERN, REAL_NAME, AUTHOR, HOUR, WHO, LISTEN, SHRUG}, npc
+        assert set(topics) <= {*SMALL_TALK, MODERN, REAL_NAME, AUTHOR, HOUR, WHO, LISTEN, SHRUG, TOLD}, npc
         ctx = ValidationContext(
             npc_id=npc, forbidden_terms=tuple(names), others=others_of(content, npc), player_text="카톡 해요"
         )
@@ -714,3 +714,14 @@ def test_why_nobody_answered_waits_for_the_confessions(content, pcbang):
 def test_a_disk_password_is_not_a_phone_number(content, s):
     assert "phone_ask" not in small_talk("디스켓 비밀번호가 뭐예요?")
     assert "phone_ask" in small_talk("전화번호 알려주세요")
+
+
+def test_asking_the_same_thing_again_gets_thats_all(content, s):
+    s.clues.add("c_letter_v1")
+    npc = content.characters["chulgeun"]
+    text = "은하수님 언제부터 안 보였어요?"
+    assert chat_line(content, s, npc, text) not in content.smalltalk["chulgeun"][TOLD]
+    while said := written_line(content, s, npc, text):
+        s.chat_log.append(ChatLine(npc.handle, said))
+    assert chat_line(content, s, npc, text) in content.smalltalk["chulgeun"][TOLD]
+    assert chat_line(content, s, npc, "안녕하세요") is None

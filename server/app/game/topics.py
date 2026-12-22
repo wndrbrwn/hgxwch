@@ -187,6 +187,7 @@ MODERN = "modern"  # 잡담이 아니라 요즘 말을 들었을 때 (ai/written
 REAL_NAME = "real_name"  # 회원의 본명을 들었을 때 (ai/written.py real_name_line)
 HOUR = "time_222"  # 02:22를 물었을 때 모른다고만 하는 말 (ai/written.py hour_line)
 WHO = "who_is_it"  # HGXWCH가 누구냐는 말. 모른다고만 한다 (ai/written.py who_line)
+TOLD = "told"  # 사건을 다시 물었는데 써 둔 말을 이미 다 했을 때
 SHRUG = "shrug"  # 사건과 상관없는 물음에 맞는 주제가 없을 때의 얼버무림
 LISTEN = "listen"  # 플레이어가 자기 얘기를 했는데 맞는 주제가 없을 때의 맞장구
 HURT = "hurt"  # 죽고 싶다는 말. 무엇보다 먼저 보고, 다른 처리를 하지 않는다 (ai/written.py hurt_line)
