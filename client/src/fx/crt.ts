@@ -105,6 +105,19 @@ export function fitScale(viewW: number, viewH: number): number {
   return Math.min(1, viewW / SCREEN_W, viewH / SCREEN_H);
 }
 
+/** 이만큼(px) 넘게 가려지면 휴대폰 화면 자판이 올라온 것으로 본다. 주소창이 접히는 정도로는 움직이지 않는다 */
+export const KEYBOARD_MIN = 120;
+
+/**
+ * 화면 자판이 올라왔을 때 모니터를 둘 자리(창 위에서 px). 자판 위에 다 들어가면 그 가운데, 아니면 입력줄이 보이게 아래쪽을 맞춘다.
+ * 자판이 없거나 손가락으로 키워 보는 중이면 null (늘 하던 대로 창 가운데). 크기는 줄이지 않는다
+ */
+export function keyboardFrame(view: { top: number; height: number; zoom: number }, winH: number, scale: number): { top: number; height: number } | null {
+  if (Math.abs(view.zoom - 1) > 0.05 || winH - view.height < KEYBOARD_MIN) return null;
+  const h = SCREEN_H * scale;
+  return h <= view.height ? { top: view.top, height: view.height } : { top: view.top + view.height - h, height: h };
+}
+
 /**
  * 효과 강도(0~1)별 모니터 값. 강도 0이면 평평한 화면.
  * 상한: 곡면은 시험판(prototypes/vhs-demo) 통신 화면 값 0.035, 색 번짐·번짐은 1px 밑. 1px이면 획이 분홍으로 갈라져 글자가 안 읽힌다.

@@ -4,7 +4,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Screen } from "../api/types";
 import { CrtOverlay } from "./CrtOverlay";
-import { barrelMap, displacementScale, fitScale, monitorParams, SCREEN_H, SCREEN_W } from "./crt";
+import { barrelMap, displacementScale, fitScale, keyboardFrame, monitorParams, SCREEN_H, SCREEN_W } from "./crt";
 import { triggerBack, useBackAvailable } from "../game/back";
 import { barCountdown } from "../game/y2k";
 
@@ -36,6 +36,27 @@ function useViewportScale(): number {
     return () => window.removeEventListener("resize", on);
   }, []);
   return scale;
+}
+
+/** 휴대폰 화면 자판이 창을 가린 동안 모니터를 옮겨 둘 자리 */
+function useKeyboardFrame(scale: number): { top: number; height: number } | null {
+  const [frame, setFrame] = useState<{ top: number; height: number } | null>(null);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const on = () => {
+      const f = keyboardFrame({ top: vv.offsetTop, height: vv.height, zoom: vv.scale }, window.innerHeight, scale);
+      setFrame((was) => (was?.top === f?.top && was?.height === f?.height ? was : f));
+    };
+    on();
+    vv.addEventListener("resize", on);
+    vv.addEventListener("scroll", on);
+    return () => {
+      vv.removeEventListener("resize", on);
+      vv.removeEventListener("scroll", on);
+    };
+  }, [scale]);
+  return frame;
 }
 
 /** 곡면 변위 지도를 PNG data URL로. 캔버스가 없는 환경(테스트)에서는 null. */
@@ -141,6 +162,7 @@ export function ScrollPane(props: { className?: string; label?: string; role?: s
 
 export function Monitor(props: { screen?: Screen | null; clock?: string | null; intensity: number; creep?: number; children: ReactNode }) {
   const scale = useViewportScale();
+  const lifted = useKeyboardFrame(scale);
   const p = monitorParams(props.intensity, scale);
   const mapUrl = useBarrelMapUrl(p.barrel);
   const fid = `crt-${useId().replace(/:/g, "")}`;
@@ -151,7 +173,7 @@ export function Monitor(props: { screen?: Screen | null; clock?: string | null; 
   const title = props.screen === undefined ? "접속 대기" : props.screen ? BAR_TITLES[props.screen] : undefined;
 
   return (
-    <div className="monitor">
+    <div className="monitor" style={lifted ? { top: lifted.top, height: lifted.height, bottom: "auto", overflow: "visible" } : undefined}>
       <div className={`bezel${title !== undefined || props.screen === "ending" ? " lit" : ""}`} style={{ transform: `scale(${scale})` }}>
         <div className="screen" style={curved ? { filter: `url(#${fid})` } : undefined}>
           {title !== undefined && (

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { barrelMap, barrelOffset, CURVE_MIN_SCALE, displacementScale, fitScale, monitorParams, MONITOR_LIMITS, SCREEN_H, SCREEN_W } from "./crt";
+import { barrelMap, barrelOffset, CURVE_MIN_SCALE, displacementScale, fitScale, keyboardFrame, monitorParams, MONITOR_LIMITS, SCREEN_H, SCREEN_W } from "./crt";
 import { barClock, pageStep, wholeLinePad } from "./Monitor";
 
 describe("fitScale", () => {
@@ -89,5 +89,15 @@ describe("pageStep", () => {
     expect(pageStep(160, 20)).toBe(140);
     expect(pageStep(150, 20)).toBe(120);
     expect(pageStep(20, 20)).toBe(20);
+  });
+});
+
+describe("휴대폰 화면 자판", () => {
+  it("자판이 올라오면 남은 자리 가운데로, 좁으면 입력줄이 보이게 아래를 맞춘다", () => {
+    expect(keyboardFrame({ top: 0, height: 844, zoom: 1 }, 844, 0.6)).toBeNull();
+    expect(keyboardFrame({ top: 0, height: 790, zoom: 1 }, 844, 0.6)).toBeNull(); // 주소창
+    expect(keyboardFrame({ top: 0, height: 400, zoom: 2 }, 844, 0.6)).toBeNull(); // 손가락 확대
+    expect(keyboardFrame({ top: 0, height: 510, zoom: 1 }, 844, 0.6)).toEqual({ top: 0, height: 510 });
+    expect(keyboardFrame({ top: 20, height: 150, zoom: 1 }, 390, 0.75)).toEqual({ top: -190, height: 360 });
   });
 });

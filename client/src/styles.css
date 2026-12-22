@@ -921,6 +921,16 @@ body,
   font: 16px/20px "NeoDunggeunmo", "HgxSymbols", monospace;
   cursor: pointer;
 }
+/* 옆이 좁은 창에서는 두 줄로 접어 입력줄을 덮지 않는다 */
+@media (max-width: 1000px) and (min-aspect-ratio: 4/3) {
+  .room-stand {
+    right: 2px;
+    width: 72px;
+    padding: 2px 0;
+    white-space: normal;
+    word-break: keep-all;
+  }
+}
 .room-stand:active {
   border-style: inset;
 }
