@@ -59,16 +59,25 @@ export function SceneCanvas(props: { def: SceneDef; className?: string; label: s
       const t0 = performance.now();
       let last = -1;
       let prev = 0;
+      let drawnAt = 0;
+      let restUntil = 0;
       const loop = (now: number) => {
         raf = requestAnimationFrame(loop);
         const n = Math.floor(((now - t0) / 1000) * SCENE_FPS);
-        if (n === last || document.hidden) return;
+        if (drawnAt) {
+          // 그리고 난 다음 장이 늦게 왔으면 그만큼 비싼 장면이다. 다른 일이 밀리지 않게 세 배 쉬고 그린다
+          const cost = now - drawnAt;
+          restUntil = cost > 45 ? now + Math.min(1500, cost * 3) : 0;
+          drawnAt = 0;
+        }
+        if (n === last || document.hidden || now < restUntil) return;
         last = n;
         size();
         const t = n / SCENE_FPS;
         const f = frame(t, Math.min(0.2, t - prev));
         prev = t;
         eng.draw(f.scene, f.items);
+        drawnAt = now;
       };
       raf = requestAnimationFrame(loop);
     };
