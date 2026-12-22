@@ -2,7 +2,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { MockApiClient } from "../api/mock/server";
 import type { LetterView } from "../api/types";
 import { App } from "../App";
-import { corrupt, EXIT_FAILED, EXIT_HINT, LetterBody, parseLetterEdit, toSegments, visibleParts } from "./Letter";
+import { GameProvider } from "../game/GameProvider";
+import { corrupt, EXIT_FAILED, EXIT_HINT, Letter, LetterBody, parseLetterEdit, toSegments, visibleParts } from "./Letter";
 
 afterEach(cleanup);
 
@@ -124,5 +125,50 @@ describe("편지 뷰어", () => {
     move.mockRestore();
     await type("/q");
     await waitFor(() => expect(current()).toBe("chat_room"));
+  });
+});
+
+describe("편지를 통째로 지운 뒤", () => {
+  const letter = (version: string) => ({ version, from_handle: "HGXWCH", received_at: "1999-12-28T00:00", header: `머리 ${version}`, lines: [], footer: "", corruption: 0 });
+  const mount = async (letters: string[]) => {
+    const api = new MockApiClient({ delayMs: 0, random: () => 0 });
+    const create = api.createSession.bind(api);
+    let now = letters;
+    const get = api.getState.bind(api);
+    vi.spyOn(api, "createSession").mockImplementation(async (req) => {
+      const res = await create(req);
+      return { ...res, state: { ...res.state, letters: now } };
+    });
+    vi.spyOn(api, "getState").mockImplementation(async () => ({ ...(await get()), letters: now }));
+    vi.spyOn(api, "getLetter").mockImplementation(async (v) => letter(v));
+    vi.spyOn(api, "action").mockImplementation(async () => {
+      now = now.slice(0, -1);
+      return { accepted: true, events: [] };
+    });
+    render(
+      <GameProvider api={api} timing={{ modemMs: 0, typeCps: 0, fx: 0 }}>
+        <Letter />
+      </GameProvider>,
+    );
+    await screen.findByText("머리 v1");
+    for (const t of [String(letters.length), "/삭제", "y"]) {
+      const input = screen.getByLabelText("입력");
+      await act(async () => {
+        fireEvent.change(input, { target: { value: t } });
+        fireEvent.submit(input.closest("form")!);
+      });
+    }
+  };
+
+  it("하나뿐이던 편지는 화면에서도 사라진다", async () => {
+    await mount(["v1"]);
+    await screen.findByText("받은 편지가 없습니다.");
+    expect(screen.queryByText("머리 v1")).toBeNull();
+  });
+
+  it("남은 편지가 있으면 그것을 보여 준다", async () => {
+    await mount(["v1", "v2"]);
+    await screen.findByText("머리 v1");
+    expect(screen.queryByText("머리 v2")).toBeNull();
   });
 });

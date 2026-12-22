@@ -117,3 +117,21 @@ it("화면: /단서를 누르면 서버가 준 단서 이름과 설명이 펼쳐
   fireEvent.click(pick);
   expect(screen.queryByText("· HGXWCH 7명 : 전부 오늘 가입.")).toBeNull();
 });
+
+it("화면: 앞선 저장이 끝나기 전에 이어서 눌러도 앞의 선택이 지워지지 않는다", async () => {
+  const api = new MockApiClient({ delayMs: 0, random: () => 0 });
+  render(
+    <GameProvider api={api} timing={{ modemMs: 0, typeCps: 0, fx: 0 }}>
+      <RuleNote />
+    </GameProvider>,
+  );
+  await waitFor(() => expect(screen.getByText(/^3\./)).toBeTruthy());
+  const input = screen.getByLabelText("입력");
+  const type = (v: string) => {
+    fireEvent.change(input, { target: { value: v } });
+    fireEvent.submit(input.closest("form")!);
+  };
+  type("3 가짜");
+  type("3 작성자 별사탕");
+  await waitFor(() => expect(screen.getByText(/^3\..*\[가짜\] 작성자:별사탕/)).toBeTruthy());
+});

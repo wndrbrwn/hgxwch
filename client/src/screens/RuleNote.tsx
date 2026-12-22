@@ -1,7 +1,7 @@
 // 규칙 노트. 받은 편지의 규칙마다 진짜/가짜/모름, 작성자 추측, 메모를 적는다.
 // 저장은 서버가 한다. 판정이나 단서 해금은 여기서 하지 않는다.
 import { HR } from "./hr";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { LetterView } from "../api/types";
 import { useGame } from "../game/GameProvider";
 import { Pick } from "./Pick";
@@ -10,7 +10,7 @@ import { ScrollPane } from "../fx/Monitor";
 import { COVER_HINT, EXIT_FAILED, EXIT_HINT, EXIT_INPUTS } from "./Letter";
 import { finaleLines } from "./Finale";
 import { nickClass } from "./ChatRoom";
-import { applyNoteCommand, diffLetters, parseAccuse, STATUS_LABEL } from "./ruleNote";
+import { applyNoteCommand, diffLetters, parseAccuse, STATUS_LABEL, type NoteEntry } from "./ruleNote";
 
 /** 옆 칸에서 고를 수 있는 이름. 순서는 회원 목록 순서일 뿐이다 */
 export const SUSPECTS = ["0000", "별사탕", "브릿팝", "출근중", "새벽세시", "은하수", "없음"] as const;
@@ -22,6 +22,7 @@ export function RuleNote({ onExit }: { onExit?: () => void } = {}) {
   const notes = state.session?.rule_notes ?? [];
   const [letters, setLetters] = useState<LetterView[]>([]);
   const [msg, setMsg] = useState<string[]>([]);
+  const sending = useRef(new Map<number, NoteEntry>());
   const [showClues, setShowClues] = useState(false);
   const clues = state.session?.clues ?? [];
 
@@ -61,10 +62,15 @@ export function RuleNote({ onExit }: { onExit?: () => void } = {}) {
       void act({ type: "accuse", ...acc }).then((r) => r && setMsg([`${acc.rule_no}번 규칙을 지목했습니다.`, ...finaleLines(r.events).map((l) => (l.who ? `[${l.who}] ${l.text}` : l.text))]));
       return;
     }
-    const entry = applyNoteCommand(t, rules.map((r) => r.no), notes);
+    // 앞서 보낸 것이 아직 돌아오지 않았으면 그 위에 적는다 (이어서 누른 진짜·작성자가 서로를 지우지 않게)
+    const known = [...notes.filter((x) => !sending.current.has(x.rule_no)), ...sending.current.values()];
+    const entry = applyNoteCommand(t, rules.map((r) => r.no), known);
     if (!entry) return setMsg(["형식: 번호 진짜|가짜|모름 / 번호 작성자 대화명|없음 / 번호 메모 글"]);
     setMsg([]);
-    void act({ type: "rule_note", entry });
+    sending.current.set(entry.rule_no, entry);
+    void act({ type: "rule_note", entry }).then(() => {
+      if (sending.current.get(entry.rule_no) === entry) sending.current.delete(entry.rule_no);
+    });
   };
 
   // 눌러서 고른 규칙. 옆 칸에서 진짜·가짜와 쓴 사람을 고른다 (치는 명령과 같은 길)

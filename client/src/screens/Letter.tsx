@@ -101,7 +101,8 @@ export function Letter({ onExit }: { onExit?: () => void } = {}) {
   const [letter, setLetter] = useState<LetterView | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [exitErr, setExitErr] = useState(false);
-  const version = versions[sel];
+  // 지운 편지는 목록에서 빠진다. 보던 자리가 없어지면 남은 마지막 편지를 본다
+  const version = versions[Math.min(sel, versions.length - 1)];
   // 지우기 확인 (Y/N) 중인 요청
   const [confirm, setConfirm] = useState<LetterEditReq | null>(null);
   const edit = async (req: LetterEditReq) => {
@@ -113,12 +114,12 @@ export function Letter({ onExit }: { onExit?: () => void } = {}) {
     );
     if (!res) return; // 통신 오류는 GameProvider가 알린다
     setInfo(res.accepted ? "삭제되었습니다." : "지울 수 없습니다.");
-    // 서버가 편지를 남겼으면 다시 읽는다 (줄이 바뀌었을 수 있다)
-    if (res.accepted && version) void getLetter(version).then(setLetter, () => undefined);
+    // 줄이 그어졌을 수 있으니 다시 읽는다. 편지를 통째로 지웠으면 목록이 줄며 화면이 바뀐다
+    if (res.accepted && req.kind === "delete_line") void getLetter(version).then(setLetter, () => undefined);
   };
 
   useEffect(() => {
-    if (version == null) return;
+    if (version == null) return setLetter(null);
     let live = true;
     setLetter(null);
     setErr(null);
