@@ -29,7 +29,7 @@ _ADDRESS = re.compile(
 )
 _URL = re.compile(r"(https?://|www\.)\S+", re.I)
 _LONG_DIGITS = 9  # 구분자를 빼고 숫자가 이만큼 이어지면 번호로 본다
-_DIGIT_RUN = re.compile(r"\d[\d\s\-_.]*\d")  # 숫자와 구분자만으로 이어진 덩어리 ('1999년 12월'은 끊긴다)
+_DIGIT_RUN = re.compile(r"\d[\d\s\-_./,()]*\d")  # 숫자와 구분자만으로 이어진 덩어리 ('1999년 12월'은 끊긴다)
 
 # 욕설·혐오 표현. 초성·변형까지 넓게 잡는다 (과차단은 괜찮고 미차단은 안 된다).
 _PROFANITY = (

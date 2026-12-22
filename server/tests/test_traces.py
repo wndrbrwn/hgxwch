@@ -121,3 +121,18 @@ def test_input_trace_action(client, record, stored):
     assert res.status_code == 200 and res.json()["accepted"] is stored
     s = client.app.state.sessions.get(sid, h["X-Session-Token"])
     assert bool(s.traces.deleted) is stored
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["카드 1234/5678/9012/3456", "계좌 110,234,567,890", "주민 990101/1234567", "카드 (1234)5678-9012"],
+)
+def test_long_numbers_split_by_slash_comma_or_brackets_are_blocked(text):
+    assert PiiFilter().check(text).reason == "long_digits"
+
+
+@pytest.mark.parametrize(
+    "text", ["12/31 02:22에 보자", "2000. 1. 1 00:00 카운트다운", "1999년 12월 31일 23:59"]
+)
+def test_dates_and_times_still_pass(text):
+    assert PiiFilter().check(text).ok
