@@ -29,7 +29,7 @@ export function finaleLines(events: readonly unknown[]): FinaleLine[] {
 /** 엔딩별 컷. content/acts/act4.yaml endings.scene의 줄 순서와 맞춘다. "tape"는 동생 방, "dark"는 아무것도 없는 화면 */
 export const FINALE_SHOTS: Readonly<Record<string, readonly string[]>> = {
   A: ["pcbang_entrance", "chulgeun_seat", "byeolsatang_back", "britpop_back", "sysop_back", "sysop_back", "room_n1", "room_n1", "room_n1", "room_n1"],
-  B: ["dark", "chulgeun_seat", "byeolsatang_back", "britpop_back", "britpop_back", "room_n3", "room_n4"],
+  B: ["dark", "chulgeun_seat", "byeolsatang_back", "britpop_back", "britpop_back", "room_n3", "home_hallway"],
   C: ["eunhasu_hands", "tape", "tape", "tape", "tape", "tape", "tape", "chulgeun_seat"],
   D: ["counter_phone", "dawn3am_back", "dawn3am_back", "dawn3am_back", "eunhasu_hands", "notebook_reply", "notebook_reply"],
 };

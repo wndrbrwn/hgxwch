@@ -200,6 +200,7 @@ export const isShot = (id: string) => id in SHOTS || id in NIGHT_ENDS || isBook(
 /** 이름으로 부르는 3D 컷: PC방 자리나 내 방 */
 export function SceneShot({ id, fallback }: { id: string; fallback: ReactNode }) {
   if (SHOTS[id]) return <PcbangShot id={id} lights={null} turn={null} fallback={fallback} />;
+  if (id === HALLWAY) return <HallwayShot fallback={fallback} />;
   if (isBook(id)) return <NotebookShot key={id} id={id} corner={false} fallback={fallback} />;
   return NIGHT_ENDS[id] ? <NightEndShot key={id} id={id} fallback={fallback} /> : null;
 }
@@ -211,13 +212,13 @@ export function Still({ id, lights = null, turn = null, corner = false, children
   const flatten = useCallback(() => setFlat(true), []);
   if (isShot(id) && !flat)
     return (
-      <div className="of-still shot" aria-label="정지 화면">
+      <div className="of-still shot" aria-label="정지 화면" data-still={id}>
         {id === HALLWAY ? <HallwayShot fallback={<Flat onMount={flatten} />} /> : isBook(id) ? <NotebookShot id={id} corner={corner} fallback={<Flat onMount={flatten} />} /> : SHOTS[id] ? <PcbangShot id={id} lights={lights} turn={turn} fallback={<Flat onMount={flatten} />} /> : <NightEndShot id={id} fallback={<Flat onMount={flatten} />} />}
         <span className="of-still-osd">▶ PLAY</span>
       </div>
     );
   return (
-    <div className="of-still" aria-label="정지 화면">
+    <div className="of-still" aria-label="정지 화면" data-still={id}>
       {missing ? (
         <img src="/assets/vhs/noise_03.png" alt="" style={style} />
       ) : (
