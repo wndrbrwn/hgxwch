@@ -158,7 +158,7 @@ const html = `<!doctype html><html><head><style>
   @font-face { font-family: neodgm; src: url("${font}"); }
   html,body { margin:0; }
 </style></head><body>${sheet()}</body></html>`;
-const tab = await browser.newPage({ viewport: { width: W, height: H } });
+const tab = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 2 });
 await tab.setContent(html);
 await tab.evaluate(() => document.fonts.ready);
 await tab.locator("svg").screenshot({ path: out });

@@ -276,7 +276,7 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
         raf = requestAnimationFrame(frame);
         const w = world.current;
         const i = info.current;
-        if (document.hidden || now - last < (w.mode === "desk" ? (eng.light ? 600 : 110) : 32)) return;
+        if (document.hidden || now - last < (w.mode === "desk" ? (eng.light ? 1500 : 110) : eng.light ? 90 : 32)) return;
         const dt = Math.min(0.1, (now - last) / 1000);
         last = now;
         const odd = strange(i.night, i.clock);

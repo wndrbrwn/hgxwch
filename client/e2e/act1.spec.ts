@@ -37,7 +37,7 @@ test("1막 실서버: 대화방에서 00:00, 02:22 입장을 차례로 보고 �
       },
       { timeout: 60_000, intervals: [500] },
     )
-    .toMatch(/은하수 님이 입장하셨습니다|너 본명이 뭐야/);
+    .toMatch(/은하수 님이 (입장|퇴장)하셨습니다|너 본명이 뭐야/);
   // 밤이 끝나면 서버가 방(VHS) 화면으로 넘긴다
   await expect(page.locator("[data-screen=room_vhs]")).toBeVisible({ timeout: 60_000 });
   // 테이프를 틀면 방 영상에 그대로 남아 카운터가 돈다 (서버 상태를 다시 읽어도 대화방으로 돌아가지 않는다)

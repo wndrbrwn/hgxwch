@@ -238,7 +238,8 @@ export function buildBody(b: MeshBuilder, l: Look, t: Skin): void {
       el = [s + 0.05, y(0.62), sz - 0.2];
       hand = [0.05, H + 0.09, sz - 0.36];
       for (let i = 0; i < 4; i++) tube(b, [0.012 + i * 0.024, H + 0.16, sz - 0.41], [-0.004 + i * 0.034, H + 0.24, sz - 0.42], 0.0115, 0.009, t.skin, {}, 5);
-      b.box([0.004, H + 0.1, sz - 0.42], [0.1, H + 0.17, sz - 0.395], t.skin);
+b.rbox([0.006, H + 0.085, sz - 0.42], [0.098, H + 0.172, sz - 0.39], 0.014, t.skin);
+      tube(b, [0.1, H + 0.1, sz - 0.405], [0.134, H + 0.155, sz - 0.41], 0.0125, 0.0095, t.skin, {}, 6); // 엄지
     } else if (l.hands === "album") {
       el = [x * (s + 0.055), y(0.5), sz - 0.13];
       hand = [x * 0.1, H + 0.0, sz - 0.18];

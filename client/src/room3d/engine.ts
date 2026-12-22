@@ -552,6 +552,12 @@ export function innerSize(cssW: number, cssH: number, lines = LINES): [number, n
   return [Math.max(240, Math.min(Math.round(h * 2.4), Math.round((cssW / cssH) * h))), h];
 }
 
+/** 그래픽 장치 없이 CPU로 그리는 브라우저인가. 처음부터 가볍게 그린다 */
+function software(gl: WebGL2RenderingContext): boolean {
+  const info = gl.getExtension("WEBGL_debug_renderer_info");
+  const name = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : "";
+  return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
+}
 /** 한 번 느리다고 판단한 기계에서는 다음 장면도 가벼운 쪽으로 시작한다 */
 let slowMachine = false;
 
@@ -622,7 +628,7 @@ export function createEngine(canvas: HTMLCanvasElement, atlas: Atlas): Engine | 
   }
   let W = 0;
   let H = 0;
-  let lines: number = slowMachine ? LINES_LOW : LINES;
+  let lines: number = slowMachine || software(gl) ? LINES_LOW : LINES;
   let css: [number, number] = [0, 0];
   let ms: { fb: WebGLFramebuffer; color: WebGLRenderbuffer; geo: WebGLRenderbuffer; depth: WebGLRenderbuffer } | null = null;
   let flat: Target | null = null;
