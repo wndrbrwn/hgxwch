@@ -225,7 +225,7 @@ def _sync_clock(request: Request, s: GameSession) -> None:
             s.show_sec += passed * max(1.0, scale)  # 시계를 빨리 돌리는 테스트에서는 연출도 그만큼 빨리
         else:
             minutes = passed * scale
-            if request.app.state.events.pending_choice(s):  # 고를 때까지 밤이 끝나지 않는다
+            if s.clock.is_last_night:  # 다음 밤이 없다. 엔딩을 고를 때까지 밤이 끝나지 않는다
                 left = (s.clock.night.end - s.clock.now).total_seconds() / 60 - 1
                 minutes = min(minutes, max(0.0, left))
             s.clock.advance(minutes)
@@ -302,7 +302,8 @@ def _handle_key(handle: str) -> str:
 
 
 def _end_night_if_over(s: GameSession) -> list[StatePatchEvent]:
-    if s.connected and s.clock.night_over:
+    # 마지막 밤은 시간으로 끝나지 않는다. 엔딩을 골라야 끝난다
+    if s.connected and s.clock.night_over and not s.clock.is_last_night:
         s.connected = False
         return [StatePatchEvent(patch=SessionStatePatch(connected=False, game_clock=s.clock.iso()))]
     return []
