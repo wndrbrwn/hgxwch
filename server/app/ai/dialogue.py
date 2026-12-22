@@ -48,7 +48,7 @@ from app.content.schemas import Character
 from app.game.confession import LISTENER, confession_answer
 from app.game.memory import classify
 from app.game.session import CHAT_LOG_KEEP, ChatLine, GameSession
-from app.game.topics import HURT, loose_topics, small_talk
+from app.game.topics import EMERGENCY, HURT, loose_topics, small_talk
 from app.llm import ChatMessage, GenerationParams, LLMError, LLMGateway, LLMProvider, complete
 from app.llm.gateway import cache_key
 from app.textnorm import is_question
@@ -362,7 +362,7 @@ class NpcDialogue:
         self, session: GameSession, channel: Channel, to: str | None, text: str
     ) -> Character | None:
         present = self.present_npcs(session, lurkers=channel == "whisper")
-        serious = HURT in small_talk(text)  # 죽고 싶다는 말은 누구든 반드시 받는다
+        serious = bool({HURT, EMERGENCY} & set(small_talk(text)))  # 이런 말은 누구든 반드시 받는다
         if channel == "room":
             called = [n for n in self.present_npcs(session, lurkers=True) if n.called_in(text)]
             present = list({n.id: n for n in [*present, *called]}.values())

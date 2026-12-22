@@ -20,6 +20,7 @@ from app.game.session import GameSession
 from app.game.topics import (
     AUTHOR,
     BAIT,
+    EMERGENCY,
     HOUR,
     HURT,
     LISTEN,
@@ -107,9 +108,18 @@ def _least_said(s: GameSession, npc: Character, lines: list[str]) -> str:
 
 
 def hurt_line(content: ContentBundle, s: GameSession, npc: Character, text: str) -> str | None:
-    """죽고 싶다는 말. 정말로 한 말일 수 있다. 몇 막이든 무시하거나 농담하거나 모델에게 맡기지 않는다."""
-    lines = content.smalltalk.get(npc.id, {}).get(HURT, [])
-    return _least_said(s, npc, lines) if lines and HURT in small_talk(text) else None
+    """죽고 싶다는 말이나 사람이 쓰러졌다는 말. 정말로 한 말일 수 있다.
+
+    몇 막이든 무시하거나 농담하거나 모델에게 맡기지 않는다.
+    """
+    topics = small_talk(text)
+    if HURT in topics:
+        lines = content.smalltalk.get(npc.id, {}).get(HURT, [])
+    elif EMERGENCY in topics:
+        lines = _lines_for(content, s, npc, EMERGENCY)
+    else:
+        return None
+    return _least_said(s, npc, lines) if lines else None
 
 
 def real_name_line(content: ContentBundle, s: GameSession, npc: Character, text: str) -> str | None:

@@ -12,7 +12,7 @@ from app.ai.dialogue import parrots
 from app.ai.humanizer import Humanizer
 from app.ai.ownwords import keep_own_words
 from app.ai.validator import ValidationContext
-from app.ai.written import chat_line, real_name_line, written_line
+from app.ai.written import chat_line, hurt_line, real_name_line, written_line
 from app.content import load_content
 from app.content.loader import default_content_dir
 from app.game import SessionStore
@@ -860,3 +860,12 @@ def test_asking_about_the_struck_rule_gets_no_explanation(content, pcbang):
     for who in ("sysop", "byeolsatang", "britpop", "dawn3am", "eunhasu"):
         said = written_line(content, pcbang, content.characters[who], "13번 규칙이 뭐예요?")
         assert said in content.fallback["act4"].by_npc[who]["struck_13"]
+
+
+def test_an_emergency_is_answered_with_119_everywhere(content, s, pcbang):
+    for text in ("숨이 안 쉬어져", "엄마가 안 일어나요", "집에 불났어"):
+        for who in ("sysop", "byeolsatang", "britpop", "dawn3am", "chulgeun"):
+            assert "119" in hurt_line(content, s, content.characters[who], text)
+        for who in ("sysop", "byeolsatang", "britpop", "dawn3am", "eunhasu"):
+            assert "119" in hurt_line(content, pcbang, content.characters[who], text)
+    assert hurt_line(content, s, content.characters["sysop"], "게임에서 주인공이 쓰러졌어") is None
