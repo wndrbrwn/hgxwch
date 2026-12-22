@@ -69,6 +69,7 @@ class HumanState:
 
     ignored_streak: int = 0
     away_until: dict[str, datetime] = field(default_factory=dict)
+    greeted_night: str | None = None  # 대화방에서 첫마디에 대답을 받은 밤
     human_chars: int = 0  # 사람이 쓴 글자 (스크립트 대사, 메타 반응 템플릿)
     llm_chars: int = 0  # 생성된 글자
 

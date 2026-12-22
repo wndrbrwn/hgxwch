@@ -1,12 +1,14 @@
 """누가 무슨 말을 들었나: 남의 귓속말, 연쇄 반응의 말한 사람, 자리 비움, 별명, 되풀이."""
 
 import asyncio
+import random
 from datetime import timedelta
 
 import pytest
 
 from app.ai import NpcDialogue, RuleValidator
 from app.ai.dialogue import drop_repeats
+from app.ai.humanizer import Humanizer
 from app.content import load_content
 from app.content.loader import default_content_dir
 from app.game import SessionStore
@@ -106,3 +108,19 @@ def test_repeated_line_is_generated_again(content, s):
     got = say(d, s, "whisper", "별사탕", "오늘 어땠어")
     assert [e.chunk for e in got] == ["손님은 많았어용"]
     assert "되풀이하지 않는다" in p.calls[-1][0][-1].content
+
+
+class NeverAnswers(random.Random):
+    def random(self):
+        return 0.99
+
+
+def test_first_words_of_the_night_are_always_answered(content, s):
+    provider = FakeProvider(["방가방가~", "네"])
+    d = NpcDialogue(content, provider, RuleValidator(), humanizer=Humanizer(NeverAnswers()), sleep=_nosleep)
+    assert say(d, s, "room", None, "ㅎㅇ")
+    assert say(d, s, "room", None, "ㅎㅇ") == []  # 두 번째부터는 씹힐 수 있다
+
+
+async def _nosleep(_):
+    return None

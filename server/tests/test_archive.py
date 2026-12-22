@@ -1,11 +1,13 @@
 """새벽세시 자료실 로그."""
 
+import dataclasses
+
 import pytest
 
 from app.content import load_content
 from app.content.loader import default_content_dir
 from app.game import SessionStore
-from app.game.archive import ARCHIVE_OPEN, open_log
+from app.game.archive import ARCHIVE_OPEN, list_logs, open_log
 
 
 @pytest.fixture(scope="module")
@@ -43,8 +45,21 @@ def test_filler_and_unknown_are_refused(content, s):
 
 def test_descriptive_summary_is_not_shown(content, s):
     s.flags.add(ARCHIVE_OPEN)
-    log, _ = open_log(content, s, "log_971220")  # 본문 파일이 없고 '화자: 대사' 인용도 없다
-    assert log.lines == []
+    unwritten = dataclasses.replace(content, logs={})  # 본문 파일이 없고 '화자: 대사' 인용도 없다
+    assert open_log(unwritten, s, "log_971220")[0].lines == []
+
+
+def test_every_archive_file_has_a_body(content, s):
+    """열리는 파일은 전부 읽을 것이 있다 (빈 화면이 단서로 풀리지 않게)."""
+    s.flags.add(ARCHIVE_OPEN)
+    for log_id in list_logs(content, s):
+        assert open_log(content, s, log_id)[0].lines, log_id
+
+
+def test_meetup_night_log_matches_the_lines_that_return_at_222(content):
+    body = content.logs["log_971220"]
+    assert "[97/12/20 23:41] 물고기자리: 나 며칠만 재워줄 사람?" in body
+    assert "[97/12/20 23:42] 0000: 다들 Y2K 대비는 하고 계심? ※" in body
 
 
 def test_written_log_body_is_served_instead_of_summary(content, s):

@@ -23,7 +23,7 @@ from app.ai.conditions import CondContext, _clock_key
 from app.ai.confirm import is_confirm_bait, is_unexplained_question
 from app.ai.facts import PublicFacts, assemble
 from app.ai.group import GroupOrchestrator, Turn
-from app.ai.humanizer import Humanizer, is_meta
+from app.ai.humanizer import Gate, Humanizer, is_meta
 from app.ai.prompt import build_messages, member_lines
 from app.ai.rag import BbsIndex
 from app.ai.validator import NAME_TAIL, ReplyValidator, ValidationContext, Verdict, modern_word, squash
@@ -242,8 +242,15 @@ class NpcDialogue:
         if channel not in ("room", "offline") or not present:
             return None
         public = [c for c in session.chat_log if c.channel != "whisper"]
-        turn = self._group.pick_primary(present, text, public, session.handle or "손님")
+        turn = self._group.pick_primary(
+            present, text, public, session.handle or "손님", force=self._first_words(session, channel)
+        )
         return turn.npc if turn else None
+
+    @staticmethod
+    def _first_words(session: GameSession, channel: Channel) -> bool:
+        """오늘 밤 대화방에서 아직 대답을 못 받았나. 들어와서 한 첫 인사가 씹히면 방이 죽은 것처럼 보인다."""
+        return channel == "room" and session.human.greeted_night != session.night
 
     @staticmethod
     def _away(session: GameSession, npc: Character) -> bool:
@@ -495,12 +502,15 @@ class NpcDialogue:
                     async for ev in self._emit(session, npc, channel, to, [reply], human=True):
                         yield ev
                 return
-            gate = self._human.gate(session, npc, channel, text)
+            opening = self._first_words(session, channel)
+            gate = Gate("reply") if opening else self._human.gate(session, npc, channel, text)
             if gate.kind != "reply":
                 if gate.line:
                     async for ev in self._emit(session, npc, channel, to, [gate.line], human=True):
                         yield ev
                 return
+        if channel == "room":
+            session.human.greeted_night = session.night
         mark = len(session.chat_log)
         async for ev in self._speak(session, npc, channel, to, text, player):
             yield ev

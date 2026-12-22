@@ -99,8 +99,15 @@ class GroupOrchestrator:
     # ------------------------------------------------------------------ 선택
 
     def pick_primary(
-        self, present: Sequence[Character], text: str, log: Sequence[ChatLine], player: str
+        self,
+        present: Sequence[Character],
+        text: str,
+        log: Sequence[ChatLine],
+        player: str,
+        *,
+        force: bool = False,
     ) -> Turn | None:
+        """force면 아무도 끌리지 않는 말이어도 가장 점수 높은 사람이 답한다."""
         if not present:
             return None
         ranked = sorted(
@@ -109,7 +116,7 @@ class GroupOrchestrator:
         )
         top_score, _, top = ranked[0]
         mentioned = top.called_in(text)
-        if top_score >= REPLY_THRESHOLD or mentioned:
+        if force or top_score >= REPLY_THRESHOLD or mentioned:
             return Turn(top, "primary", top_score)
         if self._ignored_streak(log, player) >= FORCE_AFTER_IGNORED:
             return Turn(top, "primary", top_score)
