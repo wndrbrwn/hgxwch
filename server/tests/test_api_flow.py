@@ -355,6 +355,28 @@ def test_talking_to_pcbang_counter_runs_counter_event(client):
     assert "counter_phone" in s.areas
 
 
+def test_pcbang_counter_does_not_answer_at_home(client):
+    base, h = _start(client)
+    _play_in(client, base, h)
+    s = _session(client, base, h)
+    while s.act < 4:
+        s.clock.advance(10_000)
+        s.clock.next_night()
+    s.scene = "sc_home"
+    body = {"type": "command", "command": "/말걸기", "target": "counter"}
+    assert client.post(f"{base}/actions", headers=h, json=body).json()["events"] == []
+    assert "counter_phone" not in s.areas
+
+
+def test_event_stream_closes_after_an_ending(client):
+    base, h = _start(client)
+    _play_in(client, base, h)
+    s = _session(client, base, h)
+    s.ending, s.screen = "B", "ending"
+    with client.stream("GET", f"{base}/events", headers=h) as r:
+        assert not [ln for ln in r.iter_lines() if ln.startswith("data:")]
+
+
 def test_message_judged_at_current_clock(client):
     """이벤트 스트림을 안 열어 둬도 메시지를 보낼 때 게임 시계가 지금 시각으로 흐른다."""
     base, h = _start(client)

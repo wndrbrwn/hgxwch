@@ -437,7 +437,7 @@ async def stream_events(request: Request, session_id: SessionId, token: Token) -
     async def stream() -> AsyncIterator[str]:
         last_sent = time.monotonic()
         clock_sent = [s.clock.iso()[:16]]
-        while s.connected and s.stream_gen == gen:
+        while s.connected and s.ending is None and s.stream_gen == gen:
             _sync_clock(request, s)  # 멈춰 있던 동안은 흘리지 않고, 지금부터 다시 흐른다
             s.last_stream = time.monotonic()
             request.app.state.sessions.touch(s.session_id)  # 스트림을 열어 둔 동안은 쉬는 세션이 아니다
