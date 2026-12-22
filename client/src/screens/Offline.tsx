@@ -4,7 +4,7 @@ import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, us
 import { ScrollPane } from "../fx/Monitor";
 import { PcbangWalk } from "../fx/PcbangWalk";
 import { nightEnd, NIGHT_ENDS } from "../scenes/nightEnd";
-import { pcbang, SHOTS } from "../scenes/pcbang";
+import { LAPTOP_SHOTS, pcbang, SHOTS } from "../scenes/pcbang";
 import { SceneCanvas } from "../scenes/SceneCanvas";
 import { useGame } from "../game/GameProvider";
 import { PHONE_STILL, RULE_NOTE_STILL, STILL_ZOOM, TURN_STILL } from "../game/stills";
@@ -145,6 +145,7 @@ function PcbangShot({ id, lights, turn, fallback }: { id: string; lights: Stage[
   const def = useMemo(() => {
     const shot = SHOTS[id]!;
     return pcbang({
+      laptop: LAPTOP_SHOTS[id],
       camera: (t) => ({ ...shot, yaw: shot.yaw + Math.sin(t * 0.4) * 0.006, pitch: shot.pitch + Math.sin(t * 0.63) * 0.005 }),
       turn: () => {
         const l = now.current;
@@ -154,6 +155,7 @@ function PcbangShot({ id, lights, turn, fallback }: { id: string; lights: Stage[
       },
       off: () => {
         const l = now.current;
+        if (LAPTOP_SHOTS[id] === "midnight") return 5;
         if (!l.lights) return 0;
         const sec = (performance.now() - l.lightsAt) / 1000;
         return l.lights.oneByOne ? Math.min(5, Math.floor((sec / Math.max(1, l.lights.overSec)) * 5)) : 5;
@@ -179,6 +181,7 @@ export function Still({ id, lights = null, turn = null, children }: { id: string
     return (
       <div className="of-still shot" aria-label="정지 화면">
         {SHOTS[id] ? <PcbangShot id={id} lights={lights} turn={turn} fallback={<Flat onMount={flatten} />} /> : <NightEndShot id={id} fallback={<Flat onMount={flatten} />} />}
+        <div className="vhs" />
         <span className="of-still-osd">▶ PLAY</span>
       </div>
     );
@@ -351,7 +354,6 @@ export function Offline() {
   const place = s?.scene ? (PLACES[s.scene] ?? "") : "";
   return (
     <div className="of-vhs of-play">
-      <div className="vhs" />
       <div className="dim">{`▶ PLAY  SP   ${(s?.game_clock ?? "").replace("T", " ").slice(0, 16)}${place ? `   ${place}` : ""}`}</div>
       {left != null && <div className="hi">{`남은 시간 ${fmtCountdown(left)}`}</div>}
       <Lights lights={stage.lights} />

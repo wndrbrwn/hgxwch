@@ -55,7 +55,7 @@ test("3막 실서버: 넷째 밤 새벽세시가 알려 준 자료실을 0412로
   await expect(page.locator("main")).toContainText("대화명이 철수★(으)로 바뀌었습니다");
   await expect(page.locator("main")).toContainText(/철수★ /);
   // 날짜가 멈춘 사람: 새벽세시 말 앞에 [97/12/21 HH:MM]이 찍힌다 (이후 말부터)
-  await page.getByRole("button", { name: "◀ 뒤로" }).click();
+  await page.getByRole("button", { name: "뒤로", exact: true }).click();
   await expect(page.locator("[data-screen=club]")).toBeVisible();
   await type(page, "2");
   await expect(page.locator("[data-screen=archive]")).toContainText("새벽세시 자료실");

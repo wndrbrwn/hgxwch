@@ -1,4 +1,7 @@
-// 이어서 접속. 서버 세션의 id와 토큰만 이 브라우저에 적어 둔다. 게임 내용(본명, 지운 문장)은 적지 않는다.
+// 이어서 접속. 서버 세션의 id와 토큰은 브라우저에 남기고, 화면에 있던 것(대화 줄, 쪽지, 장면)은
+// 탭이 살아 있는 동안만(sessionStorage) 남긴다. 플레이어가 친 말이 들어 있어서 창을 닫으면 사라져야 한다.
+import { initialGameState, type GameState } from "./state";
+
 export interface Save {
   id: string;
   token: string;
@@ -7,12 +10,49 @@ export interface Save {
   clock: string;
 }
 const KEY = "hgxwch.save";
+const SNAP = "hgxwch.view";
+const PLACE = "hgxwch.place";
 
-export function parseSave(raw: string | null): Save | null {
+/** 다시 그릴 때 필요한 것만. 소리·효과·입력 중·스스로 쳐지는 글은 이어 붙이지 않는다 */
+export type View = Pick<GameState, "log" | "notes" | "noteSeq" | "stage" | "actSeen" | "clues"> & { localScreen: "room_vhs" | "offline" | null };
+
+export function viewOf(s: GameState): View {
+  const screen = s.session?.screen;
+  return {
+    log: s.log.slice(-200), notes: s.notes, noteSeq: s.noteSeq, stage: { ...s.stage, prefill: null, focus: null }, actSeen: s.actSeen, clues: s.clues,
+    localScreen: screen === "room_vhs" || screen === "offline" ? screen : null,
+  };
+}
+/** 창을 닫아도 남는 것: 어느 장면인지와 자정 선택지. 본명이 든 이름 칸(list)과 대화 줄·쪽지는 빼고 적는다 */
+const placeOf = (v: View) => ({ stage: { ...v.stage, list: null }, actSeen: v.actSeen, localScreen: v.localScreen });
+
+export function writeView(id: string, s: GameState): void {
+  const view = viewOf(s);
   try {
-    const o = raw ? (JSON.parse(raw) as Record<string, unknown>) : null;
-    if (!o || typeof o.id !== "string" || typeof o.token !== "string" || !o.id || !o.token) return null;
-    return { id: o.id, token: o.token, handle: typeof o.handle === "string" ? o.handle : "", clock: typeof o.clock === "string" ? o.clock : "" };
+    localStorage.setItem(PLACE, JSON.stringify({ id, view: placeOf(view) }));
+    sessionStorage.setItem(SNAP, JSON.stringify({ id, view }));
+  } catch {
+    /* 화면 줄은 없어도 이어서 접속할 수 있다 */
+  }
+}
+function readView(raw: string | null, id: string): Partial<View> | null {
+  try {
+    const o = JSON.parse(raw ?? "null") as { id?: string; view?: Partial<View> } | null;
+    return o && o.id === id && o.view && typeof o.view === "object" ? o.view : null;
+  } catch {
+    return null;
+  }
+}
+/** 같은 세션의 화면일 때만 돌려준다 */
+export function loadView(id: string): View | null {
+  try {
+    const v = readView(sessionStorage.getItem(SNAP), id) ?? readView(localStorage.getItem(PLACE), id);
+    if (!v) return null;
+    const { log, notes, noteSeq, stage, actSeen, clues } = initialGameState;
+    return {
+      noteSeq: v.noteSeq ?? noteSeq, actSeen: v.actSeen ?? actSeen, clues: v.clues ?? clues, localScreen: v.localScreen ?? null,
+      log: Array.isArray(v.log) ? v.log : log, notes: Array.isArray(v.notes) ? v.notes : notes, stage: { ...stage, ...v.stage },
+    };
   } catch {
     return null;
   }
@@ -34,6 +74,8 @@ export function writeSave(s: Save): void {
 export function clearSave(): void {
   try {
     localStorage.removeItem(KEY);
+    localStorage.removeItem(PLACE);
+    sessionStorage.removeItem(SNAP);
   } catch {
     /* 위와 같다 */
   }

@@ -2,7 +2,7 @@ import { createContext, useState, useCallback, useContext, useEffect, useMemo, u
 import { ApiError, type ApiClient } from "../api/client";
 import type { ActionResult, ChoiceRequest, GameAction, BbsSearchResponse, HomepagePage, LetterView, Screen, SseEvent } from "../api/types";
 import { loadSettings, saveSettings, fxIntensity, type Settings } from "./settings";
-import { clearSave, loadSave, writeSave } from "./save";
+import { clearSave, loadSave, loadView, writeSave, writeView } from "./save";
 import { initialGameState, reduce, type GameState } from "./state";
 
 export interface Timing {
@@ -94,7 +94,7 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
         const save = props.resume ? loadSave() : null;
         if (save && api.resume) {
           try {
-            return dispatch({ type: "session", session: await api.resume(save.id, save.token) });
+            return dispatch({ type: "resume", session: await api.resume(save.id, save.token), view: loadView(save.id) });
           } catch (err) {
             // 서버에서 사라진 세션이면 처음부터. 통신이 끊긴 것이면 저장을 지우지 않는다
             if (!(err instanceof ApiError) || (err.status !== 404 && err.status !== 401 && err.status !== 403)) throw err;
@@ -120,6 +120,19 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
     if (s0.ending || s0.screen === "ending") clearSave();
     else writeSave({ ...c, handle: s0.handle, clock: s0.game_clock });
   }, [api, s0?.handle, s0?.game_clock, s0?.ending, s0?.screen]);
+
+  // 창을 새로 고치기 직전의 화면을 탭에 남긴다
+  const latest = useRef(state);
+  latest.current = state;
+  useEffect(() => {
+    const keep = () => {
+      const c = api.credentials?.();
+      const s = latest.current.session;
+      if (c && s?.handle && !s.ending && s.screen !== "ending") writeView(c.id, latest.current);
+    };
+    window.addEventListener("pagehide", keep);
+    return () => window.removeEventListener("pagehide", keep);
+  }, [api]);
 
   // 서버 이벤트 스트림은 접속 중일 때만 연다 (접속 전에는 서버가 바로 끝낸다)
   const connected = state.session?.connected ?? false;

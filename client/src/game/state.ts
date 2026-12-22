@@ -1,6 +1,7 @@
 // 클라이언트 쪽 게임 상태. 서버 상태(SessionState)를 그대로 비추고,
 // 화면에 찍힌 줄(log)만 클라이언트가 따로 갖는다.
 import type { Screen, SessionState, SessionStatePatch, SseEvent } from "../api/types";
+import type { View } from "./save";
 import { LAST_LOG_STILL, SCREEN_STILLS, showStill, speakerStill, STILL_ZOOM, TURN_STILL } from "./stills";
 
 export type LogLine =
@@ -133,6 +134,8 @@ export interface SfxCue {
 export type GameMsg =
   /** keepScreen: 행동 뒤에 다시 읽은 상태. 클라이언트만 아는 연출 화면(방 영상·오프라인)에 있으면 화면은 그대로 둔다 */
   | { type: "session"; session: SessionState; keepScreen?: boolean }
+  /** 이어서 접속: 서버 상태에 이 탭이 갖고 있던 화면을 얹는다 */
+  | { type: "resume"; session: SessionState; view: View | null }
   | { type: "sse"; event: SseEvent }
   | { type: "me"; text: string; to?: string }
   | { type: "system"; text: string }
@@ -226,6 +229,12 @@ export function reduce(state: GameState, msg: GameMsg): GameState {
       return { ...state, stage: showStill(state.stage, msg.id, state.log.length) };
     case "act_seen": {
       return { ...state, actSeen: msg.act };
+    }
+    case "resume": {
+      const { localScreen, ...view } = msg.view ?? { localScreen: null };
+      // 방 영상·PC방은 클라이언트만 아는 화면이다. 그 화면에서 나갔으면 그 화면으로 돌아온다
+      const session = localScreen && !msg.session.ending ? { ...msg.session, screen: localScreen } : msg.session;
+      return { ...state, ...view, session };
     }
     case "me": {
       const handle = state.session?.handle ?? "";
