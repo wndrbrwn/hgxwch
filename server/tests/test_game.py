@@ -197,3 +197,15 @@ def test_store_token_check(store):
     with pytest.raises(GameError) as e:
         store.get("nope", "x")
     assert e.value.code == "session_not_found"
+
+
+def test_countdown_always_ends_at_midnight_of_2000():
+    """편지를 04:00에 처리해도(1막을 일찍 끝냄) 마감은 2000년 1월 1일 0시다."""
+    from datetime import datetime
+
+    from app.game.clock import GameClock, NightSpan
+
+    clock = GameClock([NightSpan("n1", 1, datetime(1999, 12, 27, 23), datetime(1999, 12, 28, 4))])
+    clock.set_time(datetime(1999, 12, 28, 4))
+    clock.start_countdown(96)
+    assert clock.deadline == datetime(2000, 1, 1)

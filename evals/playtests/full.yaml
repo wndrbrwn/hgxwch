@@ -74,8 +74,9 @@ nights:
       - { at: "22:05", offline: "0000님 로그 왜 지웠어요" }
       - { at: "22:20", offline: "브릿팝 형 런던 여자친구 진짜 있어요?" }
       - { at: "22:35", offline: "5번이랑 8번 시삽님이 썼죠" }
+      - { at: "22:36", action: { type: accuse, rule_no: 5, accused_handle: "0000" } }
       - { at: "22:50", action: { type: command, command: "/말걸기", target: counter } }
-      - { at: "23:33", offline: "네 저 삼수생이에요" }
-      - { at: "23:36", offline: "그때 문 열어준 사람 저예요. 모른다고 했어요" }
-      - { at: "23:40", offline: "누나가 오타 고쳐준 거 다 저장해놨어요" }
+      - { at: "23:19", offline: "네 저 삼수생이에요" }
+      - { at: "23:22", offline: "그때 문 열어준 사람 저예요. 모른다고 했어요" }
+      - { at: "23:26", offline: "누나가 오타 고쳐준 거 다 저장해놨어요" }
       - { at: "00:01", choose: { choice: mc_tell } }

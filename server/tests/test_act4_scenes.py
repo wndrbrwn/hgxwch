@@ -10,6 +10,7 @@ from app.content import load_content
 from app.content.loader import default_content_dir
 from app.game import EventRunner, SessionStore
 from app.game.endings import EndingJudge
+from app.game.session import ChatLine
 from app.game.topics import TopicTracker
 from app.llm.fake import FakeProvider
 
@@ -119,3 +120,11 @@ def test_eunhasu_answers_a_confession_in_written_words(content, s):
     assert "confessed_all" in s.flags and provider.calls == []
     say("그때 모른다고 한 거 저예요")  # 두 번째부터는 평소처럼
     assert provider.calls
+
+
+def test_across_the_table_the_last_speaker_answers(content, s):
+    d = NpcDialogue(content, FakeProvider(["..."]), RuleValidator())
+    s.events_done.add("ev_eunhasu")
+    s.chat_log.append(ChatLine("은하수", "편지는 내가 보냈어. 한 번."))
+    assert d.choose_responder(s, "offline", None, "편지 왜 보냈어요?").handle == "은하수"
+    assert d.choose_responder(s, "offline", None, "브릿팝은 알았어요?").handle == "브릿팝"
