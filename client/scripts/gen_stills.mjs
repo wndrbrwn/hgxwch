@@ -1,4 +1,5 @@
-// 4막 PC방 VHS 정지 화면 3장을 그린다 (act4.yaml vhs_still: pcbang_entrance, chulgeun_seat, notebook_page).
+// 4막 VHS 정지 화면을 그린다. 서버가 보내는 3장(act4.yaml vhs_still: pcbang_entrance, chulgeun_seat, notebook_page)과
+// 클라이언트가 고르는 9장(말하는 사람의 뒷모습·손, 23번 자리, 정전 뒤 노트북, 집 현관; src/game/stills.ts).
 // 사람이 찍은 스틸이 오기 전까지 쓰는 대체 그림이다 (AI_TELLS.md). 실행: node scripts/gen_stills.mjs
 // - chulgeun_seat는 1인칭 걷기 장면(src/fx/PcbangWalk.tsx)의 마지막 프레임을 그대로 쓴다.
 // - 글자를 지어내지 않는다: 수첩 글씨와 모서리 숫자는 알아볼 수 없는 낙서로만 그린다 (본문은 서버 text_insert가 띄운다).
@@ -92,6 +93,182 @@ function notebook() {
 </svg>`;
 }
 
+
+// ---- 오프라인 인물 (act4.yaml offline_cast). 얼굴은 그리지 않는다: 뒷모습, 손, 모니터 불빛만 ----
+
+/** PC방 자리 하나: 어두운 칸막이, 앞쪽 모니터 빛. 인물은 앞에 얹는다 */
+function booth(glow = "#1d3550", extra = "") {
+  return `<rect width="320" height="240" fill="#0a0b0e"/>
+  <!-- 뒤쪽 줄의 다른 모니터들 (작고 흐리게) -->
+  <rect x="14" y="52" width="40" height="28" fill="${glow}" opacity="0.35"/>
+  <rect x="268" y="50" width="38" height="27" fill="${glow}" opacity="0.3"/>
+  <!-- 칸막이 -->
+  <rect x="0" y="40" width="70" height="150" fill="#121216"/><rect x="250" y="40" width="70" height="150" fill="#121216"/>
+  <!-- 모니터 (뒤판이 두꺼운 CRT) -->
+  <polygon points="96,40 224,40 232,148 88,148" fill="#202024"/>
+  <rect x="104" y="48" width="112" height="84" fill="${glow}"/>
+  <rect x="104" y="48" width="112" height="84" fill="#fff" opacity="0.06"/>
+  ${extra}
+  <!-- 모니터 빛이 책상에 번진다 -->
+  <rect y="150" width="320" height="90" fill="#16140f"/>
+  <polygon points="88,150 232,150 290,240 30,240" fill="${glow}" opacity="0.16"/>`;
+}
+
+/** 화면 속 글자 대신 줄 (DOS 통신 화면처럼) */
+const screenRows = (x, y, n, w = 90) =>
+  Array.from({ length: n }, (_, i) => `<rect x="${x}" y="${y + i * 8}" width="${Math.round(w * (0.4 + rnd() * 0.6))}" height="3" fill="#c8c8d8" opacity="0.5"/>`).join("");
+
+/** 뒷모습: 어깨와 뒤통수 실루엣 */
+function back(cx, color, hair = "#08080a", w = 150) {
+  const h = w / 2;
+  return `<path d="M${cx - h},240 Q${cx - h + 6},${178} ${cx - 34},${168} L${cx + 34},${168} Q${cx + h - 6},${178} ${cx + h},240 Z" fill="${color}"/>
+  <ellipse cx="${cx}" cy="148" rx="27" ry="32" fill="${hair}"/>
+  <rect x="${cx - 11}" y="168" width="22" height="10" fill="${hair}"/>`;
+}
+
+function sysop() {
+  // 마른 체격, 은행 로고 점퍼(로고는 알아볼 수 없는 네모), 무릎 위 노트북 가방 끈
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240">${booth("#1d3550", screenRows(112, 58, 8))}
+  ${back(160, "#1b2433", "#0b0b0c", 120)}
+  <rect x="186" y="196" width="16" height="9" fill="#5c6a7a" opacity="0.6"/>
+  <!-- 가방 끈이 어깨에서 내려온다 -->
+  <line x1="128" y1="176" x2="196" y2="240" stroke="#2a2621" stroke-width="7"/>
+  <rect x="226" y="206" width="80" height="34" fill="#1c1a17"/><rect x="232" y="210" width="68" height="3" fill="#2b2823"/>
+</svg>`;
+}
+
+function britpop() {
+  // 체크 목도리, 한쪽 귀의 이어폰 줄
+  const checks = Array.from({ length: 7 }, (_, i) => `<rect x="${112 + i * 14}" y="174" width="6" height="14" fill="#4a2d22" opacity="0.7"/>`).join("");
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240">${booth("#1d3550", screenRows(112, 58, 6, 70))}
+  ${back(160, "#24211d")}
+  <rect x="108" y="170" width="104" height="20" fill="#6b5a3a"/>${checks}
+  <rect x="108" y="178" width="104" height="3" fill="#3a2a1d" opacity="0.6"/>
+  <!-- 이어폰: 오른쪽 귀에서 내려오는 가는 줄 -->
+  <circle cx="186" cy="150" r="3" fill="#9a9a9a"/>
+  <path d="M186,153 Q192,180 204,196 Q214,214 210,240" fill="none" stroke="#9a9a9a" stroke-width="1.2"/>
+</svg>`;
+}
+
+function byeolsatang() {
+  // 은빛 패딩, 머리핀, 품에 안은 스티커사진 앨범 모서리
+  const quilt = Array.from({ length: 5 }, (_, i) => `<line x1="${92 + i * 2}" y1="${186 + i * 11}" x2="${228 - i * 2}" y2="${186 + i * 11}" stroke="#6d7077" stroke-width="1"/>`).join("");
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240">${booth("#2a2246", screenRows(112, 58, 5, 60))}
+  ${back(160, "#8d9199", "#0c0a0b", 160)}${quilt}
+    <!-- 머리핀 하나, 뒤통수 옆 가장자리에 (가운데에 두면 눈처럼 보인다) -->
+  <rect x="180" y="138" width="9" height="3" fill="#9a7184" transform="rotate(70 184 139)"/>
+  <!-- 팔 아래로 삐져나온 앨범 (분홍 표지, 반짝이 점) -->
+  <polygon points="228,196 290,184 300,240 236,240" fill="#b56a8b"/>
+  <circle cx="262" cy="206" r="1.5" fill="#fff" opacity="0.8"/><circle cx="276" cy="218" r="1" fill="#fff" opacity="0.7"/><circle cx="250" cy="224" r="1.2" fill="#fff" opacity="0.6"/>
+</svg>`;
+}
+
+function dawn3am() {
+  // 경비 근무복 위 점퍼(어깨 견장 자국), 책상 위 디스켓 케이스와 손
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240">${booth("#1d3550", screenRows(112, 58, 9, 96))}
+  ${back(130, "#2b2a24", "#141313", 140)}
+  <rect x="68" y="178" width="22" height="5" fill="#4a4636"/>
+  <!-- 디스켓 케이스 (반투명 뚜껑, 꽂힌 디스켓 다섯 장) -->
+  <rect x="208" y="174" width="78" height="40" fill="#2f3234" opacity="0.9"/>
+  ${Array.from({ length: 5 }, (_, i) => `<rect x="${214 + i * 14}" y="168" width="11" height="24" fill="#16171a"/><rect x="${215 + i * 14}" y="170" width="9" height="5" fill="#8e8b80"/>`).join("")}
+  <rect x="208" y="174" width="78" height="40" fill="#9fb2bf" opacity="0.12"/>
+  <!-- 케이스에 얹은 손 -->
+  <path d="M290,240 L268,206 Q262,198 252,200 L246,206 Q256,212 262,224 L270,240 Z" fill="#4b3c31"/>
+</svg>`;
+}
+
+function eunhasu() {
+  // 모니터 불빛에 반쯤 걸린 옆 그림자. 얼굴 대신 머리카락과 손, 작은 수첩
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240">${booth("#1d3550", screenRows(112, 58, 7, 80))}
+  <!-- 오른쪽 앞: 긴 머리 옆 실루엣 (얼굴 쪽은 머리카락에 가려 어둡다) -->
+  <path d="M232,240 L236,150 Q240,104 276,100 Q312,104 316,150 L320,240 Z" fill="#070708"/>
+  <path d="M236,150 Q238,120 252,108" fill="none" stroke="#1d3550" stroke-width="2" opacity="0.7"/>
+  <!-- 책상 위 작은 수첩 (덮인 채), 그 위 손 -->
+  <g transform="rotate(-8 150 196)">
+    <rect x="122" y="178" width="54" height="38" fill="#5b3a32"/><rect x="122" y="178" width="5" height="38" fill="#3f2722"/>
+    <path d="M150,216 Q156,196 172,192 L190,194 Q194,200 186,204 L168,206 Q164,214 162,224 Z" fill="#6d5a4e"/>
+  </g>
+</svg>`;
+}
+
+function counter() {
+  // 카운터: 금전 출납기, 다이얼 전화기, 벽에 붙은 시간 요금표(글자 대신 줄), 사장의 팔뚝만
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240">
+  <rect width="320" height="240" fill="#0c0c0f"/>
+  <rect x="0" y="0" width="320" height="140" fill="#17171a"/>
+  <rect x="190" y="24" width="96" height="70" fill="#a9a48f" opacity="0.75"/>
+  ${Array.from({ length: 6 }, (_, i) => `<rect x="198" y="${32 + i * 10}" width="${50 + Math.round(rnd() * 26)}" height="4" fill="#3b3a36" opacity="0.7"/>`).join("")}
+  <!-- 카운터 상판 -->
+  <rect y="140" width="320" height="100" fill="#221d17"/><rect y="140" width="320" height="6" fill="#3a3128"/>
+  <!-- 금전 출납기 -->
+  <polygon points="36,92 124,92 132,146 28,146" fill="#2a2a2c"/><rect x="48" y="100" width="44" height="14" fill="#203820"/>
+  <rect x="52" y="104" width="30" height="6" fill="#5fae5f" opacity="0.6"/>
+  <!-- 다이얼 전화기 (수화기 얹힘) -->
+  <rect x="160" y="116" width="66" height="30" fill="#6e2422"/>
+  <path d="M156,112 Q193,98 230,112 L230,120 Q193,108 156,120 Z" fill="#7d2a27"/>
+  <circle cx="193" cy="132" r="10" fill="#c7b9a0"/><circle cx="193" cy="132" r="3" fill="#6e2422"/>
+  <!-- 사장의 팔뚝과 손 (상판 위에 걸친) -->
+  <path d="M320,176 L262,168 Q246,166 244,176 Q246,184 262,186 L320,198 Z" fill="#3d3027"/>
+  <rect width="320" height="240" fill="#c9b98a" opacity="0.04"/>
+</svg>`;
+}
+
+function seat23() {
+  // 23번 자리: 형광등 아래 맨 끝 자리, 꺼진 듯 어두운 모니터 앞 뒷모습. 고개는 아직 돌리지 않았다
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240">
+  <rect width="320" height="240" fill="#08090b"/>
+  <!-- 천장 형광등 줄 -->
+  ${Array.from({ length: 3 }, (_, i) => `<rect x="${60 + i * 80}" y="10" width="48" height="4" fill="#cfd6d0" opacity="${0.5 - i * 0.12}"/>`).join("")}
+  <!-- 통로 끝 벽, 자리 번호표 (숫자는 흐려 읽히지 않는다) -->
+  <rect x="40" y="30" width="240" height="160" fill="#101114"/>
+  <rect x="210" y="46" width="22" height="12" fill="#8a877b" opacity="0.5"/>
+  <!-- 모니터: 거의 검은 화면, 아주 희미한 줄 -->
+  <polygon points="110,64 210,64 216,146 104,146" fill="#18181b"/>
+  <rect x="116" y="70" width="88" height="66" fill="#0b0f14"/>
+  <rect x="122" y="80" width="40" height="2" fill="#2f3b48"/>
+  <rect y="150" width="320" height="90" fill="#121110"/>
+  ${back(160, "#141416", "#060607", 130)}
+  <rect width="320" height="240" fill="#000" opacity="0.15"/>
+</svg>`;
+}
+
+function laptopDark() {
+  // 정전 뒤: 다 꺼진 PC방, 노트북 하나만 켜져 있다. 화면 속은 비워 둔다 (시계·색은 Laptop UI가 띄운다)
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240">
+  <rect width="320" height="240" fill="#030304"/>
+  <!-- 꺼진 모니터들의 윤곽 -->
+  ${[20, 250].map((x) => `<rect x="${x}" y="60" width="50" height="40" fill="#08080a" stroke="#0f0f12"/>`).join("")}
+  <!-- 노트북 -->
+  <polygon points="112,88 208,88 212,160 108,160" fill="#1b1b1e"/>
+  <rect x="118" y="94" width="84" height="60" fill="#22365a"/>
+  <rect x="118" y="94" width="84" height="60" fill="#fff" opacity="0.05"/>
+  <polygon points="96,160 224,160 244,184 76,184" fill="#141416"/>
+  <!-- 노트북 빛이 닿는 데까지만 보인다: 책상 가장자리, 디스켓 한 장 -->
+  <polygon points="108,160 212,160 270,240 50,240" fill="#22365a" opacity="0.14"/>
+  <rect x="236" y="190" width="18" height="18" fill="#101012"/>
+</svg>`;
+}
+
+function homeHallway() {
+  // 집 현관 (4막 집을 나설 때): 형광등 하나, 신발장, 운동화 두 켤레. 사람은 없다
+  const shoe = (x, y, c) => `<path d="M${x},${y} q2,-10 16,-10 l14,4 q8,2 8,8 l0,4 l-38,0 z" fill="${c}"/><rect x="${x}" y="${y + 4}" width="38" height="3" fill="#9a968b"/>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240">
+  <rect width="320" height="240" fill="#0e0f0d"/>
+  <!-- 벽과 철문 -->
+  <rect x="0" y="0" width="320" height="170" fill="#1d1e1a"/>
+  <rect x="110" y="20" width="100" height="150" fill="#2a2d2b" stroke="#353834" stroke-width="3"/>
+  <rect x="190" y="92" width="10" height="4" fill="#77756b"/>
+  <circle cx="160" cy="52" r="3" fill="#0b0b0b"/>
+  <!-- 신발장 -->
+  <rect x="226" y="60" width="80" height="110" fill="#2b241b"/><line x1="266" y1="60" x2="266" y2="170" stroke="#1c1712"/>
+  <!-- 현관 바닥 (한 단 낮다) -->
+  <rect y="170" width="320" height="70" fill="#1a1914"/><rect y="170" width="320" height="4" fill="#2a2820"/>
+  ${shoe(80, 206, "#c9c6bd")}${shoe(124, 208, "#b8b4a9")}${shoe(168, 204, "#5b5a57")}${shoe(210, 206, "#4e4d4a")}
+  <!-- 위 형광등 빛 -->
+  <rect width="320" height="240" fill="#d8e0d0" opacity="0.04"/>
+</svg>`;
+}
+
 /** 테이프 질감: 잡음, 주사선, 살짝 번짐, 가장자리 어둡게 */
 function page(svg) {
   return `<!doctype html><html><head><style>
@@ -123,6 +300,15 @@ for (const [id, svg] of [
   ["pcbang_entrance", entrance()],
   ["chulgeun_seat", seat],
   ["notebook_page", notebook()],
+  ["sysop_back", sysop()],
+  ["britpop_back", britpop()],
+  ["byeolsatang_back", byeolsatang()],
+  ["dawn3am_back", dawn3am()],
+  ["eunhasu_hands", eunhasu()],
+  ["counter_desk", counter()],
+  ["seat_23_back", seat23()],
+  ["laptop_dark", laptopDark()],
+  ["home_hallway", homeHallway()],
 ]) {
   await tab.setContent(page(svg));
   await tab.evaluate(() => document.fonts.ready);
