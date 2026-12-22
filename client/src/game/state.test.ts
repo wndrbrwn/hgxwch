@@ -244,6 +244,28 @@ describe("2~4막 연출 step (쪽지·끼운 글·스틸·이름 목록·자동 
     s = reduce(s, e({ step: "room_vhs_focus", target: "cassette_label" }));
     expect(s.stage.focus).toEqual({ target: "cassette_label", n: 1 });
   });
+
+  it("쪽지 도착 알림은 쪽지함에 한 통으로 남고, 뒤따른 본문과 편지가 그 쪽지에 붙는다", () => {
+    // 1막: HGXWCH 쪽지는 본문 없이 편지만
+    let s = reduce(initialGameState, e({ step: "system_msg", text: "쪽지가 도착했습니다. (보낸 사람: HGXWCH)" }));
+    s = reduce(s, e({ step: "letter", version: "v1" }));
+    expect(s.notes).toEqual([expect.objectContaining({ handle: "HGXWCH", text: "", letter: "v1" })]);
+    // 2막: 별사탕 쪽지는 본문 + 편지. 두 통이 되지 않는다
+    s = reduce(s, e({ step: "system_msg", text: "쪽지가 도착했습니다. (보낸 사람: 별사탕)" }));
+    s = reduce(s, e({ step: "note_from", npc: "byeolsatang", handle: "별사탕", text: "이거 또 왔어용ㅠ" }));
+    s = reduce(s, e({ step: "letter", version: "v2" }));
+    expect(s.notes).toHaveLength(2);
+    expect(s.notes[1]).toEqual(expect.objectContaining({ handle: "별사탕", text: "이거 또 왔어용ㅠ", letter: "v2" }));
+    // 4막: 보낸 사람이 빈 쪽지
+    s = reduce(s, e({ step: "system_msg", text: "쪽지가 도착했습니다. (보낸 사람: )" }));
+    s = reduce(s, e({ step: "letter", version: "v4" }));
+    expect(s.notes[2]).toEqual(expect.objectContaining({ handle: "", letter: "v4" }));
+    // 알림 없이 온 쪽지는 따로 한 통, 편지는 이미 붙은 쪽지에 다시 붙지 않는다
+    s = reduce(s, e({ step: "note_from", npc: "britpop", handle: "브릿팝", text: "ㅋ" }));
+    s = reduce(s, e({ step: "letter", version: "v9" }));
+    expect(s.notes).toHaveLength(4);
+    expect(s.notes[3]!.letter).toBeUndefined();
+  });
 });
 
 describe("막 전환 테이프 라벨", () => {

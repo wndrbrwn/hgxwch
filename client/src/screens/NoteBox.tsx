@@ -51,14 +51,15 @@ export function NoteBox({ onExit }: { onExit: () => void }) {
       {open ? (
         <div>
           <div className="dim">{`보낸 사람 : ${open.handle}${open.at ? `   받은 시각 : ${open.at}` : ""}`}</div>
-          <div className="note">{open.text}</div>
+          {open.text && <div className="note">{open.text}</div>}
+          {open.letter && <div className="dim">{`첨부 : 편지 ${open.letter}   (대화방에서 /편지)`}</div>}
         </div>
       ) : (
         <div>
           {notes.length === 0 && <div className="dim">받은 쪽지가 없습니다.</div>}
           {notes.map((x, i) => (
             <Pick key={x.n} block input={String(i + 1)} onPick={submit}>
-              {`${String(i + 1).padStart(2)}. ${x.read ? "  " : "N "}${padCells(x.handle, 12)} ${x.at ?? "--:--"}  ${cut(x.text, 24)}`}
+              {`${String(i + 1).padStart(2)}. ${x.read ? "  " : "N "}${padCells(x.handle, 12)} ${x.at ?? "--:--"}  ${cut(x.text || (x.letter ? `[첨부] 편지 ${x.letter}` : ""), 24)}`}
             </Pick>
           ))}
         </div>

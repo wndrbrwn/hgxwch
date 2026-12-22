@@ -86,6 +86,26 @@ export interface NoteItem {
   /** 받은 게임 시각 "HH:MM" (모르면 null) */
   at: string | null;
   read: boolean;
+  /** "쪽지가 도착했습니다" 알림으로 생긴 쪽지. 뒤따르는 note_from 본문과 편지(give_letter)가 여기에 붙는다 */
+  notice?: boolean;
+  /** 쪽지에 붙어 온 편지 버전 (v1 등) */
+  letter?: string;
+}
+
+/** 서버 알림 "쪽지가 도착했습니다. (보낸 사람: 별사탕)". 보낸 사람이 비어 있을 수도 있다 (4막) */
+const NOTE_ARRIVED = /^쪽지가 도착했습니다\. \(보낸 사람: ?(.*)\)$/;
+
+function addNote(state: GameState, item: Omit<NoteItem, "n" | "at" | "read">): GameState {
+  const at = state.session?.game_clock?.slice(11, 16) || null;
+  const n = state.noteSeq + 1;
+  return { ...state, noteSeq: n, notes: [...state.notes, { n, at, read: false, ...item }].slice(-50) };
+}
+
+/** 마지막 쪽지가 알림으로 생긴 것이면 고쳐 쓴다 */
+function patchNotice(state: GameState, ok: (x: NoteItem) => boolean, change: Partial<NoteItem>): GameState | null {
+  const last = state.notes[state.notes.length - 1];
+  if (!last?.notice || !ok(last)) return null;
+  return { ...state, notes: [...state.notes.slice(0, -1), { ...last, ...change }] };
 }
 
 /** 효과음 한 번. sec는 앞에서부터 그만큼만, quiet는 작게 */
@@ -277,11 +297,14 @@ function reduceStory(state: GameState, e: StoryEvent): GameState {
     case "system_msg": {
       // 따라 치던 인물이 나가면 따라 치기를 멈춘다
       const left = state.mirror !== null && e.text.includes(`${state.mirror} 님이 퇴장`);
-      return {
+      const next: GameState = {
         ...state,
         mirror: left ? null : state.mirror,
         log: pushLog(state.log, { kind: "system", text: e.text }),
       };
+      // 쪽지 도착 알림은 쪽지함에도 한 통으로 남긴다 (1막 HGXWCH 쪽지처럼 본문 없이 편지만 붙어 오기도 한다)
+      const arrived = NOTE_ARRIVED.exec(e.text.trim());
+      return arrived ? addNote(next, { handle: arrived[1]!.trim(), text: "", notice: true }) : next;
     }
     case "mirror_typing":
       // 대상은 직전에 말한 인물. 없으면 건너뛴다 (대화명 없이 "입력 중"을 낼 수 없다)
@@ -353,10 +376,12 @@ function reduceStory(state: GameState, e: StoryEvent): GameState {
       return { ...state, stage, session: { ...state.session, screen } };
     }
     case "letter": {
+      // 편지는 방금 도착한 쪽지에 붙어 온다
+      const st = patchNotice(state, (x) => !x.letter, { letter: e.version }) ?? state;
       // 서버 state_patch가 먼저 오지 않았을 때만 보충한다
-      const ses = state.session;
-      if (!ses || ses.letters.includes(e.version)) return state;
-      return { ...state, session: { ...ses, letters: [...ses.letters, e.version] } };
+      const ses = st.session;
+      if (!ses || ses.letters.includes(e.version)) return st;
+      return { ...st, session: { ...ses, letters: [...ses.letters, e.version] } };
     }
     case "lights_off":
       return { ...state, stage: { ...state.stage, lights: { oneByOne: !!e.one_by_one, overSec: Math.max(0, e.over_sec ?? 0), n: (state.stage.lights?.n ?? 0) + 1 } } };
@@ -388,14 +413,9 @@ function reduceStory(state: GameState, e: StoryEvent): GameState {
         },
       };
     case "note_from": {
-      const at = state.session?.game_clock?.slice(11, 16) || null;
-      const n = state.noteSeq + 1;
-      return {
-        ...state,
-        noteSeq: n,
-        log: pushLog(state.log, { kind: "note", handle: e.handle, text: e.text }),
-        notes: [...state.notes, { n, handle: e.handle, text: e.text, at, read: false }].slice(-50),
-      };
+      const logged = { ...state, log: pushLog(state.log, { kind: "note", handle: e.handle, text: e.text }) };
+      // 방금 도착 알림이 온 같은 사람의 쪽지면 그 쪽지에 본문을 채운다 (한 통이 두 통으로 늘지 않게)
+      return patchNotice(logged, (x) => x.handle === e.handle && x.text === "", { text: e.text }) ?? addNote(logged, { handle: e.handle, text: e.text });
     }
     case "text_insert":
       return { ...state, log: pushLog(state.log, { kind: "insert", text: e.text }) };
