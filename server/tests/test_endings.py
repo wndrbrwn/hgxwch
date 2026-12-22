@@ -320,3 +320,15 @@ def test_rule_note_action_cannot_reset_accuse(content):
     assert c.post(f"{base}/actions", headers=h, json=accuse).status_code == 409
     bad = {"type": "rule_note", "entry": {"rule_no": 12345}}
     assert c.post(f"{base}/actions", headers=h, json=bad).json()["accepted"] is False
+
+
+def test_note_and_accuse_accept_loose_handle_spelling(judge, s):
+    assert judge.write_note(s, RuleNoteEntry(rule_no=5, author_guess="００００"))
+    assert s.rule_notes[5].author_guess == "0000"
+    assert judge.write_note(s, RuleNoteEntry(rule_no=7, author_guess=" 출근중 "))
+    assert s.rule_notes[7].author_guess == "출근중"
+    assert judge.write_note(s, RuleNoteEntry(rule_no=4, author_guess="NONE"))
+    assert s.rule_notes[4].author_guess == "none"
+    s.clues.add("c_tell_oldword")
+    s.rule_notes.pop(7)
+    assert judge.accuse(s, 7, "출근중 ").verdict == "acknowledged"

@@ -43,7 +43,10 @@ class TellUnlocker:
     def __init__(self, content: ContentBundle) -> None:
         self._c = content
         self._author = {r.id: r.author for r in content.rules.rules if r.author}
-        self._handle_to_npc = {n.handle: i for i, n in content.characters.items()}
+        # 스크립트 전용 존재(entity_222)는 은하수의 대화명을 같이 쓴다. 작성자 추측은 사람에게만 맞춘다
+        self._handle_to_npc = {
+            n.handle: i for i, n in content.characters.items() if n.controlled_by != "script"
+        }
 
     def sync(self, s: GameSession) -> list[str]:
         """새로 풀린 버릇 단서 id를 세션에 넣고 돌려준다."""

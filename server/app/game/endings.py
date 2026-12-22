@@ -24,6 +24,7 @@ from app.content import ContentBundle
 from app.game.rules import RuleEngine
 from app.game.session import GameError, GameSession
 from app.game.traces import PiiFilter
+from app.textnorm import squash
 
 EndingId = Literal["A", "B", "C", "D", "bad"]
 Verdict = Literal["acknowledged", "denied", "confused"]
@@ -55,6 +56,8 @@ class EndingJudge:
         self._pii = pii or PiiFilter()
         self._rules = {r.no: r for r in content.rules.rules}
         self._by_handle = {c.handle: c.id for c in content.characters.values() if c.controlled_by != "script"}
+        # 입력한 대화명을 등장인물 대화명 그대로의 표기로 (전각·공백·대소문자 차이를 없앤다)
+        self._canon = {squash(h): h for h in self._by_handle}
         self._evidence = self._collect_evidence()
         self._epilogues: dict[str, str] = {}
         self._notice: str | None = None
@@ -100,8 +103,19 @@ class EndingJudge:
             return False
         prev = s.rule_notes.get(entry.rule_no)
         accused = prev.accused if prev is not None else False
-        s.rule_notes[entry.rule_no] = entry.model_copy(update={"accused": accused})
+        guess = self.canonical_handle(entry.author_guess) if entry.author_guess else entry.author_guess
+        s.rule_notes[entry.rule_no] = entry.model_copy(update={"accused": accused, "author_guess": guess})
         return True
+
+    def canonical_handle(self, handle: str) -> str:
+        """'００００', ' 별사탕 '처럼 적어도 등장인물 대화명으로 본다.
+
+        'none'(작성자 없음)과 모르는 이름은 그대로 둔다.
+        """
+        key = squash(handle)
+        if key == "none":
+            return "none"
+        return self._canon.get(key, handle.strip())
 
     # ------------------------------------------------------------------ 지목
 
@@ -118,6 +132,7 @@ class EndingJudge:
         if handle == "none":
             # 작성자 없음 지목은 NPC 인정 대상이 아니다. 기록만 남긴다
             return AccuseResult("confused", rule_no)
+        handle = self.canonical_handle(handle)
         npc = self._by_handle.get(handle)
         if rule.author is None:
             # 아무도 쓰지 않은 규칙 (또는 원본 규칙): 지목당한 쪽이 조용히 당황한다

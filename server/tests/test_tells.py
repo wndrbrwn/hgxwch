@@ -103,3 +103,8 @@ def test_decoy_has_no_unlock_condition(content, s, unlocker):
 
 def test_unknown_condition_key_never_unlocks(content, unlocker, s):
     assert unlocker._met({"mystery": 1}, s) is False
+
+
+def test_eunhasu_handle_maps_to_her_not_the_script_entity(unlocker):
+    assert unlocker._handle_to_npc["은하수"] == "eunhasu"
+    assert "HGXWCH" not in unlocker._handle_to_npc
