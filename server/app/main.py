@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse
 from pydantic import TypeAdapter
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app.api.limits import RateLimiter
+from app.api.limits import BodySizeLimit, RateLimiter
 from app.api.models import PLAIN_SSE_EVENTS, ErrorBody, StoryEvent
 from app.api.routes import router
 
@@ -23,6 +23,10 @@ API_VERSION = "0.1.0"
 def create_app() -> FastAPI:
     app = FastAPI(title="HGXWCH", version=API_VERSION, lifespan=_lifespan)
     app.include_router(router)
+    # 요청 본문 상한 (바이트). 가장 긴 입력(쪽지 400자)도 수 KB면 충분하다.
+    # CORS보다 안쪽이라 413에도 CORS 헤더가 붙는다
+    app.add_middleware(BodySizeLimit, max_bytes=int(os.environ.get("MAX_BODY_BYTES", "16384")))
+
     # 클라이언트(itch.io 정적 업로드)는 다른 출처에서 부른다. 허용 출처는 환경변수로만 연다 (쉼표 구분)
     origins = [o.strip() for o in os.environ.get("CORS_ORIGINS", "").split(",") if o.strip()]
     if origins:

@@ -172,3 +172,24 @@ def test_loopback_is_not_limited(content) -> None:  # type: ignore[no-untyped-de
         remote.get("/api/sessions/x/state", headers={"X-Session-Token": "t"}).status_code for _ in range(2)
     ]
     assert codes == [404, 429]
+
+
+def test_oversized_body_is_rejected_before_parsing() -> None:
+    from app.api.models import ErrorBody
+
+    c = TestClient(create_app())
+    big = '{"difficulty": "normal", "pad": "' + "x" * 20_000 + '"}'
+    res = c.post("/api/sessions", content=big, headers={"Content-Type": "application/json"})
+    assert res.status_code == 413
+    assert ErrorBody.model_validate(res.json()).code == "body_too_large"
+
+
+def test_chunked_oversized_body_is_rejected() -> None:
+    c = TestClient(create_app())
+
+    def chunks():  # type: ignore[no-untyped-def]
+        for _ in range(40):
+            yield b"x" * 1000
+
+    res = c.post("/api/sessions", content=chunks(), headers={"Content-Type": "application/json"})
+    assert res.status_code == 413

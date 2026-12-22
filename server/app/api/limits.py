@@ -14,6 +14,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from fastapi import HTTPException, Request
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 # 버킷 이름 → (환경변수, 기본 허용 수, 창 길이 초). 0이면 그 제한을 끈다
 LIMIT_DEFAULTS: dict[str, tuple[str, int, float]] = {
@@ -98,3 +99,57 @@ def enforce_rate_limit(request: Request) -> None:
             raise HTTPException(
                 status_code=429, detail="rate_limited", headers={"Retry-After": str(max(1, math.ceil(wait)))}
             )
+
+
+class BodySizeLimit:
+    """요청 본문 크기 상한 (ASGI 미들웨어). 길이 제한이 없는 문자열 필드도 이 이상은 못 들어온다."""
+
+    def __init__(self, app: ASGIApp, max_bytes: int = 16_384) -> None:
+        self.app = app
+        self.max_bytes = max_bytes
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or self.max_bytes <= 0:
+            await self.app(scope, receive, send)
+            return
+        for name, value in scope.get("headers", []):
+            if name == b"content-length" and value.isdigit() and int(value) > self.max_bytes:
+                await _too_large(send)
+                return
+        # 본문을 먼저 끝까지 받아 본다 (작다). 넘치면 앱에 넘기지 않는다
+        chunks: list[bytes] = []
+        seen = 0
+        while True:
+            msg = await receive()
+            if msg["type"] != "http.request":  # 연결 끊김
+                return
+            chunk = msg.get("body", b"")
+            seen += len(chunk)
+            if seen > self.max_bytes:
+                await _too_large(send)
+                return
+            chunks.append(chunk)
+            if not msg.get("more_body", False):
+                break
+        replayed = False
+
+        async def replay() -> Message:
+            nonlocal replayed
+            if not replayed:
+                replayed = True
+                return {"type": "http.request", "body": b"".join(chunks), "more_body": False}
+            return await receive()
+
+        await self.app(scope, replay, send)
+
+
+async def _too_large(send: Send) -> None:
+    body = b'{"code":"body_too_large","message":"body_too_large"}'
+    await send(
+        {
+            "type": "http.response.start",
+            "status": 413,
+            "headers": [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode())],
+        }
+    )
+    await send({"type": "http.response.body", "body": body})
