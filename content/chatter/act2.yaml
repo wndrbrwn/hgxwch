@@ -24,6 +24,18 @@ threads:
       - { npc: sysop, text: "현재 표시 인원과 목록 일치함 ※", gap: 6 }
       - { npc: byeolsatang, text: "세봤어용?ㅋㅋ", gap: 3 }
       - { npc: sysop, text: "항상 셈.", gap: 5 }
+  - id: ch_a2_photo
+    night: n2
+    when: { event_done: ev_photo_plus1 }
+    until: "00:30"
+    cast: [byeolsatang, sysop, chulgeun]
+    lines:
+      - { npc: byeolsatang, text: "테스트라서 저 혼자 찍은 거예용", gap: 7 }
+      - { npc: sysop, text: "그럼 1명임.", gap: 4 }
+      - { npc: byeolsatang, text: "근데 기계가 두명 요금 달래용ㅋㅋ", gap: 5 }
+      - { npc: sysop, text: "냈음?", gap: 4 }
+      - { npc: byeolsatang, text: "냈지용 찍혔으니까", gap: 6 }
+      - { npc: chulgeun, text: "셈이 바른 처자구려.", gap: 7 }
   - id: ch_a2_shopping
     night: n2
     when: { time_gte: "23:55" }
@@ -63,6 +75,17 @@ threads:
       - { npc: byeolsatang, text: "올라가지 마용ㅠㅠ", gap: 4 }
       - { npc: dawn3am, text: "...안 올라가요. 내려오고 있어서요", gap: 14 }
       - { npc: dawn3am, text: "...아무도 안 탔네요. 다행이에요", gap: 25 }
+  - id: ch_a2_snow
+    night: n2
+    when: { time_gte: "01:33" }
+    until: "01:58"
+    cast: [britpop, byeolsatang, chulgeun]
+    lines:
+      - { npc: britpop, text: "Hi. 눈 온다", gap: 5 }
+      - { npc: byeolsatang, text: "진짜당!! 창문 열었더니 모니터에 들어왔어용", gap: 5 }
+      - { npc: chulgeun, text: "내일 출근길이 걱정이오.", gap: 6 }
+      - { npc: britpop, text: "지하철 타시면 되잖아요", gap: 5 }
+      - { npc: chulgeun, text: "...그렇구려. 지하철이 있었소.", gap: 12 }
   - id: ch_a2_company
     night: n2
     when: { time_gte: "01:45" }
@@ -84,3 +107,15 @@ threads:
       - { npc: chulgeun, text: "밤이 늦었소. 이만 가보겠소.", gap: 10 }
       - { npc: sysop, text: "회원 목록에 없음 ※", gap: 9 }
       - { npc: dawn3am, text: "...지금은요", gap: 14 }
+  - id: ch_a2_visitors
+    night: n2
+    when: { all: [ { event_done: ev_222_dilemma }, { time_gte: "02:44" } ] }
+    until: "02:58"
+    cast: [byeolsatang, sysop, dawn3am]
+    lines:
+      - { npc: byeolsatang, text: "하수 홈피 방문자가 또 하나 늘었당", gap: 8 }
+      - { npc: sysop, text: "본인이 본 거임.", gap: 5 }
+      - { npc: byeolsatang, text: "저 오늘 안들어갔는데용", gap: 6 }
+      - { npc: sysop, text: "나도 안 들어갔음.", gap: 8 }
+      - { npc: dawn3am, text: "...저도요", gap: 13 }
+      - { npc: byeolsatang, text: "그럼 하수가 봤나부당^^", gap: 15 }

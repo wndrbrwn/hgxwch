@@ -1,13 +1,17 @@
 """4막 PC방: 고백 장면의 순서와 갈래, 지목 반응."""
 
+import asyncio
 from datetime import timedelta
 
 import pytest
 
+from app.ai import NpcDialogue, RuleValidator
 from app.content import load_content
 from app.content.loader import default_content_dir
 from app.game import EventRunner, SessionStore
 from app.game.endings import EndingJudge
+from app.game.topics import TopicTracker
+from app.llm.fake import FakeProvider
 
 
 @pytest.fixture(scope="module")
@@ -38,7 +42,7 @@ def _until(s, runner, hhmm):
 
 
 def test_everyone_speaks_before_the_reveal(content, s):
-    lines = _until(s, EventRunner(content), "23:29")
+    lines = _until(s, EventRunner(content), "23:17")
     assert {"confront_started", "confront_done"} <= s.flags
     order = [
         lines.index(t)
@@ -48,13 +52,13 @@ def test_everyone_speaks_before_the_reveal(content, s):
 
 
 def test_authorship_only_comes_out_when_the_player_holds_evidence(content, s):
-    plain = " ".join(_until(s, EventRunner(content), "23:29"))
+    plain = " ".join(_until(s, EventRunner(content), "23:17"))
     assert "정모가 없었다고 적으면" not in plain and "별은용" not in plain
 
 
 def test_confession_branches_follow_clues(content, s):
     s.clues |= {"c_tell_kome", "c_react_byeolsatang", "c_london_name", "c_log_plea"}
-    said = " ".join(_until(s, EventRunner(content), "23:29"))
+    said = " ".join(_until(s, EventRunner(content), "23:17"))
     for part in ("정모가 없었다고 적으면", "별은용", "여자친구 없어", "Y2K 대비를 물어봤음"):
         assert part in said
     assert {"britpop_told_lie", "byeol_told_words"} <= s.flags
@@ -62,7 +66,7 @@ def test_confession_branches_follow_clues(content, s):
 
 def test_confession_uses_no_real_names(content, s):
     s.clues |= {"c_tell_kome", "c_react_byeolsatang", "c_london_name", "c_log_plea"}
-    said = " ".join(_until(s, EventRunner(content), "23:29"))
+    said = " ".join(_until(s, EventRunner(content), "23:17"))
     names = [n for n in content.truth.real_names.values() if not n.startswith("{")]
     assert not any(n in said or n[1:] in said for n in names)
 
@@ -87,3 +91,31 @@ def test_every_rule_author_can_acknowledge(content):
     lines = content.common.rule_note["accusation_lines"]
     for r in content.rules.rules:
         assert (r.no in lines["acknowledged"]) == (r.author is not None), r.no
+
+
+def test_eunhasu_answers_a_confession_in_written_words(content, s):
+    provider = FakeProvider(["안 나와야 하는 말"])
+    d = NpcDialogue(content, provider, RuleValidator())
+    tracker = TopicTracker(content)
+    s.events_done.add("ev_eunhasu")
+    s.flags.add("mod_names_seen")
+
+    def say(text):
+        tracker.hear(s, "offline", None, text)
+
+        async def go():
+            return [e async for e in d.reply(s, "offline", None, text)]
+
+        return [e.chunk for e in asyncio.run(go()) if e.type == "npc_message"]
+
+    assert say("저 사실 삼수생이에요")[0] == "알아."
+    assert say("고쳐준 거 다 저장해놨어요")[0] == "...그걸 왜 모아."
+    assert say("그때 모른다고 한 거 저예요") == [
+        "......",
+        "그때는 '몰라요'였어.",
+        "다 말했네.",
+        "고맙다고는 안 할게.",
+    ]
+    assert "confessed_all" in s.flags and provider.calls == []
+    say("그때 모른다고 한 거 저예요")  # 두 번째부터는 평소처럼
+    assert provider.calls

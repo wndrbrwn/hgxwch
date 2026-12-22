@@ -410,6 +410,141 @@
             "title": "Epilogue",
             "type": "array"
           },
+          "scene": {
+            "default": [],
+            "description": "엔딩 장면. 고른 직후, 2007년 공지(epilogue) 전에 한 줄씩 보여 준다. 한꺼번에 오므로 읽을 시간은 클라이언트가 둔다",
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "audio_duck": "#/components/schemas/StoryAudioDuckStep",
+                  "audio_release": "#/components/schemas/StoryAudioReleaseStep",
+                  "chat": "#/components/schemas/StoryChatStep",
+                  "choice": "#/components/schemas/StoryChoiceStep",
+                  "clock": "#/components/schemas/StoryClockStep",
+                  "clue": "#/components/schemas/StoryClueStep",
+                  "echo_player": "#/components/schemas/StoryEchoPlayerStep",
+                  "fx_ramp": "#/components/schemas/StoryFxRampStep",
+                  "input_prefill": "#/components/schemas/StoryInputPrefillStep",
+                  "laptop_clock": "#/components/schemas/StoryLaptopClockStep",
+                  "laptop_screen": "#/components/schemas/StoryLaptopScreenStep",
+                  "letter": "#/components/schemas/StoryLetterStep",
+                  "lights_off": "#/components/schemas/StoryLightsOffStep",
+                  "list_reveal": "#/components/schemas/StoryListRevealStep",
+                  "mirror_typing": "#/components/schemas/StoryMirrorTypingStep",
+                  "monologue": "#/components/schemas/StoryMonologueStep",
+                  "narration": "#/components/schemas/StoryNarrationStep",
+                  "note_from": "#/components/schemas/StoryNoteFromStep",
+                  "offscreen_voice": "#/components/schemas/StoryOffscreenVoiceStep",
+                  "play_audio": "#/components/schemas/StoryPlayAudioStep",
+                  "room_vhs_focus": "#/components/schemas/StoryRoomVhsFocusStep",
+                  "room_vhs_play": "#/components/schemas/StoryRoomVhsPlayStep",
+                  "screen": "#/components/schemas/StoryScreenStep",
+                  "screen_insert": "#/components/schemas/StoryScreenInsertStep",
+                  "sfx": "#/components/schemas/StorySfxStep",
+                  "slow_turn": "#/components/schemas/StorySlowTurnStep",
+                  "system_msg": "#/components/schemas/StorySystemMsgStep",
+                  "text_insert": "#/components/schemas/StoryTextInsertStep",
+                  "typing": "#/components/schemas/StoryTypingStep",
+                  "vhs_still": "#/components/schemas/StoryVhsStillStep"
+                },
+                "propertyName": "step"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/StorySystemMsgStep"
+                },
+                {
+                  "$ref": "#/components/schemas/StoryChatStep"
+                },
+                {
+                  "$ref": "#/components/schemas/StoryTypingStep"
+                },
+                {
+                  "$ref": "#/components/schemas/StoryMirrorTypingStep"
+                },
+                {
+                  "$ref": "#/components/schemas/StoryEchoPlayerStep"
+                },
+                {
+                  "$ref": "#/components/schemas/StoryAudioDuckStep"
+                },
+                {
+                  "$ref": "#/components/schemas/StoryAudioReleaseStep"
+                },
+                {
+                  "$ref": "#/components/schemas/StoryFxRampStep"
+                },
+                {
+                  "$ref": "#/components/schemas/StorySfxStep"
+                },
+                {
+                  "$ref": "#/components/schemas/StoryScreenStep"
+                },
+                {
+                  "$ref": "#/components/schemas/StoryOffscreenVoiceStep"
+                },
+                {
+                  "$ref": "#/components/schemas/StoryMonologueStep"
+                },
+                {
+                  "$ref": "#/components/schemas/StoryClockStep"
+                },
+                {
+                  "$ref": "#/components/schemas/StoryLetterStep"
+                },
+                {
+                  "$ref": "#/components/schemas/StoryClueStep"
+                },
+                {
+                  "$ref": "#/components/schemas/StoryLightsOffStep"
+                },
+                {
+                  "$ref": "#/components/schemas/StoryLaptopClockStep"
+                },
+                {
+                  "$ref": "#/components/schemas/StoryLaptopScreenStep"
+                },
+                {
+                  "$ref": "#/components/schemas/StoryNarrationStep"
+                },
+                {
+                  "$ref": "#/components/schemas/StoryScreenInsertStep"
+                },
+                {
+                  "$ref": "#/components/schemas/StorySlowTurnStep"
+                },
+                {
+                  "$ref": "#/components/schemas/StoryChoiceStep"
+                },
+                {
+                  "$ref": "#/components/schemas/StoryPlayAudioStep"
+                },
+                {
+                  "$ref": "#/components/schemas/StoryVhsStillStep"
+                },
+                {
+                  "$ref": "#/components/schemas/StoryTextInsertStep"
+                },
+                {
+                  "$ref": "#/components/schemas/StoryNoteFromStep"
+                },
+                {
+                  "$ref": "#/components/schemas/StoryListRevealStep"
+                },
+                {
+                  "$ref": "#/components/schemas/StoryInputPrefillStep"
+                },
+                {
+                  "$ref": "#/components/schemas/StoryRoomVhsFocusStep"
+                },
+                {
+                  "$ref": "#/components/schemas/StoryRoomVhsPlayStep"
+                }
+              ]
+            },
+            "title": "Scene",
+            "type": "array"
+          },
           "state": {
             "$ref": "#/components/schemas/SessionState"
           }

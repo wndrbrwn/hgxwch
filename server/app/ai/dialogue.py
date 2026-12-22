@@ -34,6 +34,7 @@ from app.ai.warm import PromptWarmer
 from app.api.models import Channel, NpcMessageEvent, NpcTypingEvent, SseEvent
 from app.content import ContentBundle
 from app.content.schemas import Character
+from app.game.confession import LISTENER, confession_answer
 from app.game.memory import classify
 from app.game.session import CHAT_LOG_KEEP, ChatLine, GameSession
 from app.game.topics import loose_topics
@@ -549,6 +550,12 @@ class NpcDialogue:
         if len(session.chat_log) >= CHAT_LOG_KEEP:  # 오래 열어 둔 세션도 기록이 끝없이 늘지 않게
             del session.chat_log[: len(session.chat_log) - CHAT_LOG_KEEP + 1]
         session.chat_log.append(ChatLine(player, text, channel, to))
+        confessed = confession_answer(self._content, session, channel, to, text)
+        if confessed:  # 고백에는 은하수가 정해진 말로만 답한다. 다른 사람은 끼어들지 않는다
+            listener = self._content.characters[LISTENER]
+            async for ev in self._emit(session, listener, channel, to, confessed, human=True):
+                yield ev
+            return
         npc = self.choose_responder(session, channel, to, text)
         if npc is None:
             return  # 아무도 대답하지 않는 것도 정상 동작이다
