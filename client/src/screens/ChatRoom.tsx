@@ -21,6 +21,12 @@ export const ROOM_COMMANDS: Record<string, Screen> = {
 /** 쪽지함 명령. 서버로 보내지 않고 대화방 위에 쪽지함을 연다 */
 export const NOTEBOX_COMMANDS = new Set(["/쪽지", "/쪽지함"]);
 
+/** 서버로 그대로 보내는 명령 (1막 ev_saved_typo_log: 저장한 로그). 내용과 단서는 서버 이벤트로 온다 */
+export const SERVER_COMMANDS = new Set(["/저장로그"]);
+export const NOTHING_SAVED = "*** 열 수 있는 로그가 없습니다 ***";
+// 서버는 저장로그 이벤트를 한 번만 보낸다. 받은 줄을 세션마다 기억해 다시 열 때 보인다 (화면 전용)
+const savedLines = new Map<string, string[]>();
+
 /** 도움말 명령. 서버로 보내지 않고 화면에만 목록을 보인다. */
 export const HELP_COMMANDS = new Set(["/?", "/도움", "/도움말"]);
 
@@ -58,6 +64,7 @@ export const ROOM_HELP = [
   "/규칙        규칙 노트",
   "/쪽지        쪽지함 (읽기, 지우기)",
   "/대화명 이름 대화명 바꾸기",
+  "/저장로그    저장한 로그 보기",
   "/나가기, /q  대화방 나가기",
 ];
 
@@ -105,13 +112,13 @@ export function ChatRoom() {
   const [help, setHelp] = useState(false);
   const [whisperHelp, setWhisperHelp] = useState(false);
   const [noteBox, setNoteBox] = useState(false);
-  // 대화명 바꾸기 안내·결과 한 줄 (화면에만)
-  const [handleMsg, setHandleMsg] = useState<string | null>(null);
+  // 명령 안내·결과 한 줄 (대화명 바꾸기, 저장로그. 화면에만)
+  const [notice, setNotice] = useState<string | null>(null);
   const changeHandle = async (h: string) => {
     const res = await act({ type: "change_handle", handle: h });
-    if (!res?.accepted) return setHandleMsg("*** 대화명을 바꿀 수 없습니다 ***");
+    if (!res?.accepted) return setNotice("*** 대화명을 바꿀 수 없습니다 ***");
     await refresh();
-    setHandleMsg(`*** 대화명이 ${h}(으)로 바뀌었습니다 ***`);
+    setNotice(`*** 대화명이 ${h}(으)로 바뀌었습니다 ***`);
   };
   // 플레이어가 치는 동안 같이 켜지고 꺼진다. 소리 없음.
   /** 명령어면 처리하고 true. 누른 명령과 친 명령이 같은 길을 탄다. */
@@ -122,6 +129,17 @@ export function ChatRoom() {
     }
     if (HELP_COMMANDS.has(t)) {
       setHelp(true);
+      return true;
+    }
+    if (SERVER_COMMANDS.has(t)) {
+      // 보여 줄 줄은 서버 이벤트가 대화 줄로 넣는다. 아무것도 안 오면 그렇다고만 알린다
+      const sid = state.session?.session_id ?? "";
+      void act({ type: "command", command: t }).then((res) => {
+        if (!res) return;
+        const lines = res.events.flatMap((e) => ("step" in e && e.step === "text_insert" ? [e.text] : []));
+        if (lines.length) savedLines.set(`${sid}${t}`, lines);
+        else if (!res.events.length) setNotice(savedLines.get(`${sid}${t}`)?.join("\n") ?? NOTHING_SAVED);
+      });
       return true;
     }
     const to = ROOM_COMMANDS[t.toLowerCase()];
@@ -161,7 +179,7 @@ export function ChatRoom() {
         </div>
       )}
       {whisperHelp && <div className="sys">귓속말 : /w 대화명 할 말</div>}
-      {handleMsg && <div className="sys">{handleMsg}</div>}
+      {notice && <div className="sys">{notice}</div>}
       {typers.length > 0 && <div className="dim">{`${typers.join(", ")}님이 입력 중…`}</div>}
       <Prompt
         prefill={state.stage.prefill}
@@ -174,9 +192,9 @@ export function ChatRoom() {
         onSubmit={(t) => {
           tracer.current?.send(Date.now());
           setWhisperHelp(false);
-          setHandleMsg(null);
+          setNotice(null);
           const h = parseHandleChange(t);
-          if (h === null) return void setHandleMsg(HANDLE_HELP);
+          if (h === null) return void setNotice(HANDLE_HELP);
           if (h) return void changeHandle(h);
           const w = parseWhisper(t);
           if (w) return void whisper(w.to, w.text);
