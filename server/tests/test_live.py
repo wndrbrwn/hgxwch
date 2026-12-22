@@ -119,6 +119,20 @@ def test_star_missing_30_minutes_after_v3_violates_r9(game, content):
     assert 9 in _rules(live.tick(s))
 
 
+def test_star_is_not_missed_at_home_on_the_last_night(game):
+    s, _, live = game
+    s.letters += ["v1", "v2", "v3"]
+    live.on_handle(s, "철수")
+    while s.act < 4:
+        s.clock.set_time(s.clock.night.end)
+        s.clock.next_night()
+    s.live.room.clear()
+    s.live.scheduled.clear()
+    out = live.tick(s)  # 19:00, 방에는 아무도 없다
+    assert 9 not in _rules(out)
+    assert not any(isinstance(e, StoryChatStep) for e in out)
+
+
 def test_star_kept_is_fine(game, content):
     s, _, live = game
     s.letters += ["v1", "v2", "v3"]

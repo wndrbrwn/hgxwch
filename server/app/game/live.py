@@ -174,10 +174,18 @@ class LiveRules:
             return []
         if s.clock.now < datetime.fromisoformat(self._v3_at) + STAR_WINDOW:
             return []
+        if self._speaker_away(s, "ev_react_byeolsatang"):
+            return []  # ★을 세는 사람이 방에 없다. 들어오면 그때 본다
         if s.handle and STAR in s.handle:
             s.rule_state.player_starred = True
             return []
         return self._observe(s, StarTimeout())
+
+    def _speaker_away(self, s: GameSession, event_id: str) -> bool:
+        """반응할 회원이 방에 없나. 출근중(접속이 끊긴 뒤에도 온다)과 02:22 쪽은 따지지 않는다."""
+        if event_id != "ev_react_byeolsatang":
+            return False
+        return self._c.characters["byeolsatang"].handle not in s.live.room
 
     # ------------------------------------------------------------------ 판정 결과
 
@@ -198,6 +206,8 @@ class LiveRules:
                 before = s.trust_of(npc_id, ch.trust_initial if ch else 0)
                 s.npc_trust[npc_id] = max(0, min(100, before + delta))
         for event_id in RuleEngine.reaction_events(violations):
+            if self._speaker_away(s, event_id):
+                continue
             out += self._runner.react(s, event_id)
         ending = self._endings.check_bad(s)
         if ending is not None:
