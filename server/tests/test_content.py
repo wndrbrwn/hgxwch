@@ -275,3 +275,20 @@ def test_yaml_syntax_error(content: Path) -> None:
 def test_one_default_difficulty(content: Path) -> None:
     edit_yaml(content, "config/difficulty.yaml", lambda d: d["modes"]["normal"].update(default=False))
     assert has(content, "schema", "기본 난이도")
+
+
+def test_flags_set_by_server_code_are_not_flag_never_set(content: Path) -> None:
+    edit_yaml(
+        content, "acts/act1.yaml", lambda d: d["act_complete_when"]["all"].append({"flag": "confessed_all"})
+    )
+    assert not has(content, "flag_never_set", "confessed_all", severity="warning")
+
+
+def test_code_set_flags_are_really_set_in_code() -> None:
+    """CODE_SET_FLAGS 목록이 코드와 어긋나지 않게: 각 이름이 app/ 안에서 flags.add로 세워진다."""
+    from app.content.checks import CODE_SET_FLAGS
+
+    app_dir = Path(__file__).resolve().parents[1] / "app"
+    src = "\n".join(p.read_text(encoding="utf-8") for p in app_dir.rglob("*.py"))
+    for flag in CODE_SET_FLAGS:
+        assert f'flags.add("{flag}")' in src, flag

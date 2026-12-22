@@ -320,8 +320,17 @@ def _check_refs(c: _Collector, defined: dict[str, set[str]], b: ContentBundle, r
             report.warning("ref_missing", ref.where, f"정의되지 않은 {ref.kind}: {ref.value}")
 
 
+# content의 set_flag가 아니라 서버 코드가 세우는 flag. 여기 없는 이름을 코드에 추가하면 같이 적는다
+CODE_SET_FLAGS = frozenset(
+    {
+        "confessed_all",  # app/game/topics.py TopicTracker: 고백 세 갈래가 다 모였을 때
+        "eunhasu_said_only_ok",  # app/game/endings.py: 다 고백하지 않고 은하수에게 말했을 때
+    }
+)
+
+
 def _check_flags(c: _Collector, report: Report) -> None:
-    set_flags = {d.value for d in c.defs if d.kind == "flag"}
+    set_flags = {d.value for d in c.defs if d.kind == "flag"} | CODE_SET_FLAGS
     used: dict[str, str] = {}
     for ref in c.refs:
         if ref.kind == "flag":
