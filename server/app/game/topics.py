@@ -108,7 +108,7 @@ _LOOSE: dict[str, tuple[str, ...]] = {
     "pisces": (r"물고기자리",),
     "y2k": (r"y2k", r"밀레니엄", r"2000년"),
     "birthday": (r"생일",),
-    "work": (r"회사", r"알바", r"출근"),
+    "work": (r"회사", r"알바", r"출근", r"무슨일(하|해)", r"하는일", r"직업", r"일(하세요|하시|하냐)"),
     "disk": (r"디스켓", r"플로피"),
     "cassette": (r"카세트", r"테이프"),
     "mod222": (r"222\.?mod", r"모드파일"),
@@ -157,6 +157,7 @@ def loose_topics(text: str) -> set[str]:
 
 MODERN = "modern"  # 잡담이 아니라 요즘 말을 들었을 때 (ai/written.py puzzled_line)
 REAL_NAME = "real_name"  # 회원의 본명을 들었을 때 (ai/written.py real_name_line)
+AUTHOR = "author"  # 규칙을 누가 썼냐고 물었을 때 (ai/written.py author_line)
 # 잡담 주제 (content/smalltalk.yaml). 말 전체가 그 얘기일 때만 맞게 좁게 잡는다. 앞에 적힌 것이 먼저다
 SMALL_TALK: dict[str, str] = {
     "bye": r"(잘자|잘게요|^잘게$|굿나잇|굿나이트|수고하세|수고하십|"

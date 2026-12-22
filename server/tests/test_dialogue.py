@@ -549,3 +549,25 @@ def test_reply_that_finishes_after_the_scene_changed_is_dropped(content, session
     events = collect(d.reply(session, "room", None, "다들 뭐해요"))
     assert [e.type for e in events] == ["npc_typing", "npc_typing"] and not events[-1].typing
     assert [c.speaker for c in session.chat_log] == ["손님★"]
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "별사탕> 사진이야용",
+        "<별사탕★> 사진이야용",
+        "별사탕★: 사진이야용",
+        "<별사탕> 사진이야용",
+        "별사탕 : 사진이야용",
+    ],
+)
+def test_own_name_before_the_line_is_removed(raw):
+    from app.ai.dialogue import _clean
+
+    assert _clean(raw, "별사탕") == "사진이야용"
+
+
+def test_names_inside_a_line_stay():
+    from app.ai.dialogue import _clean
+
+    assert _clean("별사탕은 내 별명이에용", "별사탕") == "별사탕은 내 별명이에용"
