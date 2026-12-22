@@ -74,11 +74,17 @@ export function fitScale(viewW: number, viewH: number): number {
  */
 export const MONITOR_LIMITS = { barrel: 0.035, fringePx: 1, blurPx: 0.5 } as const;
 
-export function monitorParams(intensity: number): { barrel: number; fringePx: number; blurPx: number } {
+/**
+ * 곡면을 켜는 가장 작은 확대 배율. 1배에서는 1px 선(박스 문자 ─, 구분선)이 곡면 변위로 한 줄씩 계단지게 꺾여
+ * 끊긴 것처럼 보인다(1280x720 창에서 확인). 1.5배부터는 선이 2px 가까이 되어 이어져 보인다.
+ */
+export const CURVE_MIN_SCALE = 1.5;
+
+export function monitorParams(intensity: number, scale = CURVE_MIN_SCALE): { barrel: number; fringePx: number; blurPx: number } {
   const k = Number.isFinite(intensity) ? Math.min(1, Math.max(0, intensity)) : 0;
-  // 곡면은 강도와 무관하게 켜고 끄기만 한다 (화면 모양이 연출 중에 출렁이면 안 된다)
+  // 곡면은 강도와 무관하게 켜고 끄기만 한다 (화면 모양이 연출 중에 출렁이면 안 된다). 창 크기가 바뀔 때만 바뀐다
   return {
-    barrel: k > 0 ? MONITOR_LIMITS.barrel : 0,
+    barrel: k > 0 && scale >= CURVE_MIN_SCALE ? MONITOR_LIMITS.barrel : 0,
     fringePx: MONITOR_LIMITS.fringePx * Math.min(1, k * 1.5),
     blurPx: MONITOR_LIMITS.blurPx * k,
   };

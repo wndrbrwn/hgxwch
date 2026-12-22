@@ -4,11 +4,13 @@ import { crtParams, FRAG, monitorParams, SCREEN_H, SCREEN_W, VERT } from "./crt"
 
 const FRAME_MS = 1000 / 30; // 잡음은 30fps면 충분하다. 부하를 낮춰 본 화면 60fps를 지킨다.
 
-export function CrtOverlay(props: { intensity: number }) {
+export function CrtOverlay(props: { intensity: number; scale?: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   // 강도가 바뀌어도 GL을 다시 만들지 않고 매 프레임 값만 읽는다 (서서히 올리는 연출용)
   const live = useRef(props.intensity);
   live.current = props.intensity;
+  const scale = useRef(props.scale);
+  scale.current = props.scale;
   const on = props.intensity > 0;
   useEffect(() => {
     const canvas = ref.current;
@@ -51,7 +53,7 @@ export function CrtOverlay(props: { intensity: number }) {
       gl.uniform1f(uVig, P.vignette);
       gl.uniform1f(uNoise, P.noise);
       gl.uniform1f(uFlick, P.flicker);
-      gl.uniform1f(uBarrel, monitorParams(live.current).barrel);
+      gl.uniform1f(uBarrel, monitorParams(live.current, scale.current).barrel);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.uniform1f(tUni, now / 1000);

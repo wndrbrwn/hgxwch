@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { barrelMap, barrelOffset, displacementScale, fitScale, monitorParams, MONITOR_LIMITS, SCREEN_H, SCREEN_W } from "./crt";
+import { barrelMap, barrelOffset, CURVE_MIN_SCALE, displacementScale, fitScale, monitorParams, MONITOR_LIMITS, SCREEN_H, SCREEN_W } from "./crt";
 import { barClock } from "./Monitor";
 
 describe("fitScale", () => {
@@ -29,6 +29,12 @@ describe("monitorParams", () => {
   });
   it("곡면은 연출 중 강도가 바뀌어도 출렁이지 않는다", () => {
     expect(monitorParams(0.3).barrel).toBe(monitorParams(1).barrel);
+  });
+  it("1배 화면에서는 곡면을 끈다 (1px 박스 선이 계단지게 끊겨 보인다). 색 번짐은 그대로", () => {
+    expect(monitorParams(1, 1).barrel).toBe(0);
+    expect(monitorParams(1, 1).fringePx).toBe(monitorParams(1, 2).fringePx);
+    expect(monitorParams(1, CURVE_MIN_SCALE).barrel).toBe(MONITOR_LIMITS.barrel);
+    expect(monitorParams(1, 2).barrel).toBe(MONITOR_LIMITS.barrel);
   });
 });
 
