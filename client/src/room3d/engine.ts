@@ -558,6 +558,8 @@ function software(gl: WebGL2RenderingContext): boolean {
   const name = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : "";
   return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
 }
+/** 한 번 느리다고 판단한 기계에서는 다음 장면도 가벼운 쪽으로 시작한다 */
+let slowMachine = false;
 
 /** WebGL2를 못 쓰면 null. 그러면 부르는 쪽은 장면 없이 간다 */
 export function createEngine(canvas: HTMLCanvasElement, atlas: Atlas): Engine | null {
@@ -626,7 +628,7 @@ export function createEngine(canvas: HTMLCanvasElement, atlas: Atlas): Engine | 
   }
   let W = 0;
   let H = 0;
-  let lines = software(gl) ? LINES_LOW : LINES;
+  let lines: number = slowMachine || software(gl) ? LINES_LOW : LINES;
   let css: [number, number] = [0, 0];
   let ms: { fb: WebGLFramebuffer; color: WebGLRenderbuffer; geo: WebGLRenderbuffer; depth: WebGLRenderbuffer } | null = null;
   let flat: Target | null = null;
@@ -820,10 +822,14 @@ export function createEngine(canvas: HTMLCanvasElement, atlas: Atlas): Engine | 
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.activeTexture(gl.TEXTURE0);
       // 가끔 한 점을 읽어 정말 다 그려질 때까지 걸린 시간을 잰다. 느린 기계면 한 단계씩 가볍게
-      if (++frames % (frames < 12 ? 3 : 24) === 0 && lines !== LINES_LOW) {
+      // 첫 장은 셰이더를 엮느라 늘 느리다. 둘째 장부터 바로 재서, 느린 기계가 오래 버벅이지 않게 한다
+      if (++frames > 1 && (frames <= 4 || frames % 12 === 0) && lines !== LINES_LOW) {
         gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, probe);
         slow = performance.now() - t0 > 40 ? slow + 1 : 0;
-        if (slow >= 2) lines = LINES_LOW;
+        if (slow >= 2) {
+          lines = LINES_LOW;
+          slowMachine = true;
+        }
       }
     },
     // 컨텍스트를 강제로 버리지 않는다: 같은 캔버스를 StrictMode가 다시 쓴다
