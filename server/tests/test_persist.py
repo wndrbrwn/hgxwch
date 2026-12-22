@@ -150,3 +150,40 @@ def test_chatter_does_not_wait_on_the_clock_of_a_restarted_machine(content) -> N
     again = loads(dumps(s), store._clock_factory)
     assert again.chatter.due <= time.monotonic()
     assert again.chatter.typing is None and again.chatter.blocked_since is None
+
+
+def test_the_server_saves_while_running_and_on_shutdown(content, tmp_path, monkeypatch) -> None:
+    import asyncio
+
+    from fastapi import FastAPI
+
+    from app import main
+    from app.game import persist
+
+    monkeypatch.setattr(persist, "SAVE_EVERY_SEC", 0.01)
+    path = tmp_path / "s.db"
+    app = FastAPI()
+    app.state.dialogue = None  # 미리 꽂아 둔 앱처럼
+    store = app.state.sessions = SessionStore(content, file=SessionFile(path))
+    s = played(content, store)
+    calls = []
+    real = store.save_all
+
+    def flaky():
+        calls.append(1)
+        if len(calls) == 1:
+            raise OSError("disk")  # 한 번 실패해도 다음에 저장한다
+        real()
+
+    monkeypatch.setattr(store, "save_all", flaky)
+
+    async def run():
+        async with main._lifespan(app):
+            while len(calls) < 3:
+                await asyncio.sleep(0.01)
+            s.handle = "마지막"
+        return len(calls)
+
+    assert asyncio.run(asyncio.wait_for(run(), 10)) >= 4
+    again = SessionStore(content, file=SessionFile(path)).get(s.session_id, s.token)
+    assert again.handle == "마지막"

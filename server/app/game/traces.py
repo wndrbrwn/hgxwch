@@ -302,20 +302,8 @@ def style_mimic(
 def echo_text(
     selector: TraceSelector,
     traces: PlayerTraces,
-    kind: str,
     own_name: str | None,
     messages: Iterable[str],
 ) -> str | None:
-    """echo_player 단계에 넣을 문장 하나. 지운 문장이 없거나 흔적을 껐으면 style_mimic으로 대신한다.
-
-    kind: latest(ev_react_phantom) | rule10 | 그 외는 가장 부끄러운 것 하나.
-    """
-    pick: str | None
-    if kind == "latest":
-        pick = selector.latest(traces, own_name)
-    elif kind == "rule10":
-        pick = selector.for_rule10(traces, own_name)
-    else:
-        top = selector.pcbang_monitors(traces, own_name, 1)
-        pick = top[0] if top else None
-    return pick or style_mimic(messages, own_name, selector.pii)
+    """echo_player 단계에 넣을 문장 하나: 가장 최근 지운 것. 없거나 흔적을 껐으면 style_mimic으로 대신한다."""
+    return selector.latest(traces, own_name) or style_mimic(messages, own_name, selector.pii)

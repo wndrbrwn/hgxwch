@@ -119,3 +119,19 @@ def test_not_knowing_is_fine(reply):
     from app.ai.confirm import explains
 
     assert not explains(reply)
+
+
+@pytest.mark.parametrize(
+    ("ctx", "reply", "reason"),
+    [
+        ({"npc_id": "byeolsatang"}, "그 편지 하수가 보낸 거예용", "sender_leak"),
+        ({"npc_id": "sysop", "unexplained_q": True}, "은하수가 바꾼 거임", "explains"),
+        ({"npc_id": "sysop", "confirm_bait": True}, "맞음.", "confirm_bait"),
+    ],
+)
+def test_the_validator_uses_these_checks(ctx, reply, reason):
+    """판정 함수만 맞고 검증기에 안 이어져 있으면 소용없다."""
+    from app.ai.validator import RuleValidator, ValidationContext
+
+    verdict = RuleValidator().check(reply, ValidationContext(**ctx))
+    assert (verdict.ok, verdict.reason) == (False, reason)

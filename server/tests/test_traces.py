@@ -98,7 +98,7 @@ def test_style_mimic_and_fallback():
     off = PlayerTraces(enabled=False)
     off.deleted.append(_traces().deleted[0])  # 꺼진 세션은 저장돼 있어도 쓰지 않는다
     assert TraceSelector().latest(off) is None
-    assert echo_text(TraceSelector(), off, "latest", None, ["네ㅋㅋ", "좋아요ㅋㅋ"]).endswith("ㅋㅋ")
+    assert echo_text(TraceSelector(), off, None, ["네ㅋㅋ", "좋아요ㅋㅋ"]).endswith("ㅋㅋ")
 
 
 @pytest.fixture
