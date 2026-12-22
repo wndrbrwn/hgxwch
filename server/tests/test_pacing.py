@@ -26,7 +26,7 @@ def play(content, monkeypatch):
     s.move("club")
     s.move("chat_room")
     runner = EventRunner(content)
-    req = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(clock_scale=0.2)))
+    req = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(clock_scale=0.2, events=runner)))
 
     def run(sec):
         out = []

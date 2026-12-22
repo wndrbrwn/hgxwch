@@ -58,6 +58,9 @@ def s(content):
         ("전화비 또 많이 나왔다", "phonebill"),
         ("요즘 볼만한 영화 있어요?", "movie"),
         ("컴퓨터 새로 샀어요", "computer"),
+        ("방금 노크 소리 났어요", "noise"),
+        ("다들 게임 뭐 해요?", "game"),
+        ("보통 몇 시에 자요?", "bedtime"),
     ],
 )
 def test_small_talk_is_recognised(text, topic):
@@ -74,6 +77,8 @@ def test_small_talk_is_recognised(text, topic):
         "그렇구나",
         "HGXWCH 대화명 뜻이 뭐에요",
         "거기 뭐하는 사람이에요",
+        "스타일 좋네요",
+        "이거 무슨 소리예요",
     ],
 )
 def test_other_talk_is_not_small_talk(text):
@@ -217,3 +222,48 @@ def test_counting_questions_about_the_odd_id_get_a_written_count(content, s):
     text = "HGXWCH 검색하니까 7명 나오는데 이거 뭐에요"
     assert written_line(content, s, npc, text) in content.fallback["act2"].by_npc["sysop"]["hgxwch_count"]
     assert written_line(content, s, npc, "HGXWCH가 은하수 맞지?") is None
+
+
+@pytest.fixture
+def pcbang(content):
+    s = SessionStore(content).create()
+    s.signup("김철수", "철수")
+    s.connect()
+    while s.act < 4:
+        s.clock.set_time(s.clock.night.end)
+        s.clock.next_night()
+    s.scene, s.screen = "sc_pcbang", "offline"
+    s.events_done.add("ev_eunhasu")
+    return s
+
+
+def test_eunhasu_says_she_is_herself_but_confirms_nothing_else(content, pcbang):
+    npc = content.characters["eunhasu"]
+    lines = content.fallback["act4"].by_npc["eunhasu"]
+    assert written_line(content, pcbang, npc, "은하수님 진짜 은하수님 맞아요?") in lines["really_you"]
+    assert written_line(content, pcbang, npc, "은하수님 그동안 어디 계셨어요?") in lines["where_been"]
+    said = written_line(content, pcbang, npc, "은하수님이 편지 매일 보낸 거 맞죠?")
+    assert said not in lines["really_you"]
+    other = content.characters["byeolsatang"]
+    assert written_line(content, pcbang, other, "저분 진짜 은하수님 맞아요?") is None
+
+
+def test_first_words_at_the_pcbang_are_answered(content, pcbang):
+    class Shy(random.Random):
+        def random(self):
+            return 0.99  # 평소라면 무시한다
+
+    async def nosleep(_):
+        return None
+
+    d = NpcDialogue(
+        content, FakeProvider(["어서 와용."]), RuleValidator(), humanizer=Humanizer(Shy()), sleep=nosleep
+    )
+    pcbang.human.greeted_night = pcbang.night  # 집에서 이미 대답을 받았어도
+
+    async def go():
+        return [
+            e async for e in d.reply(pcbang, "offline", None, "늦어서 죄송해요") if e.type == "npc_message"
+        ]
+
+    assert asyncio.run(go())

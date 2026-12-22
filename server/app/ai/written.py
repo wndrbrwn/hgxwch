@@ -78,7 +78,11 @@ def real_name_line(content: ContentBundle, s: GameSession, npc: Character, text:
 
 
 def written_line(content: ContentBundle, s: GameSession, npc: Character, text: str) -> str | None:
-    if len(text) > MAX_HEARD or asks_author(text) or is_confirm_bait(text):
+    if len(text) > MAX_HEARD or asks_author(text):
+        return None
+    # 마주 앉은 은하수에게 '진짜 은하수님 맞아요?'는 떠보기가 아니라 본인 확인이다
+    herself = npc.id == "eunhasu" and s.act >= 4 and "really_you" in loose_topics(text)
+    if is_confirm_bait(text) and not herself:
         return None
     odd = is_unexplained_question(text)  # 정체·원인을 묻는 말. 수를 세는 대사만 쓴다 (설명이 아니다)
     pools: list[list[str]] = []

@@ -142,3 +142,9 @@ def test_npc_prompt_gets_post_evidence():
     lines = dlg.recall_posts(s, npc, "런던 크리스마스 어땠어")
     assert lines and "런던" in lines[0]
     assert dlg.recall_posts(s, npc, "zzzz") == []
+
+
+def test_query_without_words_finds_nothing_and_full_width_is_read():
+    idx = BbsIndex(POSTS)
+    assert idx.search("ㅋㅋ", NOW) == [] and idx.search("!!", NOW) == []
+    assert [h.post.meta.id for h in idx.search("９６시간", NOW)] == ["bbs_letter"]

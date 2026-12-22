@@ -12,7 +12,7 @@ from app.ai.conditions import CondContext, UnsupportedCondition, evaluate
 from app.ai.dialogue import split_sentences
 from app.ai.facts import assemble
 from app.content import load_content
-from app.game import SessionStore
+from app.game import EventRunner, SessionStore
 from app.llm import LLMUnavailable
 from app.llm.fake import FakeProvider
 from app.main import create_app
@@ -186,6 +186,7 @@ def _client(content, store, dialogue):
     app = create_app()
     app.state.content = content
     app.state.sessions = store
+    app.state.events = EventRunner(content)
     app.state.dialogue = dialogue
     return TestClient(app)
 
