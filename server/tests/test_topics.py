@@ -116,7 +116,7 @@ def test_loose_topics_cover_every_fallback_topic_in_content():
         for npc, by_topic in yaml.safe_load(path.read_text(encoding="utf-8")).items():
             missing = set(by_topic) - known - {"default"}
             if path.name == "act4.yaml":  # PC방에서는 잡담도 여기 적힌 대사로 받는다
-                missing -= set(SMALL_TALK)
+                missing -= {*SMALL_TALK, "listen", "shrug"}
             assert not missing, f"{path.name}:{npc} 고를 수 없는 주제 {missing}"
 
 

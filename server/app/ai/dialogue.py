@@ -30,10 +30,11 @@ from app.ai.ownwords import keep_own_words
 from app.ai.prompt import build_messages, member_lines, system_prompt
 from app.ai.rag import BbsIndex
 from app.ai.style import NUDGES as STYLE_NUDGES
-from app.ai.style import broken, false_arrival, off_style
+from app.ai.style import broken, drop_clock, false_arrival, off_style
 from app.ai.validator import NAME_TAIL, ReplyValidator, ValidationContext, Verdict, modern_word, squash
 from app.ai.warm import PromptWarmer
 from app.ai.written import (
+    chat_line,
     hurt_line,
     puzzled_line,
     real_name_line,
@@ -239,6 +240,7 @@ class NpcDialogue:
         reply_budget_sec: float | None = None,
         clock: Callable[[], float] = time.monotonic,
         warmer: PromptWarmer | None = None,
+        chat_first: bool = False,
     ) -> None:
         self._content = content
         self._members = member_lines(content.characters)  # 모두에게 같은 목록 (앞부분 캐시를 나눠 쓴다)
@@ -260,6 +262,7 @@ class NpcDialogue:
         )
         self._clock = clock
         self._warmer = warmer
+        self._chat_first = chat_first  # 작은 모델이면 잡담에 써 둔 맞장구를 먼저 쓴다 (written.chat_line)
         self._pace: float | None = None  # 최근 대답 하나에 걸린 시간 (이동 평균, 초)
         self._outcome_sink = outcome_sink  # npc_replies 기록 (architecture 7: 검증 결과·재시도 수)
 
@@ -633,7 +636,7 @@ class NpcDialogue:
                 raw = await self._complete(
                     session, prompt, key if attempts == 1 else None, retry=attempts > 1
                 )
-                reply = keep_own_words(_clean(raw, npc.handle), npc.id, text)
+                reply = drop_clock(keep_own_words(_clean(raw, npc.handle), npc.id, text), text)
             except LLMError as e:
                 reasons.append(f"llm:{type(e).__name__}")
                 break  # 상한 초과, Provider 장애 등. 같은 방법으로 다시 불러도 소용없다. 바로 fallback
@@ -689,7 +692,9 @@ class NpcDialogue:
         self.fallbacks += 1
         self._report(session, npc, attempts, reasons, ok=False)
         log.info("fallback npc=%s attempts=%d", npc.id, attempts)
-        return self.fallback_line(npc, session, text), attempts
+        return chat_line(self._content, session, npc, text) or self.fallback_line(
+            npc, session, text
+        ), attempts
 
     async def reply(
         self, session: GameSession, channel: Channel, to: str | None, text: str
@@ -743,6 +748,8 @@ class NpcDialogue:
             session.human.greeted_night = _sitting(session, channel)
         mark = len(session.chat_log)
         ready = written_line(self._content, session, npc, text) if self._human is not None else None
+        if ready is None and self._chat_first:
+            ready = chat_line(self._content, session, npc, text)
         if ready is not None:  # 써 둔 대사가 있으면 모델을 부르지 않는다
             async for ev in self._emit(session, npc, channel, to, [ready], human=True):
                 yield ev

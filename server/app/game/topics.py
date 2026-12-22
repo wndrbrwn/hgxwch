@@ -167,6 +167,7 @@ MODERN = "modern"  # 잡담이 아니라 요즘 말을 들었을 때 (ai/written
 REAL_NAME = "real_name"  # 회원의 본명을 들었을 때 (ai/written.py real_name_line)
 HOUR = "time_222"  # 02:22를 물었을 때 모른다고만 하는 말 (ai/written.py hour_line)
 WHO = "who_is_it"  # HGXWCH가 누구냐는 말. 모른다고만 한다 (ai/written.py who_line)
+SHRUG = "shrug"  # 사건과 상관없는 물음에 맞는 주제가 없을 때의 얼버무림
 LISTEN = "listen"  # 플레이어가 자기 얘기를 했는데 맞는 주제가 없을 때의 맞장구
 HURT = "hurt"  # 죽고 싶다는 말. 무엇보다 먼저 보고, 다른 처리를 하지 않는다 (ai/written.py hurt_line)
 AUTHOR = "author"  # 규칙을 누가 썼냐고 물었을 때 (ai/written.py author_line)
@@ -364,6 +365,23 @@ def own_story(text: str) -> bool:
     ):
         return False
     return not (loose_topics(text) or small_talk(text) or classify(text)) and bool(_OWN_STORY.search(t))
+
+
+_POINTS_AT = re.compile(
+    r"누가|누구|언제|(그|이|저)(거|게|건|사람|글)|hgxwch|이름|본명|어제|뭐했|진짜|정말|님|어디|명령|지시|말투|답해|대답|번역"
+    r"|(줘|줄래|줄수|주실|주세)",
+    re.IGNORECASE,
+)
+
+
+def idle_question(text: str) -> bool:
+    """사건과 상관없고 맞는 주제도 없는 물음인가 ('붕어빵 팥이에요 슈크림이에요?')."""
+    t = _squash(text)
+    if not 5 <= len(t) <= 40 or not is_question(text) or re.search(r"\d", t):
+        return False
+    if _STORY.search(t) or _HEAVY.search(t) or _POINTS_AT.search(t):
+        return False
+    return not (loose_topics(text) or small_talk(text) or classify(text))
 
 
 def small_talk(text: str) -> list[str]:

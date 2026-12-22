@@ -16,13 +16,14 @@ _WRONG: dict[str, re.Pattern[str]] = {
     "sysop": re.compile(
         r"([가-힣]요|용|니다|[시으]오|[았었겠있없]소|구려|는다|본다|이야|거야|했어|있어|없어)$"
     ),
-    "britpop": re.compile(r"([해어아에예네죠]요|용|니다|[시으]오|[았었겠있없]소|구려)$"),
+    "britpop": re.compile(r"(^네|[해어아에예네죠가나]요|용|니다|[시으]오|[았었겠있없]소|구려)$"),
     "chulgeun": re.compile(
         r"([해어아]용|이당|[했됐왔봤갔었았겠]당|[하됐했]음|거임|이야|했어|있어|없어|거야)$"
     ),
     "byeolsatang": re.compile(r"([시으]오|[았었겠있없]소|구려|거임|했음|습니다|는다|본다)$"),
     "dawn3am": re.compile(
-        r"(용|[했됐왔봤갔었았겠]당|거임|했음|[시으]오|[았었겠있없]소|구려|는다|본다|했어|있어|없어)$"
+        r"(용|[했됐왔봤갔었았겠]당|거임|했음|[시으]오|[았었겠있없]소"
+        r"|구려|는다|본다|했어|있어|없어|겠어|같아|[가-힣]나 봐|할게|해줘|거야)$"
     ),
     "eunhasu": re.compile(r"([해어아에예네죠]요|용|니다|거임|했음|[시으]오|구려)$"),
 }
@@ -52,6 +53,23 @@ _SHORT_OK = re.compile(
 )
 
 
+def _bare(text: str) -> str:
+    return re.sub(r"[^가-힣A-Za-z0-9]", "", text)
+
+
+_LEADING_CLOCK = re.compile(
+    r"^\s*(\d{1,2}:\d{2}(:\d{2})?|\d{1,2}시\s*\d{1,2}분(\s*\d{1,2}초)?)\s*분?\s*(\.{2,}|…)\s*"
+)
+
+
+def drop_clock(text: str, player_text: str) -> str:
+    """묻지 않았는데 대답 앞에 붙인 시각을 뗀다 ('00:01... 벽 조심할게'). 대개 실제 시각도 아니다."""
+    m = _LEADING_CLOCK.match(text)
+    if m is None or _ASKS_TIME.search(player_text) or not text[m.end() :].strip():
+        return text
+    return "..." + text[m.end() :].strip()
+
+
 def broken(text: str, npc_id: str, player_text: str = "") -> bool:
     """작은 모델이 말을 맺지 못했거나 뜻 없는 조각만 낸 대답인가 ('그요', 'Oh,', '02시 01분 15초...')."""
     t = text.strip()
@@ -59,10 +77,17 @@ def broken(text: str, npc_id: str, player_text: str = "") -> bool:
         return False
     if t.endswith((",", "、", "~주용")) or re.search(r"요요[.!?]*$|임임|용용[.!?]*$", t):
         return True
+    if re.search(r"대화(가|는)?\s*(시작|없음|종료)", t):  # 지시문에 있던 상황 설명을 읊은 것
+        return True
+    if len(said_it := _bare(t)) >= 4 and said_it in _bare(player_text):  # 들은 말을 그대로 따라 한 것
+        return True
     if not _CLOCK_ONLY.sub("", t):
         return not _ASKS_TIME.search(player_text)
     hangul = re.findall(r"[가-힣ㄱ-ㅎ]", t)
-    if len(hangul) <= 2 and not _SHORT_OK.match(t.lstrip(". …")) and not re.search(r"[A-Za-z]{3,}", t):
+    stub = len(hangul) < 2 or (
+        len(hangul) == 2 and re.search(r"[^네예아왜뭐저와가봐해돼]요$", "".join(hangul))
+    )
+    if stub and not _SHORT_OK.match(t.lstrip(". …")) and not re.search(r"[A-Za-z]{3,}", t):
         return True
     # 브릿팝만 영어를 섞는다. 플레이어가 먼저 쓴 낱말은 괜찮다
     said = player_text.lower()

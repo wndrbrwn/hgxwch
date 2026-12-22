@@ -24,8 +24,10 @@ from app.game.topics import (
     LISTEN,
     POINTED,
     REAL_NAME,
+    SHRUG,
     WHO,
     classify,
+    idle_question,
     loose_topics,
     own_story,
     small_talk,
@@ -194,8 +196,6 @@ def written_line(content: ContentBundle, s: GameSession, npc: Character, text: s
     if not odd and s.act < 4:
         mine = content.smalltalk.get(npc.id, {})
         pools += [mine[t] for t in small_talk(text) if t in mine]
-        if own_story(text) and modern_word(text) is None:  # 1999년에 없는 말에는 되묻는다
-            pools.append(mine.get(LISTEN, []))
     said = [c.text for c in s.chat_log if c.speaker == npc.handle and len(c.text) > 3]
     for lines in pools:
         for line in lines:
@@ -203,3 +203,25 @@ def written_line(content: ContentBundle, s: GameSession, npc: Character, text: s
             if not any(t in line for t in said):
                 return line
     return None
+
+
+def chat_line(content: ContentBundle, s: GameSession, npc: Character, text: str) -> str | None:
+    """맞는 주제가 없는 잡담에 쓰는 맞장구·얼버무림. 어디에나 붙는 말이라 줄마다 한 번만 쓴다.
+
+    작은 모델은 이런 말에 엉뚱한 대답을 한다. 모델이 좋으면 모델에게 맡기고, 답이 버려졌을 때만 쓴다.
+    """
+    if modern_word(text) or is_confirm_bait(text) or is_unexplained_question(text):
+        return None
+    topic = LISTEN if own_story(text) else SHRUG if idle_question(text) else None
+    if topic is None or asks_author(text):
+        return None
+    said = [c.text for c in s.chat_log if c.speaker == npc.handle]
+    if s.act >= 4:  # 마주 앉아서 하는 말은 따로 있다
+        lines = (
+            content.fallback["act4"].by_npc.get(npc.id, {}).get(topic, [])
+            if "act4" in content.fallback
+            else []
+        )
+    else:
+        lines = content.smalltalk.get(npc.id, {}).get(topic, [])
+    return next((line for line in lines if not any(t in line for t in said if len(t) > 3)), None)

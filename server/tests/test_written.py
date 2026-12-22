@@ -11,12 +11,12 @@ from app.ai.attribution import others_of
 from app.ai.humanizer import Humanizer
 from app.ai.ownwords import keep_own_words
 from app.ai.validator import ValidationContext
-from app.ai.written import real_name_line, written_line
+from app.ai.written import chat_line, real_name_line, written_line
 from app.content import load_content
 from app.content.loader import default_content_dir
 from app.game import SessionStore
 from app.game.session import ChatLine
-from app.game.topics import AUTHOR, HOUR, LISTEN, MODERN, REAL_NAME, SMALL_TALK, WHO, small_talk
+from app.game.topics import AUTHOR, HOUR, LISTEN, MODERN, REAL_NAME, SHRUG, SMALL_TALK, WHO, small_talk
 from app.llm.fake import FakeProvider
 
 
@@ -120,7 +120,7 @@ def test_every_small_talk_line_is_clean(content):
     v = RuleValidator()
     names = [n for k, n in content.truth.real_names.items() if k != "player" and not n.startswith("{")]
     for npc, topics in content.smalltalk.items():
-        assert set(topics) <= {*SMALL_TALK, MODERN, REAL_NAME, AUTHOR, HOUR, WHO, LISTEN}, npc
+        assert set(topics) <= {*SMALL_TALK, MODERN, REAL_NAME, AUTHOR, HOUR, WHO, LISTEN, SHRUG}, npc
         ctx = ValidationContext(
             npc_id=npc, forbidden_terms=tuple(names), others=others_of(content, npc), player_text="카톡 해요"
         )
@@ -511,7 +511,7 @@ def test_everyone_takes_the_returned_log_seriously(content, s):
 )
 def test_the_players_own_story_gets_a_listener(content, s, text):
     for who in ("byeolsatang", "britpop", "sysop", "chulgeun", "dawn3am"):
-        assert written_line(content, s, content.characters[who], text) in content.smalltalk[who]["listen"]
+        assert chat_line(content, s, content.characters[who], text) in content.smalltalk[who]["listen"]
 
 
 @pytest.mark.parametrize(
@@ -527,7 +527,7 @@ def test_the_players_own_story_gets_a_listener(content, s, text):
 )
 def test_heavy_talk_the_case_and_questions_never_get_a_light_listener(content, s, text):
     for who in ("byeolsatang", "britpop", "sysop", "chulgeun", "dawn3am"):
-        assert written_line(content, s, content.characters[who], text) not in content.smalltalk[who]["listen"]
+        assert chat_line(content, s, content.characters[who], text) is None
 
 
 @pytest.mark.parametrize(
@@ -549,4 +549,56 @@ def test_heavy_talk_the_case_and_questions_never_get_a_light_listener(content, s
 )
 def test_requests_names_times_and_modern_words_are_not_just_chat(content, s, text):
     npc = content.characters["byeolsatang"]
-    assert written_line(content, s, npc, text) not in content.smalltalk["byeolsatang"]["listen"]
+    assert chat_line(content, s, npc, text) is None
+
+
+@pytest.mark.parametrize(
+    "text", ["붕어빵 팥이에요 슈크림이에요?", "겨울이 좋아요 여름이 좋아요?", "엘리베이터에 갇힌 적 있어요?"]
+)
+def test_idle_questions_get_a_shrug_once_each(content, s, text):
+    npc = content.characters["sysop"]
+    for line in content.smalltalk["sysop"]["shrug"]:
+        assert chat_line(content, s, npc, text) == line
+        s.chat_log.append(ChatLine(npc.handle, line))
+    assert chat_line(content, s, npc, text) is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "상우 어디 있어요?",
+        "이거 누가 보냈어요?",
+        "그 사람 진짜 사람이에요?",
+        "HGXWCH가 뭐예요?",
+        "은하수 어디 갔어요?",
+        "본명이 뭐예요?",
+    ],
+)
+def test_questions_that_matter_are_never_shrugged_off(content, s, text):
+    for npc in content.characters.values():
+        assert chat_line(content, s, npc, text) is None
+
+
+def test_a_better_model_gets_to_answer_chat_itself(content, s):
+    npc = content.characters["sysop"]
+    text = "붕어빵 팥이에요 슈크림이에요?"
+
+    async def nosleep(_):
+        return None
+
+    async def said(first):
+        s.chat_log.clear()
+        d = NpcDialogue(content, FakeProvider(["팥임."]), RuleValidator(), sleep=nosleep, chat_first=first)
+        return "".join(
+            [e.chunk async for e in d.reply(s, "whisper", npc.handle, text) if e.type == "npc_message"]
+        )
+
+    assert asyncio.run(said(False)).startswith("팥임")
+    assert asyncio.run(said(True)).startswith("자료 부족")
+
+
+def test_idle_chat_at_the_pcbang_has_its_own_lines(content, pcbang):
+    for who in ("sysop", "byeolsatang", "britpop", "dawn3am", "eunhasu"):
+        lines, npc = content.fallback["act4"].by_npc[who], content.characters[who]
+        assert chat_line(content, pcbang, npc, "안경 새로 맞췄어요") in lines["listen"]
+        assert chat_line(content, pcbang, npc, "붕어빵 팥이에요 슈크림이에요?") in lines["shrug"]
