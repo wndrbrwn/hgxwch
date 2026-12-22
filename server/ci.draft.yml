@@ -4,6 +4,7 @@
 # - lint: ruff check + ruff format --check
 # - test: pytest (Ollama 통합 테스트는 pyproject addopts로 기본 제외)
 # - content: 실제 content/를 로더·검사기로 검증 (오류 0개여야 통과, 경고는 통과)
+# - image: 배포 이미지를 빌드해 띄우고 점검 (scripts/docker_smoke.sh, LLM 없이)
 #
 # 비용: GitHub Actions 공개 저장소 무료 / 비공개 저장소 월 무료 분량 안에서 동작.
 # 외부 유료 서비스 없음. uv 캐시만 사용.
@@ -16,6 +17,7 @@ on:
       - "server/**"
       - "content/**"
       - "shared/**"
+      - "render.yaml"
       - ".github/workflows/server.yml"
   push:
     branches: [master]
@@ -23,6 +25,7 @@ on:
       - "server/**"
       - "content/**"
       - "shared/**"
+      - "render.yaml"
       - ".github/workflows/server.yml"
 
 concurrency:
@@ -73,3 +76,9 @@ jobs:
           cache-dependency-glob: server/uv.lock
       - run: uv sync --locked
       - run: uv run python -m app.content ../content
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/docker_smoke.sh
