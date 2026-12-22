@@ -19,12 +19,14 @@ from app.content.schemas import Character
 from app.game.session import GameSession
 from app.game.topics import (
     AUTHOR,
+    BAIT,
     HOUR,
     HURT,
     LISTEN,
     POINTED,
     REAL_NAME,
     SHRUG,
+    TOLD,
     WHO,
     classify,
     idle_question,
@@ -32,7 +34,7 @@ from app.game.topics import (
     own_story,
     small_talk,
 )
-from app.textnorm import squash
+from app.textnorm import is_question, squash
 
 # 막이 바뀌어도 그대로인 얘기. 2~3막에서 그 막의 대사가 없으면 1막 것을 쓴다
 _LASTING = (
@@ -61,6 +63,9 @@ _AFTER: dict[tuple[int, str], str] = {
     (3, "hgxwch_count"): "c_count_table",
     (3, "that_night"): "c_log_plea",
     (4, "why_silent"): "ev_confront_dawn",
+    (4, "why_now"): "ev_confront",
+    (4, "all_knew"): "ev_confront",
+    (4, "fault"): "ev_confront",
     (4, "that_night"): "ev_confront",
     (4, "police"): "ev_confront",
     (4, "our_house"): "ev_confront_eunhasu",
@@ -244,15 +249,34 @@ def written_line(content: ContentBundle, s: GameSession, npc: Character, text: s
     return None
 
 
+_NOT_TOLD = {"late", "going", "really_you", "where_home"}  # 다시 물어도 '그게 다'라고 할 말이 아닌 주제
+
+
+def _told_all(content: ContentBundle, s: GameSession, npc: Character, text: str) -> bool:
+    """이 막의 사건 주제를 물었고 써 둔 대사가 있는데 이미 다 말했나 (written_line이 비었을 때만 부른다)."""
+    act = content.fallback.get(f"act{s.act}")
+    if act is None or len(text) > MAX_HEARD or not is_question(text):
+        return False
+    mine = act.by_npc.get(npc.id, {})
+    asked = loose_topics(text) - _NOT_TOLD
+    said = {c.text for c in s.chat_log if c.speaker == npc.handle}
+    return any(t in mine and topic_ready(s, t) and said & set(mine[t]) for t in asked)
+
+
 def chat_line(content: ContentBundle, s: GameSession, npc: Character, text: str) -> str | None:
     """맞는 주제가 없는 잡담에 쓰는 맞장구·얼버무림. 어디에나 붙는 말이라 줄마다 한 번만 쓴다.
 
     작은 모델은 이런 말에 엉뚱한 대답을 한다. 모델이 좋으면 모델에게 맡기고, 답이 버려졌을 때만 쓴다.
     """
-    if modern_word(text) or is_confirm_bait(text) or is_unexplained_question(text):
+    if modern_word(text) or is_unexplained_question(text) or asks_author(text):
         return None
-    topic = LISTEN if own_story(text) else SHRUG if idle_question(text) else None
-    if topic is None or asks_author(text):
+    if is_confirm_bait(text):
+        topic = BAIT
+    elif _told_all(content, s, npc, text):
+        topic = TOLD
+    else:
+        topic = LISTEN if own_story(text) else SHRUG if idle_question(text) else None
+    if topic is None:
         return None
     said = [c.text for c in s.chat_log if c.speaker == npc.handle]
     if s.act >= 4:  # 마주 앉아서 하는 말은 따로 있다
