@@ -323,22 +323,12 @@ class EventRunner:
         - 아니면 이 밤의 밤 끝 이벤트(ev_night_end_*)를 마무리해 효과를 적용한다.
           일찍 끊어도 밤을 끝낸 것으로 본다.
         """
+        if self.intercept_quit(s):
+            return True, []
         act = self._content.acts.get(f"act{s.act}")
         if act is None:
             return False, []
-        ctx = {"on": "player_command_quit"}
         mine = [e for e in act.events if not e.night or e.night == s.night]
-        for ev in mine:
-            if ev.id.startswith("ev_night_end") or ev.id in s.events_done or ev.id in s.events_running:
-                continue
-            if ev.when is None or not _mentions_on(ev.when):
-                continue
-            try:
-                if _holds(ev.when, s, s.events_done, ctx):
-                    self._start(s, ev)
-                    return True, []
-            except _Unsupported:
-                continue
         end = next((e for e in mine if e.id.startswith("ev_night_end")), None)
         if end is None:
             return False, []
@@ -348,6 +338,28 @@ class EventRunner:
             self._run(s, end)
         lines = [ln for step in end.sequence if "monologue" in step for ln in step["monologue"]]
         return False, lines
+
+    def intercept_quit(self, s: GameSession) -> bool:
+        """종료에 반응하는 이벤트가 있으면 시작하고 True (1막 02:22 전 종료, 4막 집 나서기)."""
+        act = self._content.acts.get(f"act{s.act}")
+        if act is None:
+            return False
+        ctx = {"on": "player_command_quit"}
+        for ev in act.events:
+            if (ev.night and ev.night != s.night) or ev.id.startswith("ev_night_end"):
+                continue
+            if ev.id in s.events_done or ev.id in s.events_running:
+                continue
+            if ev.when is None or not _mentions_on(ev.when):
+                continue
+            try:
+                if _holds(ev.when, s, s.events_done, ctx):
+                    s.night_started = True  # 대화방에 앉기 전에 끊어도 연출은 흐른다
+                    self._start(s, ev)
+                    return True
+            except _Unsupported:
+                continue
+        return False
 
     def night_end(self, s: GameSession) -> list[SseEvent]:
         """밤이 끝났으면 이 밤의 끝 이벤트(ev_night_end_*)를 한 번 발동한다. 이미 했으면 빈 목록."""

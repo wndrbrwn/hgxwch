@@ -36,7 +36,7 @@ events:
     effects: [ { unlock_clue: c_v4_withdrawn } ]
 
   - id: ev_notice_author
-    when: { time_gte: "19:30" }
+    when: { all: [ { time_gte: "19:30" }, { not: { flag: left_home } } ] }   # 일찍 나가면 ev_leave_home 앞머리에서 본다
     type: system
     description: "누리넷 공지: 'Y2K 점검으로 23:50부터 00:10까지 모든 서비스가 중단됩니다.' 작성자 칸: HGXWCH"
     sequence:
@@ -45,7 +45,12 @@ events:
 
   - id: ev_leave_home
     when: { any: [ { time_gte: "20:30" }, { on: player_command_quit } ] }
+    on_start: [ { set_flag: left_home } ]
     sequence:
+      - if: { not: { event_done: ev_notice_author } }
+        then:
+          - system_msg: "[공지] Y2K 점검으로 23:50부터 00:10까지 모든 서비스가 중단됩니다. (작성자: HGXWCH)"
+          - unlock_clue: c_notice_author
       - offscreen_voice: "어디 가니."
       - monologue: ["독서실 간다고 했다."]
       - screen: transition_to_vhs

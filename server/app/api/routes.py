@@ -617,9 +617,11 @@ async def advance(request: Request, session_id: SessionId, token: Token) -> Adva
     s = _find(request, session_id, token)
     if s.ending is not None:
         raise HTTPException(status_code=409, detail="game_over")
-    if s.clock.is_last_night:
-        raise HTTPException(status_code=409, detail="last_night")
     _sync_clock(request, s)
+    if s.clock.is_last_night:
+        # 다음 밤은 없지만, 집에서 접속을 끊으면 그 길로 PC방에 간다 (act4 ev_leave_home)
+        going = s.connected and request.app.state.events.intercept_quit(s)
+        raise HTTPException(status_code=409, detail="quit_interrupted" if going else "last_night")
     interrupted, monologue = request.app.state.events.quit(s)
     if interrupted:  # 종료가 가로막혔다. 연출은 events 스트림으로 이어진다
         raise HTTPException(status_code=409, detail="quit_interrupted")
