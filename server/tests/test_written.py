@@ -854,3 +854,9 @@ def test_someone_at_my_door_is_not_someone_in_the_chat_room():
     for text in ("대화방에 누가 들어왔어요", "은하수 문 앞에 누가 있었어요", "사진에 문 앞에 누가 있어"):
         assert "at_door" not in small_talk(text), text
     assert "silent_call" not in small_talk("엄마가 전화 끊으래")
+
+
+def test_asking_about_the_struck_rule_gets_no_explanation(content, pcbang):
+    for who in ("sysop", "byeolsatang", "britpop", "dawn3am", "eunhasu"):
+        said = written_line(content, pcbang, content.characters[who], "13번 규칙이 뭐예요?")
+        assert said in content.fallback["act4"].by_npc[who]["struck_13"]

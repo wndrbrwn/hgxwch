@@ -63,6 +63,8 @@ _AFTER: dict[tuple[int, str], str] = {
     (3, "hgxwch_count"): "c_count_table",
     (3, "that_night"): "c_log_plea",
     (3, "own_name"): "c_count_own_name",
+    (3, "was_meetup"): "c_log_meetup_notice",
+    (4, "was_meetup"): "ev_confront",
     (4, "why_silent"): "ev_confront_dawn",
     (4, "why_now"): "ev_confront",
     (4, "all_knew"): "ev_confront",
@@ -75,7 +77,8 @@ _AFTER: dict[tuple[int, str], str] = {
     (4, "disk"): "ev_confront_dawn",
     (4, "deleted_words"): "ev_confront_dawn",
 }
-_COUNTS = {"hgxwch_count"}
+# 정체·원인을 물어도 쓸 수 있는 대사. 수를 세거나, 못 읽었다고만 한다
+_NO_ANSWER = {"hgxwch_count", "struck_13"}
 MAX_HEARD = 32  # 긴 말은 주제 하나로 볼 수 없다
 
 
@@ -206,7 +209,7 @@ def written_line(content: ContentBundle, s: GameSession, npc: Character, text: s
     herself = npc.id == "eunhasu" and s.act >= 4 and "really_you" in loose_topics(text)
     if is_confirm_bait(text) and not herself:
         return None
-    odd = is_unexplained_question(text)  # 정체·원인을 묻는 말. 수를 세는 대사만 쓴다 (설명이 아니다)
+    odd = is_unexplained_question(text)  # 정체·원인을 묻는 말. 설명이 아닌 대사만 쓴다
     pools: list[list[str]] = []
     act = content.fallback.get(f"act{s.act}")
     by_topic = act.by_npc.get(npc.id, {}) if act is not None else {}
@@ -219,7 +222,7 @@ def written_line(content: ContentBundle, s: GameSession, npc: Character, text: s
         by_topic, asked = {}, set()
         pools += [mine[t] for t in pointed if t in mine]
     for topic, lines in by_topic.items():
-        if odd and topic not in _COUNTS:
+        if odd and topic not in _NO_ANSWER:
             continue
         if topic in asked and topic_ready(s, topic):
             pools.append(lines)
