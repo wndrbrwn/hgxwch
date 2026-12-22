@@ -45,6 +45,11 @@ test("3막 실서버: 넷째 밤 새벽세시가 알려 준 자료실을 0412로
       { timeout: 120_000, intervals: [1000] },
     )
     .toContain("비밀번호 0412");
+  // 앞서 받은 브릿팝 쪽지(act3 n3 note_from)는 밤이 바뀌어도 쪽지함에 남아 있다
+  await type(page, "/쪽지");
+  await expect(page.locator("[data-notebox]")).toContainText("브릿팝");
+  await type(page, "0");
+  await expect(page.locator("[data-notebox]")).toHaveCount(0);
   // 날짜가 멈춘 사람: 새벽세시 말 앞에 [97/12/21 HH:MM]이 찍힌다 (이후 말부터)
   await page.getByRole("button", { name: "◀ 뒤로" }).click();
   await expect(page.locator("[data-screen=club]")).toBeVisible();
