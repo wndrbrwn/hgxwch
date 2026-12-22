@@ -64,15 +64,15 @@ describe("사진.jpg 보기·확대", () => {
   };
   const img = () => document.querySelector<HTMLImageElement>(".photo img");
 
-  it("3막 사진이 열렸으면 보기는 전체, 뒤쪽 확대는 왼쪽 위 구석을 키운다", async () => {
+  it("3막 사진이 열렸으면 보기는 전체, 뒤쪽 확대는 책상 쪽을 키운다", async () => {
     const type = setup(["photo_a2", "photo_a3"]);
     await type("2");
     await type("1");
     await waitFor(() => expect(img()?.getAttribute("src")).toBe("/assets/photos/photo_a3.png"));
     expect(img()!.style.width).toBe("320px");
     await type("3");
-    await waitFor(() => expect(img()!.style.left).toBe("0px"));
-    expect(parseFloat(img()!.style.width)).toBeGreaterThan(700);
+    await waitFor(() => expect(parseFloat(img()!.style.width)).toBeGreaterThan(700));
+    expect(parseFloat(img()!.style.left)).toBeLessThan(0);
     await type("0");
     expect(img()).toBeNull();
   });
