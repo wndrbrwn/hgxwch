@@ -1,0 +1,20 @@
+# 엔딩 A. 앞의 네 밤은 바로 넘긴다
+real_name: 한지우
+handle: 지우개
+nights:
+- lines: []
+- lines: []
+- lines: []
+- lines: []
+- lines:
+  - at: 00:01
+    choose:
+      choice: mc_send
+      recipients:
+      - 친구1
+      - 친구2
+      - 친구3
+      - 친구4
+      - 친구5
+      - 친구6
+      - 친구7

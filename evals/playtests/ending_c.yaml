@@ -1,0 +1,18 @@
+# 엔딩 C. 세 가지를 모두 털어놓는다
+real_name: 한지우
+handle: 지우개
+nights:
+- lines: []
+- lines: []
+- lines: []
+- lines: []
+- lines:
+  - at: '23:19'
+    offline: 네 저 삼수생이에요
+  - at: '23:22'
+    offline: 누나가 고쳐준 거 다 저장해놨어요
+  - at: '23:26'
+    offline: 그때 모른다고 한 거 저예요
+  - at: 00:01
+    choose:
+      choice: mc_tell

@@ -1,0 +1,99 @@
+# 엔딩 D. 작성자를 전부 맞히고 수첩 모서리의 번호를 본다
+real_name: 한지우
+handle: 지우개
+nights:
+- lines: []
+- lines: []
+- lines: []
+- lines: []
+- lines:
+  - at: '21:05'
+    action:
+      type: rule_note
+      entry:
+        rule_no: 3
+        status: fake
+        author_guess: 은하수
+        memo: ''
+  - at: '21:05'
+    action:
+      type: rule_note
+      entry:
+        rule_no: 5
+        status: fake
+        author_guess: '0000'
+        memo: ''
+  - at: '21:05'
+    action:
+      type: rule_note
+      entry:
+        rule_no: 6
+        status: fake
+        author_guess: 새벽세시
+        memo: ''
+  - at: '21:05'
+    action:
+      type: rule_note
+      entry:
+        rule_no: 7
+        status: fake
+        author_guess: 출근중
+        memo: ''
+  - at: '21:05'
+    action:
+      type: rule_note
+      entry:
+        rule_no: 8
+        status: fake
+        author_guess: '0000'
+        memo: ''
+  - at: '21:05'
+    action:
+      type: rule_note
+      entry:
+        rule_no: 9
+        status: fake
+        author_guess: 별사탕
+        memo: ''
+  - at: '21:05'
+    action:
+      type: rule_note
+      entry:
+        rule_no: 4
+        status: fake
+        author_guess: none
+        memo: ''
+  - at: '21:05'
+    action:
+      type: rule_note
+      entry:
+        rule_no: 10
+        status: fake
+        author_guess: none
+        memo: ''
+  - at: '21:05'
+    action:
+      type: rule_note
+      entry:
+        rule_no: 11
+        status: fake
+        author_guess: none
+        memo: ''
+  - at: '21:05'
+    action:
+      type: rule_note
+      entry:
+        rule_no: 12
+        status: fake
+        author_guess: none
+        memo: ''
+  - at: '23:20'
+    action:
+      type: media
+      action: zoom
+      target: notebook_page
+      region: corner
+  - at: 00:01
+    choose:
+      choice: mc_page
+      reply_text: 나 왔어. 늦어서 미안해

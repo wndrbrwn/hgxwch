@@ -118,6 +118,9 @@ def loads(raw: str, new_clock: Callable[[], Any], greet_window_sec: float = 60.0
     s.live.greet_due = dict.fromkeys(s.live.greet_due, now + greet_window_sec)
     s.live.room_sent = None  # 새 화면에 인원을 다시 보낸다
     s.sent_msgs = OrderedDict()
+    for pb in s.playbacks:  # 연출 시계는 0부터 다시 돈다. 옛 시각까지 기다리면 장면이 몇 분씩 멈춘다
+        if isinstance(pb.hold_until, float):  # datetime이면 게임 시각이라 그대로 맞다
+            pb.hold_until = pb.wait_sent_from = None
     return s
 
 

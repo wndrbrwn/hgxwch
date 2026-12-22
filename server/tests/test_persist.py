@@ -117,3 +117,26 @@ def test_off_by_default_and_only_with_a_sqlite_file(monkeypatch, tmp_path) -> No
     assert (tmp_path / "a-sessions.db").exists()
     monkeypatch.setenv("DATABASE_URL", "postgresql://x")
     assert SessionFile.from_env() is None
+
+
+def test_restored_scene_does_not_wait_on_the_old_clock():
+    from datetime import timedelta
+
+    from app.content import load_content
+    from app.content.loader import default_content_dir
+    from app.game import EventRunner, SessionStore
+    from app.game.persist import dumps, loads
+    from app.game.session import build_clock
+
+    content = load_content(default_content_dir())
+    s = SessionStore(content).create()
+    s.signup("김철수", "철수")
+    s.connect()
+    s.show_sec = 500.0
+    runner = EventRunner(content)
+    s.clock.set_time(s.clock.night.start + timedelta(minutes=20))
+    runner.poll(s)
+    assert s.playbacks and s.playbacks[0].hold_until > 500
+    back = loads(dumps(s), lambda: build_clock(content))
+    back.show_sec = 0.0
+    assert runner.poll(back)  # 이어서 바로 다음 줄이 나온다

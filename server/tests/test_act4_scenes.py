@@ -6,6 +6,7 @@ from datetime import timedelta
 import pytest
 
 from app.ai import NpcDialogue, RuleValidator
+from app.api.models import RuleNoteEntry
 from app.content import load_content
 from app.content.loader import default_content_dir
 from app.game import EventRunner, SessionStore
@@ -128,3 +129,42 @@ def test_across_the_table_the_last_speaker_answers(content, s):
     s.chat_log.append(ChatLine("은하수", "편지는 내가 보냈어. 한 번."))
     assert d.choose_responder(s, "offline", None, "편지 왜 보냈어요?").handle == "은하수"
     assert d.choose_responder(s, "offline", None, "브릿팝은 알았어요?").handle == "브릿팝"
+
+
+def _reach_midnight(s, runner):
+    for _ in range(400):
+        if "ev_midnight" in s.events_done:
+            return
+        s.clock.set_time(s.clock.now + timedelta(minutes=1))
+        runner.poll(s)
+    raise AssertionError("자정에 닿지 못했다")
+
+
+def test_whole_path_to_each_ending(content):
+    """21:00 PC방에 앉아 실제 이벤트와 행동만으로 엔딩 A~D에 닿는다 (플래그를 손으로 켜지 않는다)."""
+    authors = {3: "은하수", 5: "0000", 6: "새벽세시", 7: "출근중", 8: "0000", 9: "별사탕"}
+    authors |= dict.fromkeys((4, 10, 11, 12), "none")
+    reached = {}
+    for want, choice in {"A": "mc_send", "B": "mc_keep", "C": "mc_tell", "D": "mc_page"}.items():
+        s = SessionStore(content).create()
+        s.signup("한지우", "지우개")
+        while s.act < 4:
+            s.clock.set_time(s.clock.night.end)
+            s.clock.next_night()
+        s.connect()
+        runner, judge, tracker = EventRunner(content), EndingJudge(content), TopicTracker(content)
+        while "mod_names_seen" not in s.flags:
+            s.clock.set_time(s.clock.now + timedelta(minutes=1))
+            runner.poll(s)
+        if want == "C":
+            for text in ("저 삼수생이에요", "고쳐준 거 다 저장해놨어요", "그때 모른다고 한 거 저예요"):
+                tracker.hear(s, "offline", None, text)
+        if want == "D":
+            runner.act_on(s, "player_action", action="zoom", target="notebook_page", region="corner")
+            for no, who in authors.items():
+                judge.write_note(s, RuleNoteEntry(rule_no=no, author_guess=who))
+        _reach_midnight(s, runner)
+        to = [f"친구{i}" for i in range(7)] if want == "A" else None
+        reached[want] = judge.choose(s, choice, to, "나 왔어")
+        assert judge.scene(want, s) and judge.epilogue(want)
+    assert reached == {k: k for k in "ABCD"}
