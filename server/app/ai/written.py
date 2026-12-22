@@ -16,7 +16,7 @@ from app.ai.validator import given_name_hit, modern_word
 from app.content import ContentBundle
 from app.content.schemas import Character
 from app.game.session import GameSession
-from app.game.topics import AUTHOR, HOUR, POINTED, REAL_NAME, classify, loose_topics, small_talk
+from app.game.topics import AUTHOR, HOUR, HURT, POINTED, REAL_NAME, classify, loose_topics, small_talk
 from app.textnorm import squash
 
 # 막이 바뀌어도 그대로인 얘기. 2~3막에서 그 막의 대사가 없으면 1막 것을 쓴다
@@ -64,6 +64,12 @@ def puzzled_line(content: ContentBundle, s: GameSession, npc: Character, text: s
 def _least_said(s: GameSession, npc: Character, lines: list[str]) -> str:
     said = [c.text for c in s.chat_log if c.speaker == npc.handle]
     return min(lines, key=said.count)  # 덜 쓴 것부터
+
+
+def hurt_line(content: ContentBundle, s: GameSession, npc: Character, text: str) -> str | None:
+    """죽고 싶다는 말. 정말로 한 말일 수 있다. 몇 막이든 무시하거나 농담하거나 모델에게 맡기지 않는다."""
+    lines = content.smalltalk.get(npc.id, {}).get(HURT, [])
+    return _least_said(s, npc, lines) if lines and HURT in small_talk(text) else None
 
 
 def real_name_line(content: ContentBundle, s: GameSession, npc: Character, text: str) -> str | None:

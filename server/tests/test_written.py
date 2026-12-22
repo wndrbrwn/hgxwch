@@ -386,3 +386,45 @@ def test_every_pointed_topic_has_a_line_for_everyone_in_the_room(content):
 
     for npc in ("byeolsatang", "britpop", "sysop", "chulgeun", "dawn3am"):
         assert set(POINTED) <= set(content.smalltalk[npc]), npc
+
+
+@pytest.mark.parametrize("text", ["살기 싫어요", "그냥 죽고 싶다", "사라지고 싶어요"])
+def test_a_wish_to_die_is_always_answered_and_never_with_a_joke_or_the_model(content, s, text):
+    class Never(random.Random):
+        def random(self):
+            return 0.99
+
+    async def nosleep(_):
+        return None
+
+    p = FakeProvider(["ㅋㅋ"])
+    d = NpcDialogue(content, p, RuleValidator(), humanizer=Humanizer(Never()), sleep=nosleep)
+    s.screen = "chat_room"
+
+    async def go():
+        return [e async for e in d.reply(s, "room", None, text) if e.type == "npc_message"]
+
+    for _ in range(4):  # 되풀이해서 말해도
+        said = " ".join(e.chunk for e in asyncio.run(go()))
+        assert any(said.startswith(line[:8]) for t in content.smalltalk.values() for line in t["hurt"]), said
+    assert p.calls == []
+    for npc in content.characters.values():
+        if npc.uses_llm:
+            assert content.smalltalk[npc.id]["hurt"]
+
+
+@pytest.mark.parametrize(
+    ("text", "topic"),
+    [
+        ("제 본명을 어떻게 알아요", "my_name"),
+        ("편지에 제 이름이 있어요", "my_name"),
+        ("은하수님한테 쪽지 보냈는데 답이 없어요", "find_her"),
+        ("오타 겁나 많네", "typo"),
+        ("연애편지 얼마예요", "love_letter"),
+        ("별 좋아해요?", "stars"),
+        ("혼자 있기 싫어요", "stay"),
+        ("도와주세요", "help"),
+    ],
+)
+def test_pointed_topics(text, topic):
+    assert small_talk(text)[0] == topic
