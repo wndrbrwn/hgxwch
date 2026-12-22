@@ -330,6 +330,13 @@ def run_llm_health(limit: int | None) -> SuiteResult:
         p50, p95 = secs[len(secs) // 2], secs[min(len(secs) - 1, int(len(secs) * 0.95))]
         retries = sum(1 for r in runs if r["attempts"] > 1) / len(runs)
         res.metric += f" | 전체 응답 시간 p50 {p50:.1f}s p95 {p95:.1f}s, 재시도율 {retries:.0%}"
+        counts: dict[str, int] = {}
+        for r in runs:
+            for reason in r.get("reasons", []):
+                counts[reason] = counts.get(reason, 0) + 1
+        if counts:
+            top = ", ".join(f"{k} {v}" for k, v in sorted(counts.items(), key=lambda kv: -kv[1])[:5])
+            res.metric += f", 거절 사유 {top}"
     return res
 
 
