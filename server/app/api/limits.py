@@ -91,7 +91,9 @@ async def enforce_rate_limit(request: Request) -> None:
     if limiter is None:
         return
     key = client_key(request)
-    if key in LOOPBACK:  # 로컬 플레이 테스트·e2e. 배포에서는 프록시가 실제 주소를 넘겨준다
+    # 로컬 플레이 테스트·e2e만 뺀다. X-Forwarded-For가 있으면 프록시를 거친 것이라 빼지 않는다
+    # ('X-Forwarded-For: 127.0.0.1'을 꾸며 보내도 제한을 피하지 못한다)
+    if key in LOOPBACK and "x-forwarded-for" not in request.headers:
         return
     for bucket in buckets_for(request.method, request.url.path):
         wait = limiter.hit(key, bucket)
