@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { barrelMap, barrelOffset, CURVE_MIN_SCALE, displacementScale, fitScale, monitorParams, MONITOR_LIMITS, SCREEN_H, SCREEN_W } from "./crt";
-import { barClock } from "./Monitor";
+import { barClock, wholeLinePad } from "./Monitor";
 
 describe("fitScale", () => {
   it("창에 들어가는 가장 큰 0.5 단위 배율이고 1배 밑으로 줄이지 않는다", () => {
@@ -65,5 +65,17 @@ describe("barClock", () => {
     expect(barClock("1999-12-27T23:05:00")).toBe("23:05");
     expect(barClock(null)).toBe("--:--");
     expect(barClock(undefined)).toBe("--:--");
+  });
+});
+
+describe("wholeLinePad", () => {
+  it("칸 높이가 줄 높이로 나눠떨어지게 남는 만큼만 아래 여백을 둔다 (맨 윗줄이 반만 잘리지 않게)", () => {
+    expect(wholeLinePad(150, 20)).toBe(10);
+    expect(wholeLinePad(160, 20)).toBe(0);
+    expect(wholeLinePad(159.6, 20)).toBe(0);
+  });
+  it("값을 못 읽으면 여백을 두지 않는다", () => {
+    expect(wholeLinePad(150, Number.NaN)).toBe(0);
+    expect(wholeLinePad(0, 20)).toBe(0);
   });
 });

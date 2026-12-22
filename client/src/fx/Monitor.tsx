@@ -79,10 +79,36 @@ export function useStickToBottom(ref: React.RefObject<HTMLElement | null>) {
   }, [ref]);
 }
 
+/**
+ * 맨 아래로 붙은 스크롤 칸에서 맨 윗줄이 반만 잘려 보이지 않게, 칸 높이를 줄 높이로 나눈 나머지만큼 아래 여백을 둔다.
+ * 통신 화면은 줄 단위로 그려지므로 보이는 줄은 늘 온전해야 한다. 줄 높이는 글꼴 줄 간격(16px × 1.25 = 20px)을 읽는다.
+ */
+export function wholeLinePad(clientHeight: number, linePx: number): number {
+  if (!(linePx > 0) || !(clientHeight > 0)) return 0;
+  return Math.round(clientHeight) % Math.round(linePx);
+}
+
+function useWholeLines(ref: React.RefObject<HTMLElement | null>) {
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const fit = () => {
+      const pinned = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+      el.style.paddingBottom = `${wholeLinePad(el.clientHeight, parseFloat(getComputedStyle(el).lineHeight))}px`;
+      if (pinned) el.scrollTop = el.scrollHeight;
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [ref]);
+}
+
 /** 새 줄이 오면 맨 아래로 따라가는 스크롤 칸. 칸이 다시 그려질 때(겹친 화면을 닫고 돌아올 때) 함께 다시 붙는다 */
 export function ScrollPane(props: { className?: string; label?: string; role?: string; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   useStickToBottom(ref);
+  useWholeLines(ref);
   return (
     <div ref={ref} className={props.className} role={props.role} aria-label={props.label}>
       {props.children}
