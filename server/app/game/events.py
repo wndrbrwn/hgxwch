@@ -576,7 +576,17 @@ class EventRunner:
         return False
 
     def _branch(self, s: GameSession, event_id: str, step: dict[str, Any]) -> list[dict[str, Any]] | None:
-        """서버 전용 분기. chance는 세션마다 정해진 난수, if는 코드 조건. 분기가 아니면 None."""
+        """서버 전용 분기. chance는 세션마다 정해진 난수, if는 코드 조건. 분기가 아니면 None.
+
+        monitor_echo는 지운 문장 중 가장 부끄러운 것을 화면마다 하나씩 (없으면 아무 일도 없다).
+        """
+        if "monitor_echo" in step:
+            arg = step["monitor_echo"]
+            mine = self._selector.pcbang_monitors(s.traces, s.real_name, int(arg.get("max", 3)))
+            if not mine:
+                return []
+            shown = [{"screen_insert": {"text": t, "typing": "slow"}} for t in mine]
+            return [{"narration": arg["before"]}, *shown, {"narration": arg["after"]}]
         if "chance" in step:
             arg = step["chance"]
             roll = random.Random(f"{s.session_id}:{event_id}:chance").random()

@@ -105,6 +105,9 @@ events:
   - id: ev_britpop_confide
     when: { all: [ { trust_gte: { npc: britpop, value: 45 } }, { topic_asked: { npc: britpop, topic: britpop_message } } ] }
     type: reveal
+    npc: britpop
+    channel: whisper
+    lines: ["...22일 밤에 시삽한테 쪽지 보냈어. 97년 일 말해야 하는 거 아니냐고.", "답은 왔지. 당구장 표시 하나."]
     secret: s_britpop_message
     effects: [ { unlock_clue: c_britpop_message } ]
 

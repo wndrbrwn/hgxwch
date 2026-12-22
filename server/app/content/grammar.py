@@ -56,7 +56,7 @@ STEP_KEYS = frozenset(
         "group_chat_hint", "unlock_clue", "set_flag", "room_count_display", "input_prefill",
         "echo_player_message", "no_npc_reaction", "vhs_still", "narration", "screen_insert",
         "list_reveal", "text_insert", "slow_turn", "lights_off", "laptop_clock", "laptop_screen",
-        "echo_deleted_sentences", "choice", "room_vhs_focus", "trigger",
+        "echo_deleted_sentences", "monitor_echo", "choice", "room_vhs_focus", "trigger",
     }
 )  # fmt: skip
 

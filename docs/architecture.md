@@ -242,7 +242,7 @@ state_patch     {partial_state}
 | `force_clock`, `advance_clock` | `clock` | `mode` force/advance |
 | `give_letter` | `letter` | `version` |
 | `unlock_clue` | `clue` | `clue_id` |
-| `delay_sec`, `chance`, `if`, `wait_player`, `group_chat_hint`, `outcomes`, `effects`, `no_npc_reaction` | (보내지 않음) | 서버 전용 |
+| `delay_sec`, `chance`, `if`, `monitor_echo`(narration·screen_insert로 풀림), `wait_player`, `group_chat_hint`, `outcomes`, `effects`, `no_npc_reaction` | (보내지 않음) | 서버 전용 |
 
 `POST /choices` 응답의 `scene`은 엔딩 장면(act4 `endings.scene`)이다. 고른 직후 클라이언트가 한 줄씩 보여 준 뒤 `epilogue`(2007년 공지)로 넘어간다.
 
