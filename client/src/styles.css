@@ -551,6 +551,9 @@ body,
 }
 .rn-cols > .rn-page {
   flex: 1 1 0;
+  /* 줄 높이(20px)로 떨어지게. 마지막 줄이 반만 보이지 않는다 */
+  align-self: flex-start;
+  height: round(down, 100%, 20px);
   overflow-y: auto;
   scrollbar-width: none;
   padding: 0 8px 0 34px;

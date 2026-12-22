@@ -12,6 +12,8 @@ import { Prompt } from "./Prompt";
 /** 편지함·규칙 노트에서 대화방으로 돌아가는 입력 */
 export const EXIT_INPUTS = new Set(["0", "/나가기", "/q", "/Q", "/ㅂ"]);
 export const EXIT_HINT = "※ 대화방으로 돌아가기 0 또는 /q";
+/** 4막 PC방에서 겹쳐 열었을 때. 돌아갈 대화방이 없다 */
+export const COVER_HINT = "※ 덮기 0 또는 /q";
 export const EXIT_FAILED = "대화방으로 돌아가지 못했습니다. 잠시 후 다시 입력하세요.";
 
 const GLYPHS = ["▒", "░", "▓", "□"];
@@ -165,7 +167,7 @@ export function Letter({ onExit }: { onExit?: () => void } = {}) {
       </div>
       <div className="dim">
         <Pick input="0" onPick={submit}>
-          {EXIT_HINT}
+          {onExit ? COVER_HINT : EXIT_HINT}
         </Pick>
       </div>
       <div>{HR}</div>
@@ -195,7 +197,7 @@ export function Letter({ onExit }: { onExit?: () => void } = {}) {
             </Pick>
           </>
         )}
-        {"   0 또는 /q : 대화방"}
+        {onExit ? "   0 또는 /q : 덮기" : "   0 또는 /q : 대화방"}
       </div>
       {exitErr && <div className="sys">{EXIT_FAILED}</div>}
       <Prompt onSubmit={submit} onBack={() => submit("0")} />

@@ -1,6 +1,6 @@
 // 오프라인 장면 (4막 PC방). VHS로 찍은 화면 위에 날짜·재생 표시, 형광등, 노트북, 대화창이 얹힌다.
 // 정전은 조용히: 형광등은 하나씩 꺼지고, 소리·번쩍임·부드러운 전환은 없다 (horror_direction).
-import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ScrollPane } from "../fx/Monitor";
 import { PcbangWalk } from "../fx/PcbangWalk";
 import { nightEnd, NIGHT_ENDS } from "../scenes/nightEnd";
@@ -10,6 +10,7 @@ import { LAPTOP_SHOTS, pcbang, SHOTS } from "../scenes/pcbang";
 import { SceneCanvas } from "../scenes/SceneCanvas";
 import { useGame } from "../game/GameProvider";
 import { HALLWAY, PHONE_STILL, RULE_NOTE_STILL, STILL_ZOOM, TURN_STILL } from "../game/stills";
+import { firstTime } from "../game/save";
 import type { Stage } from "../game/state";
 import { Line } from "./ChatRoom";
 import { Letter } from "./Letter";
@@ -322,13 +323,8 @@ function Choices({ options }: { options: { id: string; label: string }[] }) {
   );
 }
 
-/**
- * 빈자리 정지 화면이 처음 오면 그 자리에 입구에서 자리까지 걷는 장면을 먼저 보여준다 (act4 ev_arrive).
- * 걷는 동안에는 그 정지 화면 앞의 글(입구 나레이션)만 보이고, 뒤의 글(빈자리 나레이션)은 걷기가 끝난 뒤에 나온다.
- */
-export const WALK_STILL = "chulgeun_seat";
-// 세션마다 한 번만 걷는다 (다시 들어와도 되풀이하지 않는다)
-const walked = new Set<string>();
+/** 집을 나서는 현관은 PC방 그림이 바로 뒤따라와도 이만큼은 보여 준다 */
+export const HALLWAY_MS = 5000;
 
 export function Offline() {
   const { state, say, timing, act, showStill } = useGame();
@@ -349,26 +345,40 @@ export function Offline() {
   const [overlay, setOverlay] = useState<"rule_note" | "letter" | null>(null);
   // PC방 카운터에 말을 건다 (서버가 대답과 효과를 정한다. 한 번만 대답한다)
   const talkCounter = () => void act({ type: "command", command: TALK_COMMAND, target: "counter" });
+  // 걷다가 펴면 걷기는 거기서 끝난다 (덮은 뒤 입구부터 다시 걷지 않게)
+  const open = (o: "rule_note" | "letter") => {
+    setWalkLogAt(null);
+    setOverlay(o);
+  };
   const submit = (t: string) => {
     const c = t.trim();
     if (c === TALK_COMMAND || c === "/카운터") return talkCounter();
-    if (c === "/규칙") return setOverlay("rule_note");
-    if (c === "/편지") return setOverlay("letter");
+    if (c === "/규칙") return open("rule_note");
+    if (c === "/편지") return open("letter");
     if (zoomRegion && ZOOM_INPUTS.has(c)) return void zoom();
     void say(t, "offline");
   };
   const sid = s?.session_id ?? "";
+  const [leaving, setLeaving] = useState(false);
   // 걷는 중이면 보여 줄 로그 줄 수 (정지 화면이 온 자리까지)
   const [walkLogAt, setWalkLogAt] = useState<number | null>(null);
-  const walking = walkLogAt !== null;
+  const walking = walkLogAt !== null && !leaving;
+  // 빈자리 그림이 오면 입구에서 자리까지 걷는다 (act4 ev_arrive). 걷는 동안에는 그 그림 앞의 글만 보인다.
+  // 현관이 먼저, 그다음 걷기. 둘 다 세션마다 한 번 (새로 고쳐도 되풀이하지 않는다)
+  useLayoutEffect(() => {
+    if (!sid || leaving) return;
+    if (stage.hallway && firstTime(sid, "hallway") && timing.fx > 0) return setLeaving(true);
+    if (stage.walk && firstTime(sid, "walk") && timing.fx > 0) setWalkLogAt(stage.walk.logAt);
+  }, [stage.hallway, stage.walk, sid, timing.fx, leaving]);
   useEffect(() => {
-    if (stage.still?.id === WALK_STILL && !walked.has(sid)) {
-      walked.add(sid);
-      if (timing.fx > 0) setWalkLogAt(stage.still.logAt);
-    }
-  }, [stage.still, sid, timing.fx]);
+    if (!leaving) return;
+    const id = setTimeout(() => setLeaving(false), HALLWAY_MS);
+    return () => clearTimeout(id);
+  }, [leaving]);
   const endWalk = useCallback(() => setWalkLogAt(null), []);
-  const shownLog = walkLogAt === null ? state.log : state.log.slice(0, walkLogAt);
+  const logEnd = leaving ? stage.hallway?.logAt : walkLogAt;
+  const shownLog = logEnd == null ? state.log : state.log.slice(0, logEnd);
+  const still = leaving ? { id: HALLWAY, n: 0 } : stage.still;
   const [left, setLeft] = useState<number | null>(s?.countdown_seconds ?? null);
   useEffect(() => {
     setLeft(s?.countdown_seconds ?? null);
@@ -385,19 +395,21 @@ export function Offline() {
     };
     return <div className="of-vhs of-over">{overlay === "rule_note" ? <RuleNote onExit={close} /> : <Letter onExit={close} />}</div>;
   }
-  const place = s?.scene ? (PLACES[s.scene] ?? "") : "";
+  // 현관에 서 있는 동안 서버 시각과 장소는 벌써 PC방이다. 그 시각은 도착한 뒤에 보인다
+  const place = leaving ? PLACES.sc_home! : s?.scene ? (PLACES[s.scene] ?? "") : "";
+  const clock = leaving ? "" : (s?.game_clock ?? "").replace("T", " ").slice(0, 16);
   return (
     <div className="of-vhs of-play">
-      <div className="dim">{`▶ PLAY  SP   ${(s?.game_clock ?? "").replace("T", " ").slice(0, 16)}${place ? `   ${place}` : ""}`}</div>
+      <div className="dim">{["▶ PLAY  SP", clock, place].filter(Boolean).join("   ")}</div>
       {left != null && <div className="hi">{`남은 시간 ${fmtCountdown(left)}`}</div>}
       <Lights lights={stage.lights} />
       {/* 그림이 없을 때만 글자로 고개를 돌린다 (정전 뒤 노트북 그림 위에는 남기지 않는다) */}
       {stage.turn && !stage.still && !walking && <Turn turn={stage.turn} />}
       {/* 그림 오른쪽 칸에 확대·노트북을 둔다. 아래로 쌓으면 화면을 넘쳐 그림이 위로 밀려난다 */}
       <div className="of-top">
-        {walking ? <PcbangWalk fx={timing.fx} onDone={endWalk} /> : stage.still && (
-            <Still key={SHOTS[stage.still.id] ? "pcbang" : stage.still.n} id={stage.still.id} lights={stage.lights} turn={stage.still.id === TURN_STILL ? stage.turn : null} corner={zoomed !== null}>
-              {stage.turn && stage.still.id === TURN_STILL && <TurnOnStill turn={stage.turn} />}
+        {walking ? <PcbangWalk fx={timing.fx} onDone={endWalk} /> : still && (
+            <Still key={SHOTS[still.id] ? "pcbang" : still.n} id={still.id} lights={stage.lights} turn={still.id === TURN_STILL ? stage.turn : null} corner={zoomed !== null}>
+              {stage.turn && still.id === TURN_STILL && <TurnOnStill turn={stage.turn} />}
             </Still>
           )}
         <div className="of-side">
@@ -424,7 +436,7 @@ export function Offline() {
         <Pick input="/편지" onPick={submit}>
           /편지 : 편지함
         </Pick>
-        {s?.scene === "sc_pcbang" && (
+        {s?.scene === "sc_pcbang" && !leaving && (
           <>
             {"   "}
             <Pick input="/카운터" onPick={submit}>

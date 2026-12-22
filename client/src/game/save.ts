@@ -84,10 +84,32 @@ export function clearSave(): void {
   try {
     localStorage.removeItem(KEY);
     localStorage.removeItem(PLACE);
+    localStorage.removeItem(ONCE);
     sessionStorage.removeItem(SNAP);
   } catch {
     /* 위와 같다 */
   }
+}
+const ONCE = "hgxwch.once";
+const onceHere = new Set<string>();
+/** 세션마다 한 번만 보여 줄 장면. 처음이면 true이고, 그 뒤로는 새로 고쳐도 false */
+export function firstTime(id: string, scene: string): boolean {
+  const key = `${id}/${scene}`;
+  let seen: string[] = [];
+  try {
+    const o = JSON.parse(localStorage.getItem(ONCE) ?? "null") as { id?: string; seen?: string[] } | null;
+    if (o?.id === id && Array.isArray(o.seen)) seen = o.seen;
+  } catch {
+    /* 저장이 막히면 탭이 살아 있는 동안만 기억한다 */
+  }
+  if (onceHere.has(key) || seen.includes(scene)) return false;
+  onceHere.add(key);
+  try {
+    localStorage.setItem(ONCE, JSON.stringify({ id, seen: [...seen, scene] }));
+  } catch {
+    /* 위와 같다 */
+  }
+  return true;
 }
 /** "철수  12월 29일 01:14" */
 export function saveLabel(s: Save): string {

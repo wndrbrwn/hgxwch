@@ -3,7 +3,7 @@
 import type { Screen, SessionState, SessionStatePatch, SseEvent } from "../api/types";
 import { BAD_SCENE, type FinaleLine } from "../screens/Finale";
 import type { View } from "./save";
-import { LAST_LOG_STILL, SCREEN_STILLS, showStill, speakerStill, STILL_ZOOM, TURN_STILL } from "./stills";
+import { HALLWAY, WALK_STILL, LAST_LOG_STILL, SCREEN_STILLS, showStill, speakerStill, STILL_ZOOM, TURN_STILL } from "./stills";
 
 export type LogLine =
   | { kind: "system"; text: string }
@@ -30,6 +30,10 @@ export interface Stage {
   /** 오프라인 장면의 VHS 정지 화면 id (vhs_still) */
   /** logAt: 이 정지 화면이 왔을 때의 로그 줄 수 (그 앞 글과 뒤 글을 가르는 경계) */
   still: { id: string; n: number; logAt: number } | null;
+  /** 집을 나섰다. logAt: 그다음 그림(PC방 입구)이 왔을 때의 로그 줄 수, 아직이면 null */
+  hallway: { logAt: number | null } | null;
+  /** 빈자리 그림이 왔다. 그 뒤에 누가 말해 그림이 바뀌어도 걷기는 남는다 */
+  walk: { logAt: number } | null;
   /** 서버가 보낸 정지 화면 중 마지막으로 확대할 수 있던 것 (다른 그림이 떠 있어도 다시 펴서 확대한다) */
   zoom: string | null;
   /** 이름 목록이 한 줄씩 드러난다 (list_reveal, 예: 트래커 샘플 이름 칸) */
@@ -47,6 +51,8 @@ export const initialStage: Stage = {
   choice: null,
   roomTape: null,
   still: null,
+  hallway: null,
+  walk: null,
   zoom: null,
   list: null,
   prefill: null,
@@ -417,6 +423,7 @@ function reduceStory(state: GameState, e: StoryEvent): GameState {
       let stage = e.name === "laptop" || e.name === "tracker_view" ? { ...state.stage, laptop: { ...state.stage.laptop, on: true } } : state.stage;
       const still = SCREEN_STILLS[e.name];
       if (still) stage = showStill(stage, still, state.log.length);
+      if (still === HALLWAY) stage = { ...stage, hallway: { logAt: null } };
       return { ...state, stage, session: { ...state.session, screen } };
     }
     case "letter": {
@@ -470,6 +477,8 @@ function reduceStory(state: GameState, e: StoryEvent): GameState {
         stage: {
           ...state.stage,
           still: { id: e.still, n: (state.stage.still?.n ?? 0) + 1, logAt: state.log.length },
+          hallway: state.stage.hallway && { logAt: state.stage.hallway.logAt ?? state.log.length },
+          walk: e.still === WALK_STILL ? { logAt: state.log.length } : state.stage.walk,
           zoom: STILL_ZOOM[e.still] ? e.still : state.stage.zoom,
         },
       };

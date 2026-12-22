@@ -1,9 +1,10 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { SessionState, SseEvent } from "../api/types";
 import { MockApiClient } from "../api/mock/server";
 import { GameProvider } from "../game/GameProvider";
 import { initialGameState, reduce, type GameState } from "../game/state";
-import { fmtCountdown, lightOffDelay, Offline, parseRecipients } from "./Offline";
+import { fmtCountdown, HALLWAY_MS, lightOffDelay, Offline, parseRecipients } from "./Offline";
+import { COVER_HINT } from "./Letter";
 
 afterEach(cleanup);
 
@@ -277,6 +278,62 @@ describe("PC방 입구 1인칭 걷기", () => {
     await screen.findByText("한 자리가 비어 있다.");
     await screen.findByLabelText("정지 화면");
     expect(screen.queryByRole("img", { name: "PC방 통로" })).toBeNull();
+  });
+});
+
+describe("현관과 걷기는 세션마다 한 번", () => {
+  let n = 0;
+  const mount = (sid: string, hallway: boolean) => {
+    const api = new MockApiClient({ delayMs: 0, random: () => 0 });
+    const create = api.createSession.bind(api);
+    vi.spyOn(api, "createSession").mockImplementation(async (req) => {
+      const res = await create(req);
+      return { ...res, state: { ...res.state, session_id: sid, connected: true, screen: "offline", scene: "sc_pcbang" } };
+    });
+    vi.spyOn(api, "events").mockImplementation(async function* () {
+      if (hallway) {
+        yield { type: "event", event_id: "ev_leave_home", step: "offscreen_voice", text: "어디 가니." } as never;
+        yield { type: "event", event_id: "ev_leave_home", step: "screen", name: "transition_to_vhs" } as never;
+      }
+      yield { type: "event", event_id: "ev_arrive", step: "vhs_still", still: "pcbang_entrance" } as never;
+      yield { type: "event", event_id: "ev_arrive", step: "narration", text: "간판 자국이 남아 있다." } as never;
+      yield { type: "event", event_id: "ev_arrive", step: "vhs_still", still: "chulgeun_seat" } as never;
+      // 현관을 보는 동안 벌써 누가 말한다
+      yield { type: "event", event_id: "ev_meet", step: "chat", npc: "dawn3am", handle: "새벽세시", line: "왔네" } as never;
+    });
+    return render(
+      <GameProvider api={api} timing={{ modemMs: 0, typeCps: 0, fx: 1 }}>
+        <Offline />
+      </GameProvider>,
+    );
+  };
+  const walk = () => screen.queryByRole("img", { name: "PC방 통로" });
+
+  it("PC방 그림이 바로 뒤따라와도 현관을 먼저 보여 주고, 그동안 PC방 글은 나오지 않는다", async () => {
+    mount(`once-${++n}`, true);
+    const still = await screen.findByLabelText("정지 화면");
+    expect(still.getAttribute("data-still")).toBe("home_hallway");
+    expect(screen.getByText("어디 가니.")).toBeTruthy();
+    expect(screen.queryByText("간판 자국이 남아 있다.")).toBeNull();
+    expect(walk()).toBeNull();
+    await waitFor(() => expect(walk()).toBeTruthy(), { timeout: HALLWAY_MS + 2000 });
+    expect(screen.getByText("간판 자국이 남아 있다.")).toBeTruthy();
+  }, 12_000);
+
+  it("걷다가 규칙 노트를 폈다 덮어도, 화면을 새로 열어도 다시 걷지 않는다", async () => {
+    const sid = `once-${++n}`;
+    const first = mount(sid, false);
+    await waitFor(() => expect(walk()).toBeTruthy());
+    fireEvent.click(screen.getByText("/규칙 : 규칙 노트"));
+    expect(screen.queryByText(/대화방/)).toBeNull();
+    fireEvent.click(await screen.findByText(COVER_HINT));
+    await screen.findByLabelText("정지 화면");
+    expect(walk()).toBeNull();
+    first.unmount();
+    mount(sid, false);
+    await screen.findByText("간판 자국이 남아 있다.");
+    await screen.findByLabelText("정지 화면");
+    expect(walk()).toBeNull();
   });
 });
 

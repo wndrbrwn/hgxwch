@@ -28,6 +28,9 @@ export const SCREEN_STILLS: Readonly<Record<string, string>> = {
   tracker_view: "tracker_laptop",
 };
 
+/** 빈자리. 이 그림이 처음 오면 입구에서 자리까지 걷는다 */
+export const WALK_STILL = "chulgeun_seat";
+
 /** 엔딩 D: 카운터 전화로 그 번호를 누를 때 (mc_page) */
 export const PHONE_STILL = "counter_phone";
 

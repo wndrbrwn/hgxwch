@@ -88,3 +88,17 @@ it("저장된 시각이 몇째 밤인지 센다 (자정이 지나도 그 밤)", 
   expect(nightOf("2000-01-01T00:01:00")).toBe("n5");
   expect(nightOf("")).toBe("n1");
 });
+
+describe("세션마다 한 번만 보여 줄 장면", () => {
+  it("창을 새로 고쳐도(모듈을 새로 읽어도) 되풀이하지 않고, 다른 세션이면 다시 처음이다", async () => {
+    vi.resetModules();
+    const a = await import("./save");
+    expect(a.firstTime("one", "walk")).toBe(true);
+    expect(a.firstTime("one", "hallway")).toBe(true);
+    vi.resetModules();
+    const b = await import("./save");
+    expect(b.firstTime("one", "walk")).toBe(false);
+    expect(b.firstTime("one", "hallway")).toBe(false);
+    expect(b.firstTime("two", "walk")).toBe(true);
+  });
+});

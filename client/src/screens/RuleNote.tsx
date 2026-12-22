@@ -7,7 +7,7 @@ import { useGame } from "../game/GameProvider";
 import { Pick } from "./Pick";
 import { Prompt } from "./Prompt";
 import { ScrollPane } from "../fx/Monitor";
-import { EXIT_FAILED, EXIT_HINT, EXIT_INPUTS } from "./Letter";
+import { COVER_HINT, EXIT_FAILED, EXIT_HINT, EXIT_INPUTS } from "./Letter";
 import { finaleLines } from "./Finale";
 import { nickClass } from "./ChatRoom";
 import { applyNoteCommand, diffLetters, parseAccuse, STATUS_LABEL } from "./ruleNote";
@@ -76,7 +76,7 @@ export function RuleNote({ onExit }: { onExit?: () => void } = {}) {
       <div className="hi">[규칙 노트]</div>
       <div className="dim">
         <Pick input="0" onPick={submit}>
-          {EXIT_HINT}
+          {onExit ? COVER_HINT : EXIT_HINT}
         </Pick>
       </div>
       <div>{HR}</div>
@@ -147,7 +147,7 @@ export function RuleNote({ onExit }: { onExit?: () => void } = {}) {
         <Pick input="/단서" onPick={submit}>
           {`/단서 : 알게 된 것 (${clues.length})`}
         </Pick>
-        {" · 0 또는 /q : 대화방"}
+        {onExit ? " · 0 또는 /q : 덮기" : " · 0 또는 /q : 대화방"}
       </div>
       {state.session?.act === 4 && <div className="dim">번호 지목 대화명|없음 (규칙마다 한 번)</div>}
       <Prompt onSubmit={submit} onBack={() => submit("0")} />
