@@ -103,3 +103,44 @@ cases:
   - { id: tc_084, text: "사실 삼수생이고 98년에 문 앞에 있던 게 저예요", topics: [confession] }
   - { id: tc_085, text: "난 재수생 친구가 있어", topics: [] }
   - { id: tc_086, text: "제가 사실 재수생이었어요", topics: [confession] }
+  # --- 2026-12-23 추가: 뜻으로 라벨을 먼저 붙이고 돌렸다 ---
+  - { id: tc_087, text: "대학 붙었다고 한 거 거짓말이에요", topics: [confession] }
+  - { id: tc_088, text: "저 사실 수험생이에요", topics: [confession] }
+  - { id: tc_089, text: "나 고등학교 졸업하고 계속 재수 중이야", topics: [confession] }
+  - { id: tc_090, text: "이번에도 수능 망쳐서 또 봐야 돼요 저", topics: [confession] }
+  - { id: tc_091, text: "대학생 아니면서 대학생인 척해서 죄송해요", topics: [confession] }
+  - { id: tc_092, text: "오타 고쳐주는 거 받고 싶어서 일부러 쳤어요", topics: [confession] }
+  - { id: tc_093, text: "고쳐 주신 말들 다 모아 뒀어요", topics: [confession] }
+  - { id: tc_094, text: "저 맞춤법 원래 알아요 일부러 틀린 거예요", topics: [confession] }
+  - { id: tc_095, text: "누나가 우리 집에 왔었잖아요 98년 1월에", topics: [confession] }
+  - { id: tc_096, text: "그때 문 열고 모른다고 한 게 저였어요", topics: [confession] }
+  - { id: tc_097, text: "제가 그 네 번째 집 학생이에요", topics: [confession] }
+  - { id: tc_098, text: "상우 쌤이 제 과외 선생님이었어요 제가 그 학생이에요", topics: [confession] }
+  - { id: tc_099, text: "봉투 뜯어 놓고 못 받았다고 했어요 제가", topics: [confession] }
+  - { id: tc_100, text: "집에 누가 찾아온 적 있어요?", topics: [] }
+  - { id: tc_101, text: "별사탕님도 대학생이에요?", topics: [] }
+  - { id: tc_102, text: "대학 가면 뭐가 좋아요", topics: [] }
+  - { id: tc_103, text: "거짓말하지 마세요", topics: [] }
+  - { id: tc_104, text: "수능 잘 보셨어요?", topics: [] }
+  - { id: tc_105, text: "이거 일부러 이렇게 만든 거예요?", topics: [] }
+  - { id: tc_106, text: "오타 봐도 이해해 주세요", topics: [] }
+  - { id: tc_107, text: "저희 집 전화 끊어요", topics: [] }
+  - { id: tc_108, text: "현관문 잠갔어요", topics: [] }
+  - { id: tc_109, text: "누나 있어요?", topics: [] }
+  - { id: tc_110, text: "그 학생 이름이 뭐예요?", topics: [] }
+  - { id: tc_111, text: "저는 98년에 고3이었어요", topics: [] }
+  - { id: tc_112, text: "모른다고 하지 마세요", topics: [] }
+  - { id: tc_113, text: "아까 그 두시 이십이분 말이에요", topics: [time_222] }
+  - { id: tc_114, text: "2:22에 화면 이상해지지 않았어요?", topics: [time_222] }
+  - { id: tc_115, text: "새벽 2시 22분 맞죠?", topics: [time_222] }
+  - { id: tc_116, text: "2시 20분쯤 잤어요", topics: [] }
+  - { id: tc_117, text: "하수님 홈피 주소 알려줘요", topics: [homepage] }
+  - { id: tc_118, text: "홈페이지 만들 줄 알아요?", topics: [homepage] }
+  - { id: tc_119, text: "규칙 7번에 필히라고 써 있네요", topics: [tell_oldword] }
+  - { id: tc_120, text: "왜 분 단위까지 적어요?", topics: [tell_precision] }
+  - { id: tc_121, text: "※ 이거 시삽님이 맨날 쓰는 거잖아요", topics: [tell_kome] }
+  - { id: tc_122, text: "3번만 맞춤법이 완벽해요", topics: [tell_perfect] }
+  - { id: tc_123, text: "9번에 아니였다면 이거 틀린 거죠", topics: [tell_spelling] }
+  - { id: tc_124, text: "저 국어 못해요 맞춤법 몰라요", topics: [] }
+  - { id: tc_125, text: "시삽님한테 쪽지 보내셨다면서요", topics: [britpop_message] }
+  - { id: tc_126, text: "쪽지 답장이 안 와요", topics: [] }
