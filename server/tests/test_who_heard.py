@@ -174,7 +174,7 @@ def test_members_know_what_just_happened(content, s):
 
 
 def test_a_lie_is_offered_only_when_the_subject_comes_up(content, s):
-    d, p = make(content, "그랬어용?")
+    d, p = make(content, "그랬어용?", "그랬어용?", "그렇구려.")
     say(d, s, "whisper", "별사탕", "사진 봤어")
     assert "평소처럼 얘기했어용" not in user_of(p)
     say(d, s, "whisper", "별사탕", "은하수랑 무슨 얘기 했어")

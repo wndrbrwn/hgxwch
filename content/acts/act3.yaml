@@ -9,7 +9,7 @@ nights:
   - { id: n4, start: "1999-12-30T23:00", end: "1999-12-31T04:00" }
 
 situation: "은하수는 여전히 안 보인다. 이상한 일이 이어지는데 다들 별일 아닌 듯 지낸다."
-topics: [letter_v3, star, rule_10, hgxwch_count, photo, london_message, chulgeun_missing, disk, logs_1997, tutor, cassette, mod222, meetup_place, tell_kome, tell_precision, tell_oldword, tell_spelling, tell_perfect]
+topics: [letter_v3, star, rule_10, hgxwch_count, photo, london_message, chulgeun_missing, disk, logs_1997, tutor, cassette, mod222, meetup_place, tell_kome, tell_precision, tell_oldword, tell_spelling, tell_perfect, girlfriend]
 
 presence:
   n3:

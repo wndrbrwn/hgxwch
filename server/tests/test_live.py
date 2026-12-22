@@ -153,3 +153,15 @@ def test_violation_while_entity_offline_is_remembered_at_next_222(game):
     later = live.tick(s)
     said = [e.line for e in later if isinstance(e, StoryChatStep)]
     assert said == ["또."] and s.scheduled_222 == []
+
+
+def test_people_who_came_in_together_count_as_one_missed_greeting(game):
+    s, _, live = game
+    s.letters = ["v2"]
+    live._join(s, "별사탕", announce=False)
+    live._join(s, "브릿팝", announce=False)
+    s.live.greet_due = dict.fromkeys(s.live.greet_due, 0.0)
+    out = live._greeting_timeouts(s)
+    assert s.rule_state.counted_total == 1 and not s.rule_state.pending_greetings
+    assert len([e for e in out if isinstance(e, StoryChatStep)]) == 1
+    assert live._greeting_timeouts(s) == []

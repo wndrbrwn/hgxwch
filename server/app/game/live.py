@@ -156,11 +156,16 @@ class LiveRules:
     def _greeting_timeouts(self, s: GameSession) -> list[SseEvent]:
         out: list[SseEvent] = []
         now = time.monotonic()
+        late = False
         for handle, due in list(s.live.greet_due.items()):
             if handle not in s.rule_state.pending_greetings:
                 s.live.greet_due.pop(handle, None)  # 그 사이 인사했다
             elif now >= due:
                 s.live.greet_due.pop(handle, None)
+                if late:  # 같이 들어온 사람들에게 인사를 안 한 것은 한 번 어긴 것이다
+                    s.rule_state.pending_greetings.discard(handle)
+                    continue
+                late = True
                 out += self._observe(s, GreetingTimeout(handle))
         return out
 

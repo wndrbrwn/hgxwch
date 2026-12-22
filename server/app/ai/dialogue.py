@@ -29,6 +29,8 @@ from app.ai.humanizer import Gate, Humanizer, is_meta
 from app.ai.ownwords import keep_own_words
 from app.ai.prompt import build_messages, member_lines, system_prompt
 from app.ai.rag import BbsIndex
+from app.ai.style import NUDGES as STYLE_NUDGES
+from app.ai.style import off_style
 from app.ai.validator import NAME_TAIL, ReplyValidator, ValidationContext, Verdict, modern_word, squash
 from app.ai.warm import PromptWarmer
 from app.ai.written import puzzled_line, real_name_line, written_line
@@ -584,6 +586,7 @@ class NpcDialogue:
             for name in (c.handle, c.handle[-2:], *c.nicknames)
         ]
         attempts = 0
+        spare: str | None = None
         reasons: list[str] = []
         prompt = messages
         started = self._clock()
@@ -611,6 +614,9 @@ class NpcDialogue:
                 reply = brief(drop_repeats(reply, own, text))
                 if not reply:
                     verdict = Verdict(False, "repeat")
+                elif spare is None and not self._slow and off_style(reply, npc.id):
+                    spare = reply  # 누설은 없고 말끝만 다르다. 한 번만 더 만들어 보고, 안 되면 이것을 쓴다
+                    verdict = Verdict(False, "style")
             if verdict.ok:
                 if hint is not None:
                     session.pending_hint = None
@@ -627,7 +633,9 @@ class NpcDialogue:
             )
             # 다음 시도에는 걸린 이유에 맞는 짧은 지시를 덧붙인다 (같은 프롬프트로는 같은 실수가 잦다)
             nudge = RETRY_NUDGES.get(verdict.reason, _LEAK_NUDGE)
-            if verdict.reason == "anachronism" and (word := modern_word(reply)):
+            if verdict.reason == "style":
+                nudge = STYLE_NUDGES[npc.id]
+            elif verdict.reason == "anachronism" and (word := modern_word(reply)):
                 # 작은 모델은 '1999년에 없는 말'만으로는 어느 낱말인지 못 알아듣고 같은 말을 되풀이한다
                 nudge += f" '{word}' 같은 말은 절대 다시 쓰지 않는다."
             elif verdict.reason == "leak_term" and (word := _echoed_term(reply, text, vctx)):
@@ -636,6 +644,11 @@ class NpcDialogue:
             prompt = [*messages, ChatMessage(role="system", content=nudge)]
             if key is not None and isinstance(self._provider, LLMGateway):
                 self._provider.invalidate(key)  # 검증을 못 넘은 원문은 캐시에 남기지 않는다
+        if spare is not None:
+            if hint is not None:
+                session.pending_hint = None
+            self._report(session, npc, attempts, reasons, ok=True)
+            return spare, attempts
         self.fallbacks += 1
         self._report(session, npc, attempts, reasons, ok=False)
         log.info("fallback npc=%s attempts=%d", npc.id, attempts)

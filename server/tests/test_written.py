@@ -193,6 +193,8 @@ def test_the_model_cannot_repeat_a_name_with_any_particle(content):
         ("sysop", "숫자는 왜 그렇게 세요?", "counting"),
         ("chulgeun", "따님 몇살이에요?", "family"),
         ("byeolsatang", "앨범 보여줘", "album"),
+        ("chulgeun", "낮에 피씨방에서 아저씨 본거 같아요", "pcbang_seen"),
+        ("britpop", "여친 목소리 들려줘봐", "girlfriend"),
         ("britpop", "연애편지 잘 쓰는 법 알려줘", "ghostwriting"),
     ],
 )
@@ -204,3 +206,14 @@ def test_everyone_has_something_to_say_about_their_habit(content, s, who, text, 
 def test_deleting_logs_is_not_the_habit_of_keeping_them(content, s):
     line = written_line(content, s, content.characters["dawn3am"], "로그 왜 지웠어요")
     assert line not in content.fallback["act1"].by_npc["dawn3am"]["log_habit"]
+
+
+def test_counting_questions_about_the_odd_id_get_a_written_count(content, s):
+    while s.act < 2:
+        s.clock.set_time(s.clock.night.end)
+        s.clock.next_night()
+    s.clues.add("c_count_7")
+    npc = content.characters["sysop"]
+    text = "HGXWCH 검색하니까 7명 나오는데 이거 뭐에요"
+    assert written_line(content, s, npc, text) in content.fallback["act2"].by_npc["sysop"]["hgxwch_count"]
+    assert written_line(content, s, npc, "HGXWCH가 은하수 맞지?") is None
