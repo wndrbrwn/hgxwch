@@ -15,13 +15,26 @@ from app.ai.validator import ValidationContext
         "02:22에 들어오는 거 은하수잖아?",
         "규칙 7 출근중이 썼지?",
         "물고기자리 죽은 거 아니야?",
+        "편지 하수님이 보낸 거 맞아요",
+        "규칙 3번 시삽님이 쓴 거 아니에요ㅋㅋ",
+        "은하수가 죽었잖아요",
+        "０２：２２에 오는 사람 맞아요？",
     ],
 )
 def test_confirm_bait(text):
     assert is_confirm_bait(text)
 
 
-@pytest.mark.parametrize("text", ["오늘 춥지?", "HGXWCH가 뭐예요", "은하수 요즘 안 보이네요", "밥 먹었지?"])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "오늘 춥지?",
+        "HGXWCH가 뭐예요",
+        "은하수 요즘 안 보이네요",
+        "밥 먹었지?",
+        "그건 제가 보낸 거 아니라서요",
+    ],
+)
 def test_not_confirm_bait(text):
     assert not is_confirm_bait(text)
 

@@ -9,16 +9,20 @@ from __future__ import annotations
 
 import re
 
+from app.textnorm import nfkc
+
 # 정체·생사·작성자처럼 NPC가 확인해 주면 안 되는 주제
 _SENSITIVE = re.compile(
-    r"(HGXWCH|02\s*:?\s*22|두\s*시\s*이십이|상우|물고기자리|은하수|작성자|"
+    r"(HGXWCH|02\s*:?\s*22|두\s*시\s*이십이|상우|물고기자리|하수|작성자|"
     r"누가\s*(썼|쓴|보냈|보낸|적었|적은)|(쓴|보낸|적은|넣은)\s*(거|게|사람)|썼|보냈)",
     re.IGNORECASE,
 )
 # 확인을 구하는 말꼴 ('맞지?', '~잖아?', '~지?', '아니야?')
 _CONFIRM_Q = re.compile(
-    r"(맞지|맞죠|맞나|맞아요?\s*\?|맞소\s*\?|맞습니까|맞냐|아니(야|에요|오|냐)?\s*\?|아냐\s*\?|"
-    r"잖아요?\s*\?|(?<=[가-힣])[지죠]\s*(\?|[ㅋㅎㅠㅜ~.!]*\s*$))"
+    r"(맞지|맞죠|맞나|맞습니까|맞냐|아니(냐|죠)|"
+    # 물음표는 자주 빠진다. '보낸 거 맞아요', '쓴 거 아니에요'는 말끝이면 떠보는 말로 본다
+    r"(맞아요?|맞소|거\s*아니(야|에요|예요|오)|거\s*아냐|잖아요?)\s*(\?|[ㅋㅎㅠㅜ~.!]*\s*$)|"
+    r"아니(야|에요|오)?\s*\?|아냐\s*\?|(?<=[가-힣])[지죠]\s*(\?|[ㅋㅎㅠㅜ~.!]*\s*$))"
 )
 # 응답의 시인. '네?'(되묻기), '안 맞아', '그렇지 않아', '맞아?'는 시인이 아니다
 _AFFIRM_HEAD = re.compile(r"^\s*(네|예|응|ㅇㅇ|어어)(?![?가-힣])")
@@ -46,7 +50,8 @@ def names_the_sender(reply: str) -> bool:
 
 
 def is_confirm_bait(player_text: str) -> bool:
-    return bool(_SENSITIVE.search(player_text) and _CONFIRM_Q.search(player_text))
+    text = nfkc(player_text)  # 전각(０２：２２, ？)도 같은 말로 본다
+    return bool(_SENSITIVE.search(text) and _CONFIRM_Q.search(text))
 
 
 def affirms(reply: str) -> bool:
@@ -71,7 +76,7 @@ _EXPLAINS = re.compile(
 
 
 def is_unexplained_question(player_text: str) -> bool:
-    return bool(_UNEXPLAINED_Q.search(player_text))
+    return bool(_UNEXPLAINED_Q.search(nfkc(player_text)))
 
 
 def explains(reply: str) -> bool:
