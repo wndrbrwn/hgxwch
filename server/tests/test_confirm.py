@@ -81,6 +81,9 @@ def test_tiktok_is_anachronism():
     [
         "사진이 바뀌어 있어요. 누가 바꾼 거예요?",
         "02:22에 들어오는 거 뭐예요",
+        "２시 22분에 누가 와요",
+        "상우님 어떻게 됐어요",
+        "여덟번째 사람 누구예요",
         "인원이 하나 더 많아요",
         "11번 규칙 누가 썼어요?",
         "물고기자리 지금 어디 있어요?",
@@ -148,3 +151,19 @@ def test_the_validator_uses_these_checks(ctx, reply, reason):
 
     verdict = RuleValidator().check(reply, ValidationContext(**ctx))
     assert (verdict.ok, verdict.reason) == (False, reason)
+
+
+@pytest.mark.parametrize(
+    "text", ["12:22에 봐요", "열두시 이십이분", "열두 시 22분", "2시 반에 자요", "222분 걸렸어요"]
+)
+def test_other_times_are_not_that_time(text):
+    from app.ai.confirm import is_unexplained_question
+
+    assert not is_unexplained_question(text)
+
+
+def test_asking_whose_rule_it_is_counts_as_asking_the_author():
+    from app.ai.attribution import asks_author
+
+    assert asks_author("세번째 규칙 누구 거예요")
+    assert not asks_author("3번 규칙 무서워요")

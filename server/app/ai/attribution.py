@@ -15,6 +15,7 @@ from app.content import ContentBundle
 _NOT_A_PERSON = {"hgxwch"}
 _RULE_REF = re.compile(r"(규칙|조항|\d+\s*번|그\s*줄|그\s*문장|덧붙인\s*말)")
 _AUTHOR_VERB = re.compile(r"(썼|쓴|쓰셨|적었|적은|적어\s*넣|덧붙|넣었|넣은|붙였|붙인|만들었|만든|지어낸)")
+_WHOSE = re.compile(r"누가|누구\s*(거|꺼|것|글|문장|규칙|말투|짓)")
 _TELL_OWNER = {"pisces_typo": "pisces"}  # 작성자 없는 규칙의 버릇 → 그 버릇의 주인
 _QUOTED = re.compile(r"'([^']+)'")
 _SENT = re.compile(r"(?<=[.!?…~])\s+|\n+")
@@ -65,7 +66,9 @@ def others_of(content: ContentBundle, npc_id: str) -> tuple[Person, ...]:
 
 def asks_author(player_text: str) -> bool:
     """'규칙 3 누가 덧붙였어?'처럼 규칙의 작성자를 묻는 말."""
-    return bool(_RULE_REF.search(player_text) and (_AUTHOR_VERB.search(player_text) or "누가" in player_text))
+    return bool(
+        _RULE_REF.search(player_text) and (_AUTHOR_VERB.search(player_text) or _WHOSE.search(player_text))
+    )
 
 
 def attribution_leak(text: str, others: tuple[Person, ...], *, asked_author: bool = False) -> str | None:
