@@ -162,9 +162,9 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
         // 화면 이동은 서버가 인원(room)만 patch로 보낼 수 있어서 늘 다시 읽는다 (screen이 빠진 patch).
         const changed = res.accepted || action.type === "accuse";
         const patched = res.events.some((e) => e.type === "state_patch");
-        if (changed && (!patched || action.type === "move")) {
+        if (changed && (!patched || action.type === "move" || action.type === "signup")) {
           // 이동이 아닌 행동은 화면을 바꾸지 않는다. 방 영상·오프라인 화면은 서버 세션에 없는 화면이라 그대로 둔다
-          dispatch({ type: "session", session: await api.getState(), keepScreen: action.type !== "move" });
+          dispatch({ type: "session", session: await api.getState(), keepScreen: action.type !== "move" && action.type !== "signup" });
         }
         return res;
       } catch (err) {

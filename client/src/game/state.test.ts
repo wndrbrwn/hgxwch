@@ -298,3 +298,10 @@ describe("forceClock", () => {
     expect(s.notes[0]?.at).toBe("00:00");
   });
 });
+
+it("모뎀 화면의 독백은 메인 메뉴로 가면 걷힌다 (상태를 다시 읽어 옮겨 갈 때도)", () => {
+  const at = (screen: string) => ({ screen }) as unknown as NonNullable<typeof initialGameState.session>;
+  const modem = { ...initialGameState, session: at("modem"), log: [{ kind: "aside" as const, text: "삼수." }] };
+  expect(reduce(modem, { type: "session", session: at("modem") }).log).toHaveLength(1);
+  expect(reduce(modem, { type: "session", session: at("main_menu") }).log).toEqual([]);
+});
