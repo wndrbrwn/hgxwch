@@ -376,7 +376,7 @@ class SessionStore:
         s = self._sessions.get(session_id)
         if s is None:
             raise GameError("session_not_found")
-        if not secrets.compare_digest(s.token, token):
+        if not secrets.compare_digest(s.token.encode(), token.encode()):  # 비ASCII 토큰도 500 없이 거절
             raise GameError("invalid_token")
         if self.idle_ttl_sec > 0 and self._now() - self._last_seen[session_id] > self.idle_ttl_sec:
             self._drop(session_id)

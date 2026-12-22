@@ -428,3 +428,9 @@ def test_reopened_event_stream_closes_the_old_one(client, monkeypatch):
             # 새 스트림이 열렸으니 옛 스트림은 끝난다 (안 끝나면 ping이 끝없이 와서 200줄을 채운다)
             rest = list(itertools.islice(old_lines, 200))
             assert len(rest) < 200
+
+
+def test_non_ascii_token_is_401_not_500(client):
+    base, _ = _start(client)
+    res = client.get(f"{base}/state", headers={"X-Session-Token": "t\u00e9st".encode("latin-1")})
+    assert res.status_code == 401
