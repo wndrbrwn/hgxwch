@@ -10,7 +10,7 @@ from __future__ import annotations
 import asyncio
 import time
 from collections.abc import AsyncIterator
-from typing import Annotated, Any, NoReturn
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Body, Depends, Header, HTTPException, Path, Query, Request
 from fastapi.responses import StreamingResponse
@@ -107,10 +107,6 @@ router = APIRouter(prefix="/api", responses=COMMON_ERRORS, dependencies=[Depends
 
 SessionId = Annotated[str, Path(description="세션 id")]
 Token = Annotated[str, Header(alias="X-Session-Token", description="세션 생성 때 받은 토큰")]
-
-
-def _not_implemented() -> NoReturn:
-    raise HTTPException(status_code=501, detail="not implemented")
 
 
 def _find(request: Request, session_id: str, token: str) -> GameSession:
