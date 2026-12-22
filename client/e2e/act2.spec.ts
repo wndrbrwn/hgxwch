@@ -1,33 +1,12 @@
-import { expect, test, type Page } from "@playwright/test";
-
-const type = async (page: Page, t: string) => {
-  await page.getByLabel("입력").fill(t);
-  await page.keyboard.press("Enter");
-};
+import { expect, test } from "@playwright/test";
+import { passNight, signup, type } from "./helpers";
 
 test("2막 실서버: 다음 밤에 별사탕 글을 읽으면 GO HOME ~galaxy로 홈페이지에 가고, 비밀 게시판은 1004로 열린다", async ({ page }) => {
   test.setTimeout(180_000);
-  await page.goto("/");
-  await expect(page.locator("[data-screen=title] img.title-logo")).toBeVisible();
-  await page.keyboard.press("Space");
-  await page.keyboard.press("Enter");
-  await type(page, "김철수");
-  await type(page, "철수");
+  await signup(page);
   await expect(page.locator("[data-screen=main_menu]")).toBeVisible({ timeout: 20_000 });
   // 1막 밤: 대화방에 들어가야 밤이 시작된다. 엄마 전화로 끊기면 다시 들어간다. 밤이 끝나면 방(VHS)
-  await expect
-    .poll(
-      async () => {
-        const screen = (await page.locator("[data-screen]").first().getAttribute("data-screen")) ?? "";
-        if (screen === "main_menu") await type(page, "1");
-        if (screen === "club") await type(page, "3");
-        return screen;
-      },
-      { timeout: 120_000, intervals: [1000] },
-    )
-    .toBe("room_vhs");
-  await type(page, "0");
-  await expect(page.locator("[data-screen=main_menu]")).toBeVisible({ timeout: 30_000 });
+  await passNight(page);
   // 주소를 모르면 없는 주소
   await type(page, "go home ~galaxy");
   await expect(page.locator("main")).toContainText("없는 주소입니다.");

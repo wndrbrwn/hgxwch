@@ -1,18 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
-
-const type = async (page: Page, t: string) => {
-  await page.getByLabel("입력").fill(t);
-  await page.keyboard.press("Enter");
-};
+import { signup, towardRoom, type } from "./helpers";
 
 async function signupAndConnect(page: Page) {
-  await page.goto("/");
-  // 타이틀: 첫 키로 소리를 켜고, 엔터로 접속한다
-  await expect(page.locator("[data-screen=title] img.title-logo")).toBeVisible();
-  await page.keyboard.press("Space");
-  await page.keyboard.press("Enter");
-  await type(page, "김철수");
-  await type(page, "철수");
+  await signup(page);
   await expect(page.locator("[data-screen=modem]")).toBeVisible();
 }
 
@@ -28,11 +18,7 @@ test("1막 실서버: 대화방에서 00:00, 02:22 입장을 차례로 보고 �
   await expect
     .poll(
       async () => {
-        if (await page.locator("[data-screen=main_menu]").isVisible()) {
-          await type(page, "1");
-          await expect(page.locator("[data-screen=club]")).toBeVisible();
-          await type(page, "3");
-        }
+        await towardRoom(page);
         return (await page.locator("main").textContent()) ?? "";
       },
       { timeout: 60_000, intervals: [500] },

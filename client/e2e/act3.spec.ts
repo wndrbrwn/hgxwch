@@ -1,50 +1,13 @@
-import { expect, test, type Page } from "@playwright/test";
-
-const type = async (page: Page, t: string) => {
-  await page.getByLabel("입력").fill(t);
-  await page.keyboard.press("Enter");
-};
-const screenOf = async (page: Page) => (await page.locator("[data-screen]").first().getAttribute("data-screen")) ?? "";
-
-/** 대화방에 들어가 밤을 보낸다. 끊기면 다시 들어간다. 밤이 끝나 방(VHS)이 나오면 테이프를 끄고 다음 밤으로 */
-async function passNight(page: Page) {
-  await expect
-    .poll(
-      async () => {
-        const s = await screenOf(page);
-        if (s === "main_menu") await type(page, "1");
-        if (s === "club") await type(page, "3");
-        return s;
-      },
-      { timeout: 120_000, intervals: [1000] },
-    )
-    .toBe("room_vhs");
-  await type(page, "0");
-  await expect(page.locator("[data-screen=main_menu]")).toBeVisible({ timeout: 30_000 });
-}
+import { expect, test } from "@playwright/test";
+import { goUntil, passNight, signup, towardRoom, type } from "./helpers";
 
 test("3막 실서버: 넷째 밤 새벽세시가 알려 준 자료실을 0412로 열고 1997년 로그를 본다", async ({ page }) => {
   test.setTimeout(600_000);
-  await page.goto("/");
-  await expect(page.locator("[data-screen=title] img.title-logo")).toBeVisible();
-  await page.keyboard.press("Space");
-  await page.keyboard.press("Enter");
-  await type(page, "김철수");
-  await type(page, "철수");
+  await signup(page);
   await expect(page.locator("[data-screen=main_menu]")).toBeVisible({ timeout: 20_000 });
   for (let night = 1; night <= 3; night++) await passNight(page);
   // 쪽지함과 대화명은 밤 초반에 본다. 자료실이 열린 뒤에는 밤 끝(VHS)까지 몇 초뿐이다
-  await expect
-    .poll(
-      async () => {
-        const s = await screenOf(page);
-        if (s === "main_menu") await type(page, "1");
-        if (s === "club") await type(page, "3");
-        return s;
-      },
-      { timeout: 60_000, intervals: [500] },
-    )
-    .toBe("chat_room");
+  await goUntil(page, "chat_room", 60_000);
   // 앞서 받은 브릿팝 쪽지(act3 n3 note_from)는 밤이 바뀌어도 쪽지함에 남아 있다
   await type(page, "/쪽지");
   await expect(page.locator("[data-notebox]")).toContainText("브릿팝");
@@ -58,9 +21,7 @@ test("3막 실서버: 넷째 밤 새벽세시가 알려 준 자료실을 0412로
   await expect
     .poll(
       async () => {
-        const s = await screenOf(page);
-        if (s === "main_menu") await type(page, "1");
-        if (s === "club") await type(page, "3");
+        await towardRoom(page);
         return (await page.locator("main").textContent()) ?? "";
       },
       { timeout: 120_000, intervals: [1000] },
