@@ -142,7 +142,8 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
     if (!w.spot) return;
     const u = use(w.spot, w.room, context(w, info.current, now));
     if (w.spot === "door" && w.ajar) w.ajar = false;
-    if (w.spot === "light") hum(u.state.light);
+    // 연출이 형광등 소리를 빼 둔 동안에는 불을 켜도 소리가 돌아오지 않는다
+    if (w.spot === "light" && !(u.state.light && info.current.dim)) hum(u.state.light);
     w.room = u.state;
     if (u.sound) roomSound(u.sound);
     if (u.tape === "play") {
@@ -176,6 +177,16 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
     w.doorAngle = 0;
     w.satAt = performance.now();
   }, [props.info.night]);
+
+  // 연출이 끝나 소리가 돌아올 때, 내가 꺼 둔 형광등까지 웅웅거리지 않게
+  const { dim } = props.info;
+  useEffect(() => {
+    if (dim) return;
+    const t = setTimeout(() => {
+      if (!world.current.room.light) hum(false);
+    }, 0);
+    return () => clearTimeout(t);
+  }, [dim]);
 
   // 일어날 수 없는 화면으로 넘어가면 자리로 돌아온다
   const { canStand, elsewhere } = props.info;
