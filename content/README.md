@@ -20,7 +20,7 @@
 
 ## 조건·효과 문법 요약
 - 조건: `all`, `any`, `not`, `clue`, `flag`, `trust_gte/lte`, `time_gte/lte`, `act_gte`, `topic_asked`, `topic_said`, `event_done`, `read_post`, `view_page`, `rule_violated`, `rule_note_author`, `counter_gte` (`{이름: n}`), `letters_sent_*`
-- 효과: `unlock_clue`, `set_flag`, `trust`, `give_letter`, `trigger`, `schedule`, `unlock_area`, `set_npc_mode`, `set_scene`, `system_msg`, `audio_duck`, `audio_release`, `fx_ramp`, `mirror_typing`, `input_prefill`, `set_counter` (`{이름: "+1"}` 더하기, `{이름: 3}` 값)
+- 효과: `unlock_clue`, `set_flag`, `trust`, `give_letter`, `trigger`, `schedule`, `unlock_area`, `set_npc_mode`, `set_star` (회원 대화명에 ★), `set_scene`, `system_msg`, `audio_duck`, `audio_release`, `fx_ramp`, `mirror_typing`, `input_prefill`, `set_counter` (`{이름: "+1"}` 더하기, `{이름: 3}` 값)
 - 트리거 조건 (`when`): `on`(플레이어 행동·사건 이름, 예: `player_action`, `rule_violation`, `player_talks_to`)과 그 매개변수 `action`·`target`·`region`·`command`·`value`·`rules`·`month`(서버 로그 달). `after`(앞 이벤트가 끝난 뒤)
 - 그 밖의 조건: `messages_sent_gte`(플레이어가 보낸 말 수), `entity_online`(02:22의 그것이 접속 중), `rule_note_mark_unknown`(규칙 노트에서 그 규칙들을 '모름'으로 표시), `rule_note_perfect`(작성자 지목 전부 맞힘), `violations_total_gte`(위반 누적, 값은 `difficulty.*` 참조 가능), `choice`(자정 선택지 id)
 - 연출 결과 조건 (`outcomes.*.when`, 이벤트 연출이 끝날 때 판정): `player_sent`(그동안 뭐라도 보냈나), `rule_violated`·`not_violated`(그동안 어긴 규칙), `player_left_room_before`(그 시각 전에 방을 나가 있었나)

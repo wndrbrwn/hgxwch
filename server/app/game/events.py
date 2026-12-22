@@ -64,6 +64,9 @@ def _key(hhmm: str) -> int:
 
 
 _OUTCOMES = "__outcomes__"  # 연출 중 결과 판정 자리 (sequence 끝, after 앞)
+_LINE = "__line__"  # 입력 중 표시 뒤에 나오는 대사 본문
+_ECHO = "__echo__"  # 자정에 돌아오는 지운 문장 하나
+READ_CPS = 14.0  # 화면 글을 읽는 속도 (초당 글자)
 
 # 플레이어 행동 조건의 세부 키 (`when: {on: player_action, action: zoom, target: ..., region: ...}`)
 _ACTION_KEYS = ("action", "target", "region", "command")
@@ -137,7 +140,7 @@ class Playback:
     event_id: str
     steps: list[dict[str, Any]]
     effects: list[dict[str, Any]]
-    hold_until: datetime | None = None
+    hold_until: datetime | float | None = None  # 게임 시각, 연출 시계를 쓰면 그 초
     wait_sent_from: int | None = None  # wait_player를 시작할 때의 발화 수
     outcomes: list[Any] = field(default_factory=list)
     # 결과 판정용 시작 시점 기록: 발화 수, 위반 수, 대화방에 있었는가
@@ -232,6 +235,8 @@ class EventRunner:
         progressed = True
         while progressed:  # 이벤트 하나가 시계를 옮기면 같은 호출에서 뒤 이벤트도 본다
             progressed = False
+            if s.show_sec is not None and s.playbacks:
+                break  # 연출은 한 번에 하나. 밀린 이벤트는 이 연출이 끝나면 이어서 시작한다
             for ev in act.events:
                 if ev.id in s.events_done or ev.id in s.events_running or ev.when is None:
                     continue
@@ -250,6 +255,8 @@ class EventRunner:
                     continue
                 out += self._start(s, ev)
                 progressed = True
+                if s.show_sec is not None and s.playbacks:
+                    break
         return out
 
     def trigger(self, s: GameSession, on: str, value: str) -> list[SseEvent]:
@@ -373,6 +380,8 @@ class EventRunner:
         """시계 기반 이벤트: 시작 시각만 고정하고, 단계는 시계가 따라올 때마다 하나씩 내보낸다."""
         s.events_running.add(ev.id)
         out: list[SseEvent] = []
+        for effect in ev.on_start:
+            out += self._effect(s, ev.id, effect)
         if ev.force_clock and self._force_clock(s, ev.force_clock):
             out.append(StoryClockStep(event_id=ev.id, mode="force", time=ev.force_clock))
         judge = [{_OUTCOMES: None}] if ev.outcomes else []
@@ -395,18 +404,23 @@ class EventRunner:
         return out
 
     def _drain(self, s: GameSession, pb: Playback, hurry: bool = False) -> list[SseEvent]:
-        """다음 단계로 간다. delay_sec는 게임 시계로, wait_player는 플레이어 발화나 제한 시간까지 기다린다."""
+        """다음 단계로 간다. delay_sec는 그만큼, wait_player는 플레이어 발화나 제한 시간까지 기다린다.
+
+        서버가 돌 때는 실제 초를 세는 연출 시계(s.show_sec)로 기다리고, 줄마다 읽을 시간을 둔다.
+        그동안 게임 시계는 멈춘다 (routes._sync_clock). 연출 시계가 없으면 게임 시계의 초로 센다.
+        """
         out: list[SseEvent] = []
         hurry = hurry or s.clock.night_over  # 밤이 끝났으면 남은 연출을 기다림 없이 마무리한다
-        while pb.steps:
-            now = s.clock.now
+        while pb.steps or pb.hold_until is not None:  # 마지막 줄을 볼 시간까지 기다리고 끝낸다
             if not hurry and pb.hold_until is not None:
-                released = now >= pb.hold_until or (
+                released = self._time(s) >= pb.hold_until or (  # type: ignore[operator]
                     pb.wait_sent_from is not None and s.messages_sent > pb.wait_sent_from
                 )
                 if not released:
                     return out
             pb.hold_until = pb.wait_sent_from = None
+            if not pb.steps:
+                break
             step = pb.steps.pop(0)
             (name, arg), *_ = step.items()
             if name == _OUTCOMES:
@@ -425,14 +439,18 @@ class EventRunner:
                 out.append(StoryClockStep(event_id=pb.event_id, mode="advance", minutes=minutes))
                 continue
             if name == "delay_sec":
-                pb.hold_until = s.clock.now + timedelta(seconds=float(arg))
+                pb.hold_until = self._after(s, float(arg))
             elif name == "wait_player":
-                pb.hold_until = s.clock.now + timedelta(seconds=self._wait_seconds(s, arg))
+                pb.hold_until = self._after(s, self._wait_seconds(s, arg))
                 pb.wait_sent_from = s.messages_sent
-            else:
+            elif s.show_sec is None or hurry:
                 out += self._step(s, pb.event_id, step)
-        if pb.steps or pb.hold_until is not None and not hurry:
-            return out
+            else:
+                got, rest, sec = self._paced(s, pb.event_id, step)
+                out += got
+                pb.steps[:0] = rest
+                if sec > 0:
+                    pb.hold_until = self._after(s, sec)
         for effect in pb.effects:
             out += self._effect(s, pb.event_id, effect)
         out.append(self._patch(s))
@@ -440,6 +458,66 @@ class EventRunner:
         s.events_running.discard(pb.event_id)
         s.events_done.add(pb.event_id)
         return out
+
+    # ------------------------------------------------------------------ 연출 시계
+
+    @staticmethod
+    def _time(s: GameSession) -> datetime | float:
+        return s.clock.now if s.show_sec is None else s.show_sec
+
+    @staticmethod
+    def _after(s: GameSession, sec: float) -> datetime | float:
+        return s.clock.now + timedelta(seconds=sec) if s.show_sec is None else s.show_sec + sec
+
+    def _paced(
+        self, s: GameSession, event_id: str, step: dict[str, Any]
+    ) -> tuple[list[SseEvent], list[dict[str, Any]], float]:
+        """실제 속도로 보여 줄 때의 한 단계: (지금 보낼 것, 이어서 할 단계, 다음 단계까지 실제 초)."""
+        (name, arg), *_ = step.items()
+        if name == "npc_scripted":
+            if delay := arg.get("delay"):  # 한참 만에 입을 여는 대사
+                rest = {**step, name: {k: v for k, v in arg.items() if k != "delay"}}
+                return [], [rest], float(delay)
+            got = self._step(s, event_id, step)
+            typing = [e for e in got if isinstance(e, StoryTypingStep)]
+            if not typing:
+                return got, [], 0.0
+            return list(typing), [{_LINE: [e for e in got if e not in typing]}], typing[0].sec
+        if name == _LINE:
+            return list(arg), [], 1.0
+        if name == "echo_deleted_sentences":  # 플레이어의 타자 속도로 한 줄씩 돌아온다
+            lines = [e.text for e in self._step(s, event_id, step) if isinstance(e, StoryEchoPlayerStep)]
+            return [], [{_ECHO: t} for t in lines], 0.0
+        if name == _ECHO:
+            cps = min(12.0, max(2.0, s.traces.chars_per_sec or 5.0))
+            return [StoryEchoPlayerStep(event_id=event_id, text=arg)], [], min(6.0, 0.8 + len(arg) / cps)
+        return self._step(s, event_id, step), [], self._read_seconds(name, arg)
+
+    @staticmethod
+    def _read_seconds(name: str, arg: Any) -> float:
+        """다음 단계로 넘어가기 전에 이 단계를 볼 시간."""
+
+        def read(*texts: str) -> float:
+            return min(8.0, 1.2 + sum(len(t) for t in texts) / READ_CPS)
+
+        match name:
+            case "system_msg" | "narration" | "text_insert" | "offscreen_voice":
+                return read(str(arg))
+            case "note_from":
+                return read(arg["text"])
+            case "screen_insert":
+                return read(arg["text"]) + (len(arg["text"]) / 6 if arg.get("typing") == "slow" else 0.0)
+            case "monologue":
+                return read(*arg) + 0.8 * len(arg)
+            case "list_reveal":
+                return 1.5 + 0.8 * len(arg.get("names", []))
+            case "slow_turn":
+                return float(arg.get("duration_sec", 0))
+            case "lights_off" | "laptop_screen":
+                return float(arg.get("over_sec", 0))
+            case "vhs_still" | "screen":
+                return 1.5
+        return 0.0
 
     def _visible_options(self, s: GameSession, arg: dict[str, Any]) -> list[StoryChoiceOption]:
         """자정 선택지 중 지금 보이는 것만 (판정은 EndingJudge, 코드 조건)."""
@@ -534,6 +612,10 @@ class EventRunner:
         (name, arg), *_ = step.items()
         e = {"event_id": event_id}
         match name:
+            case "__line__":  # _LINE, _ECHO: 보여 주던 연출을 서둘러 끝낼 때 남은 줄
+                return list(arg)
+            case "__echo__":
+                return [StoryEchoPlayerStep(**e, text=arg)]
             case "system_msg":
                 return [StorySystemMsgStep(**e, text=arg)]
             case "npc_scripted":

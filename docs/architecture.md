@@ -244,6 +244,8 @@ state_patch     {partial_state}
 | `unlock_clue` | `clue` | `clue_id` |
 | `delay_sec`, `chance`, `if`, `wait_player`, `group_chat_hint`, `outcomes`, `effects`, `no_npc_reaction` | (보내지 않음) | 서버 전용 |
 
+연출 단계는 한 번에 하나씩, 실제 초를 세는 연출 시계(`GameSession.show_sec`)에 맞춰 나간다. 줄마다 읽는 시간을 두고(`EventRunner._read_seconds`), 연출이 도는 동안 게임 시계는 멈추며, 다음 이벤트는 앞 연출이 끝난 뒤 시작한다. 플레이어 행동으로 바로 발동하는 연출(`act_on`)만 한꺼번에 온다.
+
 > shared/ 변경 기록: 2026-12-19 `StoryEvent` 추가, SSE·actions 응답의 `event` 항목을 `DirectionEvent`에서 `StoryEvent`로 연결 (`DirectionEvent`는 삭제하지 않고 남김).
 > shared/ 변경 기록: 2026-12-20 `StoryEvent`에 4막 연출 step 추가 (`lights_off`, `laptop_clock`, `laptop_screen`, `narration`, `screen_insert`(YAML `from` → `from_id`), `slow_turn`). 근거: `content/acts/act4.yaml`.
 > shared/ 변경 기록: 2026-12-20 `ChoiceResponse.epilogue` 추가 (`StoryEvent[]`, 기본 빈 배열). 엔딩 확정 시 서비스 종료 공지(`system_msg`)와 `epilogue_2007`(`monologue`)을 담는다.

@@ -80,6 +80,7 @@ STREAM_GRACE_SEC = 60.0  # 이벤트 스트림이 끊긴 뒤 이만큼은 밤이
 # 클라이언트는 ':' 줄을 무시한다
 HEARTBEAT_SEC = 15.0
 HEARTBEAT = ": ping\n\n"
+SHOW_INTERVAL = 0.25  # 연출이 도는 동안의 확인 간격 (초)
 
 
 class SseResponse(StreamingResponse):
@@ -212,9 +213,16 @@ def _sync_clock(request: Request, s: GameSession) -> None:
     """
     now = time.monotonic()
     last, s.last_wall = s.last_wall, now
+    scale: float = request.app.state.clock_scale
+    if s.show_sec is None:
+        s.show_sec = 0.0
     if s.connected and s.night_started and last is not None and not s.clock.night_over:
         until = now if s.last_stream is None else min(now, s.last_stream + STREAM_GRACE_SEC)
-        s.clock.advance(max(0.0, until - last) * request.app.state.clock_scale)
+        passed = max(0.0, until - last)
+        if s.playbacks:  # 연출이 도는 동안 게임 시계는 멈춘다 (02:22는 다 보고 나서야 02:23이 된다)
+            s.show_sec += passed * max(1.0, scale)  # 시계를 빨리 돌리는 테스트에서는 연출도 그만큼 빨리
+        else:
+            s.clock.advance(passed * scale)
 
 
 def _anomalies(request: Request, s: GameSession) -> AnomalyView:
@@ -428,7 +436,7 @@ async def stream_events(request: Request, session_id: SessionId, token: Token) -
                 last_sent = time.monotonic()
             if not s.connected or await request.is_disconnected():
                 return
-            await asyncio.sleep(interval)
+            await asyncio.sleep(min(interval, SHOW_INTERVAL) if s.playbacks else interval)
 
     return SseResponse(stream())
 
