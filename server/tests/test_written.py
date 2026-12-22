@@ -276,3 +276,12 @@ def test_pcbang_lines_about_the_past_wait_for_the_confessions(content, pcbang):
     assert written_line(content, pcbang, npc, text) is None
     pcbang.events_done.add("ev_confront")
     assert written_line(content, pcbang, npc, text) in content.fallback["act4"].by_npc["sysop"]["old_log"]
+
+
+def test_apologising_for_being_late_gets_a_written_answer(content, pcbang):
+    lines = content.fallback["act4"].by_npc
+    for who in ("sysop", "byeolsatang", "britpop", "dawn3am"):
+        npc = content.characters[who]
+        assert written_line(content, pcbang, npc, "늦어서 죄송해요 길 헤맸어요") in lines[who]["late"]
+        said = written_line(content, pcbang, npc, "출근중 아저씨 늦었네요")
+        assert said not in lines[who]["late"]

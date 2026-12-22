@@ -19,3 +19,25 @@ def nfkc(text: str) -> str:
 def squash(text: str) -> str:
     """공백·문장부호·기호·제로폭 문자를 빼고 소문자로 ('윤·상·우', 'ｈｇｘ'도 같은 꼴이 된다)."""
     return _SYMBOLS.sub("", nfkc(text)).casefold()
+
+
+# 채팅에서는 물음표를 자주 뺀다 ('로그 왜 지웠어요'). 묻는 낱말이나 묻는 말끝이면 질문으로 본다
+_ASK_WORD = re.compile(
+    r"(^|\s)(왜(?!냐)|누가|누구|어디|언제|어떻게|어떤|어때|어땠|무슨|얼마|뭘|뭔"
+    r"|몇\s*(시|명|번|살|개|통|장)|뭐(예|에|야|죠|지|해|하|임|길|가|였|라))"
+)
+# '추우니까', '먼저 가요'는 묻는 말이 아니다
+_ASK_END = re.compile(
+    r"(까요|[ㄱ-힣](나요|냐|냐고)|[습입합됩갑십랍]니까|[은는인한]가요|(갈|할|볼|될|일)까"
+    r"|(있|없|했|됐|갔|왔|봤|알|하|되)(니|나))$"
+)
+_TAIL = re.compile(r"[\s.!~ㅋㅎㅠㅜ^;]+$")
+
+
+def is_question(text: str) -> bool:
+    """묻는 말인가. 애매하면 질문으로 본다 (대답이 한 번 더 나올 뿐이다)."""
+    t = nfkc(text).strip()
+    if "?" in t:
+        return True
+    end = _TAIL.sub("", t)
+    return bool(_ASK_WORD.search(t) or _ASK_END.search(end))

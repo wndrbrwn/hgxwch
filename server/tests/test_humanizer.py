@@ -227,3 +227,43 @@ def test_llm_text_counts_and_ratio(content, s):
     )
     asyncio.run(_collect(d.reply(s, "room", None, "안녕하세요?")))
     assert s.human.llm_chars > 0 and s.human.human_ratio < 1.0
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "시삽님 로그 왜 지웠어요",
+        "거기 누구세요",
+        "지금 몇시예요",
+        "다들 어디 갔어요ㅠㅠ",
+        "밥 먹었나요",
+        "갈까요..",
+        "이거 뭐예요",
+        "진짜？",
+        "편지 봤니",
+    ],
+)
+def test_a_question_without_a_question_mark_is_still_a_question(text):
+    from app.textnorm import is_question
+
+    assert is_question(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "네 저 삼수생이에요",
+        "안녕하세요",
+        "저 먼저 가요",
+        "추우니까",
+        "왜냐면 졸려서",
+        "하나 있어요",
+        "미안해요",
+        "ㅋㅋㅋ",
+        "",
+    ],
+)
+def test_plain_words_are_not_questions(text):
+    from app.textnorm import is_question
+
+    assert not is_question(text)
