@@ -76,7 +76,6 @@ def test_small_talk_is_recognised(text, topic):
         "HGXWCH 대화명 뜻이 뭐에요",
         "거기 뭐하는 사람이에요",
         "스타일 좋네요",
-        "내일 뭐해요",
         "이거 무슨 소리예요",
     ],
 )
@@ -424,6 +423,13 @@ def test_a_wish_to_die_is_always_answered_and_never_with_a_joke_or_the_model(con
         ("별 좋아해요?", "stars"),
         ("혼자 있기 싫어요", "stay"),
         ("도와주세요", "help"),
+        ("내일 뭐해요", "tomorrow"),  # "지금 뭐 해요"로 답하면 안 된다
+        ("컴퓨터 끄면 어떻게 돼요", "power_off"),
+        ("방학 언제예요", "no_school"),
+        ("귀신 믿어요?", "ghost"),
+        ("무서운 얘기 해주세요", "scary_story"),
+        ("술 한잔 하고 왔어요", "drunk"),
+        ("머리 아파서 죽고 싶어요", "hurt"),
     ],
 )
 def test_pointed_topics(text, topic):
