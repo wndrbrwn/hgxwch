@@ -221,7 +221,13 @@ class NpcDialogue:
             # content에 적힌 순서대로 첫 주제를 고른다 (매번 같은 답이 나오게)
             lines = next((v for k, v in by_topic.items() if k != "default" and k in asked and v), [])
         lines = lines or by_topic.get("default") or ["..."]
-        return lines[len(session.chat_log) % len(lines)]
+        i = len(session.chat_log) % len(lines)
+        # 이 NPC가 바로 전에 한 말과 같으면 다음 줄로 (LLM이 느릴 때 같은 대체 대사가 연달아 나오지 않게)
+        # 대사가 여러 줄로 나뉘어 나갈 수 있어 마지막 줄이 후보의 일부여도 같은 말로 본다
+        last = next((c.text for c in reversed(session.chat_log) if c.speaker == npc.handle), "")
+        if len(lines) > 1 and last and (last in lines[i] or lines[i] in last):
+            i = (i + 1) % len(lines)
+        return lines[i]
 
     def _forbidden_terms(self, npc: Character) -> tuple[str, ...]:
         """never_say의 real_names.* 를 본명 목록으로. 자유 문장은 설명용이라 검사하지 않는다."""

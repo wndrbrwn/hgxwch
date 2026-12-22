@@ -289,6 +289,21 @@ def test_fallback_line_picks_topic_line_when_player_mentions_it(content):
     assert d.fallback_line(npc, s) == "허허."
 
 
+def test_fallback_does_not_repeat_the_npcs_last_line(content, monkeypatch):
+    from app.game.session import ChatLine
+
+    _, s = _room(content)
+    d = NpcDialogue(content, FakeProvider([]), RuleValidator())
+    npc = content.characters["npc_a"]
+    monkeypatch.setitem(d._content.fallback["act1"].by_npc[npc.id], "default", ["하나.", "둘."])
+    seen = []
+    for _ in range(4):
+        line = d.fallback_line(npc, s)
+        seen.append(line)
+        s.chat_log += [ChatLine("손님", "음"), ChatLine(npc.handle, line)]  # 매번 두 줄씩 늘어 홀짝이 같다
+    assert all(a != b for a, b in zip(seen, seen[1:], strict=False)), seen
+
+
 def test_llm_failure_falls_back_to_topic_line(content):
     _, s = _room(content)
     d = NpcDialogue(content, FakeProvider([HIDDEN] * 5), RuleValidator())
