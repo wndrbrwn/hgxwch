@@ -164,6 +164,8 @@ function PcbangShot({ id, lights, turn, fallback }: { id: string; lights: Stage[
       off: () => {
         const l = now.current;
         if (laptop === "midnight") return 5;
+        // 카운터에는 비상등 하나가 남는다. 전화를 거는 동안 화면이 비지 않게
+        if (l.lights && shotId.current === PHONE_STILL) return 4;
         if (!l.lights) return 0;
         const sec = (performance.now() - l.lightsAt) / 1000;
         return l.lights.oneByOne ? Math.min(5, Math.floor((sec / Math.max(1, l.lights.overSec)) * 5)) : 5;

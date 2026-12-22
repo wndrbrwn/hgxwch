@@ -69,7 +69,7 @@ export function Finale(props: { ending: string; lines: readonly FinaleLine[]; fx
   const shot = shotFor(props.ending, i, lines.length);
   return (
     <div className="of-walk finale" data-shot={shot}>
-      {fx > 0 && shot === "tape" && <RoomScene camera="center" progress={0} doorLight={false} />}
+      {fx > 0 && shot === "tape" && <RoomScene camera="toward_door" progress={i / lines.length} doorLight={false} />}
       {fx > 0 && shot !== "tape" && shot !== "dark" && <SceneShot id={shot} fallback={<Flat onMount={() => undefined} />} />}
       <div className={`finale-line finale-${line.kind}`} role="log" aria-label="장면">
         {line.kind === "say" ? `[${line.who}] ${line.text}` : line.text}
