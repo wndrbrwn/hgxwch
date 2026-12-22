@@ -582,6 +582,15 @@ class RuleNoteAction(ApiModel):
     entry: RuleNoteEntry
 
 
+class LetterEditAction(ApiModel):
+    """받은 편지를 지운다 (규칙 2: 버리거나 찢거나 낙서하지 마십시오). delete_letter는 편지 하나를, delete_line은 본문 한 줄(line_no)을 지운다. 위반 판정과 편지가 남는지는 서버가 정하고, 바뀌면 state_patch(letters)로 알린다. 받지 않은 편지면 accepted=false."""  # noqa: E501
+
+    type: Literal["letter_edit"] = "letter_edit"
+    version: str = Field(examples=["v1"])
+    kind: Literal["delete_letter", "delete_line"]
+    line_no: int | None = Field(None, ge=1, description="delete_line일 때 지울 줄 (LetterLine.no)")
+
+
 class AccuseAction(ApiModel):
     """4막 규칙 작성자 지목. 규칙당 1회."""
 
@@ -615,7 +624,8 @@ Action = Annotated[
     | PasswordAction
     | RuleNoteAction
     | AccuseAction
-    | InputTraceAction,
+    | InputTraceAction
+    | LetterEditAction,
     Field(discriminator="type"),
 ]
 

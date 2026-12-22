@@ -85,3 +85,63 @@ def test_rule10_text_stays_the_same_after_more_chat(content, s):
     again = next(x.text for x in build_letter(content, s, "v3").lines if x.no == 10)
     later = next((x.text for x in build_letter(content, s, "v4").lines if x.no == 10), first)
     assert first == again == later
+
+
+# ---------------------------------------------------------------- 편지 지우기 (규칙 2)
+
+
+def _http_with_letter():
+    from fastapi.testclient import TestClient
+
+    from app.game import EventRunner
+    from app.main import create_app
+
+    content = load_content(default_content_dir())
+    app = create_app()
+    app.state.content = content
+    app.state.sessions = SessionStore(content)
+    app.state.events = EventRunner(content)
+    app.state.clock_scale = 0
+    s = app.state.sessions.create()
+    s.signup("김철수", "철수")
+    s.connect()
+    s.letters.append("v1")
+
+    def act(**body):
+        res = TestClient(app).post(
+            f"/api/sessions/{s.session_id}/actions",
+            headers={"X-Session-Token": s.token},
+            json={"type": "letter_edit", **body},
+        )
+        assert res.status_code == 200, res.text
+        return res.json()
+
+    return app, s, act
+
+
+def test_delete_line_strikes_it_and_breaks_rule_2():
+    app, s, act = _http_with_letter()
+    res = act(version="v1", kind="delete_line", line_no=3)
+    assert res["accepted"] and any(e["type"] == "rule_violation" and e["rule_no"] == 2 for e in res["events"])
+    patch = next(e["patch"] for e in res["events"] if e["type"] == "state_patch")
+    assert patch == {"letters": ["v1"]}  # 바뀐 필드만 온다
+    assert [ln.no for ln in build_letter(app.state.content, s, "v1").lines if ln.struck] == [3]
+    assert not act(version="v1", kind="delete_line", line_no=3)["accepted"]  # 이미 지운 줄
+    assert not act(version="v1", kind="delete_line", line_no=99)["accepted"]
+    assert not act(version="v2", kind="delete_letter")["accepted"]  # 받지 않은 편지
+    assert len(s.rule_state.violations) == 1
+
+
+def test_deleted_letter_comes_back_from_the_player():
+    from app.game.letters import RETURN_AFTER, returned_letters
+
+    app, s, act = _http_with_letter()
+    act(version="v1", kind="delete_line", line_no=1)
+    assert act(version="v1", kind="delete_letter")["accepted"]
+    assert s.to_state().letters == [] and build_letter(app.state.content, s, "v1") is None
+    assert returned_letters(s) == []
+    s.tick(RETURN_AFTER.total_seconds() / 60)
+    msg, patch = returned_letters(s)
+    assert msg.text == "쪽지가 도착했습니다. (보낸 사람: 철수)"
+    assert patch.patch.letters == ["v1"]
+    assert not any(ln.struck for ln in build_letter(app.state.content, s, "v1").lines)

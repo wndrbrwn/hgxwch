@@ -35,6 +35,7 @@ from app.api.models import (
     ErrorBody,
     HomepagePage,
     InputTraceAction,
+    LetterEditAction,
     LetterView,
     ListLogsAction,
     MediaAction,
@@ -63,7 +64,7 @@ from app.game.director import StoryDirector
 from app.game.endings import EndingJudge
 from app.game.events import EventRunner
 from app.game.homepage import read_page
-from app.game.letters import build_letter
+from app.game.letters import build_letter, edit_letter
 from app.game.live import LiveRules
 from app.game.server_logs import view_server_logs
 from app.game.session import SENT_MSGS_KEEP, SentMessage
@@ -405,7 +406,12 @@ async def stream_events(request: Request, session_id: SessionId, token: Token) -
     return SseResponse(stream())
 
 
-@router.post("/sessions/{session_id}/actions", response_model=ActionResult, tags=["play"])
+@router.post(
+    "/sessions/{session_id}/actions",
+    response_model=ActionResult,
+    response_model_exclude_none=True,  # state_patch는 SSE처럼 바뀐 필드만 보낸다
+    tags=["play"],
+)
 async def do_action(
     request: Request, session_id: SessionId, token: Token, body: Annotated[Action, Body()]
 ) -> ActionResult:
@@ -444,6 +450,13 @@ async def do_action(
             if not _endings(request).write_note(s, body.entry):
                 return ActionResult(accepted=False)
             return ActionResult(accepted=True, events=_tell_events(request, s))
+        elif isinstance(body, LetterEditAction):
+            view = build_letter(request.app.state.content, s, body.version)
+            if view is None or not s.connected or not edit_letter(s, view, body.kind, body.line_no):
+                return ActionResult(accepted=False)
+            events = _live(request).on_letter_edit(s, body.kind)
+            patch = SessionStatePatch(letters=s.visible_letters())
+            return ActionResult(accepted=True, events=[StatePatchEvent(patch=patch), *events])
         elif isinstance(body, AccuseAction):
             result = _endings(request).accuse(s, body.rule_no, body.accused_handle)
             return ActionResult(accepted=result.verdict == "acknowledged")

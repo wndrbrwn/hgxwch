@@ -128,6 +128,9 @@ class GameSession:
     letters: list[str] = field(default_factory=list)
     # 규칙 id → 흔적으로 만든 편지 줄 (처음 펼칠 때 굳힘)
     letter_lines: dict[str, str] = field(default_factory=dict)
+    # 지운 편지: 버전 → 다시 도착하는 게임 시각. 규칙은 지운 동안에도 그대로 걸려 있다
+    letters_gone: dict[str, datetime] = field(default_factory=dict)
+    letter_struck: set[tuple[str, int]] = field(default_factory=set)  # 플레이어가 지운 줄 (버전, 번호)
     letters_sent: int = 0  # 지금까지 보낸 편지 수 (엔딩 A는 7통)
     live: LiveState = field(default_factory=LiveState)
     rule_state: RuleState = field(default_factory=lambda: _new_rule_state())  # 위반 기록 (배드 엔딩 판정)
@@ -192,11 +195,15 @@ class GameSession:
             handle=self.handle,
             screen=self.screen,
             connected=self.connected,
-            letters=list(self.letters),
+            letters=self.visible_letters(),
             unlocked_areas=sorted(self.areas),
             ending=self.ending,
             room=self.room_view(),
         )
+
+    def visible_letters(self) -> list[str]:
+        """편지함에 보이는 편지 (지운 것은 다시 도착할 때까지 빠진다)."""
+        return [v for v in self.letters if v not in self.letters_gone]
 
     def room_view(self) -> RoomView | None:
         """대화방 3번 인원. 대화방 화면에 있을 때만. 규칙 11 상태에선 표시가 목록보다 한 명 많다."""

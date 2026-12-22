@@ -646,7 +646,7 @@ class EventRunner:
                 game_clock=s.clock.iso(),
                 countdown_seconds=s.clock.countdown_seconds(),
                 scene=s.scene,
-                letters=list(s.letters),
+                letters=s.visible_letters(),
                 unlocked_areas=sorted(s.areas),
             )
         )
