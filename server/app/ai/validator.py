@@ -66,6 +66,23 @@ _MODERN = re.compile(
 )
 
 
+# 플레이어가 먼저 쓴 현대 낱말을 못 알아듣고 되묻는 꼴 ('카카오톡으로?', '인싸가 뭐요?')
+_PUZZLED_TAIL = re.compile(
+    # 낱말 뒤 글자 두 개까지('카카오'+'톡'), 조사, 그리고 물음표나 '뭐/무슨'
+    r"[가-힣]{0,2}?\s*(으로|로|이|가|은|는|을|를|이란|란|이요|요|이라니|라니)?\s*(\?|가?\s*뭐|이\s*뭐|는\s*뭐|무슨)"
+)
+
+
+def _modern_used(text: str, player_text: str) -> bool:
+    """2000년 이후 낱말을 썼나. 플레이어가 먼저 꺼낸 낱말을 바로 되묻는 것은 그 시대 사람의 반응이라 통과."""
+    said = player_text.lower()
+    for m in _MODERN.finditer(text):
+        if m.group(0).lower() in said and _PUZZLED_TAIL.match(text, m.end()):
+            continue
+        return True
+    return False
+
+
 def modern_word(text: str) -> str | None:
     """응답에 나온 2000년 이후 낱말 (재시도 지시에 그 낱말을 짚어 주려고)."""
     m = _MODERN.search(text)
@@ -135,7 +152,7 @@ class RuleValidator:
             return Verdict(False, "format")
         if _META.search(stripped) or _echo(stripped, ctx.player_text):
             return Verdict(False, "meta_word")
-        if _MODERN.search(stripped):
+        if _modern_used(stripped, ctx.player_text):
             return Verdict(False, "anachronism")
         if _english_only(stripped):
             return Verdict(False, "english")

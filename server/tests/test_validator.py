@@ -109,3 +109,19 @@ def test_ai_inside_english_words_is_not_meta(reply):
 @pytest.mark.parametrize("reply", ["너 AI지?", "나 ai 아님", "GPT가 뭐야"])
 def test_ai_acronyms_are_still_meta(reply):
     assert RuleValidator().check(reply, ValidationContext(npc_id="britpop")).reason == "meta_word"
+
+
+@pytest.mark.parametrize(
+    ("reply", "player", "ok"),
+    [
+        ("카카오톡으로? 알지 않오.", "카카오톡으로 연락드릴게요", True),
+        ("인싸가 뭐요? 처음 듣소.", "요즘 인싸들은 뭐 하나요", True),
+        ("유튜브? 그게 뭔데용^^;;", "유튜브 봤어요?", True),
+        ("카카오톡으로 연락하시오.", "카카오톡으로 연락드릴게요", False),  # 아는 듯 쓴다
+        ("유튜브? 몰라.", "안녕", False),  # 플레이어가 꺼내지 않은 말
+        ("카톡으로? 그래 그리고 인스타도 봐", "카톡 해요", False),  # 되물은 뒤 다른 낱말을 쓴다
+    ],
+)
+def test_puzzled_echo_of_players_modern_word(reply, player, ok):
+    v = RuleValidator().check(reply, ValidationContext(npc_id="chulgeun", player_text=player))
+    assert v.ok is ok, v
