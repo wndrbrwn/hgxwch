@@ -12,13 +12,14 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Literal
 
 from app.ai.conditions import _clock_key
 from app.content import ContentBundle
 from app.content.schemas import Penalty
-from app.textnorm import squash
+from app.textnorm import nfkc, squash
 
 IMPLEMENTED: tuple[str, ...] = ("r1", "r2", "r3", "r4", "r7", "r9", "r11")
 MAX_LETTERS = 7
@@ -151,13 +152,53 @@ class RuleState:
 # ----------------------------------------------------------------------------- 엔진
 
 
+# 낱말이기도 한 이름. '로그 지우셨죠', '하나도 없어'는 본명을 말한 것이 아니다. 자기소개일 때만 센다
+_WORD_NAMES = frozenset(
+    "하나 하늘 보라 나라 미소 이슬 가을 여름 겨울 사랑 우리 유리 나리 진주 수지 지우 진실 소리 보배 바다 "
+    "구름 은하 새벽 아름 보람 슬기 초롱 나래 지원 정원 수정 재수 정수 상수 지수 민주 자유 시원 주연 이지 "
+    "세계 정도 정지 기억 이상 사이 이유 주인 장미 진희 다운 다정 한결 영화 주소 유지 소유 인정 진정 고은 "
+    "가인 수연 도도 태양 수상 경기 정상 상아 선물 원기 재미 기대 주리 강아 대기 현상 현재 동안 이제".split()
+)
+_SELF_BEFORE = r"(?:저는|나는|난|전|제가|내가|이름은|이름이|본명은|이름|본명)"
+_NAME_BEFORE = r"(?:(?<![가-힣])|(?<=저는)|(?<=나는)|(?<=제가)|(?<=내가)|(?<=이름은)|(?<=이름이)|(?<=본명은))"
+_NAME_AFTER = (
+    r"(?=이|가|는|은|을|를|야|아(?![가-힣])|라|예|에|입|임|다|도|요"
+    r"|씨|형|오빠|누나|언니|님|랑|한테|의|$|[^가-힣])"
+)
+_SELF_AFTER = r"(?:이라고|라고|이라니|라니|이에요|이예요|예요|에요|입니다|이라|이야)"
+_GAP = r"[\W_]*"  # 이름 사이에 끼운 공백·기호·제로폭 문자
+
+
 def name_forms(real_name: str) -> tuple[str, ...]:
-    """r4가 찾는 본명 표기: 성 포함 전체, 그리고 이름만(3자 이상일 때)."""
+    """r4가 찾는 본명 표기: 성 포함 전체, 그리고 이름만 (한글 세 글자 이상. 네 글자는 두 글자 성으로 본다)."""
     full = squash(real_name)
     forms = [full] if full else []
-    if len(full) >= 3:
-        forms.append(full[1:])
+    if re.fullmatch(r"[가-힣]{3,}", full):
+        forms.append(full[1:] if len(full) == 3 else full[2:])
     return tuple(forms)
+
+
+def says_name(text: str, real_name: str) -> bool:
+    """플레이어가 자기 본명을 말했나. 세 글자 이상인 전체 이름은 어디에 있든, 짧은 이름은 낱말로 있을 때만."""
+    said = nfkc(text).casefold()
+    for form in name_forms(real_name):
+        if not re.fullmatch(r"[가-힣]+", form):  # 'kim'은 낱말로만 ('kimchi'는 아니다)
+            if re.search(rf"(?<![a-z0-9]){_GAP.join(map(re.escape, form))}(?![a-z0-9])", said):
+                return True
+            continue
+        if len(form) >= 3:
+            if form in squash(text):
+                return True
+            continue
+        name = _GAP.join(form)
+        if form in _WORD_NAMES:
+            if squash(text) == form or re.search(
+                rf"{_SELF_BEFORE}\s*{name}(?=$|[^가-힣]|{_SELF_AFTER})|(?<![가-힣]){name}{_SELF_AFTER}", said
+            ):
+                return True
+        elif re.search(rf"{_NAME_BEFORE}{name}{_NAME_AFTER}", said):
+            return True
+    return False
 
 
 class RuleEngine:
@@ -207,10 +248,8 @@ class RuleEngine:
                 if "r3" in active and state.late_entrants:
                     if ch == "room" or (to is not None and to in state.late_entrants):
                         hit.append("r3")
-                if "r4" in active and real_name:
-                    squashed = squash(text)
-                    if any(form in squashed for form in name_forms(real_name)):
-                        hit.append("r4")
+                if "r4" in active and real_name and says_name(text, real_name):
+                    hit.append("r4")
                 if "r9" in active and ch == "whisper" and to is not None and to not in state.starred:
                     hit.append("r9")
                 if "r11" in active and state.phantom_active:

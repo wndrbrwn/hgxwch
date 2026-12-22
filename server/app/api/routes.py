@@ -418,6 +418,10 @@ async def stream_events(request: Request, session_id: SessionId, token: Token) -
     # 재연결하면 새 스트림만 이벤트를 받는다. 끊긴 줄 모르는 옛 스트림이 이벤트를 가져가 잃어버리지 않게
     s.stream_gen += 1
     gen = s.stream_gen
+    # 화면이 끊겨 있던 동안은 인사할 수 없었다. 인사 마감(규칙 7)을 그만큼 미룬다
+    if s.last_stream is not None:
+        gap = max(0.0, time.monotonic() - s.last_stream)
+        s.live.greet_due = {h: due + gap for h, due in s.live.greet_due.items()}
 
     async def stream() -> AsyncIterator[str]:
         last_sent = time.monotonic()
