@@ -5,7 +5,6 @@ import { cable, rbox } from "./props";
 import { loft, tube } from "./people";
 import type { SceneDef } from "./SceneCanvas";
 import { grain, layers, sign, stains, text } from "./paint";
-import { bake, Occluders } from "../room3d/bake";
 import { INK_NIGHT } from "../room3d/ink";
 import { aged, bricks, concrete, snow } from "../room3d/materials";
 
@@ -179,7 +178,7 @@ export function alley(later?: Later): SceneDef {
         for (let x = 3; x < w; x += 7) c.fillRect(x, 8, 4, 16);
       });
     },
-    build(mesh) {
+    build(mesh, _atlas, shade) {
       const b = new MeshBuilder();
       const t = T as Record<string, Tile>;
       const L = -2.2;
@@ -268,13 +267,13 @@ export function alley(later?: Later): SceneDef {
       b.box([0.75, 3.46, -7.7], [1.05, 3.56, -7.48], { bottom: later ? t.dark! : t.sky!, all: t.dark! }, { glow: later ? 0 : 1, tint: [1, 0.72, 0.4] });
       for (const [y, x] of [[4.7, -2.2], [4.9, -2.2], [5.1, 3.4]] as const)
         b.quad([Math.min(1.55, x), y + 0.012, -7.6 + (x < 0 ? 5 : 0)], [Math.max(1.55, x), y + 0.012, -7.6 + (x < 0 ? 0 : 6)], [Math.max(1.55, x), y - 0.012, -7.6 + (x < 0 ? 0 : 6)], [Math.min(1.55, x), y - 0.012, -7.6 + (x < 0 ? 5 : 0)], t.dark!, { cell: 9 });
-      bake(b, new Occluders([b]), {
+      const world = mesh(b);
+      shade?.([{ mesh: world, from: b }], [], {
         lights: later
           ? [{ pos: [1.5, 5.5, 3], half: [1.5, 0.3, 1.5] }, { pos: [-0.5, 5, -11], half: [1.5, 0.3, 1] }]
           : [{ pos: [0.9, 3.3, -7.3], half: [0.15, 0.05, 0.1] }, { pos: [-1.75, 0.5, -0.6], half: [0.05, 0.25, 0.5] }, { pos: [1.7, 1.5, -3.8], half: [0.1, 0.5, 1.6] }],
         reach: 1, aoRays: 14, lightRays: 6,
       });
-      const world = mesh(b);
 
       // 부스 안의 사람: 마른 뒷모습, 긴 외투, 수화기를 들고 고개를 숙였다
       const p = new MeshBuilder();
@@ -285,6 +284,20 @@ export function alley(later?: Later): SceneDef {
       tube(p, [0.24, 1.14, -0.08], [0.1, 1.5, -0.06], 0.036, 0.028, t.coat!);
       loft(p, [[1.45, 0.045, 0.05, -0.03], [1.52, 0.08, 0.09, -0.045], [1.6, 0.082, 0.095, -0.045], [1.68, 0.045, 0.05, -0.04]], t.hair!, {}, 9);
       const person = mesh(p);
+
+      // 부스가 비고 나면 거기서 반지하 창 앞까지 난 발자국. 창 앞에서 끝난다
+      const steps = new MeshBuilder();
+      const [from, to] = [[bx, bz + 0.5], [L + 0.55, -0.6]] as const;
+      const n = 19;
+      for (let i = 0; i <= n; i++) {
+        const k = i / n;
+        const [x, z] = [from[0] + (to[0] - from[0]) * k, from[1] + (to[1] - from[1]) * k];
+        const turn = Math.atan2(to[0] - from[0], to[1] - from[1]) - (i >= n - 1 ? 1.35 : 0); // 마지막 두 발은 창을 본다
+        steps.at(place(x + Math.cos(turn) * (i % 2 ? 0.09 : -0.09), 0.012, z, turn), () =>
+          steps.quad([-0.065, 0, -0.17], [0.065, 0, -0.17], [0.065, 0, 0.17], [-0.065, 0, 0.17], t.dark!, { cell: 9 }),
+        );
+      }
+      const prints = mesh(steps);
 
       const f = new MeshBuilder();
       const r = rng(77);
@@ -327,6 +340,7 @@ export function alley(later?: Later): SceneDef {
           { mesh: flakes, model: translation(sway, VOLUME.y - fall, 0) },
         ];
         if (time < BOOTH_EMPTY_SEC) items.push({ mesh: person, model: place(bx, 0, bz - 0.35) });
+        else items.push({ mesh: prints });
         return {
           scene: { camera: alleyCamera(time), lights, ambient: [0.22, 0.24, 0.36], fog: { color: [0.035, 0.04, 0.075], near: 5, far: 24 }, ink: INK_NIGHT.n1! - 0.08, time },
           items,

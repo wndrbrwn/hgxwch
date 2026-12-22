@@ -1,7 +1,6 @@
 // 신촌 사거리 PC방 (4막). 옛 호프집 자리라 벽 아래가 나무 판이다. 가운데 통로, 양쪽 벽을 보고 앉은 손님들.
 // 걷기 장면과 정지 화면이 같은 방을 카메라만 바꿔 찍는다. 얼굴은 어디에도 만들지 않는다 (뒤통수뿐).
 import { apply, MeshBuilder, multiply, place, rng, rotationX, rotationY, rotationZ, translation, type Atlas, type Camera, type Light, type Tile, type V3 } from "../room3d/engine";
-import { bake, Occluders } from "../room3d/bake";
 import { INK_NIGHT } from "../room3d/ink";
 import { aged, fabric, plaster, plastic, wood } from "../room3d/materials";
 import { grain, text } from "./paint";
@@ -73,6 +72,16 @@ export const SHOTS: Readonly<Record<string, Camera>> = {
 const WHO: Readonly<Record<string, Look>> = {
   "1:13": MEMBERS.sysop, "1:11": MEMBERS.britpop, "-1:13": MEMBERS.byeolsatang, "-1:11": MEMBERS.dawn3am, "-1:9": MEMBERS.eunhasu, "-1:15": MEMBERS.seat23,
 };
+
+/**
+ * 손님들이 게임에 맞춰 까딱이는 고개. 문 쪽에서는 저마다 다르고, 안으로 들어갈수록(deep 0→1) 한 박자가 된다.
+ * 아무도 말하지 않는다.
+ */
+export function nod(t: number, row: number, side: number, deep: number): number {
+  const k = Math.min(1, Math.max(0, deep));
+  const own = (row * 2.4 + side) * (1 - k);
+  return Math.sin(t * (0.7 + (row % 3) * 0.13 * (1 - k)) + own) * 0.07;
+}
 
 interface Model {
   big: MeshBuilder;
@@ -194,8 +203,6 @@ export function pcbang(live: PcbangLive): SceneDef {
             heads.push({ head: buildHead(p.look, p.skin), model: multiply(seatAt(side, row), translation(...neckAt(p.look))), lay, side, row });
           }
         }
-      // 구석 그늘만 굽는다. 형광등은 카메라에 가까운 것부터 골라 켜므로 빛가림은 굽지 않는다
-      bake(b, new Occluders([b, d]), { lights: [], reach: 0.55, aoRays: 10, strength: 0.7 });
       return { big: b, detail: d, heads };
   };
   return {
@@ -352,7 +359,7 @@ export function pcbang(live: PcbangLive): SceneDef {
           people.set(k, { look, skin: paintPerson(a, look, row * 5 + side) });
         }
     },
-    build(mesh, atlas) {
+    build(mesh, atlas, shade) {
       const t = T as Record<string, Tile>;
       // 방은 한 번만 짓고 굽는다. 컷이 바뀔 때마다 다시 만들지 않는다
       const key = live.laptop ?? "none";
@@ -360,6 +367,8 @@ export function pcbang(live: PcbangLive): SceneDef {
       MODELS.set(key, model);
       const world = mesh(model.big);
       const detail = mesh(model.detail);
+      // 구석 그늘만 굽는다. 형광등은 카메라에 가까운 것부터 골라 켜므로 빛가림은 굽지 않는다
+      shade?.([{ mesh: world, from: model.big }], [], { lights: [], reach: 0.55, aoRays: 12, strength: 0.7 });
       const heads = model.heads.map((h) => ({ ...h, mesh: mesh(h.head) }));
       let typed = 0;
       return (time) => {
@@ -398,7 +407,7 @@ export function pcbang(live: PcbangLive): SceneDef {
             // 손님들 머리는 게임에 맞춰 조금씩 움직인다. 23번은 움직이지 않는다
             ...heads.map((h) => ({
               mesh: h.mesh,
-              model: multiply(multiply(h.model, rotationY(h.side === -1 && h.row === EMPTY_ROW ? -turn * 1.45 : Math.sin(time * 0.7 + h.row * 2 + h.side) * 0.07)), h.lay),
+              model: multiply(multiply(h.model, rotationY(h.side === -1 && h.row === EMPTY_ROW ? -turn * 1.45 : nod(time, h.row, h.side, -cam.pos[2] / EMPTY_ROW))), h.lay),
             })),
           ],
         };

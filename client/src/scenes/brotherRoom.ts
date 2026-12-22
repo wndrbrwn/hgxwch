@@ -1,7 +1,6 @@
 // "동생 방" 비디오. 텅 빈 방, 책상, 의자, 벽의 포스터 자국, 닫힌 문. 1998년 1월, 형광등 하나.
 // 카메라는 문 쪽으로만 걸어 들어가고, 문은 열리지 않는다. 문틈 빛은 마지막에만 희미하게 든다.
 import { MeshBuilder, type Atlas, type Camera, type Tile, type V3 } from "../room3d/engine";
-import { bake, Occluders } from "../room3d/bake";
 import { aged, plaster, wood } from "../room3d/materials";
 import { grain } from "./paint";
 import { loft, tube } from "./people";
@@ -68,7 +67,7 @@ export function brotherRoom(live: RoomLive): SceneDef {
       T.dark = a.add(16, 16, grain("#1c1a18", 0.3, 81));
       T.gap = a.add(16, 16, grain("#ffe9b0", 0.04, 82));
     },
-    build(mesh) {
+    build(mesh, _atlas, shade) {
       const t = T as Record<string, Tile>;
       const { w: W, ceil: C, back: B } = ROOM;
       const b = new MeshBuilder();
@@ -113,8 +112,8 @@ export function brotherRoom(live: RoomLive): SceneDef {
       cable(b, [-W + 0.012, 0.32, -0.66], [-1.25, 0.012, -0.9], -0.03, t.dark!, 0.006);
       for (const s2 of [-1, 1]) b.box([s2 * (W - 0.006) - 0.006, 0, B], [s2 * (W - 0.006) + 0.006, 0.08, Z], t.wood!, { size: 0.6, cell: 0.6 });
       b.box([-W, C - 0.05, B], [W, C, B + 0.03], t.wood!, { size: 0.6, cell: 0.6 });
-      bake(b, new Occluders([b]), { lights: [{ pos: [0, C - 0.12, -2.055], half: [0.45, 0.01, 0.02] }], reach: 0.8, aoRays: 24, lightRays: 9 });
       const world = mesh(b);
+      shade?.([{ mesh: world, from: b }], [], { lights: [{ pos: [0, C - 0.12, -2.055], half: [0.45, 0.01, 0.02] }], reach: 0.8, aoRays: 24, lightRays: 9 });
       const g = new MeshBuilder();
       g.quad([DOOR.x0 + 0.02, 0.025, B + 0.03], [DOOR.x1 - 0.02, 0.025, B + 0.03], [DOOR.x1 - 0.02, 0, B + 0.03], [DOOR.x0 + 0.02, 0, B + 0.03], t.gap!, { glow: 1 });
       const gap = mesh(g);

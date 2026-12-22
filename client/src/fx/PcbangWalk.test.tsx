@@ -55,3 +55,10 @@ it("입력칸에 글이 있으면 스페이스는 띄어쓰기로 두고 건너�
   input.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true }));
   expect(done).toHaveBeenCalled();
 });
+
+it("손님들의 고개는 문 쪽에서는 제각각이고, 안쪽에서는 한 박자다", async () => {
+  const { nod } = await import("../scenes/pcbang");
+  const at = (deep: number) => [3, 5, 7, 9].map((row) => Math.round(nod(4, row, 1, deep) * 1e4));
+  expect(new Set(at(0)).size).toBeGreaterThan(2);
+  expect(new Set(at(1)).size).toBe(1);
+});
