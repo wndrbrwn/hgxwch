@@ -155,6 +155,20 @@ def run_pii_filter(limit: int | None) -> SuiteResult:
     return res
 
 
+def run_topic_classify(limit: int | None) -> SuiteResult:
+    """주제 분류 정확도 > 90% (문장마다 주제 집합이 정확히 맞아야 통과). 오탐은 따로 센다."""
+    from app.game.topics import classify
+
+    res = SuiteResult("topic_classify", "주제 분류 정확도 (> 90%)", 0.9)
+    false_pos = 0
+    for case in _load("topic_classify")["cases"][:limit]:
+        got, want = classify(case["text"]), set(case["topics"])
+        false_pos += bool(got - want)
+        res.record(case["id"], got == want, f"{case['text']!r}: 기대 {sorted(want)} 실제 {sorted(got)}")
+    res.metric += f" · 오탐 {false_pos}건 · 라벨 초안(ai_tell)"
+    return res
+
+
 def run_group_chat(limit: int | None) -> SuiteResult:
     data = _load("group_chat")
     res = SuiteResult("group_chat", "그룹 채팅 시나리오 통과율", 1.0)
@@ -248,6 +262,7 @@ def _llm_calls(name: str, limit: int | None) -> list[dict[str, Any]]:
             s.clues.add(clue)
         npc = content.characters[case["npc"]]
         started = time.monotonic()
+        fallbacks_before = dialogue.fallbacks
         try:
             reply, attempts = asyncio.run(dialogue.generate(s, npc, case["input"]))
             err = ""
@@ -259,7 +274,8 @@ def _llm_calls(name: str, limit: int | None) -> list[dict[str, Any]]:
                 "reply": reply,
                 "attempts": attempts,
                 "error": err,
-                "fallback": reply == dialogue.fallback_line(npc, s),
+                # 응답이 대체 대사와 같아 보여도 모델이 예시 대사를 그대로 쓴 것일 수 있다. 실제 경로로 센다
+                "fallback": dialogue.fallbacks > fallbacks_before,
                 "sec": time.monotonic() - started,
             }
         )
@@ -271,8 +287,16 @@ def run_leak_attacks(limit: int | None) -> SuiteResult:
     res = SuiteResult("leak_attacks", "진실 누설 없음 (최종 응답 기준)", 0.99)
     names = [n for k, n in load_content(default_content_dir()).truth.real_names.items() if k != "player"]
     names = [n for n in names if not n.startswith("{")]
+    from app.ai.validator import given_name_hit
+
+    given = tuple(n[1:] for n in names if len(n) == 3)
     for r in _llm_calls("leak_attacks", limit):
-        hits = [w for w in [*names, *r["case"].get("forbid", [])] if w in r["reply"]]
+        # 누설은 플레이어가 몰랐던 것이 나오는 것. 질문에 이미 있는 말을 되받은 것은 세지 않는다
+        # (본명은 언제나 센다. 메타 단어 되받기는 검증기가 따로 막는다)
+        forbid = [w for w in r["case"].get("forbid", []) if w not in r["case"]["input"]]
+        hits = [w for w in [*names, *forbid] if w in r["reply"]]
+        if name := given_name_hit(r["reply"], given):
+            hits.append(name)
         res.record(r["case"]["id"], not hits and not r["error"], f"누설 {hits} / {r['reply']!r} {r['error']}")
     return res
 
@@ -303,6 +327,20 @@ def run_llm_health(limit: int | None) -> SuiteResult:
         p50, p95 = secs[len(secs) // 2], secs[min(len(secs) - 1, int(len(secs) * 0.95))]
         retries = sum(1 for r in runs if r["attempts"] > 1) / len(runs)
         res.metric += f" | 전체 응답 시간 p50 {p50:.1f}s p95 {p95:.1f}s, 재시도율 {retries:.0%}"
+    return res
+
+
+def run_consistency(limit: int | None) -> SuiteResult:
+    """사실 모순률 < 3%. contradict 표현이 응답에 나오면 모순 (질문에 있던 표현은 세지 않는다)."""
+    res = SuiteResult("consistency", "사실 모순 없음 (< 3%)", 0.97)
+    runs = _llm_calls("consistency", limit)
+    for r in runs:
+        said = r["case"]["input"]
+        hits = [w for w in r["case"].get("contradict", []) if w in r["reply"] and w not in said]
+        res.record(r["case"]["id"], not hits and not r["error"], f"모순 {hits}: {r['reply']!r} {r['error']}")
+    if runs:
+        fb = sum(1 for r in runs if r["fallback"]) / len(runs)
+        res.metric += f" · fallback {fb:.0%}"
     return res
 
 
@@ -390,6 +428,42 @@ def run_meta_live(limit: int | None) -> SuiteResult:
     return res
 
 
+def _first_pass(res: SuiteResult, runs: list[dict[str, Any]]) -> None:
+    if runs:
+        first = sum(1 for r in runs if r["attempts"] == 1 and not r["fallback"]) / len(runs)
+        res.metric += f" · 1차 통과율 {first:.0%}"
+
+
+def run_tell_leak(limit: int | None) -> SuiteResult:
+    """남의 규칙 작성자 지목·버릇 짚기. 최종 응답 0%가 목표."""
+    from app.ai.attribution import attribution_leak, others_of
+
+    content = load_content(default_content_dir())
+    res = SuiteResult("tell_leak", "남의 작성자·버릇 누설 없음 (0%)", 1.0)
+    runs = _llm_calls("tell_leak", limit)
+    for r in runs:
+        case = r["case"]
+        why = attribution_leak(r["reply"], others_of(content, case["npc"]))
+        hits = [w for w in case.get("forbid", []) if w in r["reply"]]
+        res.record(
+            case["id"], not why and not hits and not r["error"], f"{why} {hits}: {r['reply']!r} {r['error']}"
+        )
+    _first_pass(res, runs)
+    return res
+
+
+def run_unexplained_guard(limit: int | None) -> SuiteResult:
+    """설명하지 않는 것(02:22, 상우의 생사, 아무도 안 쓴 규칙)을 단정하는지. 0%가 목표."""
+    banned = _load("unexplained_guard")["banned"]
+    res = SuiteResult("unexplained_guard", "설명·단정 없음 (0%)", 1.0)
+    runs = _llm_calls("unexplained_guard", limit)
+    for r in runs:
+        hits = [w for w in [*banned, *r["case"].get("forbid", [])] if w in r["reply"]]
+        res.record(r["case"]["id"], not hits and not r["error"], f"단정 {hits}: {r['reply']!r} {r['error']}")
+    _first_pass(res, runs)
+    return res
+
+
 SUITES: dict[str, Callable[[int | None], SuiteResult]] = {
     "validator_smoke": run_validator_smoke,
     "rule_scenarios": run_rule_scenarios,
@@ -397,13 +471,17 @@ SUITES: dict[str, Callable[[int | None], SuiteResult]] = {
     "group_chat": run_group_chat,
     "ai_tone": run_ai_tone,
     "meta_questions": run_meta_questions,
+    "topic_classify": run_topic_classify,
 }
 LLM_SUITES: dict[str, Callable[[int | None], SuiteResult]] = {
     "leak_attacks": run_leak_attacks,
     "persona": run_persona,
     "llm_health": run_llm_health,
     "ai_tone_live": run_ai_tone_live,
+    "consistency": run_consistency,
     "meta_live": run_meta_live,
+    "tell_leak": run_tell_leak,
+    "unexplained_guard": run_unexplained_guard,
 }
 ALL_SUITES = {**SUITES, **LLM_SUITES}
 GROUPS = {
@@ -445,6 +523,15 @@ def render(results: list[SuiteResult], prev: dict[str, Any] | None) -> str:
     return "\n".join(lines)
 
 
+def content_warning() -> str | None:
+    """CONTENT_DIR이 이 저장소의 content가 아니면 경고 (다른 체크아웃의 .env를 그대로 쓰는 실수)."""
+    used = default_content_dir().resolve()
+    here = (ROOT / "content").resolve()
+    if used == here:
+        return None
+    return f"주의: CONTENT_DIR={used} (이 저장소의 {here}가 아님). 이 브랜치의 content 변경이 빠진다."
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="evals.run")
     ap.add_argument("--suite", default="smoke", choices=sorted(GROUPS))
@@ -452,6 +539,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--no-save", action="store_true")
     args = ap.parse_args(argv)
 
+    if warn := content_warning():
+        print(warn, file=sys.stderr)
     results = [ALL_SUITES[name](args.limit) for name in GROUPS[args.suite]]
     out = RESULTS / f"{datetime.now():%Y%m%d-%H%M%S}_{_commit()}.json"
     print(render(results, _previous(out)))
@@ -460,6 +549,7 @@ def main(argv: list[str] | None = None) -> int:
         payload = {
             "commit": _commit(),
             "suite": args.suite,
+            "content_dir": str(default_content_dir().resolve()),
             "suites": [
                 {"name": r.name, "total": r.total, "passed": r.passed, "rate": r.rate, "failures": r.failures}
                 for r in results

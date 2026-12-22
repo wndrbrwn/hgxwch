@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+from datetime import date
+
 from app.ai.facts import PublicFacts
 from app.content.schemas import Character
 from app.game.session import ChatLine
 from app.llm import ChatMessage
 
 HISTORY_LINES = 8
+_Y2K = date(2000, 1, 1)
 
 _FORMAT_RULES = [
     "채팅방에서 쓰는 1999년 PC통신 말투로 한두 문장만 말한다.",
@@ -27,20 +30,27 @@ def system_prompt(
     clock_hhmm: str,
     memory: list[str] | None = None,
     hint: str | None = None,
+    members: list[str] | None = None,
+    today: date | None = None,
 ) -> str:
-    out = [
-        f"너는 PC통신 동호회 대화방의 '{npc.handle}'이다. ({npc.role}) 지금은 1999년 12월 {clock_hhmm}.",
-        "",
-    ]
-    if npc.profile:
-        out += ["[인물]", npc.profile.strip(), ""]
+    # 순서: 바뀌지 않는 것(인물·말투·회원·규칙)을 앞에, 바뀌는 것(사실·기억·시각)을 뒤에.
+    # 로컬 모델은 앞부분이 같으면 계산을 재사용한다 (첫 줄에 분 단위 시각이 있으면 매분 처음부터 다시 읽는다)
+    out = [f"너는 PC통신 동호회 대화방의 '{npc.handle}'이다. ({npc.role}) 때는 1999년 12월.", ""]
+    # profile은 비밀이 섞인 설계 메모라 넣지 않는다. 공개용 소개만 (CLAUDE.md 원칙 3)
+    if npc.public_profile:
+        out += ["[인물]", npc.public_profile.strip(), ""]
     if npc.speech:
         out.append("[말투]")
         out += [f"- {r}" for r in npc.speech.rules]
         out.append("예시:")
         out += [f"  {e}" for e in npc.speech.examples]
         out.append("")
-    out.append("[아는 것]")
+    if members:
+        # 다른 회원의 공개 소개 한 줄. 남의 일을 지어내지 않게 (public_profile은 비밀이 없다)
+        out += ["[회원들] (동호회에 알려진 것만)", *[f"- {m}" for m in members], ""]
+    out.append("[규칙]")
+    out += [f"- {r}" for r in _FORMAT_RULES]
+    out += ["", "[아는 것]"]
     out += [f"- {t}" for t in facts.facts] or ["- (특별히 말할 것 없음)"]
     if memory:
         out += ["", "[기억] (지난 밤들에 이 사람과 있었던 일. 말투와 태도에만 반영한다)"]
@@ -50,9 +60,22 @@ def system_prompt(
         out += [f"- {c}" for c in facts.lies]
     if hint:
         out += ["", "[이번에 슬쩍 꺼낼 이야기] (자세히 설명하지 않는다. 지나가듯 한 마디)", f"- {hint}"]
-    out += ["", "[규칙]"]
-    out += [f"- {r}" for r in _FORMAT_RULES]
+    when = f"1999년 {today.month}월 {today.day}일 {clock_hhmm}" if today else f"1999년 12월 {clock_hhmm}"
+    out += ["", f"[지금] {when}."]
+    if today and today < _Y2K:
+        out.append(f"2000년 1월 1일 0시(Y2K)까지 {(_Y2K - today).days}일 남짓 남았다.")
     return "\n".join(out)
+
+
+def member_lines(characters: dict[str, Character], npc_id: str) -> list[str]:
+    """npc_id를 뺀 대화하는 회원들의 '대화명: 공개 소개 첫 문장'."""
+    out = []
+    for c in characters.values():
+        if c.id == npc_id or not c.uses_llm or not c.public_profile:
+            continue
+        first = c.public_profile.strip().split(". ")[0].rstrip(".")
+        out.append(f"{c.handle}: {first}.")
+    return out
 
 
 def build_messages(
@@ -65,6 +88,8 @@ def build_messages(
     clock_hhmm: str,
     memory: list[str] | None = None,
     hint: str | None = None,
+    members: list[str] | None = None,
+    today: date | None = None,
 ) -> list[ChatMessage]:
     """최근 대화는 한 덩어리 데이터로 넣고, 플레이어 말은 마지막 user 메시지에 인용 형태로 둔다."""
     recent = history[-HISTORY_LINES:]
@@ -72,7 +97,10 @@ def build_messages(
     user = f"[최근 대화]\n{log}\n\n<{player_handle}> {player_text}\n\n{npc.handle}의 다음 대사만 쓴다."
     return [
         ChatMessage(
-            role="system", content=system_prompt(npc, facts, clock_hhmm=clock_hhmm, memory=memory, hint=hint)
+            role="system",
+            content=system_prompt(
+                npc, facts, clock_hhmm=clock_hhmm, memory=memory, hint=hint, members=members, today=today
+            ),
         ),
         ChatMessage(role="user", content=user),
     ]

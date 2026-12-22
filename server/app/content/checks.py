@@ -103,7 +103,9 @@ def run_checks(b: ContentBundle, report: Report) -> None:
     _check_rule_consistency(b, report)
     _check_characters(b, report)
     _check_bbs(b, report)
+    _check_logs(b, report)
     _check_fallback(b, report)
+    _check_leak_terms(b, report)
 
 
 # ----------------------------------------------------------------------------- 정의 모으기
@@ -318,8 +320,17 @@ def _check_refs(c: _Collector, defined: dict[str, set[str]], b: ContentBundle, r
             report.warning("ref_missing", ref.where, f"정의되지 않은 {ref.kind}: {ref.value}")
 
 
+# content의 set_flag가 아니라 서버 코드가 세우는 flag. 여기 없는 이름을 코드에 추가하면 같이 적는다
+CODE_SET_FLAGS = frozenset(
+    {
+        "confessed_all",  # app/game/topics.py TopicTracker: 고백 세 갈래가 다 모였을 때
+        "eunhasu_said_only_ok",  # app/game/endings.py: 다 고백하지 않고 은하수에게 말했을 때
+    }
+)
+
+
 def _check_flags(c: _Collector, report: Report) -> None:
-    set_flags = {d.value for d in c.defs if d.kind == "flag"}
+    set_flags = {d.value for d in c.defs if d.kind == "flag"} | CODE_SET_FLAGS
     used: dict[str, str] = {}
     for ref in c.refs:
         if ref.kind == "flag":
@@ -452,6 +463,49 @@ def _fallback_npcs(b: ContentBundle) -> set[str]:
     return {npc for fb in b.fallback.values() for npc in fb.by_npc}
 
 
+_LOG_QUOTE = re.compile(r"([^\s:'.,+]+): '([^']+)'")
+FILLER_PREFIX = "log_f_"
+_FILLER_ID = re.compile(r"^log_f_\d{6}(_\d{4})?$")
+
+
+def _check_log_names(where: str, body: str, names: list[str], report: Report) -> None:
+    for name in names:
+        if name in body:
+            report.error("log_real_name", where, f"본명이 들어 있음: {name}")
+
+
+def _check_logs(b: ContentBundle, report: Report) -> None:
+    """자료실 로그 본문: 선언된 파일인지, summary에 인용된 대사가 본문에 그대로 있는지, 본명이 없는지."""
+    files = {f.id: f for act in b.acts.values() if act.dawn_archive for f in act.dawn_archive.files}
+    names = [v for k, v in b.truth.real_names.items() if k != "player" and not v.startswith("{")]
+    filler_slots = sum(f.count or 0 for f in files.values())
+    fillers = [i for i in b.logs if i.startswith(FILLER_PREFIX)]
+    for log_id, lines in sorted(b.logs.items()):
+        where = f"logs/{log_id}.log"
+        if log_id.startswith(FILLER_PREFIX):
+            where = f"logs/filler/{log_id}.log"
+            if not _FILLER_ID.match(log_id):
+                report.error("log_filler_id", where, "일상 로그 id는 log_f_YYMMDD(_HHMM)")
+            _check_log_names(where, "\n".join(lines), names, report)
+            continue
+        file = files.get(log_id)
+        if file is None or file.count is not None:
+            report.error("ref_missing", where, "dawn_archive.files에 없는 로그")
+            continue
+        body = "\n".join(lines)
+        for _who, said in _LOG_QUOTE.findall(file.summary or ""):
+            # 앞말은 화자일 수도, '줄', '메모' 같은 설명일 수도 있어 대사만 맞춘다
+            if not any(said in line for line in lines):
+                report.error("log_summary_mismatch", where, f"summary 인용이 본문에 없음: {said}")
+        _check_log_names(where, body, names, report)
+    if len(fillers) != filler_slots:
+        msg = f"일상 로그 {len(fillers)}개 ≠ 자리 {filler_slots}개"
+        report.warning("log_filler_count", "acts:dawn_archive", msg)
+    for log_id, file in sorted(files.items()):
+        if file.count is None and log_id not in b.logs:
+            report.warning("log_not_written", "acts:dawn_archive", f"본문 파일이 없음: {log_id}")
+
+
 def _check_bbs(b: ContentBundle, report: Report) -> None:
     declared = {p.id: (act.id, p) for act in b.acts.values() if act.bbs_posts for p in act.bbs_posts.required}
     for post_id, (act_id, ref) in sorted(declared.items()):
@@ -514,3 +568,14 @@ def iter_issues_by_code(report: Report) -> Iterator[tuple[str, int]]:
     for i in report.issues:
         counts[f"{i.severity}:{i.code}"] += 1
     yield from sorted(counts.items())
+
+
+def _check_leak_terms(b: ContentBundle, report: Report) -> None:
+    fact_ids = {f.id for f in b.truth.facts}
+    for fid, terms in b.leak_terms.terms.items():
+        where = f"config/leak_terms.yaml:{fid}"
+        if fid not in fact_ids:
+            report.error("ref_missing", where, f"없는 사실: {fid}")
+        for t in terms:
+            if len(t.replace(" ", "")) < 2:
+                report.error("leak_term_short", where, f"너무 짧은 낱말: {t!r}")

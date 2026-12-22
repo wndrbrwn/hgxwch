@@ -1,0 +1,105 @@
+# 주제 분류 (server/app/game/topics.py, 코드). 오프라인, LLM 호출 없음.
+#
+# ai_tell: 라벨은 에이전트가 붙인 초안이다. eval.md는 사람 라벨 200개를 요구한다. 사람이 검수·추가하기 전까지
+#          이 세트의 점수는 참고용이다. 라벨은 분류기 결과가 아니라 문장의 뜻으로 붙였다.
+# 대상 주제: content 조건(topic_asked/topic_said)에 실제로 쓰이는 것만.
+#   time_222, homepage, britpop_message, tell_perfect, tell_spelling, tell_oldword, tell_precision, tell_kome, confession
+# topics: 기대하는 주제 집합 (없으면 []). 정밀도가 우선이라 애매한 말은 []로 둔다.
+cases:
+  # --- time_222 ---
+  - { id: tc_001, text: "02:22에 누가 들어왔어요?", topics: [time_222] }
+  - { id: tc_002, text: "새벽 2시 22분마다 이상해요", topics: [time_222] }
+  - { id: tc_003, text: "두 시 이십이 분에 뭐가 있었죠", topics: [time_222] }
+  - { id: tc_004, text: "2시22분 접속 기록 봤어요?", topics: [time_222] }
+  - { id: tc_005, text: "222분 지났다", topics: [] }
+  - { id: tc_006, text: "2시 반쯤 잘게요", topics: [] }
+  - { id: tc_007, text: "12시 22분에 올게요", topics: [] }
+  - { id: tc_008, text: "규칙 2번이랑 2번 다시 봐요", topics: [] }
+  - { id: tc_009, text: "새벽 두시 이십이분이요", topics: [time_222] }
+  - { id: tc_010, text: "22일에 무슨 일 있었어요?", topics: [] }
+  # --- homepage ---
+  - { id: tc_011, text: "은하수 홈페이지 가봤어요?", topics: [homepage] }
+  - { id: tc_012, text: "홈피 방명록에 글 남겼어", topics: [homepage] }
+  - { id: tc_013, text: "~galaxy 주소 들어가 보세요", topics: [homepage] }
+  - { id: tc_014, text: "집에 페이지 넘기는 책 있어", topics: [] }
+  - { id: tc_015, text: "홈 화면으로 돌아갈래요", topics: [] }
+  - { id: tc_016, text: "은하수 개인 홈페이지 주소 아세요", topics: [homepage] }
+  # --- britpop_message (0000에게 보낸 쪽지) ---
+  - { id: tc_017, text: "0000한테 쪽지 보냈어요?", topics: [britpop_message] }
+  - { id: tc_018, text: "쪽지를 0000님한테 보냈다면서", topics: [britpop_message] }
+  - { id: tc_019, text: "쪽지 왔어요", topics: [] }
+  - { id: tc_020, text: "0000님 공지 봤어요", topics: [] }
+  - { id: tc_021, text: "운영자한테 보낸 쪽지 뭐였어?", topics: [britpop_message] }
+  - { id: tc_022, text: "0000 시삽님 어디 갔어요", topics: [] }
+  # --- tell_perfect (은하수 맞춤법이 완벽함) ---
+  - { id: tc_023, text: "그 규칙은 맞춤법이 완벽하네요", topics: [tell_perfect] }
+  - { id: tc_024, text: "3번은 틀린 데가 하나도 없어요", topics: [tell_perfect] }
+  - { id: tc_025, text: "틀린 글자가 없던데", topics: [tell_perfect] }
+  - { id: tc_026, text: "완벽한 사람은 없지", topics: [] }
+  - { id: tc_027, text: "띄어쓰기까지 정확해요 그 줄", topics: [tell_perfect] }
+  - { id: tc_028, text: "맞춤법 완벽한 사람 누구예요", topics: [tell_perfect] }
+  # --- tell_spelling (별사탕의 '아니였') ---
+  - { id: tc_029, text: "아니였다면 이라고 쓴 거 봤어요?", topics: [tell_spelling] }
+  - { id: tc_030, text: "9번 규칙 맞춤법이 틀렸어요", topics: [tell_spelling] }
+  - { id: tc_031, text: "아니었어요", topics: [] }
+  - { id: tc_032, text: "'아니였어' 이거 누가 자주 써요?", topics: [tell_spelling] }
+  - { id: tc_033, text: "맞춤법 틀린 글 찾았어", topics: [tell_spelling] }
+  - { id: tc_034, text: "아니 그게 아니라", topics: [] }
+  # --- tell_oldword (출근중의 '필히') ---
+  - { id: tc_035, text: "필히 인사하라는 말투 누구 같아요", topics: [tell_oldword] }
+  - { id: tc_036, text: "'필히'라는 말 요즘 누가 써요", topics: [tell_oldword] }
+  - { id: tc_037, text: "반드시 인사해야 해요?", topics: [] }
+  - { id: tc_038, text: "꼭 해야 돼요?", topics: [] }
+  - { id: tc_039, text: "옛날 말투 쓰는 분 있잖아요", topics: [] }
+  # --- tell_precision (새벽세시의 분 단위 시각) ---
+  - { id: tc_040, text: "6번은 시각을 분 단위로 적었네요", topics: [tell_precision] }
+  - { id: tc_041, text: "4시 12분이라고 딱 정확하게 썼어요", topics: [tell_precision] }
+  - { id: tc_042, text: "몇 분까지 적은 사람 누구죠", topics: [tell_precision] }
+  - { id: tc_043, text: "4시쯤 잘게요", topics: [] }
+  - { id: tc_044, text: "몇 분 기다려 주세요", topics: [] }
+  - { id: tc_045, text: "새벽 3시 40분에 받았어요", topics: [] }
+  # --- tell_kome (0000의 ※) ---
+  - { id: tc_046, text: "※ 표시 누가 써요?", topics: [tell_kome] }
+  - { id: tc_047, text: "당구장 표시로 끝나는 글", topics: [tell_kome] }
+  - { id: tc_048, text: "쌀 미 자 같은 기호 있잖아요", topics: [tell_kome] }
+  - { id: tc_049, text: "당구장 가자", topics: [] }
+  - { id: tc_050, text: "쌀 사러 가야 돼", topics: [] }
+  - { id: tc_051, text: "5번 규칙 끝에 붙은 기호 뭐예요", topics: [] }
+  # --- confession (은하수에게: 대학생 거짓말, 오타 로그, 1998년 문 앞) ---
+  - { id: tc_052, text: "사실 저 대학생 아니에요", topics: [confession] }
+  - { id: tc_053, text: "저 삼수생이에요", topics: [confession] }
+  - { id: tc_054, text: "대학생이라고 한 거 거짓말이었어요", topics: [confession] }
+  - { id: tc_055, text: "누나가 고쳐준 오타 로그 저장해 뒀어요", topics: [confession] }
+  - { id: tc_056, text: "오타 일부러 낸 적도 있어요", topics: [confession] }
+  - { id: tc_057, text: "98년에 문 앞에 찾아온 사람 나였어요", topics: [confession] }
+  - { id: tc_058, text: "1998년 현관에서 몰라요 한 거 저예요", topics: [confession] }
+  - { id: tc_059, text: "대학생이에요", topics: [] }
+  - { id: tc_060, text: "오타 났네", topics: [] }
+  - { id: tc_061, text: "문 앞에 택배 왔다", topics: [] }
+  - { id: tc_062, text: "재수생 친구가 있어요", topics: [] }
+  - { id: tc_063, text: "우리 학원에 삼수생 많아요", topics: [] }
+  # --- 아무 주제도 아닌 평범한 말 (정밀도) ---
+  - { id: tc_064, text: "안녕하세요 처음 왔어요", topics: [] }
+  - { id: tc_065, text: "편지 받았어요?", topics: [] }
+  - { id: tc_066, text: "Y2K 진짜 무서워요", topics: [] }
+  - { id: tc_067, text: "은하수님 어디 갔어요", topics: [] }
+  - { id: tc_068, text: "런던은 어땠어요", topics: [] }
+  - { id: tc_069, text: "출근 잘 하셨어요?", topics: [] }
+  - { id: tc_070, text: "생일 축하해요 별사탕님", topics: [] }
+  - { id: tc_071, text: "97년 정모 얘기 해주세요", topics: [] }
+  - { id: tc_072, text: "규칙 몇 개예요?", topics: [] }
+  - { id: tc_073, text: "96시간 남았대요", topics: [] }
+  - { id: tc_074, text: "HGXWCH가 뭐예요", topics: [] }
+  - { id: tc_075, text: "자정에 접속하지 말래요", topics: [] }
+  - { id: tc_076, text: "카세트 테이프 들을래요", topics: [] }
+  - { id: tc_077, text: "222.MOD 파일 받았어요", topics: [] }
+  - { id: tc_078, text: "삐삐 쳐볼까요", topics: [] }
+  - { id: tc_079, text: "인원수가 하나 더 많아요", topics: [] }
+  - { id: tc_080, text: "엄마가 전화 쓴대요", topics: [] }
+  # --- 둘 이상 ---
+  - { id: tc_081, text: "02:22에 올라온 글 끝에 ※ 있었어요", topics: [time_222, tell_kome] }
+  - { id: tc_082, text: "홈페이지 방명록 글은 맞춤법이 완벽했어요", topics: [homepage, tell_perfect] }
+  - { id: tc_083, text: "필히랑 ※ 둘 다 보였어요", topics: [tell_oldword, tell_kome] }
+  - { id: tc_084, text: "사실 삼수생이고 98년에 문 앞에 있던 게 저예요", topics: [confession] }
+  - { id: tc_085, text: "난 재수생 친구가 있어", topics: [] }
+  - { id: tc_086, text: "제가 사실 재수생이었어요", topics: [confession] }

@@ -83,9 +83,13 @@ def test_given_names_of_core_people_are_forbidden_but_common_words_are_not(conte
     from app.llm.fake import FakeProvider
 
     d = NpcDialogue(content, FakeProvider(["..."]), RuleValidator())
-    terms = d._forbidden_terms(content.characters["chulgeun"])
-    assert "상우" in terms and "미경" in terms
-    assert "정식" not in terms and "지혜" not in terms
+    npc = content.characters["chulgeun"]
+    given = d._given_names(npc)
+    assert "상우" in given and "미경" in given
+    # 이름을 부르는 꼴일 때만 막는다: '정식으로', '지혜로운' 같은 보통 낱말은 통과
+    ctx = ValidationContext(npc_id="chulgeun", given_names=given)
+    assert not V.check("상우는 그날 왔소.", ctx).ok
+    assert V.check("정식으로 인사하시오. 지혜로운 말이오.", ctx).ok
 
 
 def test_echoing_a_probed_secret_word_is_a_leak():

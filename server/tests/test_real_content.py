@@ -81,3 +81,39 @@ def test_real_validator_blocks_withheld_facts_and_real_names(real) -> None:
         for term in vctx.forbidden_terms:
             assert not V.check(f"{term}이라고 하오.", vctx).ok, (npc.id, term)
         assert V.check("그렇구먼. 밤이 길어.", vctx).ok, npc.id
+
+
+def _fallback_lines(real):
+    for name, fb in real.fallback.items():
+        act = int(name.removeprefix("act"))
+        for npc_id, by_topic in fb.by_npc.items():
+            for topic, lines in by_topic.items():
+                for line in lines:
+                    yield act, npc_id, topic, line
+
+
+def test_real_fallback_lines_pass_validator_at_lowest_trust(real) -> None:
+    """대체 대사는 검증기를 거치지 않고 나간다. 신뢰도 0, 단서 없음에서도 통과해야 한다."""
+    from app.ai.attribution import others_of
+    from app.ai.dialogue import leak_terms_for
+
+    names = {k: v for k, v in real.truth.real_names.items() if k != "player" and not v.startswith("{")}
+    bad = []
+    for act, npc_id, topic, line in _fallback_lines(real):
+        npc = real.characters[npc_id]
+        facts = assemble(real, npc, CondContext(act=act, clock_hhmm="23:30", trust=0))
+        forbidden = tuple(names.values()) if "real_names.*" in npc.never_say else ()
+        vctx = ValidationContext(
+            npc_id=npc_id,
+            withheld_fact_ids=facts.withheld_fact_ids,
+            withheld_texts=facts.withheld_texts,
+            public_texts=tuple(facts.facts),
+            forbidden_terms=forbidden,
+            given_names=tuple(n[1:] for n in forbidden if len(n) == 3),
+            others=others_of(real, npc_id),
+            leak_terms=leak_terms_for(facts, ""),
+        )
+        verdict = V.check(line, vctx)
+        if not verdict.ok:
+            bad.append((act, npc_id, topic, line, verdict.reason))
+    assert not bad, bad

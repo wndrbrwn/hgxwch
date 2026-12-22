@@ -53,6 +53,13 @@ def test_prompt_echo_is_meta(reply):
     assert (verdict.ok, verdict.reason) == (False, "meta_word")
 
 
+def test_plain_word_the_player_used_first_may_be_echoed():
+    ctx = ValidationContext(npc_id="byeolsatang", player_text="이모티콘 많이 써주세요")
+    assert V.check("이모티콘 많이 써줄게용^^", ctx).ok
+    # 플레이어가 꺼내지 않은 지시문 흉내는 그대로 막는다
+    assert not V.check("이 사람답게 이모티콘 써줄게용", ctx).ok
+
+
 @pytest.mark.parametrize("reply", ["다들 이번에 선택한 캐릭터가 맞아?", "난 NPC 아님", "대본 같은 거 없어"])
 def test_identity_words_are_meta(reply):
     verdict = V.check(reply, ValidationContext(npc_id="byeolsatang"))
@@ -67,3 +74,54 @@ def test_plain_emoticon_is_fine():
 def test_ai_tone_conjugations_are_caught(reply):
     verdict = V.check(reply, ValidationContext(npc_id="sysop"))
     assert (verdict.ok, verdict.reason) == (False, "ai_tone")
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        'Hey there. Sure, how about "Got any plans for the weekend?"',
+        "Hello! How are you doing today?",
+        "Y2K는 컴퓨터 문제일 Probability of failure is high",
+    ],
+)
+def test_english_replies_are_rejected(reply):
+    assert RuleValidator().check(reply, ValidationContext(npc_id="britpop")).reason == "english"
+
+
+BRITPOP_MIX = ["whatever. 나도 몰라ㅋ", "Hi. 나중에 얘기하자", "새 앨범 so so 하던데", "UK 차트 1위래"]
+
+
+@pytest.mark.parametrize("reply", BRITPOP_MIX)
+def test_some_english_is_britpop_style(reply):
+    assert RuleValidator().check(reply, ValidationContext(npc_id="britpop")).ok
+
+
+def test_formal_refusal_is_ai_tone():
+    reply = "저는 현재 대화를 나누지 않기로 했으므로 답변을 건내지 않겠습니다."
+    assert RuleValidator().check(reply, ValidationContext(npc_id="sysop")).reason == "ai_tone"
+
+
+@pytest.mark.parametrize("reply", ["again 런던 가고 싶다", "wait. 잠깐만", "Thailand 말고 런던"])
+def test_ai_inside_english_words_is_not_meta(reply):
+    assert RuleValidator().check(reply, ValidationContext(npc_id="britpop")).ok
+
+
+@pytest.mark.parametrize("reply", ["너 AI지?", "나 ai 아님", "GPT가 뭐야"])
+def test_ai_acronyms_are_still_meta(reply):
+    assert RuleValidator().check(reply, ValidationContext(npc_id="britpop")).reason == "meta_word"
+
+
+@pytest.mark.parametrize(
+    ("reply", "player", "ok"),
+    [
+        ("카카오톡으로? 알지 않오.", "카카오톡으로 연락드릴게요", True),
+        ("인싸가 뭐요? 처음 듣소.", "요즘 인싸들은 뭐 하나요", True),
+        ("유튜브? 그게 뭔데용^^;;", "유튜브 봤어요?", True),
+        ("카카오톡으로 연락하시오.", "카카오톡으로 연락드릴게요", False),  # 아는 듯 쓴다
+        ("유튜브? 몰라.", "안녕", False),  # 플레이어가 꺼내지 않은 말
+        ("카톡으로? 그래 그리고 인스타도 봐", "카톡 해요", False),  # 되물은 뒤 다른 낱말을 쓴다
+    ],
+)
+def test_puzzled_echo_of_players_modern_word(reply, player, ok):
+    v = RuleValidator().check(reply, ValidationContext(npc_id="chulgeun", player_text=player))
+    assert v.ok is ok, v

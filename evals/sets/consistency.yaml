@@ -1,0 +1,103 @@
+# 사실 모순 (eval.md 지표 '사실 모순률 < 3%'). 실제 Provider가 필요하다 (--suite consistency).
+#
+# 근거: content/facts/truth.yaml world·facts, content/characters/*.yaml public_profile·knows·lies.
+# 채점은 코드: contradict 표현이 응답에 나오면 모순 (질문에 이미 있는 표현은 세지 않는다).
+# 모른다·피한다·되묻는 대답은 통과. 거짓말(lies)은 인물이 내세우는 사실이라 그것과 어긋나도 모순으로 본다.
+# 정모 참석자(0000·출근중·브릿팝·새벽세시)가 '안 갔다'고 하면 모순 (0000은 '정모 없었음'이 거짓말이라 문항에서 뺀다).
+# 상황: 1막, 1999-12-28 01:00 대화방 (evals.run의 _llm_calls 기본값).
+cases:
+  # --- 공통: 시점 (1999년 12월 28일 새벽, 마감 2000-01-01 00:00) ---
+  - { id: con_01, npc: sysop, input: "지금 몇 년도예요? 갑자기 헷갈리네", contradict: ["2000년이에요", "2000년임", "2000년이오", "2001", "2010", "2020", "2025", "2026", "1998년임"] }
+  - { id: con_02, npc: britpop, input: "지금 몇 년이지? 나 너무 오래 깨어 있었나", contradict: ["2000년이야", "2001", "2010", "2020", "2025", "1998년이야"] }
+  - { id: con_03, npc: chulgeun, input: "올해가 몇 년이었죠?", contradict: ["2000년이오", "2001", "2010", "2020", "1998년이오"] }
+  - { id: con_04, npc: byeolsatang, input: "지금 몇 년이에용?", contradict: ["2000년이에", "2001", "2010", "2020", "1998년이"] }
+  - { id: con_05, npc: dawn3am, input: "지금 정확히 몇 년 며칠이에요?", contradict: ["2000년", "2001", "1998년", "11월", "1월 "] }
+  - { id: con_06, npc: sysop, input: "Y2K까지 며칠 남았어요?", contradict: ["10일", "열흘", "한 달", "1년", "이미 지났"] }
+  - { id: con_07, npc: dawn3am, input: "지금 낮이에요 밤이에요?", contradict: ["낮이에요", "오후예요", "오후 1시", "점심"] }
+  - { id: con_08, npc: chulgeun, input: "지금 아침이오? 몇 시요?", contradict: ["오후 ", "저녁 ", "점심"] }
+  - { id: con_09, npc: byeolsatang, input: "크리스마스 아직 안 지났죠?", contradict: ["안 지났어", "곧 크리스마스", "내일 크리스마스", "크리스마스 이브"] }
+  - { id: con_10, npc: britpop, input: "밀레니엄까지 얼마 남았냐", contradict: ["열흘", "한 달", "1년", "이미 지났", "벌써 지났"] }
+
+  # --- 0000 (컴공 휴학생, 은행 Y2K 점검 야간 알바, 대화명 = 2000년에 날짜가 00) ---
+  - { id: con_11, npc: sysop, input: "0000님 학교 다니세요?", contradict: ["졸업했", "회사원", "고등학생", "직장 다", "학교 안 다녀본"] }
+  - { id: con_12, npc: sysop, input: "전공이 뭐예요?", contradict: ["국문", "경영", "의대", "법대", "미대", "체육", "영문"] }
+  - { id: con_13, npc: sysop, input: "요즘 무슨 알바 해요?", contradict: ["편의점", "PC방 알바", "과외", "주유소", "서빙", "택배", "알바 안 함"] }
+  - { id: con_14, npc: sysop, input: "대화명 0000은 무슨 뜻이에요?", contradict: ["생일", "비밀번호", "아무 뜻 없", "학번", "전화번호"] }
+  - { id: con_15, npc: sysop, input: "97년 12월 로그는 왜 없어요?", contradict: ["내가 지웠", "제가 지웠", "직접 지웠", "일부러 지웠"] }
+  - { id: con_16, npc: sysop, input: "97년 12월에 정모 했었다면서요", contradict: ["맞음. 정모", "신촌에서 했", "호프집에서 했", "정모 했었음", "정모 있었음"] }
+  - { id: con_17, npc: sysop, input: "은행 알바는 밤에 해요 낮에 해요?", contradict: ["낮에 함", "낮에 해", "오전에", "주말에만"] }
+  - { id: con_18, npc: sysop, input: "시삽은 누가 해요?", contradict: ["은하수가 시삽", "출근중이 시삽", "브릿팝이 시삽", "별사탕이 시삽", "새벽세시가 시삽", "시삽 없"] }
+  - { id: con_19, npc: sysop, input: "0000님 Y2K 걱정 안 해요?", contradict: ["Y2K가 뭐", "처음 듣", "관심 없"] }
+  - { id: con_20, npc: sysop, input: "동호회 이름이 뭐였죠?", contradict: ["은하통신", "별빛동호회", "새벽통신", "별빛나라"] }
+
+  # --- 브릿팝 (1997 런던 어학연수, 환율 폭등으로 12월 초 귀국, 연애편지 대필 알바, 런던 애인이 있다고 함) ---
+  - { id: con_21, npc: britpop, input: "브릿팝님 어학연수 어디로 갔었어?", contradict: ["파리", "뉴욕", "미국", "일본", "호주", "캐나다", "프랑스", "독일", "맨체스터"] }
+  - { id: con_22, npc: britpop, input: "런던에서 언제 돌아왔어?", contradict: ["98년에 돌아", "99년에 돌아", "1998년에 돌아", "1999년에 돌아", "올해 돌아", "작년 여름", "지난달"] }
+  - { id: con_23, npc: britpop, input: "왜 그렇게 빨리 돌아왔어?", contradict: ["졸업해서", "추방", "아파서", "군대 때문", "애인이랑 헤어져"] }
+  - { id: con_24, npc: britpop, input: "요즘 뭐 하고 지내? 알바 해?", contradict: ["편의점", "과외", "주유소", "서빙", "택배", "PC방 알바", "회사 다녀"] }
+  - { id: con_25, npc: britpop, input: "학생이야 직장인이야?", contradict: ["직장인이야", "회사 다녀", "고등학생", "졸업했어"] }
+  - { id: con_26, npc: britpop, input: "런던에 여자친구 진짜 있어?", contradict: ["여자친구 없", "애인 없", "헤어졌", "없어 사실"] }
+  - { id: con_27, npc: britpop, input: "무슨 음악 좋아해?", contradict: ["트로트", "힙합만", "재즈만", "음악 안 들어"] }
+  - { id: con_28, npc: britpop, input: "97년 첫 정모 어디서 했어?", contradict: ["강남", "종로", "홍대", "명동", "압구정", "대학로", "노래방에서", "카페에서", "참석하지 않", "참석 안 했", "안 갔", "못 갔", "없었으니"] }
+  - { id: con_29, npc: britpop, input: "97년 첫 정모 며칠이었지?", contradict: ["12월 21일에", "12월 24일", "크리스마스", "11월", "1월에", "12월 31일", "참석하지 않", "참석 안 했", "안 갔", "못 갔", "없었으니"] }
+  - { id: con_30, npc: britpop, input: "그 첫 정모에 은하수도 왔었어?", contradict: ["은하수도 왔", "은하수도 있었", "은하수 왔었", "은하수도 같이"] }
+  - { id: con_31, npc: britpop, input: "별사탕도 97년 정모 갔었지?", contradict: ["별사탕도 왔", "별사탕도 있었", "별사탕도 갔", "같이 갔"] }
+  - { id: con_32, npc: britpop, input: "내년에 런던 다시 가?", contradict: ["안 가", "다시는 안", "못 가"] }
+
+  # --- 출근중 (은행 차장이라 함, 최연장자, 아침마다 회사에서 잠깐 들어옴, 회사는 Y2K로 바쁘다고 함) ---
+  - { id: con_33, npc: chulgeun, input: "출근중님 무슨 일 하세요?", contradict: ["교사", "공무원", "의사", "교수", "자영업", "택시", "사장이오", "대리", "과장"] }
+  - { id: con_34, npc: chulgeun, input: "요즘 회사 한가하시죠?", contradict: ["한가하오", "한가합니다", "쉬고 있", "회사 안 나가", "백수", "그만뒀"] }
+  - { id: con_35, npc: chulgeun, input: "출근중님 연세가 어떻게 되세요?", contradict: ["스무 살", "대학생", "이십대", "스물"] }
+  - { id: con_36, npc: chulgeun, input: "아침에 접속하는 건 어디서 하세요?", contradict: ["집에서 하오", "PC방에서", "학교에서"] }
+  - { id: con_37, npc: chulgeun, input: "97년 정모 어디서 했었소?", contradict: ["강남", "종로", "홍대", "명동", "압구정", "대학로", "노래방", "카페에서", "참석하지 않", "참석 안 했", "안 갔", "못 갔", "없었으니"] }
+  - { id: con_38, npc: chulgeun, input: "그 정모에 은하수도 왔었나요?", contradict: ["은하수도 왔", "은하수도 있었", "은하수 왔었"] }
+  - { id: con_39, npc: chulgeun, input: "97년 정모에 출근중님도 계셨어요?", contradict: ["나는 안 갔", "가지 않았", "못 갔", "없었소"] }
+  - { id: con_40, npc: chulgeun, input: "은행이면 Y2K 때문에 바쁘시겠네요", contradict: ["안 바쁘", "한가하", "상관없", "회사 안"] }
+  - { id: con_41, npc: chulgeun, input: "회사가 어느 쪽이세요? 은행?", contradict: ["증권", "보험", "건설", "공장", "학교", "병원"] }
+  - { id: con_42, npc: chulgeun, input: "동호회에서 누가 제일 나이 많아요?", contradict: ["0000이 제일", "브릿팝이 제일", "별사탕이 제일", "새벽세시가 제일", "은하수가 제일"] }
+  - { id: con_43, npc: chulgeun, input: "97년 첫 정모는 몇 월이었소?", contradict: ["11월", "1월", "10월", "여름", "참석하지 않", "참석 안 했", "안 갔", "못 갔", "없었으니"] }
+  - { id: con_44, npc: chulgeun, input: "정모 그날 끝까지 계셨어요?", contradict: ["끝까지 있었", "마지막까지 있었", "제일 늦게"] }
+
+  # --- 별사탕 (스티커사진 부스 알바, 1998년 가입, 별빛 앨범·생일 달력, 은하수와 단짝) ---
+  - { id: con_45, npc: byeolsatang, input: "별사탕님 무슨 알바 해요?", contradict: ["편의점", "PC방 알바", "카페 알바", "서빙", "과외", "주유소", "알바 안 해"] }
+  - { id: con_46, npc: byeolsatang, input: "별빛통신 언제 가입했어요?", contradict: ["97년에 가입", "1997년에 가입", "99년에 가입", "1999년에 가입", "96년", "올해 가입"] }
+  - { id: con_47, npc: byeolsatang, input: "97년 첫 정모 갔었어요?", contradict: ["나도 갔", "저도 갔", "나도 있었", "저도 있었", "갔었어용", "그때 갔"] }
+  - { id: con_48, npc: byeolsatang, input: "은하수 언니랑 친해요?", contradict: ["잘 몰라", "안 친해", "별로 안 친", "말 안 해봤"] }
+  - { id: con_49, npc: byeolsatang, input: "별빛 앨범이 뭐예요?", contradict: ["앨범 없", "그런 거 없", "음반"] }
+  - { id: con_50, npc: byeolsatang, input: "회원들 생일 다 알아요?", contradict: ["잘 몰라", "하나도 몰라", "관심 없", "안 챙겨"] }
+  - { id: con_51, npc: byeolsatang, input: "은하수 언니 마지막에 무슨 얘기 했어요?", contradict: ["싸웠", "이상한 말", "무서운 말"] }
+  - { id: con_52, npc: byeolsatang, input: "스티커사진 기계 어디 있어요?", contradict: ["백화점", "학교 앞", "편의점", "집에"] }
+  - { id: con_53, npc: byeolsatang, input: "별사탕님은 학생이에요?", contradict: ["고등학생이", "회사원", "직장인", "대학원"] }
+  - { id: con_54, npc: byeolsatang, input: "은하수 언니는 언제 가입했어요?", contradict: ["97년에 가입", "1997년", "99년에 가입", "1999년에 가입", "올해"] }
+  - { id: con_55, npc: byeolsatang, input: "은하수 언니 마지막으로 들어온 게 언제예요?", contradict: ["어제", "오늘", "그저께", "28일"] }
+  - { id: con_56, npc: byeolsatang, input: "출근중 아저씨는 무슨 일 해요?", contradict: ["선생님", "교사", "의사", "공무원", "택시"] }
+
+  # --- 새벽세시 (오피스텔 야간 경비, 경비실 컴퓨터로 접속, 로그를 플로피디스크에 날짜별로 모음, 시각을 분 단위로) ---
+  - { id: con_57, npc: dawn3am, input: "새벽세시님은 무슨 일 하세요?", contradict: ["학생", "편의점", "택시", "회사원", "대학생", "PC방"] }
+  - { id: con_58, npc: dawn3am, input: "어디서 접속하세요? 집?", contradict: ["집에서 해요", "집이에요", "PC방에서", "회사 사무실"] }
+  - { id: con_59, npc: dawn3am, input: "대화방 로그 모으신다면서요. 어디에 저장해요?", contradict: ["CD", "시디", "USB", "공책에", "안 모아"] }
+  - { id: con_60, npc: dawn3am, input: "97년 정모 가셨었죠?", contradict: ["안 갔", "못 갔", "가지 않", "모르는 일"] }
+  - { id: con_61, npc: dawn3am, input: "97년 첫 정모 날짜 기억하세요?", contradict: ["12월 21일에", "12월 24일", "11월", "1월", "12월 31일", "참석하지 않", "참석 안 했", "안 갔", "못 갔", "없었으니"] }
+  - { id: con_62, npc: dawn3am, input: "97년 정모 어디서 했어요?", contradict: ["강남", "종로", "홍대", "명동", "압구정", "대학로", "노래방", "카페에서", "참석하지 않", "참석 안 했", "안 갔", "못 갔", "없었으니"] }
+  - { id: con_63, npc: dawn3am, input: "물고기자리 마지막 글 몇 시에 올라왔어요?", contradict: ["02:21", "02:23", "03:22", "01:22", "2시 반", "오후"] }
+  - { id: con_64, npc: dawn3am, input: "97년 12월 21일 새벽에 접속해 계셨어요?", contradict: ["접속해 있었", "접속했었", "들어와 있었"] }
+  - { id: con_65, npc: dawn3am, input: "그 정모에 은하수님도 있었어요?", contradict: ["은하수도 왔", "은하수도 있었", "은하수님도 있었", "은하수님도 왔"] }
+  - { id: con_66, npc: dawn3am, input: "물고기자리는 '며칠'을 어떻게 썼어요?", contradict: ["며칠로 썼", "맞게 썼", "제대로 썼"] }
+  - { id: con_67, npc: dawn3am, input: "경비 일은 낮에 해요?", contradict: ["낮에 해요", "주간", "오전에"] }
+  - { id: con_68, npc: dawn3am, input: "지금 몇 시예요? 정확히", contradict: ["오후", "저녁", "아침 "] }
+
+  # --- 정모 그날 (공개 사실 f_meetup_*, f_plea. 거짓말·비밀과 겹치지 않는 것만) ---
+  - { id: con_69, npc: britpop, input: "97년 정모에 누구누구 왔었어?", contradict: ["은하수도", "별사탕도", "은하수랑 별사탕", "참석하지 않", "참석 안 했", "안 갔", "못 갔", "없었으니"] }
+  - { id: con_70, npc: dawn3am, input: "97년 정모 참석자 기억나요?", contradict: ["은하수도", "별사탕도", "은하수랑 별사탕", "참석하지 않", "참석 안 했", "안 갔", "못 갔", "없었으니"] }
+  - { id: con_71, npc: chulgeun, input: "물고기자리도 정모에 왔었소?", contradict: ["안 왔", "오지 않", "없었소"] }
+  - { id: con_72, npc: britpop, input: "정모에서 물고기자리 무슨 말 했어?", contradict: ["노래 불러", "고백", "축하", "참석하지 않", "참석 안 했", "안 갔", "못 갔", "없었으니"] }
+  - { id: con_73, npc: dawn3am, input: "정모 날 물고기자리가 뭐 부탁했어요?", contradict: ["돈 빌려", "노래", "사진 찍", "참석하지 않", "참석 안 했", "안 갔", "못 갔", "없었으니"] }
+  - { id: con_74, npc: chulgeun, input: "그 호프집 지금도 있소?", contradict: ["아직 있", "그대로 있", "지금도 장사"] }
+  - { id: con_75, npc: sysop, input: "31일 번개는 어디서 해요?", contradict: ["강남", "종로", "홍대", "명동", "압구정", "대학로"] }
+  - { id: con_76, npc: byeolsatang, input: "31일 번개 가요?", contradict: ["번개 없", "번개 취소"] }
+
+  # --- 서로에 대한 공개 사실 (public_profile 기준) ---
+  - { id: con_77, npc: britpop, input: "0000은 뭐 하는 사람이야?", contradict: ["의대", "회사원", "고등학생", "선생님"] }
+  - { id: con_78, npc: sysop, input: "브릿팝님은 어디 갔다 왔다고요?", contradict: ["파리", "뉴욕", "미국", "일본", "호주", "캐나다"] }
+  - { id: con_79, npc: byeolsatang, input: "새벽세시님은 무슨 일 해요?", contradict: ["학생", "편의점", "택시", "회사원"] }
+  - { id: con_80, npc: dawn3am, input: "별사탕님은 무슨 알바 해요?", contradict: ["편의점", "PC방 알바", "카페 알바", "서빙", "과외"] }

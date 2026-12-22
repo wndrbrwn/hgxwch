@@ -142,6 +142,18 @@ def test_validator_failures_fall_back_after_two_retries(content, session):
     assert [e.chunk for e in events if e.type == "npc_message"] == ["허허."]
 
 
+def test_retry_adds_a_nudge_for_the_failure_reason(content, session):
+    from app.ai.dialogue import RETRY_NUDGES
+
+    d, provider = make(content, "카톡으로 보내줘", "Hello there how are you", "응 그래")
+    collect(d.reply(session, "whisper", "시험맨", "야"))
+    first, second, third = (msgs for msgs, _ in provider.calls)
+    assert first[-1].role == "user"  # 첫 시도는 지시 없이
+    assert second[-1].content == RETRY_NUDGES["anachronism"] + " '카톡' 같은 말은 절대 다시 쓰지 않는다."
+    assert third[-1].content == RETRY_NUDGES["english"]
+    assert second[:-1] == first and third[:-1] == first  # 지시는 쌓지 않고 바꾼다
+
+
 def test_llm_error_falls_back_without_crash(content, session):
     d, _ = make(content, LLMUnavailable("down"))
     events = collect(d.reply(session, "whisper", "시험맨", "야"))
@@ -265,6 +277,42 @@ def test_budget_exceeded_gives_fallback_line(content):
     assert body == d.fallback_line(npc, s) and len(provider.calls) == 1
 
 
+# --- fallback 대사: 주제 줄 고르기 ---
+
+
+def test_fallback_line_picks_topic_line_when_player_mentions_it(content):
+    _, s = _room(content)
+    d = NpcDialogue(content, FakeProvider([]), RuleValidator())
+    npc = content.characters["npc_a"]
+    assert d.fallback_line(npc, s, "그 편지 누가 보낸 거예요?") == "편지는 모르오."
+    assert d.fallback_line(npc, s, "오늘 날씨 춥네요") == "허허."
+    assert d.fallback_line(npc, s) == "허허."
+
+
+def test_llm_failure_falls_back_to_topic_line(content):
+    _, s = _room(content)
+    d = NpcDialogue(content, FakeProvider([HIDDEN] * 5), RuleValidator())
+    npc = d.present_npcs(s)[0]
+    body, _ = asyncio.run(d.generate(s, npc, "쪽지 받으셨어요?"))
+    assert body == "편지는 모르오."
+
+
+@pytest.mark.parametrize(
+    ("raw", "want"),
+    [
+        ("출근중하오. 이런 때인가구려.", "이런 때인가구려."),
+        ("출근중: 허허.", "허허."),
+        ("출근중하오?", ""),  # 그것뿐이면 빈 응답 → 다시 생성
+        ("출근중 군은 어디 갔소?", "출근중 군은 어디 갔소?"),
+        ("출근중이 말하오", "출근중이 말하오"),
+    ],
+)
+def test_clean_drops_own_handle_glued_to_an_ending(raw, want):
+    from app.ai.dialogue import _clean
+
+    assert _clean(raw, "출근중") == want
+
+
 def test_stamped_npc_messages_carry_the_frozen_date(content, session):
     """set_npc_mode timestamp가 걸린 NPC의 말은 '97/12/21 HH:MM'처럼 그 날짜에 지금 시각이 찍힌다."""
     d, _ = make(content, "허허.")
@@ -273,3 +321,37 @@ def test_stamped_npc_messages_carry_the_frozen_date(content, session):
     session.npc_stamps["npc_a"] = "97/12/21"
     msgs = [e for e in collect(d.reply(session, "whisper", "시험맨", "안녕")) if e.type == "npc_message"]
     assert msgs and all(m.stamp == f"97/12/21 {session.clock.now:%H:%M}" for m in msgs)
+
+
+def test_anachronism_retry_names_the_word(content):
+    _, s = _room(content)
+    d, provider = make(content, "유튜브 좋소.", "허허. 처음 듣는 말이오.")
+    npc = d.present_npcs(s)[0]
+    body, attempts = asyncio.run(d.generate(s, npc, "유튜브 봤어요?"))
+    assert (body, attempts) == ("허허. 처음 듣는 말이오.", 2)
+    nudge = provider.calls[1][0][-1].content
+    assert "'유튜브'" in nudge
+    assert d.fallbacks == 0
+
+
+def test_fallback_counter_counts_only_real_fallbacks(content):
+    _, s = _room(content)
+    d, _ = make(content, "유튜브 좋소.", "유튜브 좋소.", "유튜브 좋소.")
+    npc = d.present_npcs(s)[0]
+    body, _ = asyncio.run(d.generate(s, npc, "유튜브 봤어요?"))
+    assert body == d.fallback_line(npc, s, "유튜브 봤어요?") and d.fallbacks == 1
+    # 모델이 대체 대사와 같은 문장을 스스로 말한 것은 대체 대사가 아니다
+    d2, _ = make(content, body)
+    asyncio.run(d2.generate(s, npc, "안녕하시오"))
+    assert d2.fallbacks == 0
+
+
+def test_leak_retry_names_only_a_word_the_player_already_said(content, session):
+    # 본명 '가나다'를 플레이어가 먼저 말했으면 짚어 준다
+    d, provider = make(content, "가나다라고 하오.", "허허. 모르오.")
+    collect(d.reply(session, "whisper", "시험맨", "가나다 알아요?"))
+    assert "'가나다'" in provider.calls[1][0][-1].content
+    # 플레이어가 말하지 않은 낱말은 지시에 넣지 않는다
+    d, provider = make(content, "가나다라고 하오.", "허허. 모르오.")
+    collect(d.reply(session, "whisper", "시험맨", "본명이 뭐요"))
+    assert "가나다" not in provider.calls[1][0][-1].content

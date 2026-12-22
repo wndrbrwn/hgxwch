@@ -64,9 +64,9 @@ def test_sample_content_passes() -> None:
     assert bundle.rules.versions[0].received.from_ == "script_x"
 
 
-def test_sample_only_undocumented_grammar_warnings() -> None:
+def test_sample_has_no_grammar_warnings() -> None:
     _, report = validate_content(FIXTURE)
-    assert {i.code for i in report.warnings} == {"undocumented_condition_key"}
+    assert not {i.code for i in report.warnings if i.code.startswith("undocumented_")}
 
 
 def test_load_content_returns_bundle() -> None:
@@ -171,10 +171,26 @@ def test_unknown_step_key_is_error(content: Path) -> None:
     assert has(content, "unknown_step_key", "sytem_msg")
 
 
-def test_undocumented_effect_key_is_warning(content: Path) -> None:
-    edit_yaml(content, "acts/act1.yaml", lambda d: d["events"][0]["effects"].append({"start_countdown": 96}))
+def test_undocumented_effect_key_is_warning(content: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.content import grammar
+
+    monkeypatch.setattr(grammar, "EXTENDED_EFFECTS", frozenset({"new_effect"}))
+    edit_yaml(content, "acts/act1.yaml", lambda d: d["events"][0]["effects"].append({"new_effect": 96}))
     assert codes(content) == []
-    assert has(content, "undocumented_effect_key", "start_countdown", severity="warning")
+    assert has(content, "undocumented_effect_key", "new_effect", severity="warning")
+
+
+def test_undocumented_condition_key_is_warning(content: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.content import grammar
+
+    monkeypatch.setattr(grammar, "EXTENDED_CONDITIONS", frozenset({"new_cond"}))
+    edit_yaml(content, "acts/act1.yaml", lambda d: d["act_complete_when"]["all"].append({"new_cond": 1}))
+    assert has(content, "undocumented_condition_key", "new_cond", severity="warning")
+
+
+def test_real_content_uses_only_documented_grammar() -> None:
+    _, report = validate_content(default_content_dir())
+    assert not [i for i in report.warnings if i.code.startswith("undocumented_")]
 
 
 def test_unknown_field_rejected(content: Path) -> None:
@@ -275,3 +291,20 @@ def test_yaml_syntax_error(content: Path) -> None:
 def test_one_default_difficulty(content: Path) -> None:
     edit_yaml(content, "config/difficulty.yaml", lambda d: d["modes"]["normal"].update(default=False))
     assert has(content, "schema", "기본 난이도")
+
+
+def test_flags_set_by_server_code_are_not_flag_never_set(content: Path) -> None:
+    edit_yaml(
+        content, "acts/act1.yaml", lambda d: d["act_complete_when"]["all"].append({"flag": "confessed_all"})
+    )
+    assert not has(content, "flag_never_set", "confessed_all", severity="warning")
+
+
+def test_code_set_flags_are_really_set_in_code() -> None:
+    """CODE_SET_FLAGS 목록이 코드와 어긋나지 않게: 각 이름이 app/ 안에서 flags.add로 세워진다."""
+    from app.content.checks import CODE_SET_FLAGS
+
+    app_dir = Path(__file__).resolve().parents[1] / "app"
+    src = "\n".join(p.read_text(encoding="utf-8") for p in app_dir.rglob("*.py"))
+    for flag in CODE_SET_FLAGS:
+        assert f'flags.add("{flag}")' in src, flag

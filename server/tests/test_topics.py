@@ -88,3 +88,27 @@ def test_confession_counts_branches_and_sets_confessed_all(content, s):
     t.hear(s, "offline", None, "오타 일부러 낸 거야. 로그 저장해 뒀어.")
     t.hear(s, "offline", None, "98년에 너희 집 문 앞에 내가 있었어.")
     assert "confessed_all" in s.flags
+
+
+def test_loose_topics_cover_every_fallback_topic_in_content():
+    """content/fallback의 주제 줄은 플레이어 말로 고를 수 있어야 한다 (아니면 영영 안 나옴)."""
+    from pathlib import Path
+
+    import yaml
+
+    from app.game.topics import _LOOSE, _TOPICS
+
+    known = set(_LOOSE) | set(_TOPICS) | {"confession"}  # classify가 고백 갈래를 모아 낸다
+    root = Path(__file__).resolve().parents[2] / "content" / "fallback"
+    for path in root.glob("*.yaml"):
+        for npc, by_topic in yaml.safe_load(path.read_text(encoding="utf-8")).items():
+            missing = set(by_topic) - known - {"default"}
+            assert not missing, f"{path.name}:{npc} 고를 수 없는 주제 {missing}"
+
+
+def test_loose_topics_are_fallback_only():
+    from app.game.topics import classify, loose_topics
+
+    text = "런던 사진 봤어요?"
+    assert classify(text) == set()  # 게임 상태용 분류는 그대로 정밀하다
+    assert {"london", "photo"} <= loose_topics(text)

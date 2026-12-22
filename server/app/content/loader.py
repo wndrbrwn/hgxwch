@@ -24,6 +24,7 @@ from app.content.schemas import (
     Common,
     Difficulty,
     FallbackLines,
+    LeakTerms,
     RulesFile,
     Truth,
 )
@@ -110,6 +111,9 @@ class ContentBundle:
     acts: dict[str, Act]
     fallback: dict[str, FallbackLines]
     bbs: dict[str, BbsPost]
+    leak_terms: LeakTerms = field(default_factory=LeakTerms)
+    # 새벽세시 자료실 로그 본문 (logs/<id>.log). id → 줄 목록. 없으면 archive가 summary 인용으로 대신한다
+    logs: dict[str, list[str]] = field(default_factory=dict)
 
 
 def default_content_dir() -> Path:
@@ -205,6 +209,9 @@ def validate_content(root: Path | None = None) -> tuple[ContentBundle | None, Re
     rules = load(RulesFile, "rules/rules.yaml")
     difficulty = load(Difficulty, "config/difficulty.yaml")
     common = load(Common, "acts/common.yaml")
+    # 없어도 되는 파일 (검증기 보강용)
+    leak_rel = "config/leak_terms.yaml"
+    leak_terms = load(LeakTerms, leak_rel) if (root / leak_rel).exists() else None
 
     characters: dict[str, Character] = {}
     for path in sorted((root / "characters").glob("*.yaml")):
@@ -246,6 +253,21 @@ def validate_content(root: Path | None = None) -> tuple[ContentBundle | None, Re
             report.error("duplicate_id", post.path, f"게시글 id 중복: {post.meta.id}")
         bbs[post.meta.id] = post
 
+    logs: dict[str, list[str]] = {}
+    for path in sorted((root / "logs").rglob("*.log")):
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as e:
+            report.error("read_error", _rel(root, path), str(e))
+            continue
+        lines = [line.rstrip() for line in text.splitlines() if line.strip()]
+        if not lines:
+            report.error("log_empty", _rel(root, path), "빈 로그 파일")
+            continue
+        if path.stem in logs:
+            report.error("duplicate_id", _rel(root, path), f"로그 id 중복: {path.stem}")
+        logs[path.stem] = lines
+
     if truth is None or rules is None or difficulty is None or common is None or not report.ok:
         # 핵심 파일이 깨졌으면 참조 검사는 의미가 없다
         return None, report
@@ -260,6 +282,8 @@ def validate_content(root: Path | None = None) -> tuple[ContentBundle | None, Re
         acts=acts,
         fallback=fallback,
         bbs=bbs,
+        leak_terms=leak_terms or LeakTerms(),
+        logs=logs,
     )
     run_checks(bundle, report)
     return (bundle if report.ok else None), report

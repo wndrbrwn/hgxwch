@@ -16,26 +16,44 @@ from collections.abc import AsyncIterator, Callable
 from dataclasses import replace
 from typing import Any
 
+from app.ai.attribution import asks_author, others_of
 from app.ai.conditions import CondContext, _clock_key
-from app.ai.facts import assemble
+from app.ai.confirm import is_confirm_bait, is_unexplained_question
+from app.ai.facts import PublicFacts, assemble
 from app.ai.group import GroupOrchestrator, Turn
 from app.ai.humanizer import Humanizer, is_meta
-from app.ai.prompt import build_messages
+from app.ai.prompt import build_messages, member_lines
 from app.ai.rag import BbsIndex
-from app.ai.validator import ReplyValidator, ValidationContext
+from app.ai.validator import NAME_TAIL, ReplyValidator, ValidationContext, modern_word, squash
 from app.api.models import Channel, NpcMessageEvent, NpcTypingEvent, SseEvent
 from app.content import ContentBundle
 from app.content.schemas import Character
 from app.game.memory import classify
 from app.game.session import ChatLine, GameSession
+from app.game.topics import loose_topics
 from app.llm import ChatMessage, GenerationParams, LLMError, LLMGateway, LLMProvider, complete
 from app.llm.gateway import cache_key
 
 log = logging.getLogger(__name__)
 
 MAX_RETRIES = 2
-# 성 없이 이름만 불러도 막는 본명 (보통 낱말과 겹치지 않는 것만)
-GIVEN_NAME_KEYS = ("pisces", "eunhasu")
+
+# 재시도 때 덧붙이는 짧은 지시 (검증 실패 이유별). 비밀·사실 본문은 넣지 않는다
+_LEAK_NUDGE = "그 얘기는 확인해 주지 않는다. 모르는 척 넘기거나 화제를 돌린다. 짧게."
+RETRY_NUDGES: dict[str, str] = {
+    "empty": "한 마디라도 대답한다.",
+    "too_long": "더 짧게. 한두 문장.",
+    "too_many_sentences": "더 짧게. 한두 문장.",
+    "format": "꾸밈 없이 대화방에 치듯 한 줄로.",
+    "meta_word": "대화방 사람으로서 짧게 받아친다. 자기 정체 얘기는 하지 않는다.",
+    "anachronism": "1999년에 없는 말은 모른다. 그 낱말을 다시 쓰지 말고, 못 알아들은 듯 짧게 되묻는다.",
+    "english": (
+        "영어 문장은 쓰지 않는다. 반드시 한국어 문장으로 짧게 대답하고, "
+        "영어는 Hi나 whatever 같은 낱말 하나만 섞는다."
+    ),
+    "ai_tone": "친구에게 치듯 짧고 무심하게. 정중한 설명투는 쓰지 않는다.",
+    "explains": "왜 그런지, 누가 그랬는지는 모른다. 단정하지 말고 모르겠다는 듯, 꺼림칙하다는 듯 짧게.",
+}
 RAG_TOP_K = 2  # NPC 프롬프트에 넣는 게시글 수
 RAG_CHARS = 160  # 글당 최대 글자 수
 _SENTENCE_END = re.compile(r"(?<=[.!?…~])\s+|\n+")
@@ -48,9 +66,30 @@ def split_sentences(text: str) -> list[str]:
 
 def _clean(text: str, handle: str) -> str:
     text = text.strip()
+    # 모델이 자기 대화명에 어미만 붙여 첫 문장으로 쓰는 경우 ('출근중하오. 이런 때인가구려.')
+    m = re.match(rf"{re.escape(handle)}[가-힣]{{0,3}}([.?!]+\s*|$)", text)
+    if m:
+        text = text[m.end() :]  # 그것뿐이면 빈 응답이 되어 다시 생성한다
     if text.startswith(f"{handle}:") or text.startswith(f"{handle} :"):
         text = text.split(":", 1)[1]
     return _CLEAN.sub("", text, count=1).strip() if text.lstrip().startswith("<") else text.strip()
+
+
+def _echoed_term(reply: str, player_text: str, vctx: ValidationContext) -> str | None:
+    """누설로 걸린 낱말 중 플레이어도 쓴 것 (재시도 지시에 짚어 줄 낱말)."""
+    said, got = squash(player_text), squash(reply)
+    for term in (*vctx.leak_terms, *vctx.forbidden_terms):
+        t = squash(term)
+        if t and t in said and t in got:
+            return term
+    return None
+
+
+def leak_terms_for(facts: PublicFacts, player_text: str) -> tuple[str, ...]:
+    """숨긴 사실의 낱말은 언제나 막는다 (되받아 시인하는 것도 누설).
+    모르는 사실의 낱말은 플레이어가 먼저 꺼낸 것이면 되받아도 된다 ('카세트? 모르오')."""
+    said = squash(player_text)
+    return (*facts.withheld_terms, *(t for t in facts.unknown_terms if squash(t) not in said))
 
 
 class NpcDialogue:
@@ -75,6 +114,7 @@ class NpcDialogue:
         self._sleep = sleep or asyncio.sleep
         self._group = GroupOrchestrator()
         self._human = humanizer
+        self.fallbacks = 0  # 대체 대사를 낸 횟수 (평가·로그용. 게임 상태에는 쓰지 않는다)
 
     # ------------------------------------------------------------------ 누가 말하나
 
@@ -139,7 +179,8 @@ class NpcDialogue:
             clues=frozenset(session.clues),
         )
 
-    def fallback_line(self, npc: Character, session: GameSession) -> str:
+    def fallback_line(self, npc: Character, session: GameSession, text: str = "") -> str:
+        """대체 대사. 플레이어 말에 맞는 주제 줄이 있으면 그것을, 없으면 default."""
         topics = (
             self._content.fallback[f"act{session.act}"].by_npc.get(npc.id)
             if f"act{session.act}" in self._content.fallback
@@ -150,7 +191,13 @@ class NpcDialogue:
                 if npc.id in fb.by_npc:
                     topics = fb.by_npc[npc.id]
                     break
-        lines = (topics or {}).get("default") or ["..."]
+        by_topic = topics or {}
+        lines: list[str] = []
+        if text:
+            asked = loose_topics(text)
+            # content에 적힌 순서대로 첫 주제를 고른다 (매번 같은 답이 나오게)
+            lines = next((v for k, v in by_topic.items() if k != "default" and k in asked and v), [])
+        lines = lines or by_topic.get("default") or ["..."]
         return lines[len(session.chat_log) % len(lines)]
 
     def _forbidden_terms(self, npc: Character) -> tuple[str, ...]:
@@ -166,10 +213,23 @@ class NpcDialogue:
                 v = names.get(item.removeprefix("real_names."))
                 if v and not v.startswith("{"):
                     out.append(v)
-        # 성을 뺀 이름만 불러도 본명이다 (윤상우 → 상우). 다른 이름(정식, 지혜 …)은 보통 낱말과 겹쳐서 뺀다
-        if "real_names.*" in npc.never_say:
-            out += [names[k][1:] for k in GIVEN_NAME_KEYS if len(names.get(k, "")) == 3]
         return tuple(out)
+
+    def _unname(self, text: str) -> str:
+        """사실 본문의 본명('윤상우', '상우')을 대화명으로 바꾼다. 프롬프트에서 본명을 배우지 않게."""
+        handles = {c.id: c.handle for c in self._content.characters.values()}
+        for key, name in self._content.truth.real_names.items():
+            handle = handles.get(key)
+            if not handle or name.startswith("{"):
+                continue
+            text = text.replace(name, handle)
+            if len(name) == 3:
+                text = re.sub(rf"(?<![가-힣]){re.escape(name[1:])}{NAME_TAIL}", handle, text)
+        return text
+
+    def _given_names(self, npc: Character) -> tuple[str, ...]:
+        """본명 금지 대상의 성을 뺀 이름 (세 글자 이름만: '윤상우' → '상우')."""
+        return tuple(n[1:] for n in self._forbidden_terms(npc) if len(n) == 3)
 
     def recall_posts(self, session: GameSession, npc: Character, text: str) -> list[str]:
         """질문과 관련된, 이 NPC가 읽었을 수 있는 게시글 요약. 권한은 BbsIndex가 코드로 거른다."""
@@ -207,7 +267,7 @@ class NpcDialogue:
         ctx = self._ctx(session, npc)
         facts = assemble(self._content, npc, ctx)
         posts = self.recall_posts(session, npc, text)
-        facts = replace(facts, facts=[*facts.facts, *posts])
+        facts = replace(facts, facts=[self._unname(t) for t in [*facts.facts, *posts]])
         hint = session.pending_hint[1] if session.pending_hint and session.pending_hint[0] == npc.id else None
         messages = build_messages(
             npc,
@@ -218,25 +278,35 @@ class NpcDialogue:
             clock_hhmm=ctx.clock_hhmm,
             memory=session.memory_of(npc.id).prompt_lines(),
             hint=hint,
+            members=member_lines(self._content.characters, npc.id),
+            today=session.clock.now.date(),
         )
         vctx = ValidationContext(
             npc_id=npc.id,
             withheld_fact_ids=facts.withheld_fact_ids,
             withheld_texts=facts.withheld_texts,
             public_texts=tuple(facts.facts),
-            player_text=text,
-            forbidden_terms=self._forbidden_terms(npc)
+            forbidden_terms=self._forbidden_terms(npc),
+            given_names=self._given_names(npc),
+            others=others_of(self._content, npc.id),
+            # 비밀별 핵심 낱말 (characters secrets.leak_terms, 예: 출근중 '해고')도 열리기 전엔 막는다
+            leak_terms=leak_terms_for(facts, text)
             + tuple(
                 t for sec in npc.secrets if sec.id not in facts.revealed_secret_ids for t in sec.leak_terms
             ),
+            confirm_bait=is_confirm_bait(text),
+            unexplained_q=is_unexplained_question(text),
+            asked_author=asks_author(text),
+            player_text=text,
         )
         key = self._cache_key(session, npc, text)
         attempts = 0
+        prompt = messages
         for _ in range(1 + MAX_RETRIES):
             attempts += 1
             try:
                 # 재시도는 캐시를 쓰지 않는다 (같은 원문이 또 나오므로)
-                raw = await self._complete(session, messages, key if attempts == 1 else None)
+                raw = await self._complete(session, prompt, key if attempts == 1 else None)
                 reply = _clean(raw, npc.handle)
             except LLMError:
                 break  # 상한 초과, Provider 장애 등. 같은 방법으로 다시 불러도 소용없다. 바로 fallback
@@ -253,9 +323,20 @@ class NpcDialogue:
                 verdict.reason,
                 len(reply),
             )
+            # 다음 시도에는 걸린 이유에 맞는 짧은 지시를 덧붙인다 (같은 프롬프트로는 같은 실수가 잦다)
+            nudge = RETRY_NUDGES.get(verdict.reason, _LEAK_NUDGE)
+            if verdict.reason == "anachronism" and (word := modern_word(reply)):
+                # 작은 모델은 '1999년에 없는 말'만으로는 어느 낱말인지 못 알아듣고 같은 말을 되풀이한다
+                nudge += f" '{word}' 같은 말은 절대 다시 쓰지 않는다."
+            elif verdict.reason == "leak_term" and (word := _echoed_term(reply, text, vctx)):
+                # 플레이어가 먼저 꺼낸 낱말만 짚는다 (프롬프트에 새 정보를 넣지 않는다)
+                nudge += f" '{word}' 얘기는 꺼내지 않는다. 그 낱말을 쓰지 않는다."
+            prompt = [*messages, ChatMessage(role="system", content=nudge)]
             if key is not None and isinstance(self._provider, LLMGateway):
                 self._provider.invalidate(key)  # 검증을 못 넘은 원문은 캐시에 남기지 않는다
-        return self.fallback_line(npc, session), attempts
+        self.fallbacks += 1
+        log.info("fallback npc=%s attempts=%d", npc.id, attempts)
+        return self.fallback_line(npc, session, text), attempts
 
     async def reply(
         self, session: GameSession, channel: Channel, to: str | None, text: str

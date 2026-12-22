@@ -217,6 +217,15 @@ class Penalty(Strict):
     note: str | None = None
 
 
+class LeakTerms(Strict):
+    """사실별 누설 낱말 (config/leak_terms.yaml). 검증기 전용, 프롬프트에 넣지 않는다.
+
+    NPC가 아직 말하면 안 되는 사실의 낱말이 응답에 나오면 누설로 본다.
+    """
+
+    terms: dict[FactId, list[str]] = Field(default_factory=dict)
+
+
 class Difficulty(Strict):
     modes: dict[str, DifficultyMode]
     penalties: list[Penalty]
@@ -275,7 +284,9 @@ class Character(Strict):
     real_name_ref: str | None = None
     age: int | None = None
     age_1997: int | None = None
-    profile: str | None = None
+    profile: str | None = None  # 설계 메모 (비밀 포함). 프롬프트에 넣지 않는다
+    # 프롬프트에 들어가는 인물 소개. 공개해도 되는 것만 (CLAUDE.md 원칙 3)
+    public_profile: str | None = None
     daily_life: list[str] = []
     daily_life_before: list[str] = []
     speech: Speech | None = None
