@@ -54,7 +54,7 @@ export function downloadState(id: string, now: number = Date.now()): DownloadSta
 /** 진행 막대 한 줄. "[████████........] 52%  3.1KB/s  남은 시간 01:05" */
 export function progressLine(s: DownloadState, width = 20): string {
   const full = Math.round((s.pct / 100) * width);
-  const bar = "█".repeat(full) + ".".repeat(width - full); // 빈 칸은 점 (비트맵 글꼴에 ░가 없다)
+  const bar = "█".repeat(full) + ".".repeat(width - full); // 빈 칸은 점 (░는 CRT 색 번짐 효과에서 무지개처럼 번진다)
   const mm = String(Math.floor(s.leftSec / 60)).padStart(2, "0");
   const ss = String(s.leftSec % 60).padStart(2, "0");
   const tail = s.failed ? "" : s.done ? "  받기 끝" : `  ${(BYTES_PER_SEC / 1024).toFixed(1)}KB/s  남은 시간 ${mm}:${ss}`;
