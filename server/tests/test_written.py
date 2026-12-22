@@ -826,3 +826,17 @@ def test_small_talk_at_the_pcbang_survives_a_case_word(content, pcbang):
     assert said in content.fallback["act4"].by_npc["eunhasu"]["y2k"]
     said = written_line(content, pcbang, npc, "고마워요")
     assert said in content.fallback["act4"].by_npc["eunhasu"]["thanks"]
+
+
+def test_everyday_talk_at_the_pcbang_has_an_answer_for_everyone(content, pcbang):
+    for text in (
+        "ㅋㅋㅋ",
+        "뭐해요",
+        "여기 처음 와봐요",
+        "화장실 어디예요",
+        "손이 떨려요",
+        "라면 드실래요",
+        "심심해요",
+    ):
+        for who in ("sysop", "byeolsatang", "britpop", "dawn3am", "eunhasu"):
+            assert written_line(content, pcbang, content.characters[who], text), (who, text)
