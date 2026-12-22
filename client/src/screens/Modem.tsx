@@ -45,9 +45,13 @@ export function Modem() {
   const still = asides.length > 0 ? NIGHT_END_STILLS[state.session?.night ?? ""] : undefined;
   return (
     <div>
-      {label != null && <TapeLabel act={label} />}
-      {label != null && <div> </div>}
-      {still && <Still id={still} />}
+      {/* 새 막 테이프 라벨과 지난 밤 방 그림은 나란히 둔다. 아래로 쌓으면 화면을 넘쳐 라벨이 위로 밀려난다 */}
+      {(label != null || still) && (
+        <div className="mdm-top">
+          {label != null && <TapeLabel act={label} />}
+          {still && <Still id={still} />}
+        </div>
+      )}
       {asides.map((l, i) => (
         <div key={i} className="dim">
           {l.text}

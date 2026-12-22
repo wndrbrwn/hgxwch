@@ -504,6 +504,18 @@ body,
 }
 
 /* 막 전환 테이프 라벨: 검은 테이프 몸통, 누런 종이 라벨, 홀로그램 스티커 (둥근 모서리·그림자 없음) */
+/* 모뎀 화면 위쪽: 새 막 테이프 라벨 + 지난 밤 방 그림(라벨이 있으면 작게) */
+.mdm-top {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 0.5em;
+}
+.mdm-top .tape + .of-still {
+  width: 240px;
+  height: 180px;
+  flex: none;
+}
 .tape {
   display: inline-block;
   background: #101010;
