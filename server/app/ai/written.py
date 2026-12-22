@@ -87,6 +87,16 @@ def puzzled_line(content: ContentBundle, s: GameSession, npc: Character, text: s
     return _least_said(s, npc, [line.replace("{word}", word) for line in lines])
 
 
+def _lines_for(
+    content: ContentBundle, s: GameSession, npc: Character, topic: str, *, at_pcbang: str | None = None
+) -> list[str]:
+    """이 주제로 써 둔 대사. 4막에서 마주 앉아 하는 말은 content/fallback/act4.yaml에 따로 있다."""
+    if s.act < 4:
+        return content.smalltalk.get(npc.id, {}).get(topic, [])
+    act4 = content.fallback.get("act4")
+    return act4.by_npc.get(npc.id, {}).get(at_pcbang or topic, []) if act4 is not None else []
+
+
 def _least_said(s: GameSession, npc: Character, lines: list[str]) -> str:
     said = [c.text for c in s.chat_log if c.speaker == npc.handle]
     return min(lines, key=said.count)  # 덜 쓴 것부터
@@ -122,11 +132,7 @@ def author_line(
 
     자기가 쓴 규칙을 말해도 되는 때(opened에 그 비밀이 있다)와 편지가 오기 전에는 쓰지 않는다.
     """
-    if s.act >= 4:  # 마주 앉은 자리의 대사
-        act4 = content.fallback.get("act4")
-        lines = act4.by_npc.get(npc.id, {}).get("rule_authors", []) if act4 is not None else []
-    else:
-        lines = content.smalltalk.get(npc.id, {}).get(AUTHOR, [])
+    lines = _lines_for(content, s, npc, AUTHOR, at_pcbang="rule_authors")
     if not lines or "c_letter_v1" not in s.clues or not asks_author(text):
         return None
     if any(sec.rule_author and sec.id in opened for sec in npc.secrets):
@@ -136,11 +142,7 @@ def author_line(
 
 def hour_line(content: ContentBundle, s: GameSession, npc: Character, text: str) -> str | None:
     """02:22를 물었을 때. 못 봤거나 모른다고만 한다. 새벽세시는 자기 대사가 따로 있다."""
-    if s.act >= 4:  # 마주 앉은 자리의 대사
-        act4 = content.fallback.get("act4")
-        lines = act4.by_npc.get(npc.id, {}).get(HOUR, []) if act4 is not None else []
-    else:
-        lines = content.smalltalk.get(npc.id, {}).get(HOUR, [])
+    lines = _lines_for(content, s, npc, HOUR)
     if not lines or len(text) > MAX_HEARD or HOUR not in classify(text):
         return None
     return _least_said(s, npc, lines)
@@ -165,18 +167,14 @@ def dodge_line(content: ContentBundle, s: GameSession, npc: Character, text: str
     topic = "fate" if "fate" in heard else "rule_any" if "rule_any" in heard else None
     if topic is None or (topic == "rule_any" and "c_letter_v1" not in s.clues):
         return None
-    if s.act >= 4:
-        act4 = content.fallback.get("act4")
-        lines = act4.by_npc.get(npc.id, {}).get(topic, []) if act4 is not None else []
-    else:
-        lines = content.smalltalk.get(npc.id, {}).get(topic, [])
+    lines = _lines_for(content, s, npc, topic)
     return _least_said(s, npc, lines) if lines else None
 
 
 def one_more_line(content: ContentBundle, s: GameSession, npc: Character, text: str) -> str | None:
-    """인원이 한 명 많다는 말 (1~3막). 봤다고도 하고 못 본 척도 하지만 누구인지는 말하지 않는다."""
-    lines = content.smalltalk.get(npc.id, {}).get("one_more", [])
-    if s.act >= 4 or not lines or len(text) > MAX_HEARD or "one_more" not in small_talk(text):
+    """인원이 한 명 많다는 말 . 봤다고도 하고 못 본 척도 하지만 누구인지는 말하지 않는다."""
+    lines = _lines_for(content, s, npc, "one_more")
+    if not lines or len(text) > MAX_HEARD or "one_more" not in small_talk(text):
         return None
     return _least_said(s, npc, lines)
 
@@ -213,7 +211,7 @@ def written_line(content: ContentBundle, s: GameSession, npc: Character, text: s
     by_topic = act.by_npc.get(npc.id, {}) if act is not None else {}
     asked = loose_topics(text)
     if s.act >= 4:  # 마주 앉은 자리의 잡담은 content/fallback/act4.yaml에 같은 주제 이름으로 따로 있다
-        asked = asked or set(small_talk(text))
+        chat = set(small_talk(text)) - asked
     pointed = [t for t in small_talk(text) if t in POINTED] if s.act < 4 and not odd else []
     if pointed:  # 무엇을 묻는지 뚜렷하다. 낱말만 겹치는 막별 대사는 보지 않는다
         mine = content.smalltalk.get(npc.id, {})
@@ -224,6 +222,8 @@ def written_line(content: ContentBundle, s: GameSession, npc: Character, text: s
             continue
         if topic in asked and topic_ready(s, topic):
             pools.append(lines)
+    if s.act >= 4 and not odd:  # 사건 얘기가 먼저다
+        pools += [lines for topic, lines in by_topic.items() if topic in chat and topic_ready(s, topic)]
     if (
         not odd
         and s.act == 3
@@ -279,12 +279,5 @@ def chat_line(content: ContentBundle, s: GameSession, npc: Character, text: str)
     if topic is None:
         return None
     said = [c.text for c in s.chat_log if c.speaker == npc.handle]
-    if s.act >= 4:  # 마주 앉아서 하는 말은 따로 있다
-        lines = (
-            content.fallback["act4"].by_npc.get(npc.id, {}).get(topic, [])
-            if "act4" in content.fallback
-            else []
-        )
-    else:
-        lines = content.smalltalk.get(npc.id, {}).get(topic, [])
+    lines = _lines_for(content, s, npc, topic)
     return next((line for line in lines if not any(t in line for t in said if len(t) > 3)), None)

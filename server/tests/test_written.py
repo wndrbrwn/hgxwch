@@ -805,3 +805,24 @@ def test_a_small_model_does_not_join_in_without_a_written_line(content, s):
     said = asyncio.run(go("별사탕님 춥지 않아요?"))
     assert said and model.calls == []
     assert all(e.chunk != "엉뚱한 말" for e in said)
+
+
+def test_asking_who_sangwoo_is_at_the_pcbang_is_answered_without_telling(content, pcbang):
+    for who in ("sysop", "byeolsatang", "britpop", "dawn3am", "eunhasu"):
+        said = written_line(content, pcbang, content.characters[who], "상우가 누구예요?")
+        assert said in content.fallback["act4"].by_npc[who]["sangwoo"] and "동생" not in said
+
+
+def test_losing_a_job_gets_sympathy(content, s):
+    for who in ("byeolsatang", "britpop", "sysop", "chulgeun", "dawn3am"):
+        said = written_line(content, s, content.characters[who], "저 오늘 알바 잘렸어요 ㅠㅠ")
+        assert said in content.smalltalk[who]["fired_me"]
+    assert "fired_me" not in small_talk("출근중 아저씨 회사 잘렸어요?")
+
+
+def test_small_talk_at_the_pcbang_survives_a_case_word(content, pcbang):
+    npc = content.characters["eunhasu"]
+    said = written_line(content, pcbang, npc, "2000년 되면 컴퓨터 다 멈춰요?")
+    assert said in content.fallback["act4"].by_npc["eunhasu"]["y2k"]
+    said = written_line(content, pcbang, npc, "고마워요")
+    assert said in content.fallback["act4"].by_npc["eunhasu"]["thanks"]
