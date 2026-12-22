@@ -5,6 +5,7 @@ import { ApiError } from "../api/client";
 import type { LetterView } from "../api/types";
 import { useGame } from "../game/GameProvider";
 import { useTypewriter } from "../fx/useTypewriter";
+import { ScrollPane } from "../fx/Monitor";
 import { Pick } from "./Pick";
 import { Prompt } from "./Prompt";
 
@@ -65,6 +66,8 @@ export function LetterBody({ letter, cps }: { letter: LetterView; cps: number })
     <div role="document" aria-label={`편지 ${letter.version}`}>
       {segs.map((s, i) => {
         const p = parts[i];
+        // 아직 쓰기 시작하지 않은 줄은 그리지 않는다. 본문 칸이 쓰는 줄을 따라 내려간다 (빈 줄만 미리 깔려 아래로 밀리지 않게)
+        if (i > 0 && !parts[i - 1]?.done) return null;
         // 줄이 다 쓰인 뒤에야 긋는다 (쓰고 → 지운다)
         const struck = s.struck && p?.done;
         return (
@@ -156,7 +159,7 @@ export function Letter({ onExit }: { onExit?: () => void } = {}) {
     setInfo(said.length ? said.join(" ") : `대화명 : ${from}`);
   };
   return (
-    <div>
+    <div className="lt-play">
       <div className="hi">
         {letter ? `[편지함] ${letter.version} · 보낸이 ${from} · ${letter.received_at.replace("T", " ")}` : "[편지함]"}
       </div>
@@ -166,9 +169,12 @@ export function Letter({ onExit }: { onExit?: () => void } = {}) {
         </Pick>
       </div>
       <div>{HR}</div>
-      {versions.length === 0 && <div className="dim">받은 편지가 없습니다.</div>}
-      {err && <div className="sys">{err}</div>}
-      {letter && <LetterBody key={letter.version} letter={letter} cps={timing.typeCps * 4} />}
+      {/* 머리줄과 아래 안내는 고정, 편지 본문만 이 칸에서 스크롤한다 (긴 편지에서 머리줄이 밀려 올라가지 않게) */}
+      <ScrollPane className="lt-body">
+        {versions.length === 0 && <div className="dim">받은 편지가 없습니다.</div>}
+        {err && <div className="sys">{err}</div>}
+        {letter && <LetterBody key={letter.version} letter={letter} cps={timing.typeCps * 4} />}
+      </ScrollPane>
       <div>{HR}</div>
       {info && <div className="sys">{info}</div>}
       {confirm && (

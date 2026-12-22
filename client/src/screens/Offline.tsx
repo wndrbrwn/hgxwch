@@ -295,7 +295,7 @@ export function Offline() {
       if (overlay === "rule_note" && !stage.turn && !stage.lights) showStill(RULE_NOTE_STILL);
       setOverlay(null);
     };
-    return <div className="of-vhs">{overlay === "rule_note" ? <RuleNote onExit={close} /> : <Letter onExit={close} />}</div>;
+    return <div className="of-vhs of-over">{overlay === "rule_note" ? <RuleNote onExit={close} /> : <Letter onExit={close} />}</div>;
   }
   const place = s?.scene ? (PLACES[s.scene] ?? "") : "";
   return (

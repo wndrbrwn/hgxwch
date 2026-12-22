@@ -334,6 +334,7 @@ body,
   position: relative;
 }
 [data-screen="offline"],
+[data-screen="letter"],
 [data-screen="chat_room"] {
   height: 100%;
 }
@@ -575,4 +576,24 @@ body,
   text-align: center;
   margin-top: 0.4em;
   white-space: pre;
+}
+
+/* 편지함: 머리줄·아래 안내는 고정, 본문 칸만 스크롤 (대화방과 같은 짜임) */
+.lt-play {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.lt-play > * {
+  flex: none;
+}
+.lt-play > .lt-body {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+/* 4막 PC방에서 겹쳐 여는 편지함·규칙 노트는 오프라인 화면 높이를 다 쓴다 */
+.of-over {
+  height: 100%;
 }
