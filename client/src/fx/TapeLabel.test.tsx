@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ACT_TITLES, TapeLabel, tapeLabelText } from "./TapeLabel";
@@ -19,4 +19,12 @@ describe("막 전환 테이프 라벨", () => {
     render(<TapeLabel act={2} />);
     expect(screen.getByRole("img", { name: "테이프 라벨 2막 – 사람이 쓴 규칙" })).toBeTruthy();
   });
+});
+
+it("손글씨 라벨 그림을 쓰고, 그림이 없으면 글자로 대신한다", () => {
+  const { container } = render(<TapeLabel act={3} />);
+  const img = container.querySelector("img")!;
+  expect(img.getAttribute("src")).toBe("/assets/hand/tape_act3.png");
+  fireEvent.error(img);
+  expect(container.textContent).toContain("3막 – 퍼져나감");
 });

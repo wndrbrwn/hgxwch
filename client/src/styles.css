@@ -415,6 +415,11 @@ body,
   transform: rotate(-2deg);
   letter-spacing: 0.05em;
 }
+.tape-hand-img {
+  display: block;
+  height: 2.4em;
+  transform: rotate(-2deg);
+}
 .tape-holo {
   position: absolute;
   right: 1ch;

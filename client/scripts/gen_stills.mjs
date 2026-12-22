@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createServer } from "vite";
+import { handDefs, handLine, HANDS } from "./hand.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const out = resolve(root, "public/assets/vhs/stills");
@@ -62,16 +63,16 @@ function entrance() {
 }
 
 function notebook() {
+  HANDS.eunhasu.size = 12; // 수첩 한 장에 맞는 크기
   const lines = [];
-  // 오른쪽 장: 번호 매긴 줄 대신 낙서 일곱 줄 (이름 목록과 같은 수)
-  for (let i = 0; i < 7; i++) {
-    const y = 66 + i * 18;
-    lines.push(`<path d="M168,${y - 4} q3,-4 5,0 t4,1" fill="none" stroke="#3b3a44" stroke-width="0.9"/>`);
-    lines.push(scribble(182, y - 3, 60 + rnd() * 50, 4));
-  }
+  // 오른쪽 장: 위쪽 세 줄은 앞 사람들 (알아볼 수 없는 낙서), 아래는 은하수 필체로 '4번' (act4.yaml text_insert 그대로)
+  for (let i = 0; i < 3; i++) lines.push(scribble(170, 60 + i * 15, 70 + rnd() * 50, 4));
+  const four = ["4번. 남. 고3 졸업.", "봉투 뜯어서 손에", "쥐고 있었음.", "모른다고 함.", "현관에 운동화", "두 켤레."];
+  four.forEach((t, i) => lines.push(handLine(t, 170, 112 + i * 15, "eunhasu").svg));
   // 왼쪽 장: 긴 메모
   for (let i = 0; i < 9; i++) lines.push(scribble(42, 64 + i * 15, 80 + rnd() * 28, 4));
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240">
+  <defs>${handDefs()}</defs>
   <rect width="320" height="240" fill="#0d0e12"/>
   <!-- 책상 -->
   <rect y="150" width="320" height="90" fill="#1f1b17"/>
