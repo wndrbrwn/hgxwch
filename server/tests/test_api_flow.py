@@ -183,7 +183,7 @@ def test_advance_walks_every_night_then_409_on_last(client):
         _finish_night(client, base, h)
         res = client.post(f"{base}/advance", headers=h)
         if res.status_code == 409:
-            assert res.json()["code"] == "last_night"
+            assert res.json()["code"] in ("last_night", "quit_interrupted")  # 4막은 집을 나서는 장면
             return
         assert res.status_code == 200, res.json()
         back = client.post(f"{base}/actions", headers=h, json={"type": "move", "screen": "main_menu"})
@@ -504,3 +504,29 @@ def test_greeting_deadline_waits_while_the_screen_was_cut_off(client, monkeypatc
 
     asyncio.run(routes.stream_events(_Request(), s.session_id, s.token))
     assert s.live.greet_due == {"별사탕": now + 20}
+
+
+def test_hanging_up_on_the_last_night_leaves_home_for_the_pcbang(client):
+    """4막 집에서 접속을 끊으면 20:30을 기다리지 않고 나간다. 못 본 공지는 나가기 전에 본다."""
+    base, h = _start(client)
+    _play_in(client, base, h)
+    s = _session(client, base, h)
+    while not s.clock.is_last_night:
+        s.clock.set_time(s.clock.night.end)
+        s.advance_night()
+    s.connect()
+    first = client.post(f"{base}/advance", headers=h)  # 대화방에 앉기 전, 메인 메뉴에서
+    assert (first.status_code, first.json()["code"]) == (409, "quit_interrupted")
+    assert s.night_started
+    client.app.state.clock_scale = 1.0
+    seen = []
+    for _ in range(200):
+        s.show_sec = (s.show_sec or 0) + 5
+        seen += client.app.state.events.poll(s)
+        if s.scene == "sc_pcbang" and not s.playbacks:
+            break
+    assert s.scene == "sc_pcbang" and s.clock.now.strftime("%H:%M") == "21:00"
+    assert "c_notice_author" in s.clues
+    notices = [e for e in seen if getattr(e, "step", "") == "system_msg" and "공지" in e.text]
+    assert len(notices) <= 1
+    assert client.post(f"{base}/advance", headers=h).json()["code"] == "last_night"
