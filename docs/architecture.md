@@ -310,5 +310,9 @@ state_patch     {partial_state}
 - `client/src/scenes/`: 골목(타이틀·엔딩), PC방(4막), 동생 방, 회원 모델(`people.ts`).
 - `content/chatter/*.yaml` + `server/app/game/chatter.py`: 회원들끼리의 수다 대본. LLM을 쓰지 않고, 사건 연출 중과 02:22에는 멈춘다. 플레이어가 말하면 대답을 먼저 보낸다.
 - 밤 시계는 이벤트 스트림을 읽는 창이 없으면 60초 뒤 멈춘다.
+- 자정 선택지가 떠 있는 동안은 밤이 끝나지 않는다(끝 1분 전에서 멈춤). `/events`를 다시 열면 고르지 않은 `choice` step을 맨 먼저 다시 보낸다. 엔딩이 정해지면 스트림은 스스로 닫힌다.
+- 고백(`confession`)은 PC방에서 `offline`으로 한 말만 센다. 접속해 있지 않은 사람에게 한 귓속말은 주제(`topic_asked`)로 기록하지 않는다.
+- 대답을 만드는 사이 밤·장면·접속 상태가 바뀌면 그 대답은 버린다(`GameSession.place`).
+- 어떤 일에 대한 써 둔 대사는 그 일이 일어난 뒤에만 쓴다(`written.py` `topic_ready`). 모델 실패 때의 대체 대사도 같다.
 
 - 서버를 다시 켜도 이어 가기: `SESSION_PERSIST=1`이면 `DATABASE_URL` 옆 `*-sessions.db`(0600)에 세션을 남긴다 (`server/app/game/persist.py`). 본명과 지운 문장이 들어 있어 기본은 꺼짐이고, 엔딩을 보거나 유휴 시간이 지나면 지운다. `GameSession`에 프로세스 시계(monotonic) 필드를 더하면 `_TRANSIENT`에도 넣는다.
