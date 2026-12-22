@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import secrets
 import time
-from collections import OrderedDict
+from collections import OrderedDict, deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -134,6 +134,8 @@ class GameSession:
     areas: set[str] = field(default_factory=set)  # 열린 영역 (홈페이지, 비밀 게시판 등)
     wrong_passwords: dict[str, int] = field(default_factory=dict)  # 대상별 틀린 횟수
     messages_sent: int = 0
+    # 최근에 받은 메시지의 client_msg_id. 같은 메시지가 다시 오면(재전송) 판정·대답을 되풀이하지 않는다
+    recent_msg_ids: deque[str] = field(default_factory=lambda: deque(maxlen=64))
     # NPC 메시지 앞 날짜 표시 (set_npc_mode timestamp, 예: 새벽세시 → "97/12/21"). 밤이 바뀌어도 남는다
     npc_stamps: dict[str, str] = field(default_factory=dict)
     # 콘텐츠 set_counter·counter_gte (예: room_video_views)

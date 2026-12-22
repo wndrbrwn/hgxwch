@@ -107,6 +107,11 @@ SessionId = Annotated[str, Path(description="세션 id")]
 Token = Annotated[str, Header(alias="X-Session-Token", description="세션 생성 때 받은 토큰")]
 
 
+async def _empty_stream() -> AsyncIterator[str]:
+    return
+    yield  # 비동기 생성기로 만든다
+
+
 def _not_implemented() -> NoReturn:
     raise HTTPException(status_code=501, detail="not implemented")
 
@@ -267,6 +272,9 @@ async def send_message(
         raise HTTPException(status_code=409, detail="not_in_chat")
     if body.channel == "whisper" and not body.to:
         raise HTTPException(status_code=422, detail="whisper_requires_to")
+    if body.client_msg_id in session.recent_msg_ids:
+        return SseResponse(_empty_stream())  # 재전송: 이미 처리한 메시지. 아무 일도 다시 일어나지 않는다
+    session.recent_msg_ids.append(body.client_msg_id)
     session.messages_sent += 1
     # 규칙 판정이 먼저다 (코드). 위반 반응이 NPC 대답보다 앞에 나간다
     judged = _live(request).on_message(session, body.channel, body.text, body.to)

@@ -273,6 +273,25 @@ def test_pcbang_accepts_offline_messages(client):
     assert res.status_code == 200
 
 
+def test_resent_message_is_not_judged_or_answered_twice(client):
+    base, h = _start(client)
+    _play_in(client, base, h)
+    for screen in ("club", "chat_room"):
+        client.post(f"{base}/actions", headers=h, json={"type": "move", "screen": screen})
+    s = _session(client, base, h)
+    provider = FakeProvider(["네."] * 5)
+    client.app.state.dialogue = NpcDialogue(client.app.state.content, provider, RuleValidator())
+    msg = {"channel": "room", "text": "안녕하세요", "client_msg_id": "dup1"}
+    first = client.post(f"{base}/messages", headers=h, json=msg)
+    calls = len(provider.calls)
+    again = client.post(f"{base}/messages", headers=h, json=msg)
+    assert first.status_code == again.status_code == 200
+    assert "data:" in first.text and again.text == ""
+    assert s.messages_sent == 1 and len(provider.calls) == calls
+    other = client.post(f"{base}/messages", headers=h, json={**msg, "client_msg_id": "dup2"})
+    assert "data:" in other.text and s.messages_sent == 2
+
+
 def test_pcbang_cast_is_present_and_eunhasu_after_arrival(client):
     content = client.app.state.content
     d = NpcDialogue(content, None, RuleValidator())  # type: ignore[arg-type]
