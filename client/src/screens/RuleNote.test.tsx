@@ -135,3 +135,20 @@ it("화면: 앞선 저장이 끝나기 전에 이어서 눌러도 앞의 선택�
   type("3 작성자 별사탕");
   await waitFor(() => expect(screen.getByText(/^3\..*\[가짜\] 작성자:별사탕/)).toBeTruthy());
 });
+
+it("화면: 결과 줄이 나오면 종이를 그 자리로 넘긴다", async () => {
+  const top = vi.spyOn(HTMLElement.prototype, "offsetTop", "get").mockImplementation(function (this: HTMLElement) {
+    return this.classList.contains("rn-page") ? 60 : 460;
+  });
+  const api = new MockApiClient({ delayMs: 0, random: () => 0 });
+  const { container } = render(
+    <GameProvider api={api} timing={{ modemMs: 0, typeCps: 0, fx: 0 }}>
+      <RuleNote />
+    </GameProvider>,
+  );
+  await waitFor(() => expect(screen.getByText(/^3\./)).toBeTruthy());
+  fireEvent.click(screen.getByText(/^\/비교/));
+  await screen.findByText("비교할 편지가 하나뿐입니다.");
+  expect(container.querySelector(".rn-page")!.scrollTop).toBe(400);
+  top.mockRestore();
+});

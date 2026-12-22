@@ -15,6 +15,12 @@ import { applyNoteCommand, diffLetters, parseAccuse, STATUS_LABEL, type NoteEntr
 /** 옆 칸에서 고를 수 있는 이름. 순서는 회원 목록 순서일 뿐이다 */
 export const SUSPECTS = ["0000", "별사탕", "브릿팝", "출근중", "새벽세시", "은하수", "없음"] as const;
 
+/** 종이(스크롤 칸)를 el이 맨 위에 오도록 넘긴다 */
+function turnTo(el: HTMLElement | null): void {
+  const page = el?.closest<HTMLElement>(".rn-page");
+  if (el && page) page.scrollTop = el.offsetTop - page.offsetTop;
+}
+
 /** onExit이 있으면 나갈 때 대화방으로 옮기지 않고 그것을 부른다 (4막 PC방에서 겹쳐 열 때) */
 export function RuleNote({ onExit }: { onExit?: () => void } = {}) {
   const { state, move, act, getLetter, refresh } = useGame();
@@ -35,6 +41,16 @@ export function RuleNote({ onExit }: { onExit?: () => void } = {}) {
       live = false;
     };
   }, [versions.join(","), getLetter]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // 펼친 단서와 결과 줄은 규칙들 아래에 붙는다. 종이를 그 자리로 넘겨 준다 (화면 밖에 찍혀 아무 일 없는 것처럼 보이지 않게)
+  const cluesAt = useRef<HTMLDivElement>(null);
+  const msgAt = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (showClues) turnTo(cluesAt.current);
+  }, [showClues]);
+  useEffect(() => {
+    if (msg.length) turnTo(msgAt.current);
+  }, [msg]);
 
   const latest = letters[letters.length - 1];
   const rules = useMemo(() => (latest ? latest.lines.filter((l) => l.text != null) : []), [latest]);
@@ -106,7 +122,7 @@ export function RuleNote({ onExit }: { onExit?: () => void } = {}) {
         })}
         <div>{HR}</div>
         {showClues && (
-          <div role="list" aria-label="알게 된 것">
+          <div ref={cluesAt} role="list" aria-label="알게 된 것">
             <div className="dim">──── 알게 된 것 ────</div>
             {clues.length === 0 && <div className="dim">아직 없습니다.</div>}
             {clues.map((c) => (
@@ -115,11 +131,13 @@ export function RuleNote({ onExit }: { onExit?: () => void } = {}) {
             <div>{HR}</div>
           </div>
         )}
-        {msg.map((m, i) => (
-          <div key={i} className="sys">
-            {m}
-          </div>
-        ))}
+        <div ref={msgAt}>
+          {msg.map((m, i) => (
+            <div key={i} className="sys">
+              {m}
+            </div>
+          ))}
+        </div>
       </ScrollPane>
       <div className="rn-side" role="group" aria-label="고른 규칙">
         {cur ? (
@@ -149,7 +167,11 @@ export function RuleNote({ onExit }: { onExit?: () => void } = {}) {
       </div>
       </div>
       <div className="dim">
-        {"번호 진짜|가짜|모름 · 번호 작성자 대화명|없음 · 번호 메모 글 · /비교 · "}
+        {"번호 진짜|가짜|모름 · 번호 작성자 대화명|없음 · 번호 메모 글\n"}
+        <Pick input="/비교" onPick={submit}>
+          /비교 : 지난 편지와 비교
+        </Pick>
+        {" · "}
         <Pick input="/단서" onPick={submit}>
           {`/단서 : 알게 된 것 (${clues.length})`}
         </Pick>

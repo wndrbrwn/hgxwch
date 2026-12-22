@@ -108,7 +108,7 @@ export function ServerLog({ onExit }: { onExit: () => void }) {
         )}
         {"번호 또는 년-월(예: 1999-12) : 열기 / "}
         <Pick input="0" onPick={submit}>
-          0 또는 /나가기 : 이전 화면
+          0 : 이전 화면
         </Pick>
       </div>
       <Prompt onSubmit={submit} onBack={() => submit("0")} />

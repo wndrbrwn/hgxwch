@@ -76,7 +76,7 @@ export const ROOM_HELP = [
   "/저장로그    저장한 로그 보기",
   "/나가기, /q  대화방 나가기",
   "PgUp, PgDn   지난 대화 보기",
-  "↑, ↓         앞서 친 말 다시 부르기",
+  "위아래 키    앞서 친 말 다시 부르기",
 ];
 
 // 메시지마다 화면에 찍힌 글자 수. 쪽지함·편지를 보고 돌아와도 이미 나온 대사를 처음부터 다시 치지 않는다
@@ -238,6 +238,8 @@ export function ChatRoom() {
         }}
         onSubmit={(t) => {
           tracer.current?.send(Date.now());
+          // 안내는 다음 줄을 치면 걷는다. 두면 새 대화가 그 위로 밀려 보이지 않는다
+          setHelp(false);
           setWhisperHelp(false);
           setNotice(null);
           const h = parseHandleChange(t);

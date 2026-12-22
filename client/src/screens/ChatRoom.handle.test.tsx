@@ -121,3 +121,22 @@ it("하다 만 귓속말과 모르는 명령은 대화로 새지 않는다", asy
   expect(sent).not.toHaveBeenCalled();
   expect(document.body.textContent).toContain(UNKNOWN_COMMAND);
 });
+
+it("도움말은 다음 줄을 치면 걷힌다 (새 대화가 도움말 위로 밀려 가려지지 않게)", async () => {
+  const api = new MockApiClient({ delayMs: 0, random: () => 0 });
+  render(
+    <GameProvider api={api} timing={{ modemMs: 0, typeCps: 0, fx: 0 }}>
+      <ChatRoom />
+    </GameProvider>,
+  );
+  const input = await screen.findByLabelText("입력");
+  const send = (v: string) =>
+    act(async () => {
+      fireEvent.change(input, { target: { value: v } });
+      fireEvent.submit(input.closest("form")!);
+    });
+  await send("/?");
+  expect(screen.getByRole("note").textContent).toContain("대화방 명령어");
+  await send("/w");
+  expect(screen.queryByRole("note")).toBeNull();
+});
