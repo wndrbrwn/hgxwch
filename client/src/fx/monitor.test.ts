@@ -3,14 +3,18 @@ import { barrelMap, barrelOffset, CURVE_MIN_SCALE, displacementScale, fitScale, 
 import { barClock, pageStep, wholeLinePad } from "./Monitor";
 
 describe("fitScale", () => {
-  it("창에 들어가는 가장 큰 0.5 단위 배율이고 1배 밑으로 줄이지 않는다", () => {
+  it("창에 들어가는 가장 큰 0.5 단위 배율이다", () => {
     expect(fitScale(1280, 800)).toBe(1.5);
     expect(fitScale(1920, 1080)).toBe(2);
     expect(fitScale(2560, 1440)).toBe(2.5);
     expect(fitScale(3840, 2160)).toBe(4);
-    expect(fitScale(500, 400)).toBe(1);
     expect(fitScale(0, 0)).toBe(1);
     expect(fitScale(Number.NaN, 800)).toBe(1);
+  });
+  it("1배도 안 들어가는 창에서는 화면이 잘리지 않게 줄인다. 테두리만 모자라면 1배 그대로", () => {
+    expect(fitScale(800, 480)).toBe(1);
+    expect(fitScale(320, 844)).toBe(0.5);
+    expect(fitScale(800, 360)).toBe(0.75);
   });
 });
 

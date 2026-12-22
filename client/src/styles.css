@@ -39,9 +39,11 @@ body,
   inset: 0;
   display: grid;
   place-items: center;
-  overflow: auto;
+  overflow: hidden;
 }
 .bezel {
+  /* 창이 틀보다 작아도 가운데에 오게 자리 크기를 줄여 둔다 (실제 크기는 transform이 정한다) */
+  margin: -200px;
   position: relative;
   box-sizing: content-box;
   width: 640px;
@@ -96,6 +98,12 @@ body,
   border: 2px outset #e0e0e0;
   font: 14px/14px "NeoDunggeunmo", "HgxSymbols", "GulimChe", monospace;
   cursor: pointer;
+}
+@media (max-width: 700px), (max-height: 420px) {
+  /* 줄인 화면에서도 손가락으로 누를 만하게 */
+  .bar-back {
+    padding: 0 12px;
+  }
 }
 .bar-back:active {
   border-style: inset;

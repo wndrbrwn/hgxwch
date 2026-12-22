@@ -95,13 +95,14 @@ export const SCREEN_H = 480;
 /** 화면 둘레의 각진 모니터 테두리 두께. 확대 계산에 포함한다. */
 export const BEZEL = 16;
 
-/** 창 크기에 맞는 확대 배율. 0.5 단위로 내림하고 1배 밑으로는 줄이지 않는다 (줄이면 글자가 뭉개진다). */
+/** 창 크기에 맞는 확대 배율. 0.5 단위로 내림한다. 1배도 안 들어가는 창(휴대폰, 작은 창)에서만 잘리지 않게 화면에 꼭 맞춰 줄인다 (테두리는 잘려도 된다). */
 export function fitScale(viewW: number, viewH: number): number {
   const w = SCREEN_W + BEZEL * 2;
   const h = SCREEN_H + BEZEL * 2;
   if (!(viewW > 0 && viewH > 0)) return 1;
   const raw = Math.min(viewW / w, viewH / h);
-  return Math.max(1, Math.floor(raw * 2) / 2);
+  if (raw >= 1) return Math.floor(raw * 2) / 2;
+  return Math.min(1, viewW / SCREEN_W, viewH / SCREEN_H);
 }
 
 /**
