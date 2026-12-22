@@ -313,6 +313,7 @@ void main(){
   float d=b2(q*.5)*.25+b2(q);
   float g=fract(sin(dot(q+floor(uTime*12.)*7.,vec2(12.9898,78.233)))*43758.5453)-.5;
   c+=g*.022;
+  c*=mod(q.y,2.)<1.?1.:.9;
   gl_FragColor=vec4(floor(c*31.+d)/31.,1.);
 }`;
 

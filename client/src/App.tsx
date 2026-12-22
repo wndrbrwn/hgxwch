@@ -5,6 +5,8 @@ import { Monitor } from "./fx/Monitor";
 import { AMBIENCE, MOD_ASSETS, QUIET_GAIN, armAudioUnlock, audioEngine, onAudioReady, othersClick, playLoop, playMod, playSfx } from "./fx/sound";
 import { fxBoost } from "./fx/crt";
 import { fxIntensity, loadSettings, soundGain } from "./game/settings";
+import { Room } from "./room3d/Room";
+import { roomInfo, TITLE_ROOM } from "./room3d/info";
 import { ScreenRouter } from "./screens/ScreenRouter";
 import { Title } from "./screens/Title";
 
@@ -27,9 +29,11 @@ function GameMonitor(props: { children: ReactNode }) {
   }, [fx]);
   const s = state.session;
   return (
-    <Monitor screen={s ? s.screen : undefined} clock={s?.game_clock} intensity={timing.fx > 0 ? Math.min(1, timing.fx + boost) : 0}>
-      {props.children}
-    </Monitor>
+    <Room info={roomInfo(state)}>
+      <Monitor screen={s ? s.screen : undefined} clock={s?.game_clock} intensity={timing.fx > 0 ? Math.min(1, timing.fx + boost) : 0}>
+        {props.children}
+      </Monitor>
+    </Room>
   );
 }
 
@@ -110,9 +114,11 @@ export function App(props: { api: ApiClient; timing?: Partial<Timing>; title?: b
   const [started, setStarted] = useState(!props.title);
   if (!started)
     return (
-      <Monitor intensity={fxIntensity(loadSettings().fx)}>
-        <Title onStart={() => setStarted(true)} />
-      </Monitor>
+      <Room info={TITLE_ROOM}>
+        <Monitor intensity={fxIntensity(loadSettings().fx)}>
+          <Title onStart={() => setStarted(true)} />
+        </Monitor>
+      </Room>
     );
   return (
     <GameProvider api={props.api} timing={props.timing}>

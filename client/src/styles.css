@@ -598,3 +598,92 @@ body,
 .of-over {
   height: 100%;
 }
+
+/* ---- 방 (room3d/Room.tsx). 통신 화면 뒤에 저해상도 3D 방을 깐다. 전환은 카메라가 걷는 것뿐, CSS 애니메이션은 없다 ---- */
+.room-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  visibility: hidden;
+}
+.room-on .room-canvas {
+  visibility: visible;
+}
+.room3d[data-away] .room-desk {
+  visibility: hidden;
+}
+.room-on .monitor {
+  overflow: hidden;
+}
+/* 방이 있으면 테두리는 3D 모니터가 맡고, 여기는 유리 둘레의 어두운 틈만 남긴다 */
+.room-on .bezel {
+  background: #0c0b0a;
+  border-color: #000;
+}
+.room-stand {
+  position: fixed;
+  right: 12px;
+  bottom: 10px;
+  background: #c0c0c0;
+  color: #000;
+  border: 2px outset #e0e0e0;
+  font: 16px/20px "NeoDunggeunmo", "HgxSymbols", monospace;
+  cursor: pointer;
+}
+.room-stand:active {
+  border-style: inset;
+}
+.room-hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  color: #e8e8e0;
+  font: 32px/40px "NeoDunggeunmo", "HgxSymbols", monospace;
+  white-space: pre;
+}
+.room-osd {
+  position: absolute;
+  top: 28px;
+  left: 36px;
+  display: flex;
+  gap: 1ch;
+}
+.room-osd-date {
+  top: auto;
+  bottom: 28px;
+}
+.room-dot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 4px;
+  height: 4px;
+  margin: -2px;
+  background: #e8e8e0;
+}
+.room-label,
+.room-line {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0 1ch;
+  background: #000a;
+}
+.room-label {
+  top: 58%;
+  font-size: 16px;
+  line-height: 24px;
+}
+.room-line {
+  bottom: 96px;
+}
+.room-keys {
+  position: absolute;
+  right: 36px;
+  bottom: 32px;
+  font-size: 16px;
+  line-height: 20px;
+  color: #a8a8a0;
+}
