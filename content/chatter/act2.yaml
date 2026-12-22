@@ -1,0 +1,86 @@
+# 2막 수다 대본. ai_tell: 에이전트가 씀. 형식은 act1.yaml과 같다.
+threads:
+  - id: ch_a2_booth
+    night: n2
+    when: { time_gte: "23:12" }
+    until: "23:44"
+    cast: [byeolsatang, sysop, chulgeun]
+    lines:
+      - { npc: byeolsatang, text: "오늘 부스에 할머니 할아버지 오셨어용 금혼식이래용", gap: 4 }
+      - { npc: byeolsatang, text: "반짝이 배경 골라 드렸더니 할아버지가 눈부시다고 선글라스 쓰심ㅋㅋ", gap: 5 }
+      - { npc: chulgeun, text: "50년이면 쉰 번을 참은 것이오.", gap: 6 }
+      - { npc: sysop, text: "날수로는 18,262일임.", gap: 4 }
+      - { npc: byeolsatang, text: "둘 다 결혼 못할거 같아용", gap: 3 }
+      - { npc: chulgeun, text: "나는 했소.", gap: 6 }
+  - id: ch_a2_rule7
+    night: n2
+    when: { event_done: ev_letter_v2 }
+    until: "00:15"
+    cast: [byeolsatang, sysop, chulgeun]
+    lines:
+      - { npc: byeolsatang, text: "7번 봐용 인사 안하면 회원이 아니래ㅋㅋ", gap: 6 }
+      - { npc: chulgeun, text: "좋은 말 아니오. 누가 썼는지 사람이 됐구려.", gap: 5 }
+      - { npc: byeolsatang, text: "11번은 뭐예용? 한명 많으면?", gap: 5 }
+      - { npc: sysop, text: "현재 표시 인원과 목록 일치함 ※", gap: 6 }
+      - { npc: byeolsatang, text: "세봤어용?ㅋㅋ", gap: 3 }
+      - { npc: sysop, text: "항상 셈.", gap: 5 }
+  - id: ch_a2_shopping
+    night: n2
+    when: { time_gte: "23:55" }
+    until: "00:50"
+    cast: [sysop, chulgeun, byeolsatang]
+    lines:
+      - { npc: sysop, text: "Y2K 대비 물품 현황. 생수 12, 양초 40, 건전지 24.", gap: 6 }
+      - { npc: byeolsatang, text: "양초가 왜 40개예용", gap: 3 }
+      - { npc: sysop, text: "묶음이 20개 단위였음.", gap: 4 }
+      - { npc: chulgeun, text: "쌀은 샀소?", gap: 5 }
+      - { npc: sysop, text: "...안 샀음.", gap: 7 }
+      - { npc: chulgeun, text: "불만 밝히고 굶겠구려.", gap: 5 }
+  - id: ch_a2_london_time
+    night: n2
+    when: { time_gte: "00:45" }
+    until: "01:55"
+    cast: [britpop, byeolsatang, chulgeun]
+    lines:
+      - { npc: byeolsatang, text: "여자친구 이름이 뭐예용?", gap: 6 }
+      - { npc: britpop, text: "런던 이름이라 말해도 모를걸", gap: 5 }
+      - { npc: byeolsatang, text: "그래도용", gap: 3 }
+      - { npc: britpop, text: "Jane", gap: 11 }
+      - { npc: byeolsatang, text: "저번엔 Anne이라고 했는뎅", gap: 5 }
+      - { npc: britpop, text: "Jane Anne", gap: 6 }
+      - { npc: chulgeun, text: "이름이 긴 처자구려.", gap: 5 }
+  - id: ch_a2_elevator
+    night: n2
+    when: { time_gte: "01:20" }
+    until: "02:18"
+    cast: [dawn3am, byeolsatang, sysop]
+    lines:
+      - { npc: dawn3am, text: "...엘리베이터가 5층에 섰어요", gap: 6 }
+      - { npc: byeolsatang, text: "누가 탔나부당", gap: 4 }
+      - { npc: dawn3am, text: "...5층은 비어 있어요. 01시 11분에도 섰고요", gap: 12 }
+      - { npc: sysop, text: "센서 오류임.", gap: 4 }
+      - { npc: dawn3am, text: "...네. 안내 방송이... 문이 닫힙니다, 까지만 나와요", gap: 13 }
+      - { npc: byeolsatang, text: "올라가지 마용ㅠㅠ", gap: 4 }
+      - { npc: dawn3am, text: "...안 올라가요. 내려오고 있어서요", gap: 14 }
+      - { npc: dawn3am, text: "...아무도 안 탔네요. 다행이에요", gap: 25 }
+  - id: ch_a2_company
+    night: n2
+    when: { time_gte: "01:45" }
+    until: "02:19"
+    cast: [chulgeun, sysop, byeolsatang]
+    lines:
+      - { npc: byeolsatang, text: "아저씨 아직 야근이에용?", gap: 5 }
+      - { npc: chulgeun, text: "그렇소. 옆자리 젊은이가 시끄럽구려. 총을 쏘고 있소.", gap: 6 }
+      - { npc: byeolsatang, text: "은행에서용???", gap: 3 }
+      - { npc: chulgeun, text: "...전산 점검 소리 말이오.", gap: 11 }
+      - { npc: sysop, text: "그런 점검은 없음.", gap: 6 }
+  - id: ch_a2_after222
+    night: n2
+    when: { event_done: ev_222_dilemma }
+    cast: [byeolsatang, sysop, chulgeun, dawn3am]
+    lines:
+      - { npc: byeolsatang, text: "물고기자리가 누구예용?", gap: 8 }
+      - { npc: byeolsatang, text: "다들 자용?", gap: 25 }
+      - { npc: chulgeun, text: "밤이 늦었소. 이만 가보겠소.", gap: 10 }
+      - { npc: sysop, text: "회원 목록에 없음 ※", gap: 9 }
+      - { npc: dawn3am, text: "...지금은요", gap: 14 }
