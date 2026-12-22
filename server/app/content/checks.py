@@ -106,6 +106,7 @@ def run_checks(b: ContentBundle, report: Report) -> None:
     _check_logs(b, report)
     _check_fallback(b, report)
     _check_leak_terms(b, report)
+    _check_chatter(b, report)
 
 
 # ----------------------------------------------------------------------------- 정의 모으기
@@ -568,6 +569,30 @@ def iter_issues_by_code(report: Report) -> Iterator[tuple[str, int]]:
     for i in report.issues:
         counts[f"{i.severity}:{i.code}"] += 1
     yield from sorted(counts.items())
+
+
+def _check_chatter(b: ContentBundle, report: Report) -> None:
+    """수다 줄기: id 중복, 없는 밤·인물, 조건 어휘, 본명 노출. 스크립트 전용 존재는 수다를 떨지 않는다."""
+    _dupes("chatter", [(t.id, f"chatter:{t.id}") for t in b.chatter], report)
+    nights = {n.id for a in b.acts.values() for n in a.all_nights}
+    names = [v for k, v in b.truth.real_names.items() if k != "player" and not v.startswith("{")]
+    events = {e.id for a in b.acts.values() for e in a.events}
+    for t in b.chatter:
+        where = f"chatter:{t.id}"
+        if t.night not in nights:
+            report.error("chatter_night", where, f"없는 밤: {t.night}")
+        for npc in t.cast:
+            ch = b.characters.get(npc)
+            if ch is None or not ch.uses_llm:
+                report.error("chatter_npc", where, f"수다를 떨 수 없는 인물: {npc}")
+        for v in check_condition_vocab(t.when, where) if t.when else ():
+            (report.error if v.status == "error" else report.warning)("vocab", where, f"조건 키 {v.key}")
+        for ref in condition_refs(t.when, where, None) if t.when else ():
+            if ref.kind == "event" and ref.value not in events:
+                report.error("undefined_event", where, f"없는 이벤트: {ref.value}")
+        for ln in t.lines:
+            if any(n in ln.text for n in names):
+                report.error("chatter_real_name", where, f"본명이 들어 있다: {ln.text}")
 
 
 def _check_leak_terms(b: ContentBundle, report: Report) -> None:

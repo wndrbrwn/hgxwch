@@ -26,6 +26,7 @@ from app.game.memory import NpcMemory
 from app.game.traces import PlayerTraces
 
 if TYPE_CHECKING:
+    from app.game.chatter import ChatterState
     from app.game.rules import RuleState
 
 
@@ -165,6 +166,8 @@ class GameSession:
     hint_levels: dict[str, int] = field(default_factory=dict)
     pending_hint: tuple[str, str] | None = None  # (NPC id, 먼저 꺼낼 화제). 그 NPC가 한 번 말하면 지운다
     director_log: list[Any] = field(default_factory=list)
+    chatter: ChatterState = field(default_factory=lambda: _new_chatter())  # 회원들끼리의 수다 진행
+    last_said: float | None = None  # 플레이어가 마지막으로 말한 실제 시각 (monotonic). 수다가 잠깐 멈춘다
     last_wall: float | None = None  # 마지막으로 시계를 흘린 실제 시각 (monotonic 초)
 
     # ------------------------------------------------------------------ 읽기
@@ -385,6 +388,12 @@ class SessionStore:
             raise GameError("session_not_found")
         self._touch(session_id)
         return s
+
+
+def _new_chatter() -> ChatterState:
+    from app.game.chatter import ChatterState  # chatter가 session을 다시 불러오므로 늦게 가져온다
+
+    return ChatterState()
 
 
 def _new_rule_state() -> RuleState:

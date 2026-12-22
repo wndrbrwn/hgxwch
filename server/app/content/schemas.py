@@ -574,6 +574,34 @@ class Common(Strict):
 # ----------------------------------------------------------------------------- fallback/*.yaml
 
 
+class ChatterLine(Strict):
+    npc: str
+    text: str = Field(min_length=1, max_length=120)
+    gap: float = Field(ge=0, le=60, description="앞 줄 뒤 실제 초. 타자 시간은 따로 더한다")
+
+
+class ChatterThread(Strict):
+    """회원들끼리 주고받는 수다 한 줄기 (chatter/*.yaml). 정해진 문장만 쓴다."""
+
+    id: Annotated[str, Field(pattern=r"^ch_[a-z0-9_]+$")]
+    night: str
+    when: Condition | None = None
+    until: HHMM | None = None
+    cast: list[str] = Field(min_length=1)
+    lines: list[ChatterLine] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _speakers_in_cast(self) -> ChatterThread:
+        extra = {ln.npc for ln in self.lines} - set(self.cast)
+        if extra:
+            raise ValueError(f"{self.id}: cast에 없는 사람이 말한다: {sorted(extra)}")
+        return self
+
+
+class ChatterFile(Strict):
+    threads: list[ChatterThread]
+
+
 class FallbackLines(BaseModel):
     """npc_id → topic → 대사 목록. default는 필수."""
 

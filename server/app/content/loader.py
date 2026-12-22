@@ -21,6 +21,8 @@ from app.content.schemas import (
     BbsFrontMatter,
     BbsPost,
     Character,
+    ChatterFile,
+    ChatterThread,
     Common,
     Difficulty,
     FallbackLines,
@@ -114,6 +116,8 @@ class ContentBundle:
     leak_terms: LeakTerms = field(default_factory=LeakTerms)
     # 새벽세시 자료실 로그 본문 (logs/<id>.log). id → 줄 목록. 없으면 archive가 summary 인용으로 대신한다
     logs: dict[str, list[str]] = field(default_factory=dict)
+    # 대화방 수다 줄기 (chatter/*.yaml). 파일 이름 순, 적힌 순서대로
+    chatter: list[ChatterThread] = field(default_factory=list)
 
 
 def default_content_dir() -> Path:
@@ -244,6 +248,13 @@ def validate_content(root: Path | None = None) -> tuple[ContentBundle | None, Re
             if fb is not None:
                 fallback[path.stem] = fb
 
+    chatter: list[ChatterThread] = []
+    for path in sorted((root / "chatter").glob("*.yaml")):
+        rel = _rel(root, path)
+        cf = _parse(ChatterFile, _read_yaml(root, path, report), rel, report)
+        if cf is not None:
+            chatter += cf.threads
+
     bbs: dict[str, BbsPost] = {}
     for path in sorted((root / "bbs").rglob("*.md")):
         post = _load_bbs_post(root, path, report)
@@ -284,6 +295,7 @@ def validate_content(root: Path | None = None) -> tuple[ContentBundle | None, Re
         bbs=bbs,
         leak_terms=leak_terms or LeakTerms(),
         logs=logs,
+        chatter=chatter,
     )
     run_checks(bundle, report)
     return (bundle if report.ok else None), report
