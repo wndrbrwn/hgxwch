@@ -3,6 +3,7 @@ import type { SessionState } from "../api/types";
 import { MockApiClient } from "../api/mock/server";
 import { GameProvider } from "../game/GameProvider";
 import { resetDownloads } from "../game/downloads";
+import * as sound from "../fx/sound";
 import { Archive, FILES, toMedia, visibleFiles } from "./Archive";
 
 afterEach(cleanup);
@@ -187,4 +188,25 @@ it("동생방.avi를 재생하면 서버가 정한 길이로 영상이 돈다", 
   expect(document.querySelector(".vhs-osd")?.textContent).toBe("▶ PLAY 0:00:00");
   await type("0");
   expect(document.querySelector(".vhs-frame")).toBeNull();
+});
+
+it("222.MOD 미리듣기는 누를 때마다 들린다. 서버가 틀어 주면 겹쳐 틀지 않는다", async () => {
+  const cue = vi.spyOn(sound, "playModCue").mockImplementation(() => undefined);
+  const api = new MockApiClient({ delayMs: 0, random: () => 0 });
+  const create = api.createSession.bind(api);
+  vi.spyOn(api, "createSession").mockImplementation(async (req) => {
+    const res = await create(req);
+    return { ...res, state: { ...res.state, act: 3, unlocked_areas: [] } };
+  });
+  const sent = vi.spyOn(api, "action").mockResolvedValue({ accepted: true, events: [{ type: "event", event_id: "ev_mod_preview", step: "play_audio", asset: "mod222_preview", sec: 30 }] });
+  vi.spyOn(api, "getState").mockImplementation(async () => ({ ...(await create({ difficulty: "normal", record_input: true })).state, act: 3, unlocked_areas: [] }));
+  render(<GameProvider api={api} timing={{ modemMs: 0, typeCps: 0, fx: 0 }}><Archive /></GameProvider>);
+  fireEvent.click(await screen.findByText(/222\.MOD/));
+  fireEvent.click(await screen.findByText("1. 미리듣기"));
+  await waitFor(() => expect(sent).toHaveBeenCalledTimes(1));
+  await act(async () => {});
+  expect(cue).not.toHaveBeenCalled();
+  sent.mockResolvedValue({ accepted: true, events: [] });
+  fireEvent.click(await screen.findByText("1. 미리듣기"));
+  await waitFor(() => expect(cue).toHaveBeenCalledWith({ sec: sound.MOD_PREVIEW_SEC }));
 });

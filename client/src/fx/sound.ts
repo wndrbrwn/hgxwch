@@ -290,3 +290,19 @@ export function playMod(opts: { gain?: number } = {}): Stop | null {
     setTimeout(() => p.stop(), fadeSec * 1000);
   };
 }
+
+/** 222.MOD 미리듣기 길이(초). act3 ev_mod_preview와 같다 */
+export const MOD_PREVIEW_SEC = 30;
+let modCue: Stop | null = null;
+/** 이야기 안에서 222.MOD를 튼다. 앞서 틀던 것이 있으면 줄이고 새로 튼다 (두 곡이 겹치지 않게). sec 뒤에 천천히 끈다 */
+export function playModCue(opts: { gain?: number; sec?: number | null } = {}): void {
+  modCue?.(0.5);
+  const stop = playMod({ gain: opts.gain });
+  modCue = stop;
+  if (stop && opts.sec)
+    setTimeout(() => {
+      if (modCue !== stop) return; // 벌써 다른 것으로 바뀌었다
+      modCue = null;
+      stop(2);
+    }, opts.sec * 1000);
+}

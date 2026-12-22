@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ApiClient } from "./api/client";
 import { GameProvider, useGame, type Timing } from "./game/GameProvider";
 import { Monitor } from "./fx/Monitor";
-import { AMBIENCE, MOD_ASSETS, QUIET_GAIN, armAudioUnlock, audioEngine, onAudioReady, othersClick, playLoop, playMod, playSfx } from "./fx/sound";
+import { AMBIENCE, MOD_ASSETS, QUIET_GAIN, armAudioUnlock, audioEngine, onAudioReady, othersClick, playLoop, playModCue, playSfx } from "./fx/sound";
 import { CREEP_FADE_SEC, CREEP_NIGHT, FX_BOOST, ramp } from "./fx/crt";
 import { soundGain } from "./game/settings";
 import { roomInfo } from "./room3d/info";
@@ -110,8 +110,7 @@ function AudioLayer() {
         continue;
       }
       // 222.MOD 미리듣기·전체 (act3 ev_mod_preview 30초, act4 ev_mod_names). sec가 있으면 그만큼 뒤 천천히 끈다
-      const stop = playMod({ gain });
-      if (stop && c.sec) setTimeout(() => stop(2), c.sec * 1000);
+      playModCue({ gain, sec: c.sec });
     }
     clearSfx();
   }, [state.sfx, clearSfx]);

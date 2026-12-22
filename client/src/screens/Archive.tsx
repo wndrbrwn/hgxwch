@@ -1,7 +1,7 @@
 // 자료실. 파일을 고르면 종류에 맞는 명령(재생·거꾸로·확대·미리듣기)을 MediaAction으로 보낸다.
 // 돌아온 글줄만 보여 준다. 소리·그림 에셋은 사람이 만든 것만 쓴다 (여기서는 글과 잡음 줄뿐).
 import { useEffect, useRef, useState } from "react";
-import { playSfx } from "../fx/sound";
+import { MOD_PREVIEW_SEC, playModCue, playSfx } from "../fx/sound";
 import type { GameAction } from "../api/types";
 import { BYTES_PER_SEC, downloadState, FILE_BYTES, listMark, progressLine, startDownload, syncDownloadSession } from "../game/downloads";
 import { useGame } from "../game/GameProvider";
@@ -169,6 +169,8 @@ export function Archive() {
     const view: PhotoView = a.type === "media" && a.region === "background" ? "background" : verb === "zoom" ? "zoom" : "full";
     void act(a).then((res) => {
       if (pid && res?.accepted) setPhoto({ id: pid, view });
+      // 미리듣기는 언제 눌러도 들린다. 서버 연출(play_audio)은 한 번뿐이라, 오지 않았으면 여기서 튼다
+      if (res && f?.id === "mod222" && verb === "preview" && !res.events.some((e) => "step" in e && e.step === "play_audio")) playModCue({ sec: MOD_PREVIEW_SEC });
     });
   };
   const row = (input: string, text: string) => (
