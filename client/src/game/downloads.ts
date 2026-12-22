@@ -27,6 +27,16 @@ export function startDownload(id: string, now: number = Date.now()): void {
 
 export function resetDownloads(): void {
   started.clear();
+  owner = null;
+}
+
+// 받는 중인 목록은 세션 하나의 것이다. 새 게임(다른 세션)이면 비운다
+let owner: string | null = null;
+export function syncDownloadSession(sessionId: string | null | undefined): void {
+  const sid = sessionId ?? null;
+  if (sid === owner) return;
+  if (owner !== null) started.clear();
+  owner = sid;
 }
 
 /** 받는 중이 아니면 null */

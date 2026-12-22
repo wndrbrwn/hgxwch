@@ -1,4 +1,4 @@
-import { BYTES_PER_SEC, downloadState, FILE_BYTES, listMark, progressLine, resetDownloads, startDownload } from "./downloads";
+import { BYTES_PER_SEC, downloadState, FILE_BYTES, listMark, progressLine, resetDownloads, startDownload, syncDownloadSession } from "./downloads";
 
 afterEach(resetDownloads);
 
@@ -29,4 +29,13 @@ it("222.MOD는 98%에서 끊긴다", () => {
   expect(s).toMatchObject({ pct: 98, failed: true, done: false });
   expect(listMark(s)).toBe(" (끊김)");
   expect(progressLine(s, 10)).toBe("[██████████]  98%");
+});
+
+it("다른 세션(새 게임)이 되면 받는 중이던 것을 비운다", () => {
+  syncDownloadSession("s1");
+  startDownload("photo_a3", 0);
+  syncDownloadSession("s1");
+  expect(downloadState("photo_a3", 1000)).not.toBeNull();
+  syncDownloadSession("s2");
+  expect(downloadState("photo_a3", 1000)).toBeNull();
 });

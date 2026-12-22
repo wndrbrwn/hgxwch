@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { playSfx } from "../fx/sound";
 import type { GameAction } from "../api/types";
-import { downloadState, listMark, progressLine, startDownload } from "../game/downloads";
+import { downloadState, listMark, progressLine, startDownload, syncDownloadSession } from "../game/downloads";
 import { useGame } from "../game/GameProvider";
 import { Pick } from "./Pick";
 import { Prompt } from "./Prompt";
@@ -82,6 +82,7 @@ export function Archive() {
   const [dawn, setDawn] = useState(false);
   const dawnNo = state.session?.unlocked_areas.includes(DAWN_AREA) ? String(files.length + (logNo ? 2 : 1)) : null;
   const f = sel ? files[Number(sel) - 1] : null;
+  syncDownloadSession(state.session?.session_id);
   // 받는 중인 파일이 있으면 1초마다 다시 그린다 (진행은 시작 시각에서 계산)
   const [, setTick] = useState(0);
   const receiving = files.some((x) => {
