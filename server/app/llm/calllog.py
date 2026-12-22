@@ -139,6 +139,16 @@ class CallLog:
             "reasons": dict(sorted(reasons.items(), key=lambda kv: -kv[1])),
         }
 
+    def per_session_cost(self, since_day: str) -> tuple[int, float]:
+        """(세션 수, 세션당 평균 비용). eval.md '세션당 비용' 추적용."""
+        with self._lock:
+            row = self._db.execute(
+                "SELECT COUNT(DISTINCT session_id), COALESCE(SUM(cost_usd), 0) FROM llm_calls WHERE day >= ?",
+                (since_day,),
+            ).fetchone()
+        n = int(row[0])
+        return n, (float(row[1]) / n if n else 0.0)
+
     def spent_on(self, day: str) -> float:
         with self._lock:
             row = self._db.execute(
@@ -218,6 +228,8 @@ def main(argv: list[str] | None = None) -> int:
     for row in log.summary(since):
         print("\t".join("-" if row[c] is None else str(row[c]) for c in cols))
     print(f"오늘(UTC) 비용: ${log.spent_on(utc_today()):.4f}")
+    n, avg = log.per_session_cost(since)
+    print(f"세션 {n}개, 세션당 평균 비용 ${avg:.4f}")
     rs = log.reply_summary(since)
     print(
         f"NPC 대사 {rs['replies']}개, 대체 대사 비율 {rs['fallback_rate']},"

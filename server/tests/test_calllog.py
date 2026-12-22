@@ -51,6 +51,8 @@ def test_records_and_summary(tmp_path: Path) -> None:
     assert npc["first_token_p50_ms"] == 50.0 and npc["first_token_p95_ms"] == 150.0
     assert abs(log.spent_on(utc_today()) - 0.021) < 1e-9
     assert log.summary("9999-01-01") == []
+    n, avg = log.per_session_cost(utc_today())
+    assert n == 2 and abs(avg - 0.0105) < 1e-9
 
 
 def test_no_text_columns(tmp_path: Path) -> None:
@@ -77,7 +79,7 @@ def test_report_cli(tmp_path: Path, capsys) -> None:  # type: ignore[no-untyped-
     CallLog(db)(_rec())
     assert main(["--db", str(db)]) == 0
     out = capsys.readouterr().out
-    assert "npc\t1\t0\t0" in out and "오늘(UTC) 비용" in out
+    assert "npc\t1\t0\t0" in out and "오늘(UTC) 비용" in out and "세션당 평균 비용 $0.0100" in out
     assert main(["--db", str(tmp_path / "none.db")]) == 1
 
 
