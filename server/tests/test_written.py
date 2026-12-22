@@ -16,7 +16,7 @@ from app.content import load_content
 from app.content.loader import default_content_dir
 from app.game import SessionStore
 from app.game.session import ChatLine
-from app.game.topics import AUTHOR, MODERN, REAL_NAME, SMALL_TALK, small_talk
+from app.game.topics import AUTHOR, HOUR, MODERN, REAL_NAME, SMALL_TALK, small_talk
 from app.llm.fake import FakeProvider
 
 
@@ -123,7 +123,7 @@ def test_every_small_talk_line_is_clean(content):
     v = RuleValidator()
     names = [n for k, n in content.truth.real_names.items() if k != "player" and not n.startswith("{")]
     for npc, topics in content.smalltalk.items():
-        assert set(topics) <= {*SMALL_TALK, MODERN, REAL_NAME, AUTHOR}, npc
+        assert set(topics) <= {*SMALL_TALK, MODERN, REAL_NAME, AUTHOR, HOUR}, npc
         ctx = ValidationContext(
             npc_id=npc, forbidden_terms=tuple(names), others=others_of(content, npc), player_text="카톡 해요"
         )
@@ -332,6 +332,22 @@ def test_a_question_with_a_written_answer_is_never_ignored(content, s):
 
     assert asyncio.run(go("은하수님은 왜 안 와요"))
     assert asyncio.run(go("별사탕님은 무슨 일 하세요"))
+    assert asyncio.run(go("2시 22분에 누가 들어와요"))
+    s.clues.add("c_letter_v1")
+    assert asyncio.run(go("세번째 규칙 누구 거예요"))
+
+
+def test_asking_about_that_hour_gets_only_not_knowing(content, s):
+    from app.ai.confirm import affirms, explains
+
+    p = FakeProvider(["안 나와야 함"])
+    d = NpcDialogue(content, p, RuleValidator())
+    for who in ("byeolsatang", "britpop", "sysop", "chulgeun"):
+        for text in ("2시 22분에 누가 들어와요", "02:22에 오는 거 은하수 맞죠"):
+            said, _ = asyncio.run(d.generate(s, content.characters[who], text))
+            assert said in content.smalltalk[who]["time_222"]
+            assert not affirms(said) and not explains(said)
+    assert p.calls == []
 
 
 def test_before_the_album_a_photo_question_is_about_the_booth_photo(content, s):
