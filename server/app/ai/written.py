@@ -277,6 +277,22 @@ def _told_all(content: ContentBundle, s: GameSession, npc: Character, text: str)
     return any(t in mine and topic_ready(s, t) and said & set(mine[t]) for t in asked)
 
 
+REUSE_AFTER = 6  # 그 사이 다른 말을 이만큼 했으면 같은 대답을 또 해도 사람답다
+
+
+def _said_long_ago(content: ContentBundle, s: GameSession, npc: Character, text: str) -> str | None:
+    """써 둔 잡담을 다 쓴 주제를 또 물었을 때. 한참 전에 한 대답을 다시 한다 (나이를 물으면 같은 나이로)."""
+    if len(text) > MAX_HEARD:
+        return None
+    said = [c.text for c in s.chat_log if c.speaker == npc.handle and len(c.text) > 3]
+    before, recent = said[:-REUSE_AFTER], said[-REUSE_AFTER:]
+    for topic in small_talk(text):
+        for line in _lines_for(content, s, npc, topic):
+            if any(t in line for t in before) and not any(t in line for t in recent):
+                return line
+    return None
+
+
 def chat_line(content: ContentBundle, s: GameSession, npc: Character, text: str) -> str | None:
     """맞는 주제가 없는 잡담에 쓰는 맞장구·얼버무림. 어디에나 붙는 말이라 줄마다 한 번만 쓴다.
 
@@ -291,7 +307,7 @@ def chat_line(content: ContentBundle, s: GameSession, npc: Character, text: str)
     else:
         topic = LISTEN if own_story(text) else SHRUG if idle_question(text) else None
     if topic is None:
-        return None
+        return _said_long_ago(content, s, npc, text)
     said = [c.text for c in s.chat_log if c.speaker == npc.handle]
     lines = _lines_for(content, s, npc, topic)
     return next((line for line in lines if not any(t in line for t in said if len(t) > 3)), None)

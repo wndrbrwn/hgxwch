@@ -921,3 +921,34 @@ def test_a_reply_that_repeats_what_the_player_said_earlier_is_retried(content, s
     npc = content.characters["byeolsatang"]
     text, _ = asyncio.run(d.generate(s, npc, "꼬리부터 뜯었다 오늘은"))
     assert "받은 사람" not in text
+
+
+@pytest.mark.parametrize(
+    ("reply", "heard"),
+    [
+        ("19살용 ^^;;", "밖에 눈 와요?"),
+        ("7, 안녕하세요~", "규칙 어기면 어떻게 돼요?"),
+        ("확임 중임 ※", "02:22에 접속하면 뭐 나와요?"),
+        ("96시간, 기억에 남는 건 없어용...", "왜 숨겨요?"),
+        ("0000 씨, 글이 또 떴어용^^;;", "고마워요"),
+        ("별사탕은 안된다고 했다. 이상하군용;;", "편지 누가 쓴 거예요?"),
+    ],
+)
+def test_replies_agent_a_found_odd_are_caught(reply, heard):
+    assert broken(reply, "byeolsatang", heard)
+
+
+def test_foreign_letters_are_caught(content):
+    ctx = ValidationContext(npc_id="byeolsatang", withheld_fact_ids=(), withheld_texts=(), public_texts=())
+    assert RuleValidator().check("저도 그런 글에 찰เกร겨용 ^^;;", ctx).reason == "garbled"
+
+
+def test_a_small_talk_answer_comes_back_after_a_while(content, s):
+    npc = content.characters["byeolsatang"]
+    ages = content.smalltalk["byeolsatang"]["age"]
+    for line in ages:
+        s.chat_log.append(ChatLine(npc.handle, line))
+    assert chat_line(content, s, npc, "몇 살이에요?") is None
+    for i in range(6):
+        s.chat_log.append(ChatLine(npc.handle, f"붕어빵 {i}개째 먹는 중이에용"))
+    assert chat_line(content, s, npc, "몇 살이에요?") in ages
