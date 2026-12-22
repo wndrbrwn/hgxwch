@@ -590,7 +590,7 @@ class NpcDialogue:
         others_said = [
             c.text
             for c in session.chat_log[-PARROT_LINES:]
-            if c.speaker not in (npc.handle, session.handle) and c.heard_by(npc.handle)
+            if c.speaker != npc.handle and c.heard_by(npc.handle) and squash(c.text) not in squash(text)
         ]
         ctx = self._ctx(session, npc)
         facts = assemble(self._content, npc, ctx)

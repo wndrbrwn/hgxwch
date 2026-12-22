@@ -72,6 +72,9 @@ def drop_clock(text: str, player_text: str) -> str:
 
 _PAST_TENSE = "".join(chr(0xAC00 + i * 28 + 20) for i in range(399))  # 받침이 ㅆ인 글자
 
+# 이 동호회 사람들이 묻지 않아도 꺼내는 날짜
+_KNOWN_DATES = {("1", "1"), ("2", "29"), ("12", "20"), ("12", "25"), ("12", "26"), ("12", "28"), ("12", "31")}
+
 
 def broken(text: str, npc_id: str, player_text: str = "") -> bool:
     """작은 모델이 말을 맺지 못했거나 뜻 없는 조각만 낸 대답인가 ('그요', 'Oh,', '02시 01분 15초...')."""
@@ -83,6 +86,11 @@ def broken(text: str, npc_id: str, player_text: str = "") -> bool:
     if re.search(r"(대답|답|말|생각|침묵|입력)(을|만)?\s?한다[.]?$", t):  # 소설의 지문
         return True
     if npc_id not in ("britpop", "eunhasu") and re.search(rf"[{_PAST_TENSE}]다\.$", t):  # 해라체 서술문
+        return True
+    dates = set(re.findall(r"(\d{1,2})월\s?(\d{1,2})일", t))
+    if dates - _KNOWN_DATES and not re.search(r"\d일|언제|날짜|며칠|몇\s?일", player_text):
+        return True  # 묻지 않은 날짜는 대개 지어낸 것이다
+    if npc_id != "chulgeun" and re.search(r"[가-힣]\s씨(?=[\s,.?!]|$)", t):  # 여기서는 '님'이라고 부른다
         return True
     if re.search(r"(버려|줘|켜|꺼|봐)함(?![가-힣])", t):  # 어미가 어긋난 말 ('켜버려함')
         return True
