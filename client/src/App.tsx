@@ -6,7 +6,7 @@ import { AMBIENCE, MOD_ASSETS, QUIET_GAIN, armAudioUnlock, audioEngine, onAudioR
 import { fxBoost } from "./fx/crt";
 import { soundGain } from "./game/settings";
 import { roomInfo } from "./room3d/info";
-import { Room } from "./room3d/Room";
+import { prepareRoom, Room } from "./room3d/Room";
 import { ScreenRouter } from "./screens/ScreenRouter";
 import { Title } from "./screens/Title";
 
@@ -113,6 +113,10 @@ export function App(props: { api: ApiClient; timing?: Partial<Timing>; title?: b
   // 타이틀은 실제 실행(main.tsx)에서만 켠다. 세션은 타이틀을 지나야 만든다
   const [started, setStarted] = useState(!props.title);
   const [resume, setResume] = useState(false);
+  // 타이틀을 보는 동안 방을 미리 준비한다 (WebGL2가 없는 환경에서는 아무 일도 없다)
+  useEffect(() => {
+    if (props.title && typeof WebGL2RenderingContext !== "undefined") void prepareRoom();
+  }, [props.title]);
   if (!started)
     return (
       <Title

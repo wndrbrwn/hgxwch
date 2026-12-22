@@ -137,7 +137,7 @@ export function buildShell(t: RoomTiles): MeshBuilder {
   b.rbox([DOOR.x0 - 0.06, DOOR.y1, Z - 0.022], [DOOR.x1 + 0.06, DOOR.y1 + 0.06, Z + 0.1], 0.008, t.dark, f);
   b.rbox([DOOR.x0, 0, Z - 0.01], [DOOR.x1, 0.022, Z + 0.1], 0.006, t.dark, f);
   // 바깥 골목: 눈 깔린 땅, 가로등 받은 담벼락
-  b.quad([-2.5, GROUND_Y - 0.02, -3.6], [4.5, GROUND_Y - 0.02, -3.6], [4.5, GROUND_Y - 0.02, -Z - 0.2], [-2.5, GROUND_Y - 0.02, -Z - 0.2], t.snow, { size: 0.9, glow: 0.7, tint: [0.62, 0.44, 0.3] });
+  b.quad([-2.5, GROUND_Y - 0.02, -3.6], [4.5, GROUND_Y - 0.02, -3.6], [4.5, GROUND_Y - 0.02, -Z - 0.2], [-2.5, GROUND_Y - 0.02, -Z - 0.2], t.snow, { size: 0.9, glow: 0.7, tint: [0.95, 0.72, 0.52] });
   b.quad([-2.5, 4.2, -3.6], [4.5, 4.2, -3.6], [4.5, GROUND_Y - 0.02, -3.6], [-2.5, GROUND_Y - 0.02, -3.6], t.alley, { size: 1.5, glow: 0.8, cell: 1, tint: [0.92, 0.74, 0.6] });
   // 문밖: 어두운 부엌 겸 현관
   const dim = { size: WALL_M, cell: 0.2, tint: [0.62, 0.6, 0.56] as V3 };

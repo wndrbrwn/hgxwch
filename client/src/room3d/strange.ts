@@ -1,6 +1,8 @@
 // 방에서 조금씩 틀어지는 것들. 밤과 게임 시각만으로 정해지는 순수 함수다 (같은 때에 보면 늘 같다).
 // 놀래키지 않는다: 보고 있는 동안에는 바뀌지 않고, 설명도 하지 않는다 (CLAUDE.md 원칙 5·6).
 
+import { INK_222, INK_NIGHT } from "./ink";
+
 const T222 = 26 * 60 + 22;
 
 export type FeetMode = "pass" | "stop" | "stand" | "none";
@@ -34,10 +36,10 @@ export const knocking = (night: string, clock: string | null | undefined): boole
 export const canSleep = (clock: string | null | undefined): boolean => nightMinutes(clock) >= 26 * 60 + 30;
 /** 펜선이 방을 덮는 정도. 밤마다 짙어지고, 02:22이 다가오면 조금씩 더 번진다. 갑자기 바뀌지 않는다 */
 export function inkOf(night: string, clock: string | null | undefined, dim: boolean): number {
-  const n = Math.min(5, Math.max(1, Number(night.slice(1)) || 1));
   const now = nightMinutes(clock);
   const near = Math.min(1, Math.max(0, (now - (T222 - 40)) / 40));
-  return Math.min(1, 0.3 + (n - 1) * 0.13 + near * 0.12 + (dim ? 0.08 : 0));
+  const at222 = now >= T222 || dim ? INK_222 / 2 : 0;
+  return Math.min(1, (INK_NIGHT[night] ?? INK_NIGHT.n1!) + (near * INK_222) / 2 + at222);
 }
 
 export function strange(night: string, clock: string | null | undefined): Strange {

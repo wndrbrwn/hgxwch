@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { fitScale, SCREEN_H } from "../fx/crt";
 import { audioEngine, playMod, playSfx } from "../fx/sound";
-import { bake, Occluders } from "./bake";
+import { bake, bakeAll, Occluders } from "./bake";
 import { Atlas, createEngine, place, translation, type Camera, type Light, type Mesh, type MeshBuilder, type V3 } from "./engine";
 import { chores, label, newNight, settle, TAPE_END, TAPE_SEC, use, type Ctx, type RoomState } from "./chores";
 import {
@@ -12,8 +12,9 @@ import {
   deskCamera, doorModel, FLAKES, flakeAt, GROUND_Y, LIE, STAND, type SpotId,
 } from "./room";
 import { beep, footstep, mySteps, roomSound } from "./roomSound";
+import { INK_RISE_SEC } from "./ink";
 import { canSleep, inkOf, knocking, strange } from "./strange";
-import { boilerPaint, calendarPaint, memoPaint, moldPaint, paintRoom, SCREEN_COLS, screenPaint, wallpaperPaint } from "./textures";
+import { boilerPaint, calendarPaint, memoPaint, moldPaint, paintRoom, SCREEN_COLS, screenPaint, wallpaperPaint, type RoomTiles } from "./textures";
 import { bobbed, feetAt, inWindow, look, mix, pick, stepCamera } from "./walk";
 
 export interface RoomInfo {
@@ -56,6 +57,29 @@ export function osdClock(clock: string | null): string {
   if (!m) return "";
   const h = Number(m[4]);
   return `${m[1]}.${m[2]}.${m[3]}  ${h < 12 ? "AM" : "PM"}${String(h % 12 || 12).padStart(3)}:${m[5]}`;
+}
+
+interface RoomKit {
+  atlas: Atlas;
+  tiles: RoomTiles;
+  shell: MeshBuilder;
+  furniture: MeshBuilder;
+}
+let kit: Promise<RoomKit> | null = null;
+/** 재질을 칠하고 그림자를 굽는다. 한 번만 한다. 타이틀에서 미리 불러 두면 접속할 때 바로 보인다 */
+export function prepareRoom(): Promise<RoomKit> {
+  kit ??= (async () => {
+    const fonts = (document as Document & { fonts?: FontFaceSet }).fonts;
+    await fonts?.load?.('16px "NeoDunggeunmo"', "가").catch(() => undefined);
+    const atlas = new Atlas();
+    const tiles = paintRoom(atlas);
+    // 움직이지 않는 것은 그림자를 구워 둔다. 의자·문·커튼은 움직이므로 저희끼리의 구석 그늘만 갖는다
+    const shell = buildShell(tiles);
+    const furniture = buildFurniture(tiles);
+    await bakeAll([shell, furniture], { lights: BAKE_LIGHTS });
+    return { atlas, tiles, shell, furniture };
+  })();
+  return kit;
 }
 
 type Mode = "desk" | "rise" | "walk" | "sit" | "lie" | "getup";
@@ -215,19 +239,14 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
     let stopped = false;
     let raf = 0;
     let dispose = () => {};
-    const start = () => {
+    const start = async () => {
       if (stopped) return;
       const probe = document.createElement("canvas").getContext?.("2d");
       if (!probe) return;
-      const atlas = new Atlas();
-      const tiles = paintRoom(atlas);
+      const { atlas, tiles, shell, furniture } = await prepareRoom();
+      if (stopped) return;
       const eng = createEngine(cv, atlas);
       if (!eng) return;
-      // 움직이지 않는 것은 그림자를 구워 둔다. 의자·문·커튼은 움직이므로 저희끼리의 구석 그늘만 갖는다
-      const shell = buildShell(tiles);
-      const furniture = buildFurniture(tiles);
-      const solid = new Occluders([shell, furniture]);
-      for (const x of [shell, furniture]) bake(x, solid, { lights: BAKE_LIGHTS });
       const selfShade = (x: MeshBuilder) => {
         bake(x, new Occluders([x]), { lights: [], reach: 0.25 });
         return eng.mesh(x);
@@ -239,7 +258,7 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
         cup: eng.mesh(buildRamen(tiles, false)), cupOpen: eng.mesh(buildRamen(tiles, true)),
       };
       let slips: Mesh | null = null;
-      const painted: Record<string, string> = { wall: "n1" };
+      const painted: Record<string, string> = {};
       const repaint = (key: string, value: string, fn: () => void) => {
         if (painted[key] === value) return;
         painted[key] = value;
@@ -247,6 +266,7 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
       };
       let last = 0;
       let lamp = 1;
+      let ink = -1;
       let planted = "";
       let stepAt = 0;
       const t00 = performance.now();
@@ -256,7 +276,7 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
         raf = requestAnimationFrame(frame);
         const w = world.current;
         const i = info.current;
-        if (document.hidden || now - last < (w.mode === "desk" ? 120 : 32)) return;
+        if (document.hidden || now - last < (w.mode === "desk" ? (eng.light ? 600 : 110) : 32)) return;
         const dt = Math.min(0.1, (now - last) / 1000);
         last = now;
         const odd = strange(i.night, i.clock);
@@ -355,6 +375,9 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
           slips = i.clues.length ? eng.mesh(buildSlips(tiles, i.clues.length)) : null;
         }
 
+        // 펜선은 INK_RISE_SEC에 걸쳐 천천히 번지고 걷힌다
+        const wantInk = inkOf(i.night, i.clock, i.dim);
+        ink = ink < 0 ? wantInk : ink + Math.max(-dt / INK_RISE_SEC, Math.min(dt / INK_RISE_SEC, wantInk - ink));
         // 빛
         const want = w.room.light && !i.dim ? 1 : 0;
         const rate = i.dim ? dt / 3 : dt * 8;
@@ -363,7 +386,7 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
         const glow = 1 + 0.9 * (1 - f); // 불이 꺼지면 모니터 빛이 방 끝까지 닿는다
         const hall = Math.min(1, w.doorAngle);
         const lights: Light[] = [
-          { pos: LAMPS.lamp, color: [1.3 * f, 1.38 * f, 1.08 * f], radius: 2.1 },
+          { pos: LAMPS.lamp, color: [1.72 * f, 1.8 * f, 1.46 * f], radius: 2.5 },
           { pos: LAMPS.monitor, color: [0.16 * glow, 0.27 * glow, 0.85 * glow], radius: 0.8 + 0.5 * (1 - f) },
           { pos: LAMPS.street, color: w.room.curtain ? [0.08, 0.05, 0.02] : [3.2, 1.75, 0.6], radius: 1.5 },
           { pos: LAMPS.hall, color: [0.5 * hall, 0.36 * hall, 0.18 * hall], radius: 1.4 },
@@ -402,7 +425,7 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
         if (w.room.ramen === "eaten") items.push({ mesh: m.cupOpen });
 
         eng.resize(vw, vh);
-        eng.draw({ camera: w.cam, lights, ambient: ambient(f), fog: { color: [0.015, 0.015, 0.03], near: 2.5, far: 9 }, ink: inkOf(i.night, i.clock, i.dim), time }, items);
+        eng.draw({ camera: w.cam, lights, ambient: ambient(f), fog: { color: [0.015, 0.015, 0.03], near: 2.5, far: 9 }, ink, time }, items);
 
         // 자막
         if (w.queue.length && now - w.lineAt > LINE_MS) {
@@ -423,10 +446,7 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
         eng.dispose();
       };
     };
-    // 텍스처에 글자를 찍기 전에 글꼴을 기다린다. 글꼴이 안 와도 방은 그린다
-    const fonts = (document as Document & { fonts?: FontFaceSet }).fonts;
-    if (fonts?.load) void fonts.load('16px "NeoDunggeunmo"', "가").then(start, start);
-    else start();
+    void start();
     return () => {
       stopped = true;
       cancelAnimationFrame(raf);
@@ -496,7 +516,7 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
 
 const count_ = (l: readonly string[]) => l.join("\n");
 /** 불을 꺼도 완전히 캄캄하지는 않다 */
-const ambient = (f: number): V3 => [0.05 + 0.3 * f, 0.056 + 0.32 * f, 0.11 + 0.23 * f];
+const ambient = (f: number): V3 => [0.06 + 0.36 * f, 0.066 + 0.38 * f, 0.125 + 0.28 * f];
 
 function context(w: { ajar: boolean; feetVisible: boolean; knocks: number; room: RoomState }, i: RoomInfo, now: number): Ctx {
   return { night: i.night, connected: i.connected, now, odd: strange(i.night, i.clock), ajar: w.ajar, clues: i.clues, feetVisible: w.feetVisible, knock: w.knocks > 0 && !w.room.opened, sleepy: canSleep(i.clock) };
