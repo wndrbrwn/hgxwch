@@ -713,3 +713,17 @@ def test_breaking_rules_on_the_last_night_leads_to_the_pcbang_not_a_dead_end(cli
             if s.scene == "sc_pcbang" or not s.connected:
                 break
     assert s.scene == "sc_pcbang"
+
+
+def test_the_last_night_never_runs_out_before_an_ending(client):
+    base, h, s = _session_at(client, "n5")
+    s.clock.set_time(s.clock.night.end - timedelta(minutes=2))  # 자정이 지나도록 집에 앉아 있었다
+    client.app.state.clock_scale = 200.0
+    with client.stream("GET", f"{base}/events", headers=h) as r:
+        for _ in r.iter_lines():
+            if client.app.state.events.pending_choice(s) or not s.connected:
+                break
+    assert s.connected
+    assert client.app.state.events.pending_choice(s)
+    res = client.post(f"{base}/choices", headers=h, json={"choice": "mc_keep"})
+    assert res.status_code == 200 and s.ending == "B"
