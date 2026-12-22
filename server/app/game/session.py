@@ -27,6 +27,7 @@ from app.game.traces import PlayerTraces
 
 if TYPE_CHECKING:
     from app.game.chatter import ChatterState
+    from app.game.persist import SessionFile
     from app.game.rules import RuleState
 
 
@@ -315,6 +316,7 @@ class SessionStore:
         idle_ttl_sec: float = 0.0,
         pressure_idle_sec: float = 1800.0,
         now: Callable[[], float] = time.monotonic,
+        file: SessionFile | None = None,
     ) -> None:
         """max_sessions·idle_ttl_sec가 0이면 제한 없음 (테스트 기본값)."""
         self._clock_factory = clock_factory or (lambda: build_clock(content))
@@ -325,12 +327,16 @@ class SessionStore:
         self.idle_ttl_sec = idle_ttl_sec
         self.pressure_idle_sec = pressure_idle_sec  # 가득 찼을 때 이만큼 안 쓴 세션은 버려도 된다
         self._now = now
+        self.file = file  # 서버를 다시 켜도 이어 가게 남기는 곳 (persist.py). 없으면 메모리에만
 
     @classmethod
     def from_env(cls, content: ContentBundle) -> SessionStore:
-        """공개 서버용. 세션은 메모리에만 있으므로 수와 유휴 시간을 묶어 둔다."""
+        """공개 서버용. 세션 수와 유휴 시간을 묶어 둔다. SESSION_PERSIST=1이면 파일에도 남긴다."""
+        from app.game.persist import SessionFile  # persist가 session을 다시 불러오므로 늦게 가져온다
+
         return cls(
             content,
+            file=SessionFile.from_env(),
             max_sessions=int(os.environ.get("SESSION_MAX", "500")),
             idle_ttl_sec=float(os.environ.get("SESSION_IDLE_HOURS", "24")) * 3600,
             pressure_idle_sec=float(os.environ.get("SESSION_PRESSURE_IDLE_MIN", "30")) * 60,
@@ -388,6 +394,12 @@ class SessionStore:
 
     def get(self, session_id: str, token: str) -> GameSession:
         s = self._sessions.get(session_id)
+        if s is None and self.file is not None:
+            s = self.file.load(session_id, self._clock_factory, self.idle_ttl_sec)
+            if s is not None and secrets.compare_digest(s.token.encode(), token.encode()):
+                self._evict()
+                self._sessions[session_id] = s
+                self._touch(session_id)
         if s is None:
             raise GameError("session_not_found")
         if not secrets.compare_digest(s.token.encode(), token.encode()):  # 비ASCII 토큰도 500 없이 거절
@@ -397,6 +409,14 @@ class SessionStore:
             raise GameError("session_not_found")
         self._touch(session_id)
         return s
+
+    def save_all(self) -> None:
+        """메모리에 있는 세션을 파일에 옮긴다. 엔딩을 본 것과 오래된 것은 지운다."""
+        if self.file is None:
+            return
+        for s in list(self._sessions.values()):
+            self.file.save(s)
+        self.file.expire(self.idle_ttl_sec)
 
 
 def _new_chatter() -> ChatterState:

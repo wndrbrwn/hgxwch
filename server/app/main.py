@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -17,6 +18,9 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from app.api.limits import BodySizeLimit, RateLimiter
 from app.api.models import PLAIN_SSE_EVENTS, ErrorBody, StoryEvent
 from app.api.routes import router
+
+if TYPE_CHECKING:
+    from app.game import SessionStore
 
 API_VERSION = "0.1.0"
 log = logging.getLogger(__name__)
@@ -102,7 +106,29 @@ def build_openapi(app: FastAPI) -> dict[str, Any]:
 async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     if not hasattr(app.state, "dialogue"):  # 테스트는 미리 꽂아 둔다
         _wire_game(app)
-    yield
+    store = getattr(app.state, "sessions", None)
+    if store is None or store.file is None:
+        yield
+        return
+    saver = asyncio.create_task(_keep_sessions(store))
+    try:
+        yield
+    finally:
+        saver.cancel()
+        store.save_all()
+        store.file.close()
+
+
+async def _keep_sessions(store: SessionStore) -> None:
+    """몇 초마다 세션을 파일에 옮긴다. 한 번 실패해도 게임은 계속된다."""
+    from app.game.persist import SAVE_EVERY_SEC
+
+    while True:
+        await asyncio.sleep(SAVE_EVERY_SEC)
+        try:
+            store.save_all()
+        except Exception as err:  # 본문(본명 등)이 섞일 수 있어 종류만 남긴다
+            log.warning("세션 저장 실패 (%s)", type(err).__name__)
 
 
 def _wire_game(app: FastAPI) -> None:

@@ -78,6 +78,15 @@ class GameClock:
         self.now = self.night.start
         return self.night
 
+    def restore(self, night_id: str, now: datetime, deadline: datetime | None) -> None:
+        """저장한 세션을 되살릴 때만 쓴다 (persist.py). 그 밤이 콘텐츠에 없으면 ValueError."""
+        index = next((i for i, n in enumerate(self.nights) if n.id == night_id), None)
+        if index is None or not self.nights[index].start <= now <= self.nights[index].end:
+            raise ValueError("저장한 시각이 지금 콘텐츠의 밤과 맞지 않음")
+        self._index = index
+        self.now = now
+        self._deadline = deadline
+
     # ------------------------------------------------------------------ 카운트다운
 
     @property

@@ -285,7 +285,7 @@ state_patch     {partial_state}
 
 - `client/src/room3d/engine.ts`: 의존성 없는 WebGL1 로우폴리 엔진(세로 240줄, 꼭짓점 격자, 15비트 디더). `room3d/`는 플레이어 방, `client/src/scenes/`는 나머지 장면(타이틀 골목, 4막 PC방, 동생 방, 밤 끝 방, 2007년 골목)이다. 새 장면은 `SceneDef`(prepaint → build → frame)로 만들고 `SceneCanvas`로 그린다. WebGL이 없으면 예전 그림이나 빈 화면으로 대신한다.
 - 회원끼리 떠드는 대사는 `content/chatter/act*.yaml` 대본을 서버(`game/chatter.py`)가 재생한다. LLM을 쓰지 않는다.
-- 이어서 접속: 클라이언트가 세션 id·토큰과 장면·자정 선택지를 localStorage에, 대화 줄·쪽지를 sessionStorage에 둔다(`client/src/game/save.ts`). 서버 세션은 아직 메모리에만 있어서 서버를 다시 켜면 처음부터 한다.
+- 이어서 접속: 클라이언트가 세션 id·토큰과 장면·자정 선택지를 localStorage에, 대화 줄·쪽지를 sessionStorage에 둔다(`client/src/game/save.ts`). 서버를 다시 켜도 이어 가려면 아래 `SESSION_PERSIST`를 켠다.
 
 ---
 
@@ -298,3 +298,4 @@ state_patch     {partial_state}
 - `content/chatter/*.yaml` + `server/app/game/chatter.py`: 회원들끼리의 수다 대본. LLM을 쓰지 않고, 사건 연출 중과 02:22에는 멈춘다. 플레이어가 말하면 대답을 먼저 보낸다.
 - 밤 시계는 이벤트 스트림을 읽는 창이 없으면 60초 뒤 멈춘다.
 
+- 서버를 다시 켜도 이어 가기: `SESSION_PERSIST=1`이면 `DATABASE_URL` 옆 `*-sessions.db`(0600)에 세션을 남긴다 (`server/app/game/persist.py`). 본명과 지운 문장이 들어 있어 기본은 꺼짐이고, 엔딩을 보거나 유휴 시간이 지나면 지운다. `GameSession`에 프로세스 시계(monotonic) 필드를 더하면 `_TRANSIENT`에도 넣는다.
