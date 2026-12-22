@@ -506,7 +506,7 @@ void main(){
   c=c*1.12;c=(c*(1.+c*.12))/(1.+c*.52);
   float l=dot(c,Y);
   c+=mix(vec3(-.006,.004,.016),vec3(.016,.006,-.014),smoothstep(.05,.6,l));
-  vec2 d=v-.5;c*=1.-dot(d,d)*.95;
+  vec2 d=v-.5;c*=1.-dot(d,d)*.7;
   float g=h(floor(v/uPx/vec2(1.6,1.))+floor(uTime*18.)*13.7)-.5;
   c+=g*(.045-.02*l);
   o=vec4(clamp(c,0.,1.)*.985+.012,1.);
@@ -531,16 +531,20 @@ export interface Mesh {
 }
 export interface Engine {
   mesh(b: MeshBuilder): Mesh;
+  /** 이미 올린 덩어리를 고쳐 올린다 (꼭짓점 수가 같을 때만: 나중에 구운 그림자를 얹을 때) */
+  update(m: Mesh, b: MeshBuilder): void;
   free(m: Mesh): void;
   /** 안쪽 해상도를 정한다 (세로 LINES줄 기준) */
   resize(cssW: number, cssH: number): void;
   draw(scene: Scene, items: readonly { mesh: Mesh; model?: Mat4 }[]): void;
   dispose(): void;
+  /** 느린 기계라 가볍게 그리는 중 */
+  readonly light: boolean;
 }
 
 /** 세로 줄 수. 느린 기계에서는 LINES_LOW로 내려간다 */
 export const LINES = 540;
-export const LINES_LOW = 360;
+export const LINES_LOW = 300;
 /** 화면 비율에 맞춘 안쪽 해상도 */
 export function innerSize(cssW: number, cssH: number, lines = LINES): [number, number] {
   if (!(cssW > 0 && cssH > 0)) return [Math.round((lines * 4) / 3), lines];
@@ -684,6 +688,8 @@ export function createEngine(canvas: HTMLCanvasElement, atlas: Atlas): Engine | 
 
   const I = identity();
   let slow = 0;
+  let frames = 0;
+  const probe = new Uint8Array(4);
   const pass = (to: Target | null, from: WebGLTexture, unit = 0) => {
     gl.bindFramebuffer(gl.FRAMEBUFFER, to?.fb ?? null);
     gl.viewport(0, 0, to?.w ?? W, to?.h ?? H);
@@ -691,6 +697,9 @@ export function createEngine(canvas: HTMLCanvasElement, atlas: Atlas): Engine | 
     gl.bindTexture(gl.TEXTURE_2D, from);
   };
   return {
+    get light() {
+      return lines === LINES_LOW;
+    },
     mesh(b) {
       const vao = gl.createVertexArray()!;
       const buffer = gl.createBuffer()!;
@@ -703,6 +712,11 @@ export function createEngine(canvas: HTMLCanvasElement, atlas: Atlas): Engine | 
       });
       gl.bindVertexArray(null);
       return { vao, buffer, count: b.data.length / STRIDE };
+    },
+    update(m, b) {
+      if (b.data.length / STRIDE !== m.count) return;
+      gl.bindBuffer(gl.ARRAY_BUFFER, m.buffer);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, new Float32Array(b.data));
     },
     free(m) {
       gl.deleteVertexArray(m.vao);
@@ -798,10 +812,11 @@ export function createEngine(canvas: HTMLCanvasElement, atlas: Atlas): Engine | 
       gl.uniform1f(vTime!, s.time);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.activeTexture(gl.TEXTURE0);
-      // 소프트웨어로 그리는 기계: 몇 장 내리 느리면 줄 수를 낮춘다
-      if (lines !== LINES_LOW) {
-        slow = performance.now() - t0 > 45 ? slow + 1 : 0;
-        if (slow > 6) lines = LINES_LOW;
+      // 가끔 한 점을 읽어 정말 다 그려질 때까지 걸린 시간을 잰다. 느린 기계면 한 단계씩 가볍게
+      if (++frames % 12 === 0 && lines !== LINES_LOW) {
+        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, probe);
+        slow = performance.now() - t0 > 40 ? slow + 1 : 0;
+        if (slow >= 2) lines = LINES_LOW;
       }
     },
     // 컨텍스트를 강제로 버리지 않는다: 같은 캔버스를 StrictMode가 다시 쓴다
