@@ -52,6 +52,19 @@ threads:
       - { npc: byeolsatang, text: "기계 아저씨가 와서 렌즈 닦아줬어용", gap: 6 }
       - { npc: sysop, text: "해결됐음?", gap: 4 }
       - { npc: byeolsatang, text: "안에서 닦아야 된대용ㅋㅋ", gap: 9 }
+  - id: ch_n3_hum
+    night: n3
+    when: { time_gte: "01:48" }
+    until: "02:18"
+    cast: [dawn3am, britpop, byeolsatang]
+    lines:
+      - { npc: dawn3am, text: "...복도 전등이 하나씩 켜지고 있어요", gap: 8 }
+      - { npc: byeolsatang, text: "켜지는건 좋은거잖아용", gap: 6 }
+      - { npc: dawn3am, text: "...센서등이라서요. 사람이 지나가야 켜져요", gap: 14 }
+      - { npc: britpop, text: "운동하시나 보지. 새벽에 뛰는 사람 있어", gap: 8 }
+      - { npc: dawn3am, text: "...네. 천천히 뛰시네요", gap: 18 }
+      - { npc: dawn3am, text: "...이제 제 앞 전등만 남았어요", gap: 26 }
+      - { npc: byeolsatang, text: "인사하세용^^", gap: 9 }
   - id: ch_n3_after
     night: n3
     when: { event_done: ev_222_n3 }
@@ -92,6 +105,29 @@ threads:
       - { npc: sysop, text: "좌석 24석 중 7석 예약함. 23번은 이미 예약돼 있었음.", gap: 8 }
       - { npc: byeolsatang, text: "누구로용?", gap: 4 }
       - { npc: sysop, text: "우리 동호회로.", gap: 12 }
+  - id: ch_n4_teeth
+    night: n4
+    when: { time_gte: "00:36" }
+    until: "01:08"
+    cast: [byeolsatang, britpop]
+    lines:
+      - { npc: byeolsatang, text: "오늘은 손님이 한명도 없었는데용", gap: 6 }
+      - { npc: byeolsatang, text: "사진은 열여섯장 나왔어용", gap: 7 }
+      - { npc: britpop, text: "공짜네 좋겠다", gap: 6 }
+      - { npc: byeolsatang, text: "다 웃고 있어서 기분 좋아용", gap: 8 }
+      - { npc: britpop, text: "누가?", gap: 9 }
+      - { npc: byeolsatang, text: "우리용^^", gap: 14 }
+  - id: ch_n4_letter
+    night: n4
+    when: { time_gte: "00:46" }
+    until: "01:09"
+    cast: [britpop, byeolsatang, sysop]
+    lines:
+      - { npc: britpop, text: "대필 손님이 편지 돌려달래. 자기가 직접 쓰겠대", gap: 8 }
+      - { npc: byeolsatang, text: "잘된거 아니예용?", gap: 5 }
+      - { npc: britpop, text: "나한테 의뢰한 적이 없대. 근데 글씨가 내 글씨야", gap: 12 }
+      - { npc: sysop, text: "그럼 회수할 필요 없음.", gap: 7 }
+      - { npc: britpop, text: "그치? 편하네", gap: 9 }
   - id: ch_n4_dawn
     night: n4
     when: { all: [ { event_done: ev_dawn_disk }, { time_gte: "01:20" } ] }
@@ -102,6 +138,17 @@ threads:
       - { npc: byeolsatang, text: "번개는 내일인데용ㅋㅋ", gap: 6 }
       - { npc: dawn3am, text: "...아. 네. 눈이 많이 와서요", gap: 14 }
       - { npc: britpop, text: "눈 안 오는데", gap: 9 }
+  - id: ch_n4_warm
+    night: n4
+    when: { time_gte: "01:46" }
+    until: "02:18"
+    cast: [byeolsatang, dawn3am, britpop]
+    lines:
+      - { npc: byeolsatang, text: "오늘 방이 따뜻해용. 보일러 안틀었는데", gap: 8 }
+      - { npc: britpop, text: "나도. 이불에서 누가 자다 나간 것처럼", gap: 9 }
+      - { npc: dawn3am, text: "...저도요. 의자가요", gap: 16 }
+      - { npc: byeolsatang, text: "{handle}님도 따뜻해용?", gap: 10 }
+      - { npc: byeolsatang, text: "다행이당^^", gap: 24 }
   - id: ch_n4_after
     night: n4
     when: { event_done: ev_222_n4 }

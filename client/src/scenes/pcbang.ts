@@ -2,7 +2,8 @@
 // 걷기 장면과 정지 화면이 같은 방을 카메라만 바꿔 찍는다. 얼굴은 어디에도 만들지 않는다 (뒤통수뿐).
 import { apply, MeshBuilder, multiply, place, rng, rotationX, rotationY, rotationZ, translation, type Atlas, type Camera, type Light, type Tile, type V3 } from "../room3d/engine";
 import { brick, grain, layers, stains, text } from "./paint";
-import { buildBody, buildHead, MEMBERS, neckAt, paintPerson, stranger, type Look, type Skin } from "./people";
+import { buildBody, buildHead, MEMBERS, neckAt, paintPerson, stranger, tube, loft, type Look, type Skin } from "./people";
+import { ashtray, bag, cable, can, chair, crt, desk, extinguisher, fixture, fridge, keyboard, mouse, phone, ramen, rbox, trash, type PropTiles } from "./props";
 import type { SceneDef } from "./SceneCanvas";
 
 const ROWS = [3, 5, 7, 9, 11, 13, 15] as const;
@@ -214,6 +215,19 @@ export function pcbang(live: PcbangLive): SceneDef {
           for (let y = 11; y < 56; y += 6) c.fillRect(4, y, 16 + Math.floor(r() * 66), 2);
         } else if (v === "midnight") text(c, "02:22", w / 2, 22, "#ffffff", 32, "center");
       });
+      T.metal = a.add(16, 16, grain("#8c8f92", 0.12, 70));
+      T.led = a.add(8, 8, grain("#6dff8a", 0.02, 71));
+      T.mat = a.add(16, 16, grain("#2a3a5c", 0.15, 72));
+      T.bagA = a.add(16, 16, grain("#5a3a2a", 0.2, 73));
+      ["#c23a2c", "#2f6ab0", "#e0b83a", "#3f8a50", "#e6e0d0"].forEach((c, i) => (T[`can${i}`] = a.add(8, 16, grain(c, 0.08, 74 + i))));
+      T.clock = a.add(48, 48, (c, w, h) => {
+        c.fillStyle = "#e8e2cc";
+        c.fillRect(0, 0, w, h);
+        c.fillStyle = "#202020";
+        for (let i = 0; i < 12; i++) c.fillRect(23 + Math.round(Math.sin((i / 6) * Math.PI) * 19), 23 - Math.round(Math.cos((i / 6) * Math.PI) * 19), 2, 2);
+        c.fillRect(23, 10, 2, 14); // 분침
+        c.fillRect(12, 23, 12, 2); // 시침: 아홉 시
+      });
       T.jacket = a.add(32, 32, (c, w, h) => {
         grain("#30343f", 0.12, 61)(c, w, h);
         c.fillStyle = "#23262f";
@@ -243,17 +257,35 @@ export function pcbang(live: PcbangLive): SceneDef {
       b.quad([-WALL + 0.01, 2.2, -5.2], [-WALL + 0.01, 2.2, -6.8], [-WALL + 0.01, 1.66, -6.8], [-WALL + 0.01, 1.66, -5.2], t.ghost!);
       b.quad([WALL - 0.01, 2.1, -7.9], [WALL - 0.01, 2.1, -7.1], [WALL - 0.01, 1.86, -7.1], [WALL - 0.01, 1.86, -7.9], t.smoke!);
       const fixtures = [-1, -4.5, -8, -11.5, -15];
-      for (const z of fixtures) b.box([-0.5, CEIL - 0.06, z - 0.1], [0.5, CEIL, z + 0.1], { bottom: t.light!, all: t.beige! }, { glow: 1 });
-      // 카운터: 컵라면 선반, 요금표, 전화
-      b.box([-1.5, 0, -17.3], [1.3, 1.05, -16.9], { front: t.wood!, all: t.desk! }, { size: 1 });
+      const P: PropTiles = { plastic: t.beige!, dark: t.dark!, metal: t.metal!, wood: t.desk!, cloth: t.chair!, keys: t.keys!, red: t.red!, white: t.white!, led: t.led! };
+      for (const z of fixtures) fixture(b, P, t.light!, z, CEIL);
+      // 나무 판 위 띠, 걸레받이, 들보 (호프집 때부터 있던 것)
+      for (const s of [-1, 1]) {
+        b.box([s * (WALL - 0.02) - 0.02, 0.98, -FAR], [s * (WALL - 0.02) + 0.02, 1.03, Z0], t.wood!, { size: 1, cell: 1 });
+        b.box([s * (WALL - 0.015) - 0.015, 0, -FAR], [s * (WALL - 0.015) + 0.015, 0.1, Z0], t.dark!, { size: 1, cell: 1 });
+        // 천장 모서리 배관과 전선
+        tube(b, [s * (WALL - 0.12), CEIL - 0.1, Z0], [s * (WALL - 0.12), CEIL - 0.1, -FAR], 0.035, 0.035, t.metal!, {}, 7);
+        for (let z = 0; z > -FAR; z -= 3) cable(b, [s * (WALL - 0.05), CEIL - 0.2, z], [s * (WALL - 0.05), CEIL - 0.2, z - 3], 0.09, t.dark!, 0.01);
+      }
+      for (const z of [-2.75, -6.25, -9.75, -13.25]) b.box([-WALL, CEIL - 0.16, z - 0.07], [WALL, CEIL, z + 0.07], t.wood!, { size: 1, cell: 0.8 });
+      // 벽시계, 소화기, 쓰레기통
+      b.quad([WALL - 0.03, 2.12, -5.18], [WALL - 0.03, 2.12, -4.82], [WALL - 0.03, 1.76, -4.82], [WALL - 0.03, 1.76, -5.18], t.clock!);
+      extinguisher(b, P, -WALL + 0.12, -0.6);
+      trash(b, P, WALL - 0.2, -1.2);
+      trash(b, P, -WALL + 0.2, -16.3);
+      // 카운터: 컵라면 선반, 냉장고, 요금표, 돈통, 전화
+      rbox(b, [-1.55, 1.0, -17.36], [1.35, 1.05, -16.82], 0.012, t.desk!, { size: 0.8, cell: 0.8 });
+      b.box([-1.5, 0, -17.3], [1.3, 1.0, -16.9], { front: t.wood!, all: t.desk! }, { size: 1 });
       b.quad([-1.7, 2.2, -FAR + 0.01], [0.3, 2.2, -FAR + 0.01], [0.3, 1.15, -FAR + 0.01], [-1.7, 1.15, -FAR + 0.01], t.shelf!, { glow: 0.25 });
-      b.quad([0.55, 2.1, -FAR + 0.01], [1.55, 2.1, -FAR + 0.01], [1.55, 1.6, -FAR + 0.01], [0.55, 1.6, -FAR + 0.01], t.price!, { glow: 0.15 });
+      for (const y of [1.13, 1.49, 1.84]) b.box([-1.75, y, -FAR], [0.35, y + 0.025, -FAR + 0.2], t.wood!, { size: 0.8 });
+      for (let i = 0; i < 9; i++) ramen(b, P, -1.6 + i * 0.22, -FAR + 0.1, i % 2 ? 1.155 : 1.515);
+      b.quad([0.5, 2.25, -FAR + 0.01], [1.35, 2.25, -FAR + 0.01], [1.35, 1.83, -FAR + 0.01], [0.5, 1.83, -FAR + 0.01], t.price!, { glow: 0.15 });
+      fridge(b, P, t.light!, [t.can0!, t.can1!, t.can2!, t.can3!, t.can4!], 1.58, -FAR + 0.02);
       b.box([-2.2, 2.05, -FAR + 0.02], [-1.75, 2.28, -FAR + 0.08], { front: t.exit!, all: t.dark! }, { glow: 0.8 });
-      b.box([0.4, 1.05, -17.22], [0.72, 1.13, -16.98], t.red!);
-      b.box([0.36, 1.14, -17.2], [0.44, 1.2, -17.0], t.red!);
-      b.box([0.68, 1.14, -17.2], [0.76, 1.2, -17.0], t.red!);
-      b.box([0.42, 1.15, -17.14], [0.7, 1.19, -17.06], t.red!);
-      b.box([0.48, 1.13, -17.12], [0.64, 1.14, -17.0], t.white!);
+      phone(b, P, 0.56, 1.05, -17.1);
+      rbox(b, [-0.62, 1.05, -17.28], [-0.22, 1.13, -16.95], 0.01, t.beige!); // 돈통
+      ashtray(b, P, -0.05, -17.05, 1.05);
+      can(b, P, 0.05, -17.18, 1.05);
 
       const heads: { mesh: ReturnType<typeof mesh>; model: Float32Array; lay: Float32Array; side: Side; row: number }[] = [];
       const games = [t.game0!, t.game1!, t.game0!, t.game2!, t.game1!];
@@ -265,30 +297,30 @@ export function pcbang(live: PcbangLive): SceneDef {
           const seat23 = side === -1 && row === EMPTY_ROW;
           const member = WHO[k] !== undefined;
           b.at(seatAt(side, row), () => {
-            b.box([-0.92, 0.68, -1.14], [0.92, 0.73, -0.42], t.desk!, { size: 0.8 });
-            b.box([0.94, 0, -1.14], [0.98, 1.25, -0.3], t.part!);
-            // 배불뚝이 모니터
-            b.box([-0.25, 0.73, -0.98], [0.25, 0.77, -0.68], t.beige!);
-            b.box([-0.27, 0.77, -0.94], [0.27, 1.23, -0.66], t.beige!);
-            b.box([-0.2, 0.82, -1.14], [0.2, 1.16, -0.94], t.beige!);
+            const n = row * 2 + (side + 1) / 2;
+            desk(b, P, n);
+            rbox(b, [0.94, 0.02, -1.14], [0.975, 1.24, -0.3], 0.008, t.part!, { size: 0.8 });
+            rbox(b, [0.93, 1.235, -1.15], [0.985, 1.26, -0.29], 0.008, t.metal!);
             const tile = empty ? t.term! : seat23 ? t.off! : member ? t.game2! : games[Math.floor(g() * games.length)]!;
-            b.quad([-0.22, 1.19, -0.655], [0.22, 1.19, -0.655], [0.22, 0.84, -0.655], [-0.22, 0.84, -0.655], tile, { glow: seat23 ? 0 : 1, cell: 1 });
-            b.box([-0.24, 0.73, -0.62], [0.24, 0.76, -0.46], { top: t.keys!, all: t.beige! });
-            // 의자
-            b.box([-0.24, 0.4, -0.25], [0.24, 0.46, 0.2], t.chair!);
-            b.box([-0.17, 0.52, 0.18], [0.17, 0.74, 0.21], t.chair!);
-            b.box([-0.02, 0.42, 0.18], [0.02, 0.54, 0.2], t.dark!);
-            b.box([-0.03, 0, -0.05], [0.03, 0.4, 0.01], t.dark!);
+            crt(b, P, tile, seat23 ? 0 : 1, n);
+            keyboard(b, P);
+            mouse(b, { ...P, cloth: t.mat! });
+            chair(b, P);
+            if (g() < 0.6) ashtray(b, P, 0.62, -0.62);
+            if (g() < 0.5) can(b, P, 0.68, -0.85);
+            if (!member && g() < 0.5) bag(b, P, 0.58, -0.62, t.bagA!);
             if (empty) {
-              // 의자에 걸린 양복 윗도리
-              b.box([-0.2, 0.44, 0.15], [0.2, 0.8, 0.235], t.jacket!);
-              b.box([-0.25, 0.4, 0.16], [-0.19, 0.78, 0.22], t.jacket!);
-              b.box([0.19, 0.4, 0.16], [0.25, 0.78, 0.22], t.jacket!);
+              // 의자에 걸린 양복 윗도리. 어깨는 아직 사람 모양이고 소매는 바닥 쪽으로 늘어져 있다
+              loft(b, [[0.3, 0.2, 0.035, 0.235], [0.5, 0.205, 0.04, 0.235], [0.7, 0.215, 0.045, 0.225], [0.765, 0.19, 0.045, 0.215], [0.79, 0.06, 0.035, 0.21]], t.jacket!, {}, 12);
+              for (const x of [-1, 1]) {
+                tube(b, [x * 0.195, 0.745, 0.22], [x * 0.235, 0.5, 0.235], 0.045, 0.038, t.jacket!, {}, 7);
+                tube(b, [x * 0.235, 0.5, 0.235], [x * 0.225, 0.26, 0.225], 0.038, 0.034, t.jacket!, {}, 7);
+              }
             } else {
               const p = people.get(k)!;
               buildBody(b, p.look, p.skin);
             }
-            if (g() < 0.5) b.cylinder(0.45, 0.73, -0.55, 0.04, 0.05, 0.1, t.red!, t.white!, {}, 6); // 컵라면
+            if (g() < 0.4) ramen(b, P, -0.4, -0.6);
             if (k === "1:13" && live.laptop) {
               // 가방에서 꺼낸 노트북. 정전 때는 이 화면만 남으므로 어두워진 만큼 되돌려 밝힌다
               const up = live.laptop === "midnight" ? 1 / DARK_GLOW : 1;
