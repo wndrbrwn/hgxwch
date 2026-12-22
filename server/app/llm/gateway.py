@@ -35,6 +35,7 @@ from app.llm.base import (
 )
 
 Task = Literal["npc", "classify", "summary"]
+SESSION_CALLS_KEEP = 4096  # 세션 저장소 상한(SESSION_MAX 기본 500)보다 넉넉하게
 
 log = logging.getLogger(__name__)
 
@@ -105,7 +106,8 @@ class LLMGateway:
         self.config = config or GatewayConfig()
         self._now = now
         self._cache: OrderedDict[str, tuple[float, str]] = OrderedDict()
-        self._session_calls: dict[str, int] = {}
+        # 세션별 호출 수. 사라진 세션 몫이 끝없이 쌓이지 않게 최근에 부른 세션만 남긴다
+        self._session_calls: OrderedDict[str, int] = OrderedDict()
         self._today = today or utc_today
         self._day = self._today()
         self.spent_usd = spent_today  # 오늘(UTC) 쓴 비용
@@ -177,6 +179,9 @@ class LLMGateway:
             raise LLMBudgetExceeded("세션 호출 상한")
         params = self._routed(task, params)
         self._session_calls[session_id] = self.session_calls(session_id) + 1
+        self._session_calls.move_to_end(session_id)
+        while len(self._session_calls) > SESSION_CALLS_KEEP:
+            self._session_calls.popitem(last=False)
         last: LLMError | None = None
         for provider in self._providers:
             try:

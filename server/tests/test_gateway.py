@@ -165,3 +165,15 @@ def test_settings_from_env_and_create_gateway():
     g = create_gateway(s)
     assert g.config.session_call_limit == 5 and g.config.daily_cost_limit_usd == 1.5
     assert g.config.model_by_task["classify"] == "tiny" and len(g._providers) == 2
+
+
+def test_session_call_counts_do_not_pile_up(monkeypatch):
+    from app.llm import gateway
+
+    monkeypatch.setattr(gateway, "SESSION_CALLS_KEEP", 3)
+    g = LLMGateway([FakeProvider(["응"] * 10)])
+    for sid in ("a", "b", "c", "d", "a"):
+        run(g.run("npc", sid, MSG))
+    assert len(g._session_calls) == 3
+    assert g.session_calls("a") == 1  # 'a'는 밀려났다가 다시 셌다
+    assert g.session_calls("b") == 0 and g.session_calls("d") == 1
