@@ -771,3 +771,37 @@ def test_a_leading_question_is_neither_confirmed_nor_denied(content, s):
     for who in ("byeolsatang", "britpop", "sysop", "chulgeun", "dawn3am"):
         said = chat_line(content, s, content.characters[who], "너 편지 보냈지")
         assert said in content.smalltalk[who][BAIT] and not affirms(said)
+
+
+def test_ordinary_numbers_and_teachers_are_not_the_case():
+    from app.game.topics import loose_topics
+
+    assert "letter_v2" not in loose_topics("비밀번호 까먹어서 메일 못 봐요")
+    assert "letter_v2" in loose_topics("번호가 왜 비어 있어요")
+    assert "fate" not in small_talk("선생님이 저 죽이려고 해요")
+    assert "chulgeun_missing" not in loose_topics("9시에 글 쓸게요")
+
+
+def test_a_small_model_does_not_join_in_without_a_written_line(content, s):
+    from app.ai.group import Turn
+
+    async def nosleep(_):
+        return None
+
+    class Yes(random.Random):
+        def random(self):
+            return 0.2
+
+    model = FakeProvider(["엉뚱한 말"] * 5)
+    d = NpcDialogue(
+        content, model, RuleValidator(), humanizer=Humanizer(Yes()), sleep=nosleep, chat_first=True
+    )
+    other = content.characters["sysop"]
+    d._group.pick_chain = lambda *_a, **_k: Turn(other, "chain", 0.0)
+
+    async def go(text):
+        return [e async for e in d.reply(s, "room", None, text) if e.type == "npc_message"]
+
+    said = asyncio.run(go("별사탕님 춥지 않아요?"))
+    assert said and model.calls == []
+    assert all(e.chunk != "엉뚱한 말" for e in said)

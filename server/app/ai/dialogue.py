@@ -768,7 +768,13 @@ class NpcDialogue:
                 if self._slow
                 else self._group.pick_chain(here, Turn(npc, "primary", 0.0), first, text, public)
             )
-            if chain is not None:
+            if chain is not None and self._chat_first:
+                # 작은 모델은 남의 말을 이어받으면 자주 엉뚱해진다. 써 둔 대사가 있을 때만 끼어든다
+                line = written_line(self._content, session, chain.npc, text)
+                if line is not None:
+                    async for ev in self._emit(session, chain.npc, channel, to, [line], human=True):
+                        yield ev
+            elif chain is not None:
                 async for ev in self._speak(session, chain.npc, channel, to, first, npc.handle):
                     yield ev
 
