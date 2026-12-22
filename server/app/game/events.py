@@ -713,7 +713,7 @@ class EventRunner:
                 return [StoryListRevealStep(**e, title=arg.get("title", ""), names=names)]
             case "input_prefill":
                 mine = [c.text for c in s.chat_log if c.speaker == s.handle]
-                text = echo_text(self._selector, s.traces, "latest", s.real_name, mine)
+                text = echo_text(self._selector, s.traces, s.real_name, mine)
                 speed = arg.get("typing") if arg.get("typing") in ("slow", "normal") else "slow"
                 return [StoryInputPrefillStep(**e, text=text, typing=speed)] if text else []
             case "room_vhs_focus":
@@ -723,7 +723,7 @@ class EventRunner:
                 s.rule_state.phantom_active = isinstance(arg, dict) and arg.get("shown") == "+1"
             case "echo_player_message":
                 mine = [c.text for c in s.chat_log if c.speaker == s.handle]
-                text = echo_text(self._selector, s.traces, "latest", s.real_name, mine)
+                text = echo_text(self._selector, s.traces, s.real_name, mine)
                 return [StoryEchoPlayerStep(**e, text=text)] if text else []
         return []  # delay_sec, wait_player 등 서버 전용
 

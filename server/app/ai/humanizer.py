@@ -18,6 +18,7 @@ from typing import Literal
 
 from app.content.schemas import Character
 from app.game.session import GameSession
+from app.textnorm import is_question
 
 Kind = Literal["reply", "ignore", "away"]
 
@@ -166,7 +167,7 @@ class Humanizer:
         p = persona.whisper_p if channel == "whisper" else persona.room_p
         if npc.called_in(text):
             p += 0.3
-        asked = "?" in text or "？" in text  # 전각 물음표도
+        asked = is_question(text)
         if asked:
             p += 0.1
         p = min(0.98, max(0.05, p))
