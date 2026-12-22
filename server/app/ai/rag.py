@@ -149,7 +149,10 @@ class BbsIndex:
         board: str | None = None,
         limit: int | None = None,
     ) -> list[Hit]:
-        """query가 비면 최신 글 순. 있으면 점수 순 (점수 0은 제외). 'ㅋㅋ'처럼 찾을 낱말이 없으면 결과도 없다."""
+        """query가 비면 최신 글 순. 있으면 점수 순 (점수 0은 제외).
+
+        'ㅋㅋ'처럼 찾을 낱말이 없으면 결과도 없다.
+        """
         cands = [p for p in self.visible(now, npc_id) if board is None or p.meta.board == board]
         q = tokenize(nfkc(query))
         if not q and query.strip():
