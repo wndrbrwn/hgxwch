@@ -869,3 +869,12 @@ def test_an_emergency_is_answered_with_119_everywhere(content, s, pcbang):
         for who in ("sysop", "byeolsatang", "britpop", "dawn3am", "eunhasu"):
             assert "119" in hurt_line(content, pcbang, content.characters[who], text)
     assert hurt_line(content, s, content.characters["sysop"], "게임에서 주인공이 쓰러졌어") is None
+
+
+def test_period_chat_shorthand_is_understood():
+    for text, topic in (
+        ("ㄱㅅ", "thanks"), ("ㅂㅂ", "bye"), ("즐팅", "bye"), ("ㅊㅋ", "congrats"), ("ㅈㅅ", "sorry"),
+        ("하2", "greeting"), ("어솨요", "greeting"), ("ㄴㄴ", "no"), ("ㅇㅋ", "filler"),
+    ):  # fmt: skip
+        assert small_talk(text) == [topic], text
+    assert "greeting" not in small_talk("하이텔")
