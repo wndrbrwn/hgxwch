@@ -17,7 +17,21 @@ from app.ai.validator import given_name_hit, modern_word
 from app.content import ContentBundle
 from app.content.schemas import Character
 from app.game.session import GameSession
-from app.game.topics import AUTHOR, HOUR, HURT, POINTED, REAL_NAME, WHO, classify, loose_topics, small_talk
+from app.game.topics import (
+    AUTHOR,
+    HOUR,
+    HURT,
+    LISTEN,
+    POINTED,
+    REAL_NAME,
+    SHRUG,
+    WHO,
+    classify,
+    idle_question,
+    loose_topics,
+    own_story,
+    small_talk,
+)
 from app.textnorm import squash
 
 # 막이 바뀌어도 그대로인 얘기. 2~3막에서 그 막의 대사가 없으면 1막 것을 쓴다
@@ -189,3 +203,25 @@ def written_line(content: ContentBundle, s: GameSession, npc: Character, text: s
             if not any(t in line for t in said):
                 return line
     return None
+
+
+def chat_line(content: ContentBundle, s: GameSession, npc: Character, text: str) -> str | None:
+    """맞는 주제가 없는 잡담에 쓰는 맞장구·얼버무림. 어디에나 붙는 말이라 줄마다 한 번만 쓴다.
+
+    작은 모델은 이런 말에 엉뚱한 대답을 한다. 모델이 좋으면 모델에게 맡기고, 답이 버려졌을 때만 쓴다.
+    """
+    if modern_word(text) or is_confirm_bait(text) or is_unexplained_question(text):
+        return None
+    topic = LISTEN if own_story(text) else SHRUG if idle_question(text) else None
+    if topic is None or asks_author(text):
+        return None
+    said = [c.text for c in s.chat_log if c.speaker == npc.handle]
+    if s.act >= 4:  # 마주 앉아서 하는 말은 따로 있다
+        lines = (
+            content.fallback["act4"].by_npc.get(npc.id, {}).get(topic, [])
+            if "act4" in content.fallback
+            else []
+        )
+    else:
+        lines = content.smalltalk.get(npc.id, {}).get(topic, [])
+    return next((line for line in lines if not any(t in line for t in said if len(t) > 3)), None)

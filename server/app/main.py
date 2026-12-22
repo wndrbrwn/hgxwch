@@ -172,6 +172,8 @@ def _wire_game(app: FastAPI) -> None:
         bbs_index=app.state.bbs,
         outcome_sink=call_log.reply if call_log else None,
         warmer=PromptWarmer(gateway.warm) if warm else None,
+        # 로컬 소형 모델은 잡담에 엉뚱한 답을 한다. 좋은 모델을 쓰면 CHAT_LINES=0으로 끈다
+        chat_first=os.environ.get("CHAT_LINES", "1" if settings.provider == "ollama" else "0") != "0",
     )
 
 

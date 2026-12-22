@@ -5,7 +5,7 @@ import asyncio
 import pytest
 
 from app.ai import NpcDialogue, RuleValidator
-from app.ai.style import NUDGES, broken, off_style
+from app.ai.style import NUDGES, broken, drop_clock, false_arrival, off_style
 from app.content import load_content
 from app.content.loader import default_content_dir
 from app.game import SessionStore
@@ -88,6 +88,9 @@ def test_scraps_from_the_small_model_are_broken(npc, said, reply):
         ("dawn3am", "추워요", "...네"),
         ("britpop", "뭐해", "whatever."),
         ("eunhasu", "안녕", "응."),
+        ("sysop", "팥이에요 슈크림이에요?", "팥임."),
+        ("britpop", "겨울 좋아요?", "좋아"),
+        ("dawn3am", "추워요?", "...추워요"),
         ("sysop", "winamp 써요?", "winamp 안 씀 ※"),
         ("dawn3am", "왜요", "..."),
     ],
@@ -100,3 +103,42 @@ def test_no_written_line_is_broken(content):
     pools = [content.smalltalk, *(act.by_npc for act in content.fallback.values())]
     lines = [(npc, line) for p in pools for npc, topics in p.items() for ls in topics.values() for line in ls]
     assert [x for x in lines if "{" not in x[1] and broken(x[1], x[0])] == []
+
+
+@pytest.mark.parametrize(
+    "reply", ["은하수가 왔어용^^;;", "02시 03분 05초... 은하수가 왔다.", "하수 방금 들어왔어"]
+)
+def test_nobody_says_eunhasu_is_here_now(reply):
+    assert false_arrival(reply)
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "하수 어제 새벽에 왔었어용",
+        "은하수님 안 왔어요",
+        "하수 왔어용?",
+        "은하수가 02:22에 들어왔음 ※",
+        "하수 보고 싶다",
+    ],
+)
+def test_talk_about_past_visits_is_fine(reply):
+    assert not false_arrival(reply)
+
+
+def test_a_clock_nobody_asked_for_is_dropped():
+    assert drop_clock("00:01... 벽 조심할게요", "옆집에서 벽을 두드려요") == "...벽 조심할게요"
+    assert drop_clock("02시 03분 05초... 네", "안경 맞췄어요") == "...네"
+    assert drop_clock("02시 22분... 그때요", "몇 시였어요?") == "02시 22분... 그때요"
+    assert drop_clock("02시 01분에 봤어요", "봤어요?") == "02시 01분에 봤어요"
+
+
+@pytest.mark.parametrize(
+    ("npc", "said", "reply"),
+    [
+        ("dawn3am", "안경 새로 맞췄어요", "...맞췄어요"),
+        ("sysop", "갇힌 적 있어요?", "PC방에서 대화가 시작되지 않았다."),
+    ],
+)
+def test_parroting_and_stage_directions_are_broken(npc, said, reply):
+    assert broken(reply, npc, said)
