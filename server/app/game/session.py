@@ -73,6 +73,7 @@ class OwedReply:
     channel: str
     to: str | None
     text: str
+    due: float | None = None  # 돌아왔다고 말한 뒤 대답을 보낼 실제 시각 (monotonic)
 
 
 @dataclass

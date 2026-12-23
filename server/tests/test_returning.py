@@ -45,10 +45,10 @@ def s(content):
     return s
 
 
-def setup(content, busy=lambda s: False):
+def setup(content, busy=lambda s: False, now=lambda: 0.0):
     human = Humanizer(AlwaysAway())
     d = NpcDialogue(content, FakeProvider([]), RuleValidator(), humanizer=human)
-    return d, Returner(content, human, d.present_npcs, busy)
+    return d, Returner(content, human, d.present_npcs, busy, now=now)
 
 
 def say(d, s, channel, to, text):
@@ -65,14 +65,17 @@ def ask(d, s, text="요즘 회비 있어요?"):
 
 
 def test_a_question_asked_while_away_is_answered_on_return(content, s):
-    d, r = setup(content)
+    t = [100.0]
+    d, r = setup(content, now=lambda: t[0])
     assert ask(d, s) == [PERSONAS["byeolsatang"].away[0]]
     assert r.tick(s) == []  # 아직 자리에 없다
     s.clock.set_time(s.clock.now + timedelta(minutes=5))
-    out = r.tick(s)
-    assert [e.channel for e in out] == ["whisper", "whisper"]
-    assert out[0].chunk == PERSONAS["byeolsatang"].back
-    assert out[1].chunk in content.smalltalk["byeolsatang"]["fee"]
+    (back,) = r.tick(s)
+    assert back.channel == "whisper" and back.chunk == PERSONAS["byeolsatang"].back
+    assert r.tick(s) == []  # 치는 중
+    t[0] += 30
+    (answer,) = r.tick(s)
+    assert answer.channel == "whisper" and answer.chunk in content.smalltalk["byeolsatang"]["fee"]
     assert r.tick(s) == []  # 한 번만
 
 
@@ -80,6 +83,8 @@ def test_small_words_are_not_owed(content, s):
     d, _ = setup(content)
     ask(d, s, "그렇군요")
     assert s.human.owed == {}
+    ask(d, s, "별사탕님 안녕하세요")  # 인사는 받아 준다
+    assert "byeolsatang" in s.human.owed
 
 
 def test_waits_while_a_scene_is_running_and_forgets_the_next_night(content, s):

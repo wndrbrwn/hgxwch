@@ -799,7 +799,8 @@ class NpcDialogue:
                 ):
                     gate = Gate("reply")
             session.human.owed.pop(npc.id, None)  # 새로 건 말이 먼저다
-            if gate.kind == "away" and is_question(text) and (channel == "whisper" or npc.called_in(text)):
+            waits = is_question(text) or "greeting" in small_talk(text)  # 인사도 받아 주기를 기다리는 말이다
+            if gate.kind == "away" and waits and (channel == "whisper" or npc.called_in(text)):
                 session.human.owed[npc.id] = OwedReply(session.night, channel, to, text)
             if gate.kind != "reply":
                 if gate.line:

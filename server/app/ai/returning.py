@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import time
 import uuid
 from collections.abc import Callable
 from typing import cast
@@ -25,47 +26,50 @@ class Returner:
         human: Humanizer,
         present: Callable[..., list[Character]],
         busy: Callable[[GameSession], bool],
+        *,
+        now: Callable[[], float] = time.monotonic,
     ) -> None:
         self._c = content
         self._human = human
         self._present = present
         self._busy = busy
+        self._now = now
 
     def tick(self, s: GameSession) -> list[SseEvent]:
-        """이벤트 스트림이 돌 때마다 부른다. 한 번에 한 사람만."""
+        """이벤트 스트림이 돌 때마다 부른다. 한 번에 한 줄만."""
         if not s.human.owed or self._busy(s):
             return []
         for npc_id, owed in list(s.human.owed.items()):
             if owed.night != s.night:
                 del s.human.owed[npc_id]
                 continue
-            if s.human.is_away(npc_id, s.clock.now):
+            if s.human.is_away(npc_id, s.clock.now) or (owed.due is not None and self._now() < owed.due):
                 continue
-            del s.human.owed[npc_id]
             npc = next((n for n in self._present(s, lurkers=True) if n.id == npc_id), None)
-            if npc is not None and (out := self._answer(s, npc, owed)):
-                return out
+            line = npc and (
+                written_line(self._c, s, npc, owed.text) or unknown_line(self._c, s, npc, owed.text)
+            )
+            if npc is None or not line:
+                del s.human.owed[npc_id]
+                continue
+            if owed.due is None:  # 먼저 돌아왔다고 하고, 치는 시간만큼 뒤에 대답한다
+                owed.due = self._now() + self._human.typing_seconds(npc, line)
+                return [self._say(s, npc, owed, self._human.persona(npc).back)]
+            del s.human.owed[npc_id]
+            return [self._say(s, npc, owed, line)]
         return []
 
-    def _answer(self, s: GameSession, npc: Character, owed: OwedReply) -> list[SseEvent]:
-        line = written_line(self._c, s, npc, owed.text) or unknown_line(self._c, s, npc, owed.text)
-        if line is None:
-            return []
-        s.human.away_until.pop(npc.id, None)
+    @staticmethod
+    def _say(s: GameSession, npc: Character, owed: OwedReply, text: str) -> SseEvent:
         channel = cast(Channel, owed.channel)
         date = s.npc_stamps.get(npc.id)
-        out: list[SseEvent] = []
-        for text in (self._human.persona(npc).back, line):
-            s.chat_log.append(ChatLine(npc.handle, text, channel, owed.to))
-            s.human.human_chars += len(text)
-            out.append(
-                NpcMessageEvent(
-                    handle=npc.handle,
-                    channel=channel,
-                    message_id=f"back-{uuid.uuid4().hex[:12]}",
-                    chunk=text,
-                    done=True,
-                    stamp=f"{date} {s.clock.now:%H:%M}" if date else None,
-                )
-            )
-        return out
+        s.chat_log.append(ChatLine(npc.handle, text, channel, owed.to))
+        s.human.human_chars += len(text)
+        return NpcMessageEvent(
+            handle=npc.handle,
+            channel=channel,
+            message_id=f"back-{uuid.uuid4().hex[:12]}",
+            chunk=text,
+            done=True,
+            stamp=f"{date} {s.clock.now:%H:%M}" if date else None,
+        )
