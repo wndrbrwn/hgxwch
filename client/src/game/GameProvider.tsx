@@ -77,6 +77,17 @@ export const LINE_DOWN = "*** 통신 상태가 고르지 않습니다. 잠시만
 export const LINE_UP = "*** 다시 이어졌습니다 ***";
 export const LINE_GONE = "*** 접속이 끊어졌습니다. 처음부터 다시 접속하십시오 ***";
 
+/** 답이 오기 전에 또 부르면 새로 보내지 않고 앞서 보낸 것의 답을 같이 기다린다 (두 번 누르기) */
+export function onceAtATime<A extends unknown[], R>(fn: (...args: A) => Promise<R>): (...args: A) => Promise<R> {
+  let going: Promise<R> | null = null;
+  return (...args) => {
+    going ??= fn(...args).finally(() => {
+      going = null;
+    });
+    return going;
+  };
+}
+
 let msgSeq = 0;
 const newMsgId = () => `c${Date.now().toString(36)}-${(++msgSeq).toString(36)}`;
 
@@ -290,8 +301,8 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
   );
 
   const getLetter = useCallback((version: string) => api.getLetter(version), [api]);
-  const choose = useCallback(
-    async (req: ChoiceRequest) => {
+  const choose = useMemo(
+    () => onceAtATime(async (req: ChoiceRequest) => {
       try {
         const res = await api.choose(req);
         chosen.current = true;
@@ -303,7 +314,7 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
         dispatch({ type: "system", text: CONN_ERROR });
         return false;
       }
-    },
+    }),
     [api, feed],
   );
 
@@ -326,7 +337,8 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
   const endFinale = useCallback(() => dispatch({ type: "finale_done" }), []);
   const showStill = useCallback((id: string) => dispatch({ type: "still_show", id }), []);
 
-  const advance = useCallback(async (): Promise<"next" | "held" | "no"> => {
+  // 서버는 부를 때마다 밤을 하나 넘긴다. 두 번 눌러 밤 하나가 통째로 사라지지 않게
+  const advance = useMemo(() => onceAtATime(async (): Promise<"next" | "held" | "no"> => {
     try {
       const res = await api.advance();
       dispatch({ type: "night", session: res.state, monologue: res.monologue });
@@ -356,7 +368,7 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
       dispatch({ type: "system", text: CONN_ERROR });
       return "no";
     }
-  }, [api, feed, move, seal]);
+  }), [api, feed, move, seal]);
 
   const value = useMemo(
     () => ({ state, timing, settings, setSettings, move, choose, act, say, whisper, refresh, closeOutside, trace, getLetter, getHomepage, searchBbs, clearSfx, markActSeen, readNote, deleteNote, showStill, endFinale, advance }),

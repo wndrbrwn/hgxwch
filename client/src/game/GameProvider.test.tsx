@@ -176,3 +176,24 @@ it("첫 접속이 안 되면 다시 걸어서 게임을 연다", async () => {
   expect(screen.getByTestId("where").textContent).toMatch(/^member_check/);
   vi.useRealTimers();
 });
+
+it("접속 종료를 두 번 눌러도 밤은 한 번만 넘어간다", async () => {
+  const api = new MockApiClient({ delayMs: 5, random: () => 0 });
+  const advance = vi.spyOn(api, "advance");
+  let game!: ReturnType<typeof useGame>;
+  function Grab() {
+    game = useGame();
+    return null;
+  }
+  render(
+    <GameProvider api={api} timing={{ modemMs: 0, typeCps: 0, fx: 0 }}>
+      <Grab />
+    </GameProvider>,
+  );
+  await waitFor(() => expect(game.state.session).not.toBeNull());
+  await act(async () => {
+    const both = await Promise.all([game.advance(), game.advance()]);
+    expect(both[0]).toBe(both[1]);
+  });
+  expect(advance).toHaveBeenCalledTimes(1);
+});

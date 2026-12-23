@@ -29,6 +29,7 @@ export function RuleNote({ onExit }: { onExit?: () => void } = {}) {
   const [letters, setLetters] = useState<LetterView[]>([]);
   const [msg, setMsg] = useState<string[]>([]);
   const sending = useRef(new Map<number, NoteEntry>());
+  const accusing = useRef(false);
   const [showClues, setShowClues] = useState(false);
   const clues = state.session?.clues ?? [];
 
@@ -74,8 +75,11 @@ export function RuleNote({ onExit }: { onExit?: () => void } = {}) {
     const acc = act4 ? parseAccuse(t, rules.map((r) => r.no), notes) : null;
     if (acc && "error" in acc) return setMsg([acc.error]);
     if (acc) {
+      // 지목은 규칙마다 한 번뿐이다. 두 번 눌러 두 번째 답이 첫 반응을 덮지 않게
+      if (accusing.current) return;
+      accusing.current = true;
       setMsg([]);
-      void act({ type: "accuse", ...acc }).then((r) => r && setMsg([`${acc.rule_no}번 규칙을 지목했습니다.`, ...finaleLines(r.events).map((l) => (l.who ? `[${l.who}] ${l.text}` : l.text))]));
+      void act({ type: "accuse", ...acc }).finally(() => (accusing.current = false)).then((r) => r && setMsg([`${acc.rule_no}번 규칙을 지목했습니다.`, ...finaleLines(r.events).map((l) => (l.who ? `[${l.who}] ${l.text}` : l.text))]));
       return;
     }
     // 앞서 보낸 것이 아직 돌아오지 않았으면 그 위에 적는다 (이어서 누른 진짜·작성자가 서로를 지우지 않게)

@@ -258,8 +258,11 @@ type Step = { kind: "pick" } | { kind: "send" } | { kind: "page" };
 export const RING_MS = 4000;
 export const PHONE_HELLO = "…여보세요?";
 
-function Phone({ fx }: { fx: number }) {
+function Phone({ fx, onPicked }: { fx: number; onPicked(): void }) {
   const [phase, setPhase] = useState(fx > 0 ? 0 : 2);
+  useEffect(() => {
+    if (phase >= 2) onPicked();
+  }, [phase, onPicked]);
   useEffect(() => {
     if (phase >= 2) return;
     const t = setTimeout(() => setPhase((p) => p + 1), RING_MS);
@@ -284,6 +287,9 @@ function Choices({ options }: { options: { id: string; label: string }[] }) {
   }, [step.kind, atPhone, showStill]);
   const [msg, setMsg] = useState<string | null>(null);
   const [to, setTo] = useState<string[]>([]);
+  // 받기 전에는 말해도 들리지 않는다
+  const [picked, setPicked] = useState(false);
+  const onPicked = useCallback(() => setPicked(true), []);
   const send = async (req: Omit<Parameters<typeof choose>[0], "recipients"> & { recipients?: string[] }) => {
     if (!(await choose({ recipients: [], ...req }))) setMsg("*** 통신 상태가 고르지 않습니다 ***");
   };
@@ -295,7 +301,7 @@ function Choices({ options }: { options: { id: string; label: string }[] }) {
       setTo(recipients);
       return recipients.length === LETTERS ? void send({ choice: "mc_send", recipients }) : undefined;
     }
-    if (step.kind === "page") return void send({ choice: "mc_page", reply_text: t.slice(0, 200) });
+    if (step.kind === "page") return picked ? void send({ choice: "mc_page", reply_text: t.slice(0, 200) }) : setMsg("아직 받지 않았다.");
     const o = options[Number(t) - 1];
     if (!o) return;
     if (o.id === "mc_send") {
@@ -304,6 +310,7 @@ function Choices({ options }: { options: { id: string; label: string }[] }) {
     }
     else if (o.id === "mc_page") {
       showStill(PHONE_STILL);
+      setPicked(false);
       setStep({ kind: "page" });
     }
     else if (o.id === "mc_keep" || o.id === "mc_tell") void send({ choice: o.id });
@@ -322,7 +329,7 @@ function Choices({ options }: { options: { id: string; label: string }[] }) {
           <div className="hi">{`${to.length}/${LETTERS}${to.length ? ` : ${to.join(", ")}` : ""}`}</div>
         </>
       )}
-      {step.kind === "page" && <Phone fx={timing.fx} />}
+      {step.kind === "page" && <Phone fx={timing.fx} onPicked={onPicked} />}
       {msg && <div className="sys">{msg}</div>}
       <Prompt
         label={step.kind === "pick" ? "선택 > " : "> "}
