@@ -48,11 +48,16 @@ type LayerNode = GainLike & { connect(n: unknown): void };
 
 export class AudioEngine {
   private gains = new Map<Layer, LayerNode>();
+  /** 플레이어가 방에서 끄고 켜는 형광등. 층 음량(연출, 설정)과 따로 두어 서로의 값을 덮지 않는다 */
+  private readonly lamp: LayerNode;
   constructor(private readonly ctx: CtxLike, base = 0.3) {
+    this.lamp = ctx.createGain();
+    this.lamp.gain.value = 1;
+    this.lamp.connect(ctx.destination);
     for (const l of LAYERS) {
       const g = ctx.createGain();
       g.gain.value = clampGain(base);
-      g.connect(ctx.destination);
+      g.connect(l === "fluorescent" ? this.lamp : ctx.destination);
       this.gains.set(l, g);
     }
   }
@@ -60,6 +65,11 @@ export class AudioEngine {
   /** 소리를 이 층에 연결할 때 쓰는 노드. 층 음량(상한 MAX_GAIN)을 반드시 거친다. */
   node(layer: Layer): unknown {
     return this.gains.get(layer)!;
+  }
+
+  /** 형광등을 켜고 끈다. 연출이 이 층을 줄여 둔 동안에는 켜도 소리가 나지 않는다 */
+  setLamp(on: boolean) {
+    this.lamp.gain.value = on ? 1 : 0;
   }
 
   /** 층을 줄인다. sec 동안 0으로. sec 0이면 바로. oneByOne이면 하나씩 간격을 두고 끈다. */

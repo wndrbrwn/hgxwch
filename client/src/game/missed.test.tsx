@@ -79,3 +79,16 @@ it("모르는 번호나 명령에는 그렇다고 답한다", async () => {
   await letter.type("뭐지");
   expect(screen.getByText(BAD_COMMAND)).toBeTruthy();
 });
+
+it("자정에 고른 답이 끊기면 알리고, 다시 고르면 엔딩으로 간다", async () => {
+  const t = await setup(() => <MainMenu />);
+  const session = { ...t.game().state.session!, screen: "ending" as const, ending: "B" as const };
+  const choose = vi.spyOn(t.api, "choose").mockRejectedValueOnce(new TypeError("network")).mockResolvedValueOnce({ ending: "B", scene: [], epilogue: [], state: session } as never);
+  const req = { choice: "mc_keep" as const, recipients: [] };
+  await act(async () => void (await t.game().choose(req)));
+  expect(t.game().state.missed).toBe(true);
+  await act(async () => void (await t.game().choose(req)));
+  expect(choose).toHaveBeenCalledTimes(2);
+  expect(t.game().state.missed).toBe(false);
+  expect(t.game().state.session?.ending).toBe("B");
+});

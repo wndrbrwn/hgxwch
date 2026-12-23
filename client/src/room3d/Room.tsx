@@ -148,8 +148,8 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
     if (!w.spot) return;
     const u = use(w.spot, w.room, context(w, info.current, now));
     if (w.spot === "door" && w.ajar) w.ajar = false;
-    // 연출이 형광등 소리를 빼 둔 동안에는 불을 켜도 소리가 돌아오지 않는다
-    if (w.spot === "light" && !(u.state.light && info.current.dim)) hum(u.state.light);
+    // 형광등을 끄면 웅 소리도 멎는다 (누우려고 끈 것도)
+    if (u.state.light !== w.room.light) audioEngine()?.setLamp(u.state.light);
     w.room = u.state;
     if (u.sound) roomSound(u.sound);
     if (u.tape === "play") {
@@ -162,7 +162,6 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
     w.queue = [...u.lines];
     w.lineAt = now;
     if (u.sleep && onSleep.current) {
-      hum(false);
       w.mode = "lie";
       w.t0 = now;
       w.from = w.cam;
@@ -174,8 +173,8 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
   // 새 밤이면 방을 새로 (커튼과 건전지는 어젯밤 그대로)
   useEffect(() => {
     const w = world.current;
-    if (!w.room.light) hum(true);
     w.room = newNight(w.room);
+    audioEngine()?.setLamp(w.room.light);
     w.ajar = false;
     w.knocks = 0;
     w.stopTape?.(1);
@@ -183,16 +182,6 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
     w.doorAngle = 0;
     w.satAt = performance.now();
   }, [props.info.night]);
-
-  // 연출이 끝나 소리가 돌아올 때, 내가 꺼 둔 형광등까지 웅웅거리지 않게
-  const { dim } = props.info;
-  useEffect(() => {
-    if (dim) return;
-    const t = setTimeout(() => {
-      if (!world.current.room.light) hum(false);
-    }, 0);
-    return () => clearTimeout(t);
-  }, [dim]);
 
   // 일어날 수 없는 화면으로 넘어가면 자리로 돌아온다
   const { canStand, elsewhere } = props.info;
@@ -582,14 +571,4 @@ const ambient = (f: number): V3 => [0.06 + 0.36 * f, 0.066 + 0.38 * f, 0.125 + 0
 
 function context(w: { ajar: boolean; feetVisible: boolean; knocks: number; room: RoomState }, i: RoomInfo, now: number): Ctx {
   return { night: i.night, connected: i.connected, now, odd: strange(i.night, i.clock), ajar: w.ajar, clues: i.clues, feetVisible: w.feetVisible, knock: w.knocks > 0 && !w.room.opened, sleepy: canSleep(i.clock) };
-}
-
-let humGain: number | null = null;
-/** 형광등을 끄면 웅 소리도 멎는다 */
-function hum(on: boolean): void {
-  const node = audioEngine()?.node("fluorescent") as GainNode | undefined;
-  if (!node) return;
-  if (!on) humGain = node.gain.value;
-  node.gain.cancelScheduledValues(0);
-  node.gain.value = on ? (humGain ?? node.gain.value) : 0;
 }
