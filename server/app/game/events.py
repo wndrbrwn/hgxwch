@@ -118,6 +118,8 @@ def _holds(cond: dict[str, Any], s: GameSession, done: set[str], act: dict[str, 
             ok = ("★" in (s.handle or "")) is bool(v)
         elif k == "counter_gte":
             ok = all(s.counters.get(name, 0) >= int(n) for name, n in v.items())
+        elif k == "told":  # 대화방에서 흘린 얘기를 그 사람이 들었나 (game/recall.py)
+            ok = v["topic"] in s.told and v["npc"] in s.told[v["topic"]].room
         else:
             raise _Unsupported(k)  # 모르는 조건은 불충족으로 본다
         if not ok:

@@ -90,6 +90,55 @@ events:
       - npc_scripted: { npc: britpop, line: "9시였는데." }
     note: "새벽세시는 1997년 정모 시각(저녁 7시)을 말한다. 아무도 짚지 않는다"
 
+  # 앞의 밤에 대화방에서 흘린 말을 들은 사람이 하나 챙겨 온다 (server/app/game/recall.py). 먼저 맞는 것 하나만.
+  # 고맙다는 말을 바라지 않는다. 흘린 말이 없으면 아무 일도 없다. ai_tell: 에이전트가 씀
+  - id: ev_brought
+    scene: sc_pcbang
+    when: { time_gte: "21:20" }
+    sequence:
+      - if: { told: { npc: byeolsatang, topic: cold } }
+        then:
+          - npc_scripted: { npc: byeolsatang, line: "감기라면서용. 이거" }
+          - narration: "별사탕이 귤 두 개를 손에 쥐여 준다. 따뜻하다."
+          - npc_scripted: { npc: sysop, line: "귤은 찬 과일임." }
+          - npc_scripted: { npc: byeolsatang, line: "주머니에 넣구 왔거든용", delay: 1 }
+        else:
+          - if: { told: { npc: byeolsatang, topic: ramen } }
+            then:
+              - npc_scripted: { npc: byeolsatang, line: "라면만 먹는다 그래서용. 이모가 싸줬어용" }
+              - narration: "은박지에 싼 김밥 한 줄이다. 끝에 있던 걸 하나 먹은 자리가 있다."
+            else:
+              - if: { told: { npc: byeolsatang, topic: coldroom } }
+                then:
+                  - npc_scripted: { npc: byeolsatang, line: "방 춥다면서용. 이거 가져가용" }
+                  - narration: "별사탕이 손난로를 건넨다. 벌써 한참 흔든 것이다."
+                else:
+                  - if: { told: { npc: britpop, topic: exam } }
+                    then:
+                      - npc_scripted: { npc: britpop, line: "시험은 말 안 해도 돼." }
+                      - narration: "브릿팝이 콜라 캔을 밀어 놓는다. 따 놓은 것이다."
+                    else:
+                      - if: { told: { npc: britpop, topic: broke } }
+                        then:
+                          - npc_scripted: { npc: britpop, line: "네 회비 냈어. 대필 한 건 값이야." }
+                          - npc_scripted: { npc: sysop, line: "정확히는 1,000원 모자람.", delay: 1 }
+                        else:
+                          - if: { told: { npc: dawn3am, topic: sleepless } }
+                            then:
+                              - npc_scripted: { npc: dawn3am, line: "...여기 앉으세요. 이 의자만 뒤로 젖혀져요" }
+                              - narration: "새벽세시가 자기 자리를 비우고 옆으로 옮겨 앉는다."
+  # 출근중은 1~2막에 같이 있었다. 자리에는 윗도리뿐이다
+  - id: ev_brought_seat
+    scene: sc_pcbang
+    when: { all: [ { event_done: ev_brought }, { time_gte: "21:25" }, { any: [ { told: { npc: chulgeun, topic: cold } }, { told: { npc: chulgeun, topic: ramen } } ] } ] }
+    sequence:
+      - if: { told: { npc: chulgeun, topic: cold } }
+        then:
+          - narration: "빈자리 책상에 약국 봉투가 놓여 있다. 겉에 볼펜으로 '감기, 식후'라고 적혀 있다."
+        else:
+          - narration: "빈자리 책상에 식권 한 장이 놓여 있다. 날짜는 오늘이다."
+      - screen_insert: { text: "필히 챙겨 드시오.", typing: slow }
+
   - id: ev_eunhasu
     known: { eunhasu: "PC방에 와서 다 같이 앉아 있다. 편지는 자기가 한 번 보냈다고 말했다. 26일 이후로는 접속하지 않았다.", all: "은하수가 PC방에 왔다. 편지는 자기가 한 번 보냈고 26일 이후로는 접속하지 않았다고 했다. 그럼 매일 02:22에 온 건 누구인지 아무도 묻지 않는다." }
     scene: sc_pcbang

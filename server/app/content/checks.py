@@ -313,6 +313,9 @@ def _walk_truth(b: ContentBundle, c: _Collector) -> None:
 
 def _check_refs(c: _Collector, defined: dict[str, set[str]], b: ContentBundle, report: Report) -> None:
     defined = dict(defined)
+    from app.game.recall import TOPICS as RECALL_TOPICS  # game이 content를 다시 불러오므로 늦게 가져온다
+
+    defined["recall"] = set(RECALL_TOPICS)
     defined["choice"] = {d.value for d in c.defs if d.kind == "choice"}
     reported: set[tuple[str, str, str]] = set()
     for ref in c.refs:

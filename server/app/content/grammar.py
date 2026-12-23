@@ -18,7 +18,7 @@ DOCUMENTED_CONDITIONS = frozenset(
     {
         "all", "any", "not", "clue", "flag", "trust_gte", "trust_lte", "time_gte", "time_lte",
         "act_gte", "topic_asked", "topic_said", "event_done", "read_post", "view_page",
-        "rule_violated", "rule_note_author", "counter_gte",
+        "rule_violated", "rule_note_author", "counter_gte", "told",
         # 트리거: '이 일이 일어났을 때' (on)와 그 매개변수, 앞 이벤트 (after)
         "on", "after", "command", "action", "target", "region", "value", "rules", "month",
         # 그 밖의 판정 (연출 결과, 엔딩, 단서)
@@ -169,6 +169,9 @@ def condition_refs(cond: dict[str, Any], where: str, scope: str | None) -> Itera
                 yield Ref("event", v, w)
             case "read_post":
                 yield Ref("post", v, w)
+            case "told":
+                yield Ref("npc", v["npc"], w)
+                yield Ref("recall", v["topic"], w)
             case "rule_violated" | "not_violated":
                 yield Ref("rule", v, w)
             case "rules":
