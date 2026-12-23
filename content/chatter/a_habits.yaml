@@ -1,0 +1,47 @@
+# 말버릇을 들킨 다음. 규칙 노트에 쓴 사람을 맞게 적거나 본인에게 짚어서 버릇 단서(c_tell_*)를 얻으면,
+# 그 사람이 그날 밤이나 다음 밤에 버릇을 숨기려다 만다. 맞혔다는 답은 이것으로만 돌아온다.
+# 규칙이나 편지 얘기는 꺼내지 않는다. 옆 사람도 뭐가 달라졌는지만 말한다.
+# 파일 이름 순으로 먼저 고르므로 act1~3보다 앞에 온다. 형식은 act1.yaml과 같다. ai_tell: 에이전트가 씀
+threads:
+  - id: ch_habit_kome
+    night: [n1, n2, n3, n4]
+    when: { clue: c_tell_kome }
+    until: "02:15"
+    cast: [sysop, byeolsatang]
+    lines:
+      - { npc: sysop, text: "공지. 31일 번개 인원 확인 중.", gap: 6 }
+      - { npc: byeolsatang, text: "어? 오빠 끝에 그거 안붙였당", gap: 5 }
+      - { npc: sysop, text: "뭘.", gap: 7 }
+      - { npc: byeolsatang, text: "당구장이용", gap: 3 }
+      - { npc: sysop, text: "안 붙일 때도 있음 ※", gap: 9 }
+  - id: ch_habit_oldword
+    night: [n2]
+    when: { clue: c_tell_oldword }
+    until: "02:15"
+    cast: [chulgeun, byeolsatang]
+    lines:
+      - { npc: chulgeun, text: "날이 차오. 내일은 필", gap: 6 }
+      - { npc: chulgeun, text: "꼭 목도리들 하시오.", gap: 8 }
+      - { npc: byeolsatang, text: "필?", gap: 4 }
+      - { npc: chulgeun, text: "손가락이 곱아서 그렇소.", gap: 9 }
+  - id: ch_habit_precision
+    night: [n1, n2, n3, n4]
+    when: { all: [ { clue: c_tell_precision }, { time_gte: "00:40" } ] }
+    until: "02:15"
+    cast: [dawn3am, sysop]
+    lines:
+      - { npc: dawn3am, text: "...순찰 다녀올게요. 한 시쯤에요", gap: 8 }
+      - { npc: sysop, text: "쯤?", gap: 5 }
+      - { npc: dawn3am, text: "...네. 쯤이요", gap: 12 }
+      - { npc: dawn3am, text: "...12분 걸려요", gap: 14 }
+  - id: ch_habit_spelling
+    night: [n3, n4]
+    when: { clue: c_tell_spelling }
+    until: "02:15"
+    cast: [byeolsatang, britpop]
+    lines:
+      - { npc: byeolsatang, text: "아니었어 아니었어 아니었어", gap: 6 }
+      - { npc: britpop, text: "뭐가 아니었는데", gap: 4 }
+      - { npc: byeolsatang, text: "맞춤법 공부해용^^ 갑자기 하고 싶어서", gap: 5 }
+      - { npc: britpop, text: "새벽에?", gap: 4 }
+      - { npc: byeolsatang, text: "이제 안틀려용. 진짜 아니였", gap: 9 }

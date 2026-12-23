@@ -94,6 +94,7 @@ def run_checks(b: ContentBundle, report: Report) -> None:
     defined = _collect_definitions(b, report)
     _walk_acts(b, c)
     _walk_common(b, c)
+    _walk_memo(b, c)
     _walk_characters(b, c)
     _walk_rules(b, c)
     _walk_truth(b, c)
@@ -244,6 +245,18 @@ def _walk_common(b: ContentBundle, c: _Collector) -> None:
                     c.report.error("requires_seen_kind", f"{w}.requires_seen", f"알 수 없는 종류: {seen}")
     for ev in b.common.reaction_events:
         _walk_event(c, ev, f"{base}:{ev.id}", None)
+
+
+def _walk_memo(b: ContentBundle, c: _Collector) -> None:
+    nights = {n.id: act.id for act in b.acts.values() for n in act.all_nights}
+    base = "config/memo.yaml"
+    _dupes("할 일", [(m.id, base) for m in b.memo], c.report)
+    for m in b.memo:
+        for n in m.nights:
+            if n not in nights:
+                c.report.error("ref_missing", f"{base}:{m.id}.nights", f"없는 밤: {n}")
+        for name in ("when", "done_when", "gone_when"):
+            c.condition(getattr(m, name), f"{base}:{m.id}.{name}", nights.get(m.nights[0]))
 
 
 def _walk_characters(b: ContentBundle, c: _Collector) -> None:
@@ -579,8 +592,8 @@ def _check_chatter(b: ContentBundle, report: Report) -> None:
     events = {e.id for a in b.acts.values() for e in a.events}
     for t in b.chatter:
         where = f"chatter:{t.id}"
-        if t.night not in nights:
-            report.error("chatter_night", where, f"없는 밤: {t.night}")
+        for n in set(t.nights) - nights:
+            report.error("chatter_night", where, f"없는 밤: {n}")
         for npc in t.cast:
             ch = b.characters.get(npc)
             if ch is None or not ch.uses_llm:

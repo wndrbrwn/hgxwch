@@ -36,12 +36,12 @@ player_traces:
 
 # ===================== 규칙 출처 단서 (버릇) =====================
 tell_clues:
-  - { id: c_tell_perfect, name: "틀린 데가 없는 규칙", rule: r3, requires_seen: ["letter:r3", "post:bbs_a1_eunhasu_letter_1222"], unlock_when: { any: [ { rule_note_author: { rule: r3, author: eunhasu } }, { topic_asked: { npc: any, topic: tell_perfect } } ] } }
-  - { id: c_tell_kome, name: "※", rule: [r5, r8], requires_seen: ["letter:r5", "post:bbs_a1_notice_eunhasu"], unlock_when: { any: [ { rule_note_author: { rule: r5, author: sysop } }, { topic_asked: { npc: sysop, topic: tell_kome } } ] } }
-  - { id: c_tell_precision, name: "분 단위 시각", rule: r6, requires_seen: ["letter:r6", "chat:dawn3am_time"], unlock_when: { any: [ { rule_note_author: { rule: r6, author: dawn3am } }, { topic_asked: { npc: dawn3am, topic: tell_precision } } ] } }
-  - { id: c_tell_oldword, name: "'필히'", rule: r7, requires_seen: ["letter:r7", "post:bbs_a1_chulgeun_morning"], unlock_when: { any: [ { rule_note_author: { rule: r7, author: chulgeun } }, { topic_asked: { npc: chulgeun, topic: tell_oldword } } ] } }
-  - { id: c_tell_spelling, name: "'아니였다면'", rule: r9, requires_seen: ["letter:r9", "post:bbs_a1_byeol_worried"], unlock_when: { any: [ { rule_note_author: { rule: r9, author: byeolsatang } }, { topic_asked: { npc: byeolsatang, topic: tell_spelling } } ] } }
-  - { id: c_tell_pisces, name: "'몇일'", rule: [r4, r11, r12], requires_seen: ["letter:r4", "log:log_971221_0115"], unlock_when: { rule_note_mark_unknown: [r4, r11] } }
+  - { id: c_tell_perfect, name: "틀린 데가 없는 규칙", description: "3번에는 틀린 글자가 하나도 없다. 은하수가 22일에 쓴 글도 그렇다.", rule: r3, requires_seen: ["letter:r3", "post:bbs_a1_eunhasu_letter_1222"], unlock_when: { any: [ { rule_note_author: { rule: r3, author: eunhasu } }, { topic_asked: { npc: any, topic: tell_perfect } } ] } }
+  - { id: c_tell_kome, name: "※", description: "5번 끝에 ※가 있다. 0000은 공지마다 ※를 붙인다.", rule: [r5, r8], requires_seen: ["letter:r5", "post:bbs_a1_notice_eunhasu"], unlock_when: { any: [ { rule_note_author: { rule: r5, author: sysop } }, { topic_asked: { npc: sysop, topic: tell_kome } } ] } }
+  - { id: c_tell_precision, name: "분 단위 시각", description: "6번은 시각을 분까지 적었다. 새벽세시도 늘 몇 시 몇 분이라고 한다.", rule: r6, requires_seen: ["letter:r6", "chat:dawn3am_time"], unlock_when: { any: [ { rule_note_author: { rule: r6, author: dawn3am } }, { topic_asked: { npc: dawn3am, topic: tell_precision } } ] } }
+  - { id: c_tell_oldword, name: "'필히'", description: "7번에 '필히'가 있다. 출근중이 꼬리말에 쓰는 말이다.", rule: r7, requires_seen: ["letter:r7", "post:bbs_a1_chulgeun_morning"], unlock_when: { any: [ { rule_note_author: { rule: r7, author: chulgeun } }, { topic_asked: { npc: chulgeun, topic: tell_oldword } } ] } }
+  - { id: c_tell_spelling, name: "'아니였다면'", description: "9번에 '아니였다면'이 있다. 별사탕은 게시판에 '아니였어'라고 썼다.", rule: r9, requires_seen: ["letter:r9", "post:bbs_a1_byeol_worried"], unlock_when: { any: [ { rule_note_author: { rule: r9, author: byeolsatang } }, { topic_asked: { npc: byeolsatang, topic: tell_spelling } } ] } }
+  - { id: c_tell_pisces, name: "'몇일'", description: "4번과 11번에 '몇일'이 있다. 97년 로그의 물고기자리도 그렇게 썼다.", rule: [r4, r11, r12], requires_seen: ["letter:r4", "log:log_971221_0115"], unlock_when: { rule_note_mark_unknown: [r4, r11] } }
   - { id: c_tell_decoy, name: "'마십시요'", rule: r2, note: "함정. 2번을 별사탕으로 적으면 아무 반응 없음" }
 
 # ===================== 규칙 위반 반응 =====================

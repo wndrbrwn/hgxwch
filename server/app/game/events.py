@@ -108,6 +108,14 @@ def _holds(cond: dict[str, Any], s: GameSession, done: set[str], act: dict[str, 
             ok = v in s.clues
         elif k == "read_post":
             ok = v in s.read_posts
+        elif k == "seen":
+            ok = v in s.seen
+        elif k == "notes_gte":
+            ok = s.notes_named >= int(v)
+        elif k == "accused_gte":
+            ok = sum(n.accused for n in s.rule_notes.values()) >= int(v)
+        elif k == "handle_starred":
+            ok = ("★" in (s.handle or "")) is bool(v)
         elif k == "counter_gte":
             ok = all(s.counters.get(name, 0) >= int(n) for name, n in v.items())
         else:

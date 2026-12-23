@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from app.content import ContentBundle
@@ -30,8 +31,15 @@ def see_log(s: GameSession, log_id: str) -> None:
     s.seen.add(f"log:{log_id}")
 
 
-def see_chat(s: GameSession, line_id: str) -> None:
-    s.seen.add(f"chat:{line_id}")
+_PRECISE = re.compile(r"\d{1,2}\s*시\s*\d{1,2}\s*분")
+DAWN_TIME = "chat:dawn3am_time"  # 새벽세시가 분 단위로 시각을 말한 줄을 들었다
+
+
+def _hear_dawn_time(s: GameSession, dawn_handle: str) -> None:
+    if DAWN_TIME not in s.seen and any(
+        c.speaker == dawn_handle and _PRECISE.search(c.text) for c in s.chat_log
+    ):
+        s.seen.add(DAWN_TIME)
 
 
 def record_topic(s: GameSession, npc: str, topic: str) -> None:
@@ -50,6 +58,8 @@ class TellUnlocker:
 
     def sync(self, s: GameSession) -> list[str]:
         """새로 풀린 버릇 단서 id를 세션에 넣고 돌려준다."""
+        if (dawn := self._c.characters.get("dawn3am")) is not None:
+            _hear_dawn_time(s, dawn.handle)
         got: list[str] = []
         for tc in self._c.common.tell_clues:
             if tc.id in s.clues or tc.unlock_when is None:

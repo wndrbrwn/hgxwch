@@ -83,7 +83,7 @@ class ChatterPlayer:
         return False
 
     def _startable(self, s: GameSession, t: ChatterThread) -> bool:
-        if t.id in s.chatter.done or t.night != s.night:
+        if t.id in s.chatter.done or s.night not in t.nights:
             return False
         if t.until and _minutes(f"{s.clock.now:%H:%M}") > _minutes(t.until):
             return False

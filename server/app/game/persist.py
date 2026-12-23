@@ -44,6 +44,7 @@ _TRANSIENT = frozenset(
         "director_log",
         "source",
         "line_sent",
+        "memo_sent",
     }
 )
 

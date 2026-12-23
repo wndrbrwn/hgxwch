@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, Any
 from app.api.models import (
     Difficulty,
     LineView,
+    MemoItem,
     RoomView,
     RuleNoteEntry,
     Screen,
@@ -182,6 +183,7 @@ class GameSession:
     messages_sent: int = 0
     calls_by_act: dict[int, int] = field(default_factory=dict)  # 막 → 대사를 만들려고 부른 횟수 (재시도 포함)
     source: str | None = None  # 요청을 보낸 곳 (하루 상한용). 어디에도 저장하지 않는다
+    memo_sent: list[MemoItem] | None = None  # 화면에 마지막으로 알린 할 일 종이
     line_sent: LineView | None = None  # 화면에 마지막으로 알린 전화선 상태
     # 최근에 받은 메시지 (client_msg_id → 낸 이벤트).
     # 같은 메시지가 다시 오면(재전송) 판정·대답을 되풀이하지 않는다
@@ -214,6 +216,11 @@ class GameSession:
     @property
     def night(self) -> str:
         return self.clock.night.id
+
+    @property
+    def notes_named(self) -> int:
+        """규칙 노트에 쓴 사람을 적은 규칙 수 ('아무도 아님'도 적은 것이다)."""
+        return sum(n.author_guess is not None for n in self.rule_notes.values())
 
     @property
     def place(self) -> tuple[str, str | None, bool, bool]:

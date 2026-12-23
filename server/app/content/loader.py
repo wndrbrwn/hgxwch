@@ -27,6 +27,8 @@ from app.content.schemas import (
     Difficulty,
     FallbackLines,
     LeakTerms,
+    MemoFile,
+    MemoLine,
     RulesFile,
     SmallTalk,
     Truth,
@@ -119,6 +121,7 @@ class ContentBundle:
     logs: dict[str, list[str]] = field(default_factory=dict)
     # 대화방 수다 줄기 (chatter/*.yaml). 파일 이름 순, 적힌 순서대로
     chatter: list[ChatterThread] = field(default_factory=list)
+    memo: list[MemoLine] = field(default_factory=list)  # 할 일 종이 (config/memo.yaml), 적힌 순서대로
     # 잡담 대사 (smalltalk.yaml). npc_id → 주제 → 문장
     smalltalk: dict[str, dict[str, list[str]]] = field(default_factory=dict)
 
@@ -219,6 +222,8 @@ def validate_content(root: Path | None = None) -> tuple[ContentBundle | None, Re
     # 없어도 되는 파일 (검증기 보강용)
     leak_rel = "config/leak_terms.yaml"
     leak_terms = load(LeakTerms, leak_rel) if (root / leak_rel).exists() else None
+    memo_rel = "config/memo.yaml"
+    memo = load(MemoFile, memo_rel) if (root / memo_rel).exists() else None
 
     characters: dict[str, Character] = {}
     for path in sorted((root / "characters").glob("*.yaml")):
@@ -305,6 +310,7 @@ def validate_content(root: Path | None = None) -> tuple[ContentBundle | None, Re
         leak_terms=leak_terms or LeakTerms(),
         logs=logs,
         chatter=chatter,
+        memo=memo.items if memo else [],
     )
     run_checks(bundle, report)
     return (bundle if report.ok else None), report

@@ -25,6 +25,8 @@ DOCUMENTED_CONDITIONS = frozenset(
         "messages_sent_gte", "player_sent", "not_violated", "player_left_room_before",
         "entity_online", "rule_note_mark_unknown", "violations_total_gte", "choice",
         "rule_note_perfect",
+        # 할 일 종이 (config/memo.yaml)
+        "seen", "notes_gte", "accused_gte", "handle_starred",
     }
 )  # fmt: skip
 DOCUMENTED_CONDITION_PREFIXES = ("letters_sent_",)

@@ -10,6 +10,7 @@
 | `acts/common.yaml` | 공포 연출 원칙, 플레이어 흔적 시스템, 버릇 단서, 반응 이벤트, 규칙 노트, 힌트 |
 | `acts/act1~4.yaml` | 막별 출석표, 이벤트, 단서, 게시판·홈페이지·자료실 목록, 엔딩(act4) |
 | `config/difficulty.yaml` | 난이도 모드, 벌칙 단계 |
+| `config/memo.yaml` | 모니터 옆 할 일 종이. 밤마다 할 일과 줄이 그어지는 조건 |
 | `fallback/act1~4.yaml` | LLM 실패·비용 상한 시 대체 대사. 주제 키는 그 막 `topics`에 있고 `server/app/game/topics.py` `_LOOSE`로 고를 수 있어야 함 |
 | `bbs/act1/*.md` | 1막 게시판 글 본문 (필수 9개) |
 | `logs/*.log`, `logs/filler/log_f_YYMMDD.log` | 새벽세시 자료실 로그 본문 (act3 dawn_archive.files, 일상 로그 14개). summary 인용 대사는 본문에 그대로 |
@@ -26,6 +27,7 @@
 - 그 밖의 조건: `messages_sent_gte`(플레이어가 보낸 말 수), `entity_online`(02:22의 그것이 접속 중), `rule_note_mark_unknown`(규칙 노트에서 그 규칙들을 '모름'으로 표시), `rule_note_perfect`(작성자 지목 전부 맞힘), `violations_total_gte`(위반 누적, 값은 `difficulty.*` 참조 가능), `choice`(자정 선택지 id)
 - 연출 결과 조건 (`outcomes.*.when`, 이벤트 연출이 끝날 때 판정): `player_sent`(그동안 뭐라도 보냈나), `rule_violated`·`not_violated`(그동안 어긴 규칙), `player_left_room_before`(그 시각 전에 방을 나가 있었나)
 - 그 밖의 효과: `start_countdown`(남은 시간 표시 시작), `count`(`{이름: "+n"}` 고백 갈래 등 세기), `compute`(코드 계산, 예: `rule_note_score`), `unlock_action`(행동 허용, 예: 카운터 전화), `advance_clock_to`(게임 시각을 그 시각으로)
+- 할 일 종이(`config/memo.yaml`)용 조건: `seen`(본 것 토큰, 예: `letter:r5`), `notes_gte`(쓴 사람을 적은 규칙 수, 맞고 틀림은 안 본다), `accused_gte`(직접 지목한 횟수), `handle_starred`(대화명에 ★)
 - 이 목록에 없는 키를 쓰면 검사기가 오류를 낸다. 새 키는 서버 `app/content/grammar.py`에 추가하고 여기 한 줄 적는다
 - 서버는 로딩 시 모든 id 참조를 검증하고 누락이 있으면 실패해야 한다.
 
