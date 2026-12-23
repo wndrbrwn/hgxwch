@@ -629,6 +629,9 @@ class ChatterThread(Strict):
     waited: Literal["fast", "slow", "erased", "silent"] | None = None
     # 플레이어가 방금 대화방에서 낸 오타를 두고 하는 말. {wrong}과 {right}를 쓸 수 있다 (game/typo.py)
     typo: bool = False
+    # 이용 현황을 읽은 플레이어에게 지운 말의 수를 묻는 줄기와, 답한 수에 따라 나오는 줄기 (game/tally.py)
+    asks_erased: bool = False
+    tally: Literal["honest", "grew", "under", "over"] | None = None
     whisper: bool = Field(default=False, description="귓속말로 한다. 한 사람만")
     absent: bool = Field(default=False, description="접속해 있지 않은 사람에게서 온다")
     again: bool = Field(default=False, description="이미 누가 물은 얘기여도 꺼낸다")
@@ -653,8 +656,10 @@ class ChatterThread(Strict):
             raise ValueError(f"{self.id}: {{wait}}·{{won}}은 waited 줄기에서만 쓴다")
         if not self.typo and any("{wrong}" in ln.text or "{right}" in ln.text for ln in self.lines):
             raise ValueError(f"{self.id}: {{wrong}}·{{right}}는 typo 줄기에서만 쓴다")
-        if self.recalls is None and (self.again or self.answer):
-            raise ValueError(f"{self.id}: again·answer는 recalls와 함께 쓴다")
+        if self.tally is None and any("{count}" in ln.text for ln in self.lines):
+            raise ValueError(f"{self.id}: {{count}}는 tally 줄기에서만 쓴다")
+        if self.recalls is None and (self.again or self.answer and not self.asks_erased):
+            raise ValueError(f"{self.id}: again·answer는 recalls와 함께 쓴다 (answer는 asks_erased도)")
         return self
 
 

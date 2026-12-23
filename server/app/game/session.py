@@ -26,6 +26,7 @@ from app.content import ContentBundle
 from app.game.clock import GameClock, NightSpan, parse_minute
 from app.game.memory import NpcMemory
 from app.game.recall import Awaited, Told, Waited
+from app.game.tally import Tally
 from app.game.traces import PlayerTraces
 from app.game.typo import Typo
 
@@ -209,6 +210,7 @@ class GameSession:
     waited: dict[str, Waited] = field(default_factory=dict)  # 밤 → 02:22에 망설인 시간
     typo: Typo | None = None  # 대화방에서 방금 낸 오타
     typo_nights: set[str] = field(default_factory=set)  # 회원이 오타를 두고 말한 밤
+    tally: Tally | None = None  # 지운 말이 몇 줄인지 물어본 뒤
     awaited: Awaited | None = None  # 안부를 묻고 대답을 기다리는 사람
     last_said: float | None = None  # 플레이어가 마지막으로 말한 실제 시각 (monotonic). 수다가 잠깐 멈춘다
     show_sec: float | None = (

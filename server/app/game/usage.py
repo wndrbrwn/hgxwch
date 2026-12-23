@@ -9,6 +9,8 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING
 
+from app.game import tally
+
 if TYPE_CHECKING:
     from app.game.session import GameSession
 
@@ -24,6 +26,7 @@ def has_slots(body: str) -> bool:
 def fill(s: GameSession, body: str) -> str:
     if not has_slots(body):
         return body
+    s.counters[tally.SEEN] = s.traces.erased
     on = s.traces.enabled
     wait = s.waited[max(s.waited)] if s.waited else None  # 오늘 밤 것까지
     values = {
