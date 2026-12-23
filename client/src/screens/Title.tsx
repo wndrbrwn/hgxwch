@@ -1,5 +1,6 @@
 // 타이틀. 눈 오는 골목을 누가 캠코더로 찍고 있다. 반지하 창 하나에만 모니터 빛이 있다.
 // 첫 키·클릭에서 소리를 켜고 222.MOD를 작게 튼다. 그다음 엔터(또는 클릭)로 접속한다. 음악은 끊지 않고 천천히 줄인다.
+import * as T from "../text/front";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { playMod, unlockAudio } from "../fx/sound";
 import { loadSettings, soundGain } from "../game/settings";
@@ -69,7 +70,7 @@ export function Title(props: { onStart(resume: boolean): void }) {
 
   return (
     <div className="title" data-screen="title">
-      <SceneCanvas def={scene} className="title-scene" label="눈 오는 골목" fallback={<img className="title-scene" src={VHS_BLANK} alt="" />} />
+      <SceneCanvas def={scene} className="title-scene" label={T.ALLEY} fallback={<img className="title-scene" src={VHS_BLANK} alt="" />} />
       <div className="title-front">
         <div className="title-osd" aria-hidden="true">
           <span>▶ PLAY</span>
@@ -80,11 +81,11 @@ export function Title(props: { onStart(resume: boolean): void }) {
           <span aria-hidden="true">{after ? "2007" : `${camcorderTime(sec)}\n1999.12.${save ? 26 + Number(nightOf(save.clock)[1]) : 27}`}</span>
           {armed ? (
             <span className="title-press">
-              {save ? `${saveLabel(save)}\nN : 처음부터\n엔터 : 이어서 접속` : "엔터를 누르면 접속합니다"}
+              {save ? T.resumeOrNew(saveLabel(save)) : T.PRESS_ENTER}
               <span className="cursor">█</span>
             </span>
           ) : (
-            <span className="title-press">아무 키나 누르십시오</span>
+            <span className="title-press">{T.PRESS_ANY}</span>
           )}
         </div>
         <img className="title-sticker" src={TITLE_STICKER} alt="" aria-hidden="true" />

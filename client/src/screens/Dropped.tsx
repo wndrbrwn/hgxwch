@@ -1,4 +1,5 @@
 // 화면을 그리다 오류가 나면 빈 화면 대신 끊긴 통신 화면을 보인다. 아무 키나 누르면 다시 열고, 저장된 자리로 이어 접속한다.
+import * as T from "../text/front";
 import { Component, type ReactNode } from "react";
 
 const reload = () => window.location.reload();
@@ -32,7 +33,7 @@ export class Dropped extends Component<{ children: ReactNode; onRetry?: () => vo
         <div>NO CARRIER</div>
         <div> </div>
         <div>
-          아무 키나 누르면 다시 접속합니다.<span className="cursor">█</span>
+          {T.RECONNECT}<span className="cursor">█</span>
         </div>
       </div>
     );

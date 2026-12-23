@@ -1,5 +1,6 @@
 // 접속이 끊긴 화면. 규칙을 한 밤에 세 번 어기거나(difficulty.yaml forced_disconnect: 그날 밤 종료) 통신 중에 밤이 다 가면
 // 서버는 화면 이름을 그대로 둔 채 connected만 끈다. 그 뒤로는 말도 이동도 받지 않으므로 다음 밤으로 가는 길을 준다.
+import * as T from "../text/front";
 import { useRef } from "react";
 import type { SessionState, Screen } from "../api/types";
 import { useGame } from "../game/GameProvider";
@@ -36,10 +37,10 @@ export function CutOff() {
       <div> </div>
       <div className="hi">
         <Pick input="1" onPick={(t) => void submit(t)}>
-          1. 오늘은 그만한다
+          {T.STOP_TONIGHT}
         </Pick>
       </div>
-      <Prompt label="선택 > " onSubmit={(t) => void submit(t)} />
+      <Prompt label={T.CHOOSE} onSubmit={(t) => void submit(t)} />
     </div>
   );
 }

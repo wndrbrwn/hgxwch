@@ -1,4 +1,5 @@
 // 환경 설정: 번호를 누르면 값이 한 칸씩 바뀐다. 현대식 스위치 대신 숫자 메뉴 (style-guide 2.2).
+import * as T from "../text/front";
 import { isExit } from "../text/commands";
 import { useGame } from "../game/GameProvider";
 import { bar, cycle } from "../game/settings";
@@ -8,10 +9,10 @@ import { Prompt } from "./Prompt";
 export function Settings({ onClose }: { onClose(): void }) {
   const { settings, setSettings } = useGame();
   const rows = [
-    { input: "1", text: `1. 소리          ${bar(settings.sound)}` },
-    { input: "2", text: `2. 화면 효과     ${bar(settings.fx)}` },
-    { input: "3", text: `3. 입력 기록 남기기   ${settings.record ? "예" : "아니오"}` },
-    { input: "0", text: "0. 돌아가기" },
+    { input: "1", text: T.soundRow(bar(settings.sound)) },
+    { input: "2", text: T.fxRow(bar(settings.fx)) },
+    { input: "3", text: T.recordRow(settings.record) },
+    { input: "0", text: T.SETTINGS_BACK },
   ];
   const submit = (t: string) => {
     if (isExit(t)) return onClose();
@@ -21,11 +22,11 @@ export function Settings({ onClose }: { onClose(): void }) {
   };
   return (
     <div>
-      <BoxMenu title="환경 설정" rows={rows} onPick={submit} />
+      <BoxMenu title={T.SETTINGS_TITLE} rows={rows} onPick={submit} />
       <div> </div>
-      <div className="dim">번호를 치거나 누를 때마다 한 칸씩 바뀝니다.</div>
+      <div className="dim">{T.SETTINGS_HINT}</div>
       <Prompt
-        label="선택 > "
+        label={T.CHOOSE}
         maxLength={10}
         onSubmit={submit}
         onBack={() => submit("0")}

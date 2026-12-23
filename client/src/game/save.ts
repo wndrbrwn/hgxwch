@@ -1,5 +1,6 @@
 // 이어서 접속. 서버 세션의 id와 토큰은 브라우저에 남기고, 화면에 있던 것(대화 줄, 쪽지, 장면)은
 // 탭이 살아 있는 동안만(sessionStorage) 남긴다. 플레이어가 친 말이 들어 있어서 창을 닫으면 사라져야 한다.
+import { saveLine } from "../text/front";
 import { initialGameState, type Duck, type GameState } from "./state";
 
 export interface Save {
@@ -147,7 +148,7 @@ export function firstTime(id: string, scene: string): boolean {
 /** "철수  12월 29일 01:14" */
 export function saveLabel(s: Save): string {
   const m = /^\d{4}-(\d\d)-(\d\d)T(\d\d:\d\d)/.exec(s.clock);
-  return `${s.handle}${m ? `  ${Number(m[1])}월 ${Number(m[2])}일 ${m[3]}` : ""}`.trim();
+  return saveLine(s.handle, m ? { month: Number(m[1]), day: Number(m[2]), time: m[3]! } : null);
 }
 
 /** 저장된 게임 시각이 몇째 밤인가. 자정이 지나도 그 밤이다 */

@@ -1,4 +1,5 @@
 // 박스 문자 메뉴와 번호 입력. 메뉴 입력줄에서는 통신식 GO 명령도 받는다 (GO HOME → 주소 → 개인 홈페이지).
+import * as T from "../text/front";
 import { useState, type ReactNode } from "react";
 import type { Screen } from "../api/types";
 import { toKeys } from "../game/hangul";
@@ -91,7 +92,7 @@ export function Menu(props: { title: string; items: MenuItem[]; header?: string[
     setAsking(false);
     const area = HOME_ADDRESSES[address];
     if (area && state.session?.unlocked_areas.includes(area)) return void move("homepage");
-    setNote("없는 주소입니다.");
+    setNote(T.NO_ADDRESS);
   };
   const choose = (t: string) => {
     setNote(null);
@@ -123,11 +124,11 @@ export function Menu(props: { title: string; items: MenuItem[]; header?: string[
         </div>
       )}
       </div>
-      <div className="dim">GO HOME : 개인 홈페이지</div>
+      <div className="dim">{T.GO_HOME_HINT}</div>
       {note && <div className="sys">{note}</div>}
       <Prompt
         key={asking ? "addr" : "menu"}
-        label={asking ? "주소 > " : "선택 > "}
+        label={asking ? T.ADDRESS : T.CHOOSE}
         maxLength={24}
         onSubmit={choose}
         // 뒤로는 화면 이동인 0번만. 메인 메뉴의 "0. 접속 종료"처럼 밤을 끝내는 일은 Esc로 하지 않는다

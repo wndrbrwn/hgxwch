@@ -1,7 +1,8 @@
+import * as T from "../text/front";
 import { useCallback, useState } from "react";
 import { useGame } from "../game/GameProvider";
 import { minutesToY2K } from "../game/y2k";
-import { noticesFor } from "../game/notices";
+import { noticesFor } from "../text/notices";
 import { Menu } from "./Menu";
 import { MenuArt, paintCity } from "./MenuArt";
 import { Settings } from "./Settings";
@@ -12,7 +13,7 @@ export function millenniumLine(gameClock: string | null | undefined): string | n
   if (min === null) return null;
   const d = Math.floor(min / 1440);
   const h = Math.floor((min % 1440) / 60);
-  return `★ 2000년까지 ${d}일 ${h}시간 ${min % 60}분 ★`;
+  return T.untilY2K(d, h, min % 60);
 }
 
 export function MainMenu() {
@@ -25,15 +26,15 @@ export function MainMenu() {
   if (open) return <Settings onClose={() => setOpen(false)} />;
   return (
     <Menu
-      title="누리넷 메인 메뉴"
-      art={<MenuArt paint={paint} label="연말 밤 도시와 남은 시간 전광판" />}
-      side={{ title: "[누리넷 공지]", rows: noticesFor(night) }}
+      title={T.MAIN.title}
+      art={<MenuArt paint={paint} label={T.MAIN.art} />}
+      side={{ title: T.MAIN.notices, rows: noticesFor(night) }}
       header={y2k ? [y2k] : undefined}
       items={[
-        { key: "1", label: "동호회 - 별빛통신", to: "club" },
-        { key: "9", label: "환경 설정", run: () => setOpen(true) },
+        { key: "1", label: T.MAIN.club, to: "club" },
+        { key: "9", label: T.MAIN.settings, run: () => setOpen(true) },
         // 접속 종료 = 오늘 밤을 끝낸다. 서버가 가로막을 수 있다 (act1 ev_quit_before_222)
-        { key: "0", label: "접속 종료", run: () => void advance() },
+        { key: "0", label: T.MAIN.quit, run: () => void advance() },
       ]}
     />
   );

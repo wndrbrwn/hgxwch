@@ -2,7 +2,8 @@ import { cleanup, render, screen } from "@testing-library/react";
 import type { SessionState } from "../api/types";
 import { MockApiClient } from "../api/mock/server";
 import { GameProvider } from "../game/GameProvider";
-import { Ending, NOTICE } from "./Ending";
+import { NOTICE } from "../text/front";
+import { Ending } from "./Ending";
 
 afterEach(cleanup);
 

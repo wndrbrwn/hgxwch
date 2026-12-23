@@ -1,5 +1,6 @@
 // 모뎀 접속. 잠시 머문 뒤 메인 메뉴로 간다. 접속음은 화면을 떠나도 끊지 않고 천천히 줄인다.
 // 다음 밤으로 넘어온 직후라면 지난 밤 끝 독백을 먼저 보여 주고, 읽을 시간만큼 더 머문다.
+import * as T from "../text/front";
 import { useEffect, useState } from "react";
 import { TapeLabel, tapeLabelText } from "../fx/TapeLabel";
 import { playSfx } from "../fx/sound";
@@ -91,11 +92,11 @@ export function Modem() {
       {busy > 0 && (
         <>
           <div>BUSY</div>
-          <div>{`ATDT${busy > 1 ? `   (${busy}번째 다시 거는 중)` : ""}`}</div>
+          <div>{T.redial(busy)}</div>
         </>
       )}
       <div> </div>
-      <div className="dim">접속 중입니다. 잠시만 기다리십시오...</div>
+      <div className="dim">{T.CONNECTING}</div>
     </div>
   );
 }
