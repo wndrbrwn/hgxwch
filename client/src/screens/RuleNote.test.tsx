@@ -160,7 +160,7 @@ it("편지를 읽지 못했으면 받은 편지가 없다고 하지 않는다", 
     const res = await make(r);
     return { ...res, state: { ...res.state, letters: ["v1"] } };
   });
-  vi.spyOn(api, "getLetter").mockRejectedValue(new TypeError("network"));
+  const get = vi.spyOn(api, "getLetter").mockRejectedValue(new TypeError("network"));
   render(
     <GameProvider api={api}>
       <RuleNote />
@@ -168,4 +168,9 @@ it("편지를 읽지 못했으면 받은 편지가 없다고 하지 않는다", 
   );
   await screen.findByText(/통신 상태가 고르지 않습니다/);
   expect(document.body.textContent).not.toContain("받은 편지가 없습니다");
+  // 무엇을 치든 다시 읽는다
+  const input = screen.getByRole("textbox");
+  fireEvent.change(input, { target: { value: "읽어" } });
+  await act(async () => void fireEvent.submit(input.closest("form")!));
+  await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
 });

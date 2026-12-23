@@ -253,7 +253,14 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
         const patched = res.events.some((e) => e.type === "state_patch");
         if (changed && (!patched || action.type === "move" || action.type === "signup")) {
           // 이동이 아닌 행동은 화면을 바꾸지 않는다. 방 영상·오프라인 화면은 서버 세션에 없는 화면이라 그대로 둔다
-          dispatch({ type: "session", session: await api.getState(), keepScreen: action.type !== "move" && action.type !== "signup" });
+          const goes = action.type === "move" || action.type === "signup";
+          try {
+            dispatch({ type: "session", session: await api.getState(), keepScreen: !goes });
+          } catch (err) {
+            if (goes) throw err;
+            // 한 일은 이미 됐다. 답까지 버리면 한 번뿐인 것(지목의 반응)을 다시 볼 수 없다
+            console.error(err);
+          }
         }
         return res;
       } catch (err) {

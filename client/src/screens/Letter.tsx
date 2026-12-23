@@ -96,6 +96,7 @@ export function Letter({ onExit }: { onExit?: () => void } = {}) {
   const [sel, setSel] = useState(Math.max(0, versions.length - 1));
   const [letter, setLetter] = useState<LetterView | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [reload, setReload] = useState(0);
   const [exitErr, setExitErr] = useState(false);
   // 지운 편지는 목록에서 빠진다. 보던 자리가 없어지면 남은 마지막 편지를 본다
   const version = versions[Math.min(sel, versions.length - 1)];
@@ -128,7 +129,7 @@ export function Letter({ onExit }: { onExit?: () => void } = {}) {
     return () => {
       live = false;
     };
-  }, [getLetter, version]);
+  }, [getLetter, version, reload]);
 
   const submit = (t: string) => {
     if (confirm) {
@@ -148,7 +149,9 @@ export function Letter({ onExit }: { onExit?: () => void } = {}) {
     if (Number.isInteger(n) && n >= 1 && n <= versions.length) {
       setSel(n - 1);
       setInfo(null);
-    } else setInfo(/^\d+$/.test(t.trim()) ? NO_SUCH_NUMBER : BAD_COMMAND);
+      if (err) setReload((v) => v + 1); // 읽지 못한 편지를 다시 고르면 다시 읽는다
+    } else if (err === LINE_NOISY) setReload((v) => v + 1);
+    else setInfo(/^\d+$/.test(t.trim()) ? NO_SUCH_NUMBER : BAD_COMMAND);
   };
   const from = letter ? letter.from_handle || T.UNKNOWN_SENDER : "";
   // 보낸 사람 정보: 서버가 이벤트로 답하면 그 문구, 아니면 대화명만

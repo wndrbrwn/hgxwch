@@ -32,6 +32,7 @@ export function RuleNote({ onExit }: { onExit?: () => void } = {}) {
   const [letters, setLetters] = useState<LetterView[]>([]);
   // 편지를 읽는 중이거나 읽지 못한 것을 "받은 편지가 없다"고 하지 않는다
   const [reading, setReading] = useState<"busy" | "failed" | null>("busy");
+  const [reload, setReload] = useState(0);
   const [msg, setMsg] = useState<string[]>([]);
   const sending = useRef(new Map<number, NoteEntry>());
   const accusing = useRef(false);
@@ -49,7 +50,7 @@ export function RuleNote({ onExit }: { onExit?: () => void } = {}) {
     return () => {
       live = false;
     };
-  }, [versions.join(","), getLetter]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [versions.join(","), getLetter, reload]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 펼친 단서와 결과 줄은 규칙들 아래에 붙는다. 종이를 그 자리로 넘겨 준다 (화면 밖에 찍혀 아무 일 없는 것처럼 보이지 않게)
   const cluesAt = useRef<HTMLDivElement>(null);
@@ -66,6 +67,7 @@ export function RuleNote({ onExit }: { onExit?: () => void } = {}) {
 
   const submit = (t: string) => {
     if (isExit(t)) return onExit ? onExit() : void move("chat_room").then((ok) => !ok && setMsg([EXIT_FAILED]));
+    if (reading === "failed") setReload((n) => n + 1); // 읽지 못한 편지가 있으면 무엇을 쳐도 다시 읽는다
     if (T.isClues(t)) {
       if (!showClues) void refresh(); // 이번 밤에 새로 알게 된 것까지
       return setShowClues((v) => !v);

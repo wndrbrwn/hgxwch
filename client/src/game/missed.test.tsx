@@ -4,7 +4,7 @@ import { MockApiClient } from "../api/mock/server";
 import { MainMenu } from "../screens/MainMenu";
 import { Letter } from "../screens/Letter";
 import { BAD_COMMAND, NO_SUCH_NUMBER } from "../text/lists";
-import { LINE_RETRY } from "../text/line";
+import { LINE_NOISY, LINE_RETRY } from "../text/line";
 import { GameProvider, useGame } from "./GameProvider";
 
 afterEach(cleanup);
@@ -91,4 +91,32 @@ it("자정에 고른 답이 끊기면 알리고, 다시 고르면 엔딩으로 �
   expect(choose).toHaveBeenCalledTimes(2);
   expect(t.game().state.missed).toBe(false);
   expect(t.game().state.session?.ending).toBe("B");
+});
+
+it("서버가 받아 준 행동은 뒤이은 상태 읽기가 실패해도 답을 돌려준다", async () => {
+  const t = await setup(() => <MainMenu />);
+  vi.spyOn(t.api, "action").mockResolvedValue({ accepted: true, events: [] });
+  vi.spyOn(t.api, "getState").mockRejectedValue(new TypeError("network"));
+  let res: unknown = null;
+  await act(async () => void (res = await t.game().act({ type: "accuse", rule_no: 1, author: "none" } as never)));
+  expect(res).toEqual({ accepted: true, events: [] });
+  expect(t.game().state.missed).toBe(false);
+});
+
+it("읽다가 끊긴 편지는 다시 고르거나 아무거나 치면 다시 읽는다", async () => {
+  const api = new MockApiClient({ delayMs: 0, random: () => 0 });
+  const create = api.createSession.bind(api);
+  vi.spyOn(api, "createSession").mockImplementation(async (req) => {
+    const res = await create(req);
+    return { ...res, state: { ...res.state, letters: ["v1"] } };
+  });
+  const get = vi.spyOn(api, "getLetter").mockRejectedValue(new TypeError("network"));
+  render(<GameProvider api={api} timing={{ modemMs: 0, typeCps: 0, fx: 0 }}><Letter /></GameProvider>);
+  await screen.findByText(LINE_NOISY);
+  for (const [n, t] of [[2, "1"], [3, "읽어"]] as const) {
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: t } });
+    await act(async () => void fireEvent.submit(screen.getByRole("textbox").closest("form")!));
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(n));
+    await screen.findByText(LINE_NOISY);
+  }
 });
