@@ -52,3 +52,48 @@ export async function passNight(page: Page) {
   await type(page, end === "cut_off" ? "1" : "0");
   await reachMenu(page);
 }
+
+/** 둘째 밤 메인 메뉴에서 별사탕 글을 읽고 주소를 들은 뒤 홈페이지로 간다 */
+export async function openHomepage(page: Page) {
+  // 별사탕 글을 읽는다
+  await type(page, "1");
+  await expect(page.locator("[data-screen=club]")).toBeVisible();
+  await type(page, "1");
+  const bbs = page.locator("[data-screen=bbs]");
+  await expect(bbs).toContainText("[1/");
+  // 글이 늘면 1쪽 밖으로 밀리므로 찾기로 거른다
+  await type(page, "찾기 하수야");
+  await expect(bbs).toContainText("하수야 이거 보면");
+  const row = bbs.locator("div", { hasText: /^\s*\d+ 하수야 이거 보면/ }).last();
+  await expect
+    .poll(
+      async () => {
+        const text = (await bbs.textContent()) ?? "";
+        if (text.includes("1004 찍어줘")) return true;
+        // 그사이 글이 열렸으면 목록 줄이 없다. 기다리지 않고 다시 본다
+        const no = (await row.textContent({ timeout: 500 }).catch(() => "") ?? "").trim().split(" ")[0] ?? "";
+        if (no) await type(page, no);
+        return false;
+      },
+      { timeout: 10_000, intervals: [500] },
+    )
+    .toBe(true);
+  await page.getByRole("button", { name: "뒤로", exact: true }).click();
+  await page.getByRole("button", { name: "뒤로", exact: true }).click();
+  await expect(page.locator("[data-screen=club]")).toBeVisible();
+  // 주소는 별사탕이 대화방에서 말해 준다. 들르고 나와서 GO HOME을 친다
+  await type(page, "3");
+  await expect(page.locator("main")).toContainText("GO HOME", { timeout: 30_000 });
+  await page.getByRole("button", { name: "뒤로", exact: true }).click();
+  await expect(page.locator("[data-screen=club]")).toBeVisible();
+  await expect
+    .poll(
+      async () => {
+        if (await page.locator("[data-screen=homepage]").isVisible()) return true;
+        await type(page, "GO HOME ~galaxy");
+        return false;
+      },
+      { timeout: 20_000, intervals: [1500] },
+    )
+    .toBe(true);
+}

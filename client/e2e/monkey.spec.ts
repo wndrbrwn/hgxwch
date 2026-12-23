@@ -1,9 +1,9 @@
 // 마구 치는 사람. 화면에 보이는 번호·명령·버튼을 아무렇게나 누르고, 가끔 새로 고친다. MONKEY=판 수 로만 켠다
 // TALK_DIR을 주면 대화방과 PC방에서는 말을 많이 걸고, 오간 말을 TALK_DIR/<씨앗>.txt에 남긴다 (사람이 대답을 읽어 볼 때)
-// 오류, 화면 넘침, 오래 막히는 화면을 찾는다: MONKEY=3 SEED=1 npx playwright test monkey
+// 오류, 화면 넘침, 오래 막히는 화면을 찾는다: MONKEY=3 SEED=1 npx playwright test monkey (홈페이지는 HOMEPAGE=1)
 import { appendFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
-import { screenOf, signup, type } from "./helpers";
+import { openHomepage, passNight, reachMenu, screenOf, signup, type } from "./helpers";
 
 // PHONE=1이면 세로 휴대폰 창에서 손가락으로 누른다
 if (process.env.PHONE) test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
@@ -12,6 +12,9 @@ const RUNS = Number(process.env.MONKEY ?? 0);
 const SEED = Number(process.env.SEED ?? 1);
 const MINUTES = Number(process.env.MINUTES ?? 4);
 const WORDS = ["안녕하세요", "저는 김철수예요", "규칙 누가 썼어요", "02:22에 누가 와요", "ㅋㅋㅋ", "/?", "/편지", "/규칙", "/쪽지", "/카운터", "/q", "/단서", "/비교", "3 가짜", "5 작성자 0000", "8 지목 0000", "4 메모 이상하다", "확대", "/w 별사탕 안녕", "/귓 은하수 뭐해", "222.MOD", "1004", "0412", "GO HOME", "~galaxy", "x".repeat(200), "<b>굵게</b>", "★철수"];
+/** HOMEPAGE=1이면 둘째 밤 홈페이지에서 시작한다. 아무렇게나 쳐서는 거의 닿지 못하는 화면이다 */
+const HOMEPAGE = !!process.env.HOMEPAGE;
+const HOME_WORDS = ["글쓰기", "글쓰기", "잘 보고 갑니다. 또 와도 되요?", "010-1234-5678", "/뒤로", "1004", "<b>굵게</b>", "x".repeat(200)];
 const TALK_DIR = process.env.TALK_DIR;
 /** 한 줄이 한 이야기다. 고르면 그 안의 말을 차례로 이어 묻는다 */
 const TALK: readonly (readonly string[])[] = [
@@ -47,7 +50,7 @@ const TALK: readonly (readonly string[])[] = [
 
 for (let run = 0; run < RUNS; run++)
   test(`마구 치기 ${SEED + run}`, async ({ page }) => {
-    test.setTimeout(MINUTES * 60_000 + 60_000);
+    test.setTimeout(MINUTES * 60_000 + (HOMEPAGE ? 240_000 : 60_000));
     let seed = (SEED + run) * 7919;
     const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
     const pick = <T,>(xs: readonly T[]) => xs[Math.floor(rnd() * xs.length)]!;
@@ -66,6 +69,11 @@ for (let run = 0; run < RUNS; run++)
       if (m.type() === "error" && !/409|ERR_ABORTED|network error/i.test(m.text())) void note(`CONSOLE ${m.text().slice(0, 200)}`);
     });
     await signup(page);
+    if (HOMEPAGE) {
+      await reachMenu(page);
+      await passNight(page);
+      await openHomepage(page);
+    }
     const seen: Record<string, number> = {};
     const end = Date.now() + MINUTES * 60_000;
     let endings = 0;
@@ -133,11 +141,12 @@ for (let run = 0; run < RUNS; run++)
           trail.push(`${at}:누름(${((await p.innerText({ timeout: 500 })) || "").slice(0, 16)})`);
           await (process.env.PHONE ? p.tap({ timeout: 1000 }) : p.click({ timeout: 1000 }));
         } else if (r < 0.7 && has) {
-          const k = String(Math.floor(rnd() * 10));
+          // 홈페이지에서 0은 나가기다. 그 화면을 보려는 판에서는 치지 않는다
+          const k = String(HOMEPAGE && at === "homepage" ? 1 + Math.floor(rnd() * 9) : Math.floor(rnd() * 10));
           trail.push(`${at}:${k}`);
           await type(page, k);
         } else if (r < 0.95 && has) {
-          const w = pick(WORDS);
+          const w = pick(at === "homepage" ? HOME_WORDS : HOMEPAGE && rnd() < 0.8 ? ["GO HOME ~galaxy"] : WORDS);
           trail.push(`${at}:${w.slice(0, 16)}`);
           await type(page, w);
         } else if (r < 0.97) {
