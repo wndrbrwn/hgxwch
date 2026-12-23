@@ -59,6 +59,7 @@ for (let run = 0; run < RUNS; run++)
     page.on("pageerror", (e) => void note(`PAGEERROR ${e.message}`));
     page.on("console", (m) => {
       // 409는 서버가 막은 행동이다 (가로막힌 접속 종료 등)
+      if (m.location().url.endsWith("/save")) return; // 진행 보관이 없는 서버도 있다. 한 번 묻고 그만둔다
       if (m.type() === "error" && !/409|ERR_ABORTED|network error/i.test(m.text())) void note(`CONSOLE ${m.text().slice(0, 200)}`);
     });
     await signup(page);
@@ -90,6 +91,12 @@ for (let run = 0; run < RUNS; run++)
         return t && t.scrollWidth > t.clientWidth + 1 ? t.scrollWidth - t.clientWidth : 0;
       }).catch(() => 0);
       if (wide) await note(`가로 넘침 ${wide}px: ${at}`);
+      if (at === "title") {
+        // 느린 기계에서는 새로 고친 뒤 누른 키를 놓치기도 한다
+        await page.keyboard.press("Enter");
+        await page.waitForTimeout(500);
+        continue;
+      }
       if (at === "ending") {
         endings++;
         await page.keyboard.press("Space");
