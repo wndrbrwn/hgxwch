@@ -2,6 +2,7 @@
 // 캠코더 영상처럼 초당 15장으로 끊어 그린다. WebGL을 못 쓰면 fallback을 보인다.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { bakeAll, type BakeOpts } from "../room3d/bake";
+import { useGlRestore } from "../room3d/glRestore";
 import { Atlas, createEngine, type Engine, type Mat4, type Mesh, type MeshBuilder, type Scene } from "../room3d/engine";
 
 const pictures = new Map<string, HTMLImageElement>();
@@ -55,6 +56,7 @@ export function SceneCanvas(props: { def: SceneDef; className?: string; label: s
   const ref = useRef<HTMLCanvasElement>(null);
   const [failed, setFailed] = useState(false);
   const { def } = props;
+  const restored = useGlRestore(ref);
   useEffect(() => {
     const canvas = ref.current;
     if (!canvas) return;
@@ -112,7 +114,7 @@ export function SceneCanvas(props: { def: SceneDef; className?: string; label: s
       cancelAnimationFrame(raf);
       engine?.dispose();
     };
-  }, [def]);
+  }, [def, restored]);
   if (failed) return <>{props.fallback ?? null}</>;
   return <canvas ref={ref} className={props.className} role="img" aria-label={props.label} />;
 }

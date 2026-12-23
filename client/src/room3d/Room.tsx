@@ -11,6 +11,7 @@ import {
   BAKE_LIGHTS, LAMPS, buildChair, buildCurtain, buildDoor, buildFlake, buildFoot, buildFootShadow, buildFurniture, buildLamp, buildRamen, buildShell, buildSlips, CHAIR_IN, CHAIR_OUT,
   deskCamera, doorModel, FLAKES, flakeAt, GROUND_Y, LIE, STAND, type SpotId,
 } from "./room";
+import { useGlRestore } from "./glRestore";
 import { beep, footstep, mySteps, roomSound } from "./roomSound";
 import { INK_RISE_SEC } from "./ink";
 import { canSleep, inkOf, knocking, strange } from "./strange";
@@ -249,6 +250,7 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
   }, [stand, sit, interact]);
 
   // 그리기
+  const restored = useGlRestore(canvas);
   useEffect(() => {
     const cv = canvas.current;
     if (!cv || elsewhere) return;
@@ -469,7 +471,7 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
       dispose();
       setReady(false);
     };
-  }, [elsewhere]);
+  }, [elsewhere, restored]);
 
   // 자리로 돌아오면 치던 입력줄로
   useEffect(() => {
