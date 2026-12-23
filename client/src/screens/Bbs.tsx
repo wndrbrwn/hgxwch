@@ -95,7 +95,7 @@ export function Bbs() {
     if (!target) return setNote(T.NO_SUCH_NUMBER);
     const r = await act({ type: "read_post", post_id: target.id });
     if (r?.accepted && r.post) setPost(r.post);
-    else setNote(T.POST_FAILED);
+    else if (r) setNote(T.POST_FAILED);
   };
 
   return (

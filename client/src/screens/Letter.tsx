@@ -107,10 +107,10 @@ export function Letter({ onExit }: { onExit?: () => void } = {}) {
         ? { type: "letter_edit", version, kind: "delete_letter", line_no: null }
         : { type: "letter_edit", version, kind: "delete_line", line_no: req.line },
     );
-    if (!res) return; // 통신 오류는 GameProvider가 알린다
+    if (!res) return; // 통신 오류는 입력줄이 알린다
     setInfo(res.accepted ? T.DELETED : T.NOT_DELETED);
     // 줄이 그어졌을 수 있으니 다시 읽는다. 편지를 통째로 지웠으면 목록이 줄며 화면이 바뀐다
-    if (res.accepted && req.kind === "delete_line") void getLetter(version).then(setLetter, () => undefined);
+    if (res.accepted && req.kind === "delete_line") void getLetter(version).then((l) => setLetter((cur) => (cur?.version === l.version ? l : cur)), () => undefined);
   };
 
   useEffect(() => {
@@ -138,6 +138,7 @@ export function Letter({ onExit }: { onExit?: () => void } = {}) {
     const e = parseLetterEdit(t);
     if (e && version) {
       if (e.kind === "delete_line" && !letter?.lines.some((l) => l.no === e.line && l.text != null)) return setInfo(T.NO_LINE);
+      setInfo(null);
       return setConfirm(e);
     }
     if (isExit(t)) return onExit ? onExit() : void move("chat_room").then((ok) => setExitErr(!ok));
@@ -153,7 +154,8 @@ export function Letter({ onExit }: { onExit?: () => void } = {}) {
   const senderInfo = async () => {
     if (!version) return;
     const res = await act({ type: "command", command: T.SENDER_COMMAND, target: `${version}_sender` });
-    const said = (res?.events ?? []).flatMap((e) => ("step" in e && e.step === "system_msg" ? [e.text] : []));
+    if (!res) return;
+    const said = res.events.flatMap((e) => ("step" in e && e.step === "system_msg" ? [e.text] : []));
     setInfo(said.length ? said.join(" ") : T.senderLine(from));
   };
   return (

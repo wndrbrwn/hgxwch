@@ -63,6 +63,9 @@ interface GameApi {
 
 const Ctx = createContext<GameApi | null>(null);
 
+/** 마지막에 한 일이 서버에 닿지 않았는가. 게임 밖(타이틀, 테스트)에서는 늘 아니다 */
+export const useMissed = (): boolean => useContext(Ctx)?.state.missed ?? false;
+
 export function useGame(): GameApi {
   const v = useContext(Ctx);
   if (!v) throw new Error("GameProvider 밖");
@@ -84,6 +87,9 @@ export function onceAtATime<A extends unknown[], R>(fn: (...args: A) => Promise<
     return going;
   };
 }
+
+/** 서버가 거절한 것(4xx)이 아니면, 서버가 하고도 답만 끊겼을 수 있다 */
+const maybeDone = (err: unknown) => !(err instanceof ApiError) || err.status >= 500;
 
 let msgSeq = 0;
 const newMsgId = () => `c${Date.now().toString(36)}-${(++msgSeq).toString(36)}`;
@@ -235,7 +241,8 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
   }, [api, connected]);
 
   const act = useCallback(
-    async (action: GameAction) => {
+    async (action: GameAction): Promise<ActionResult | null> => {
+      dispatch({ type: "missed", on: false });
       try {
         const res = await api.action(action);
         feed(res.events);
@@ -251,7 +258,18 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
         return res;
       } catch (err) {
         console.error(err);
-        dispatch({ type: "system", text: LINE_RETRY });
+        // 화면 이동과 가입은 서버가 이미 했으면 한 것으로 친다. 같은 일을 다시 시키면 거절당해 갇힌다
+        if (maybeDone(err) && (action.type === "move" || action.type === "signup")) {
+          try {
+            const session = await api.getState();
+            const done = action.type === "move" ? session.screen === action.screen : !!session.handle;
+            dispatch({ type: "session", session, keepScreen: !done });
+            if (done) return { accepted: true, events: [] };
+          } catch (e) {
+            console.error(e);
+          }
+        }
+        dispatch({ type: "missed", on: true });
         return null;
       }
     },
@@ -310,6 +328,7 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
   const getLetter = useCallback((version: string) => api.getLetter(version), [api]);
   const choose = useMemo(
     () => onceAtATime(async (req: ChoiceRequest) => {
+      dispatch({ type: "missed", on: false });
       try {
         const res = await api.choose(req);
         chosen.current = true;
@@ -319,7 +338,7 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
         return true;
       } catch (err) {
         console.error(err);
-        dispatch({ type: "system", text: LINE_RETRY });
+        dispatch({ type: "missed", on: true });
         return false;
       }
     }),
@@ -362,6 +381,7 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
   // 서버는 부를 때마다 밤을 하나 넘긴다. 두 번 눌러 밤 하나가 통째로 사라지지 않게
   const advance = useMemo(() => onceAtATime(async (): Promise<"next" | "held" | "no"> => {
     const night = latest.current.session?.night ?? null;
+    dispatch({ type: "missed", on: false });
     try {
       // 그사이 화면이 서버를 따라잡았으면 더 의심할 것이 없다
       if (unsure.current !== null && unsure.current !== night) unsure.current = null;
@@ -393,7 +413,7 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
       }
       console.error(err);
       // 서버가 거절한 것(4xx)이 아니면 넘어갔는지 알 수 없다. 지금 물어보고, 그것도 안 되면 다음에 누를 때 먼저 묻는다
-      if (!(err instanceof ApiError) || err.status >= 500) {
+      if (maybeDone(err)) {
         unsure.current = night;
         try {
           if (await caughtUp()) return "next";
@@ -401,7 +421,7 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
           console.error(e);
         }
       }
-      dispatch({ type: "system", text: LINE_RETRY });
+      dispatch({ type: "missed", on: true });
       return "no";
     }
   }), [api, feed, move, seal, dropReplies, caughtUp]);

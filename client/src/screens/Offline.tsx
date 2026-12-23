@@ -1,6 +1,5 @@
 // 오프라인 장면 (4막 PC방). VHS로 찍은 화면 위에 날짜·재생 표시, 형광등, 노트북, 대화창이 얹힌다.
 // 정전은 조용히: 형광등은 하나씩 꺼지고, 소리·번쩍임·부드러운 전환은 없다 (horror_direction).
-import { LINE_NOISY } from "../text/line";
 import * as T from "../text/pcbang";
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ScrollPane } from "../fx/Monitor";
@@ -288,7 +287,7 @@ function Choices({ options }: { options: { id: string; label: string }[] }) {
   const [picked, setPicked] = useState(false);
   const onPicked = useCallback(() => setPicked(true), []);
   const send = async (req: Omit<Parameters<typeof choose>[0], "recipients"> & { recipients?: string[] }) => {
-    if (!(await choose({ recipients: [], ...req }))) setMsg(LINE_NOISY);
+    await choose({ recipients: [], ...req });
   };
   const submit = (t: string) => {
     setMsg(null);
@@ -352,7 +351,8 @@ export function Offline() {
     if (!zoomTarget || !zoomRegion) return;
     if (stage.still?.id !== zoomTarget) showStill(zoomTarget);
     const res = await act({ type: "media", action: "zoom", target: zoomTarget, region: zoomRegion });
-    const found = (res?.events ?? []).some((e) => "step" in e && e.step === "clue");
+    if (!res) return; // 닿지 않았으면 본 것이 아니다
+    const found = res.events.some((e) => "step" in e && e.step === "clue");
     setZoomed(found ? T.ZOOM_FOUND : T.ZOOM_NOTHING);
   };
   // PC방에서도 규칙 노트(4막 작성자 지목)와 편지함은 화면 위에 겹쳐 연다. 서버 화면은 그대로 오프라인

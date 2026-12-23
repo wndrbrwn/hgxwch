@@ -99,7 +99,8 @@ export function ChatRoom() {
   const [notice, setNotice] = useState<string | null>(null);
   const changeHandle = async (h: string) => {
     const res = await act({ type: "change_handle", handle: h });
-    if (!res?.accepted) return setNotice(HANDLE_REFUSED);
+    if (!res) return; // 닿지 않은 것은 거절이 아니다
+    if (!res.accepted) return setNotice(HANDLE_REFUSED);
     await refresh();
     setNotice(handleChanged(h));
   };

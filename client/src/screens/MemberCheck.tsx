@@ -54,7 +54,7 @@ export function MemberCheck() {
               setNote(null);
               void act({ type: "signup", real_name: realName, handle: t }).then((res) => {
                 sending.current = false;
-                if (!res?.accepted) setNote(T.SIGNUP_FAILED);
+                if (res && !res.accepted) setNote(T.SIGNUP_FAILED);
               });
             }}
           />

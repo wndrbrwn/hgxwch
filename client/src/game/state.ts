@@ -98,6 +98,8 @@ export interface GameState {
   storySeq: number;
   /** 자정에 고른 뒤 2007년 공지 전에 볼 장면 (screens/Finale.tsx) */
   finale: FinaleLine[] | null;
+  /** 마지막에 한 일이 서버에 닿지 않았다. 어느 화면에서든 입력줄 위에 알린다 (screens/Prompt.tsx) */
+  missed: boolean;
 }
 
 export interface NoteItem {
@@ -161,6 +163,8 @@ export type GameMsg =
   /** 선이 끊겼다. 끝났다는 소식을 받지 못하는 "입력 중…"은 걷는다 */
   | { type: "line_down"; text: string }
   | { type: "outside_close" }
+  /** 한 일이 서버에 닿지 않았다(on). 다음 일을 시작하면 걷는다 */
+  | { type: "missed"; on: boolean }
   /** 재생기가 효과음 큐를 가져간 뒤 비운다 */
   | { type: "sfx_clear" }
   /** 다음 밤으로 넘어갔다. 지난 밤의 대화·연출을 걷고 밤 끝 독백만 남긴다. */
@@ -195,6 +199,7 @@ export const initialGameState: GameState = {
   storySeq: 0,
   ownWords: null,
   finale: null,
+  missed: false,
 };
 
 /** 이벤트 screen step 이름 → 클라이언트 화면. 모르는 이름은 건너뛴다. */
@@ -280,6 +285,8 @@ function reduceMsg(state: GameState, msg: GameMsg): GameState {
       const line: LogLine = msg.to ? { kind: "me", handle, text: msg.text, to: msg.to } : { kind: "me", handle, text: msg.text };
       return { ...state, log: pushLog(state.log, line) };
     }
+    case "missed":
+      return state.missed === msg.on ? state : { ...state, missed: msg.on };
     case "outside_close":
       return { ...state, outside: null };
     case "system":

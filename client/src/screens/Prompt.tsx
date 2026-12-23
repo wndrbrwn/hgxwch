@@ -2,6 +2,8 @@
 import { INPUT, PROMPT_BACK } from "../text/frame";
 import { useEffect, useRef, useState } from "react";
 import { keyClick } from "../fx/sound";
+import { useMissed } from "../game/GameProvider";
+import { LINE_RETRY } from "../text/line";
 import { registerBack, triggerBack } from "../game/back";
 
 /** 키 소리를 낼 키. 한글 입력 중인 키(Process)도 친 것으로 본다. 누르고 있는 반복은 뺀다. */
@@ -41,6 +43,7 @@ export function Prompt(props: {
   /** 0이면 한 번에 채운다 (효과 끔) */
   fx?: number;
 }) {
+  const missed = useMissed();
   const [text, setText] = useState("");
   const ref = useRef<HTMLInputElement>(null);
   const histAt = useRef(sentLines.length);
@@ -79,6 +82,11 @@ export function Prompt(props: {
 
   return (
     <>
+      {missed && (
+        <div className="sys" role="status">
+          {LINE_RETRY}
+        </div>
+      )}
       {hasBack && (
         <div className="back-row">
           <button

@@ -2,7 +2,6 @@
 // 비밀번호, 파일 목록, 로그 열기는 모두 서버가 판정한다 (PasswordAction, ListLogsAction, OpenLogAction).
 // 목록과 로그 줄은 서버가 준 그대로만 그린다. 목록은 10개씩 쪽을 넘긴다 (게시판과 같은 명령).
 import * as T from "../text/lists";
-import { LINE_NOISY } from "../text/line";
 import { isExit } from "../text/commands";
 import { useEffect, useState } from "react";
 import type { LogView } from "../api/types";
@@ -59,7 +58,7 @@ export function DawnArchive({ onExit }: { onExit: () => void }) {
         if (res?.accepted) {
           opened.add(sid);
           setOpen(true);
-        } else setNote(res ? T.WRONG_PASSWORD : LINE_NOISY);
+        } else if (res) setNote(T.WRONG_PASSWORD);
       });
       return;
     }
@@ -76,7 +75,7 @@ export function DawnArchive({ onExit }: { onExit: () => void }) {
     if (!id) return;
     void act({ type: "open_log", log_id: id }).then((res) => {
       if (res?.accepted && res.log) setLog(res.log);
-      else setNote(T.FILE_FAILED);
+      else if (res) setNote(T.FILE_FAILED);
     });
   };
 
