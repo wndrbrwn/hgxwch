@@ -1,6 +1,8 @@
 // 규칙 노트. 받은 편지의 규칙마다 진짜/가짜/모름, 작성자 추측, 메모를 적는다.
 // 저장은 서버가 한다. 판정이나 단서 해금은 여기서 하지 않는다.
 import { isExit } from "../text/commands";
+import { LINE_NOISY } from "../text/line";
+import * as T from "../text/ruleNote";
 import { HR } from "./hr";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { LetterView } from "../api/types";
@@ -11,10 +13,10 @@ import { ScrollPane } from "../fx/Monitor";
 import { COVER_HINT, EXIT_FAILED, EXIT_HINT } from "./Letter";
 import { finaleLines } from "./Finale";
 import { nickClass } from "./ChatRoom";
-import { applyNoteCommand, diffLetters, parseAccuse, STATUS_LABEL, type NoteEntry } from "./ruleNote";
+import { applyNoteCommand, diffLetters, parseAccuse, type NoteEntry } from "./ruleNote";
 
-/** 옆 칸에서 고를 수 있는 이름. 순서는 회원 목록 순서일 뿐이다 */
-export const SUSPECTS = ["0000", "별사탕", "브릿팝", "출근중", "새벽세시", "은하수", "없음"] as const;
+/** 옆 칸에서 고를 수 있는 이름. 순서는 회원 목록 순서일 뿐이다. none은 아무도 쓰지 않았다 */
+export const SUSPECTS = ["0000", "별사탕", "브릿팝", "출근중", "새벽세시", "은하수", "none"] as const;
 
 /** 종이(스크롤 칸)를 el이 맨 위에 오도록 넘긴다 */
 function turnTo(el: HTMLElement | null): void {
@@ -64,16 +66,16 @@ export function RuleNote({ onExit }: { onExit?: () => void } = {}) {
 
   const submit = (t: string) => {
     if (isExit(t)) return onExit ? onExit() : void move("chat_room").then((ok) => !ok && setMsg([EXIT_FAILED]));
-    if (t === "/단서" || t === "단서") {
+    if (T.isClues(t)) {
       if (!showClues) void refresh(); // 이번 밤에 새로 알게 된 것까지
       return setShowClues((v) => !v);
     }
-    if (t === "/비교") {
-      if (letters.length < 2) return setMsg(["비교할 편지가 하나뿐입니다."]);
+    if (t === T.COMPARE) {
+      if (letters.length < 2) return setMsg([T.ONE_LETTER]);
       const lines: string[] = [];
       for (let i = 1; i < letters.length; i++) {
-        const d = diffLetters(letters[i - 1]!, letters[i]!);
-        lines.push(`${letters[i - 1]!.version} → ${letters[i]!.version} : ${d.length ? d.join(", ") : "달라진 곳 없음"}`);
+        const [from, to] = [letters[i - 1]!, letters[i]!];
+        lines.push(T.diffLine(from.version, to.version, diffLetters(from, to)));
       }
       return setMsg(lines);
     }
@@ -85,13 +87,13 @@ export function RuleNote({ onExit }: { onExit?: () => void } = {}) {
       if (accusing.current) return;
       accusing.current = true;
       setMsg([]);
-      void act({ type: "accuse", ...acc }).finally(() => (accusing.current = false)).then((r) => r && setMsg([`${acc.rule_no}번 규칙을 지목했습니다.`, ...finaleLines(r.events).map((l) => (l.who ? `[${l.who}] ${l.text}` : l.text))]));
+      void act({ type: "accuse", ...acc }).finally(() => (accusing.current = false)).then((r) => r && setMsg([T.accusedLine(acc.rule_no), ...finaleLines(r.events).map((l) => (l.who ? `[${l.who}] ${l.text}` : l.text))]));
       return;
     }
     // 앞서 보낸 것이 아직 돌아오지 않았으면 그 위에 적는다 (이어서 누른 진짜·작성자가 서로를 지우지 않게)
     const known = [...notes.filter((x) => !sending.current.has(x.rule_no)), ...sending.current.values()];
     const entry = applyNoteCommand(t, rules.map((r) => r.no), known);
-    if (!entry) return setMsg(["형식: 번호 진짜|가짜|모름 / 번호 작성자 대화명|없음 / 번호 메모 글"]);
+    if (!entry) return setMsg([T.BAD_FORM]);
     setMsg([]);
     sending.current.set(entry.rule_no, entry);
     void act({ type: "rule_note", entry }).then(() => {
@@ -105,7 +107,7 @@ export function RuleNote({ onExit }: { onExit?: () => void } = {}) {
   const curNote = notes.find((x) => x.rule_no === sel);
   return (
     <div className="lt-play">
-      <div className="hi">[규칙 노트]</div>
+      <div className="hi">{T.TITLE}</div>
       <div className="dim">
         <Pick input="0" onPick={submit}>
           {onExit ? COVER_HINT : EXIT_HINT}
@@ -115,11 +117,10 @@ export function RuleNote({ onExit }: { onExit?: () => void } = {}) {
       {/* 머리줄과 아래 안내는 고정, 규칙·알게 된 것·결과 줄만 스크롤 (규칙이 늘어도 머리줄이 밀려 올라가지 않게) */}
       <div className="rn-cols">
       <ScrollPane className="lt-body rn-page" start="top">
-        {reading === "failed" && <div className="sys">*** 통신 상태가 고르지 않습니다 ***</div>}
-        {rules.length === 0 && reading !== "failed" && <div className="dim">{reading ? "불러오는 중..." : "받은 편지가 없습니다."}</div>}
+        {reading === "failed" && <div className="sys">{LINE_NOISY}</div>}
+        {rules.length === 0 && reading !== "failed" && <div className="dim">{reading ? T.LOADING : T.NO_LETTERS}</div>}
         {rules.map((r) => {
           const n = notes.find((x) => x.rule_no === r.no);
-          const guess = n?.author_guess ? (n.author_guess === "none" ? "없음" : n.author_guess) : "-";
           return (
             <div
               key={r.no}
@@ -127,15 +128,15 @@ export function RuleNote({ onExit }: { onExit?: () => void } = {}) {
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => setSel(sel === r.no ? null : r.no)}
             >
-              {`${r.no}. ${r.text} [${STATUS_LABEL[n?.status ?? "unknown"]}] 작성자:${guess}${n?.accused ? " (지목함)" : ""}${n?.memo ? ` / ${n.memo}` : ""}`}
+              {T.ruleLine({ no: r.no, text: r.text ?? "", status: n?.status ?? "unknown", author: n?.author_guess ?? null, accused: n?.accused ?? false, memo: n?.memo ?? "" })}
             </div>
           );
         })}
         <div>{HR}</div>
         {showClues && (
-          <div ref={cluesAt} role="list" aria-label="알게 된 것">
-            <div className="dim">──── 알게 된 것 ────</div>
-            {clues.length === 0 && <div className="dim">아직 없습니다.</div>}
+          <div ref={cluesAt} role="list" aria-label={T.KNOWN}>
+            <div className="dim">{T.KNOWN_HEAD}</div>
+            {clues.length === 0 && <div className="dim">{T.KNOWN_NONE}</div>}
             {clues.map((c) => (
               <div key={c.id} role="listitem">{`· ${c.name}${c.description ? ` : ${c.description}` : ""}`}</div>
             ))}
@@ -150,45 +151,45 @@ export function RuleNote({ onExit }: { onExit?: () => void } = {}) {
           ))}
         </div>
       </ScrollPane>
-      <div className="rn-side" role="group" aria-label="고른 규칙">
+      <div className="rn-side" role="group" aria-label={T.PICKED}>
         {cur ? (
           <>
-            <div className="hi">{`${cur.no}번`}</div>
-            {(["진짜", "가짜", "모름"] as const).map((k) => (
-              <Pick key={k} block input={`${cur.no} ${k}`} onPick={submit}>
-                {`${STATUS_LABEL[curNote?.status ?? "unknown"] === k ? "●" : "○"} ${k}`}
+            <div className="hi">{T.pickedNo(cur.no)}</div>
+            {T.STATUSES.map((k) => (
+              <Pick key={k} block input={T.statusInput(cur.no, k)} onPick={submit}>
+                {`${(curNote?.status ?? "unknown") === k ? "●" : "○"} ${T.STATUS_LABEL[k]}`}
               </Pick>
             ))}
-            <div className="dim">누가 썼나</div>
+            <div className="dim">{T.WHO_WROTE}</div>
             {SUSPECTS.map((h) => (
-              <Pick key={h} block input={`${cur.no} 작성자 ${h}`} onPick={submit}>
-                {(curNote?.author_guess === "none" ? "없음" : curNote?.author_guess) === h ? "▶ " : "  "}
-                <span className={nickClass(h)}>{h === "없음" ? "아무도 아님" : h}</span>
+              <Pick key={h} block input={T.authorInput(cur.no, h)} onPick={submit}>
+                {curNote?.author_guess === h ? "▶ " : "  "}
+                <span className={nickClass(h)}>{T.suspectLabel(h)}</span>
               </Pick>
             ))}
             {state.session?.act === 4 && curNote?.author_guess && !curNote.accused && (
-              <Pick block input={`${cur.no} 지목 ${curNote.author_guess === "none" ? "없음" : curNote.author_guess}`} onPick={submit}>
-                <span className="sys">[ 지목한다 ]</span>
+              <Pick block input={T.accuseInput(cur.no, curNote.author_guess)} onPick={submit}>
+                <span className="sys">{T.ACCUSE_BUTTON}</span>
               </Pick>
             )}
           </>
         ) : (
-          <div className="dim">{"규칙을 누르면\n여기서 고를 수\n있습니다."}</div>
+          <div className="dim">{T.PICK_HINT}</div>
         )}
       </div>
       </div>
       <div className="dim">
-        {"번호 진짜|가짜|모름 · 번호 작성자 대화명|없음 · 번호 메모 글\n"}
-        <Pick input="/비교" onPick={submit}>
-          /비교 : 지난 편지와 비교
+        {`${T.FORM_HINT}\n`}
+        <Pick input={T.COMPARE} onPick={submit}>
+          {T.COMPARE_HINT}
         </Pick>
         {" · "}
-        <Pick input="/단서" onPick={submit}>
-          {`/단서 : 알게 된 것 (${clues.length})`}
+        <Pick input={T.CLUES} onPick={submit}>
+          {T.cluesHint(clues.length)}
         </Pick>
-        {onExit ? " · 0 또는 /q : 덮기" : " · 0 또는 /q : 대화방"}
+        {` · ${onExit ? T.COVER_HINT : T.TO_ROOM_HINT}`}
       </div>
-      {state.session?.act === 4 && <div className="dim">번호 지목 대화명|없음 (규칙마다 한 번)</div>}
+      {state.session?.act === 4 && <div className="dim">{T.ACCUSE_HINT}</div>}
       <Prompt onSubmit={submit} onBack={() => submit("0")} />
     </div>
   );

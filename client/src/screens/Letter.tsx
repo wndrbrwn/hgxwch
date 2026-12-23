@@ -1,4 +1,5 @@
 // 편지 뷰어. 받은 버전을 보여 주고, 지워진 줄은 쓰인 뒤 줄이 그어진다.
+import { LINE_NOISY } from "../text/line";
 import { isExit } from "../text/commands";
 import { HR } from "./hr";
 import { useEffect, useState } from "react";
@@ -126,7 +127,7 @@ export function Letter({ onExit }: { onExit?: () => void } = {}) {
       .then((l) => live && setLetter(l))
       .catch((e: unknown) => {
         if (!live) return;
-        setErr(e instanceof ApiError && e.status === 404 ? "받은 편지가 없습니다." : "*** 통신 상태가 고르지 않습니다 ***");
+        setErr(e instanceof ApiError && e.status === 404 ? "받은 편지가 없습니다." : LINE_NOISY);
       });
     return () => {
       live = false;

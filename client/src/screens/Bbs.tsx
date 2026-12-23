@@ -1,5 +1,6 @@
 // 동호회 게시판. 목록·검색은 GET bbs/search, 본문은 read_post 행동으로 연다 (읽은 글 추적은 서버 몫).
 // 명령: 번호 = 글 읽기, 찾기 단어 = 검색, 다음/이전 = 쪽 넘기기, 0 = 목록으로 또는 나가기.
+import { LINE_NOISY } from "../text/line";
 import { isExit } from "../text/commands";
 import { useEffect, useState } from "react";
 import type { BbsSearchResponse, PostView } from "../api/types";
@@ -55,7 +56,7 @@ export function Bbs() {
     let live = true;
     searchBbs(q, page)
       .then((r) => live && setGot({ list: r, page }))
-      .catch(() => live && setNote("*** 통신 상태가 고르지 않습니다 ***"));
+      .catch(() => live && setNote(LINE_NOISY));
     return () => {
       live = false;
     };
