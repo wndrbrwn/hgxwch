@@ -29,6 +29,7 @@ from app.game.topics import (
     SHRUG,
     TOLD,
     WHO,
+    about_case,
     classify,
     idle_question,
     loose_topics,
@@ -115,12 +116,20 @@ HELP_HURT = (
 )
 HELP_EMERGENCY = f"{OUTSIDE} 실제로 일어난 일이라면 게임을 멈추고 지금 119로 전화하세요."
 
+HELP_ABUSE = (
+    f"{OUTSIDE} 실제로 맞고 있다면 혼자 참지 마세요. 위험하면 112로, "
+    "이야기할 곳이 필요하면 청소년상담전화 1388로 전화하세요. 24시간 받습니다."
+)
+_BEATEN = re.compile(r"(엄마|아빠|부모님|아버지|어머니|새아빠|새엄마|삼촌).{0,8}(때려|때렸|때리|한테맞)")
+
 
 def outside_help(text: str) -> str | None:
     """정말로 한 말일 수 있을 때 화면에 함께 띄우는 실제 상담 안내."""
     topics = small_talk(text)
     if HURT in topics:
         return HELP_HURT
+    if _BEATEN.search(squash(text)):
+        return HELP_ABUSE
     return HELP_EMERGENCY if EMERGENCY in topics else None
 
 
@@ -229,6 +238,19 @@ def topic_ready(s: GameSession, topic: str) -> bool:
     return due is None or due in s.clues or due in s.events_done
 
 
+def _harmless(text: str) -> bool:
+    """이상현상 낱말이 들어 있어도 써 둔 대사로 답해도 되나 ('귀신 믿어요?' 같은 그냥 잡담).
+
+    이 방에 온 것이 귀신이냐고 묻는 말은 아니다.
+    """
+    if "pager_code" in small_talk(text):  # 삐삐에 0222가 찍혔다는 말. 적어 두라고만 한다
+        return True
+    rest = re.sub("귀신|유령", "", text)
+    return bool({"ghost", "scary_story"} & set(small_talk(text))) and not (
+        is_unexplained_question(rest) or about_case(text)
+    )
+
+
 def written_line(content: ContentBundle, s: GameSession, npc: Character, text: str) -> str | None:
     if len(text) > MAX_HEARD or asks_author(text):
         return None
@@ -236,7 +258,8 @@ def written_line(content: ContentBundle, s: GameSession, npc: Character, text: s
     herself = npc.id == "eunhasu" and s.act >= 4 and "really_you" in loose_topics(text)
     if is_confirm_bait(text) and not herself:
         return None
-    odd = is_unexplained_question(text)  # 정체·원인을 묻는 말. 설명이 아닌 대사만 쓴다
+    # 정체·원인을 묻는 말. 설명이 아닌 대사만 쓴다
+    odd = is_unexplained_question(text) and not _harmless(text)
     pools: list[list[str]] = []
     act = content.fallback.get(f"act{s.act}")
     by_topic = act.by_npc.get(npc.id, {}) if act is not None else {}

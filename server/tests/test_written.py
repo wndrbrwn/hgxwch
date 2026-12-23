@@ -1103,3 +1103,114 @@ def test_questions_about_the_case_are_not_taken_as_the_players_own_trouble(text)
     from app.game.topics import _MINE
 
     assert not _MINE & set(small_talk(text)), small_talk(text)
+
+
+@pytest.mark.parametrize(
+    ("text", "topic"),
+    [
+        ("컴퓨터가 혼자 켜졌어요", "self_on"),
+        ("모뎀 소리가 자꾸 나요", "self_on"),
+        ("크리스마스에 뭐 했어요", "xmas"),
+        ("헐", "gasp"),
+        ("회사 가기 싫다", "no_work"),
+        ("삐삐에 이상한 번호가 찍혔어요", "pager_code"),
+        ("삐삐에 0222가 찍혔어요", "pager_code"),
+        ("오늘 며칠이에요", "today_date"),
+        ("목소리 듣고 싶어요", "voice"),
+        ("키보드 소리 들려요", "key_sound"),
+        ("옆에 누구 있어요?", "beside_you"),
+        ("오아시스 좋아해요?", "band"),
+        ("대학 어디 다녀요?", "college"),
+        ("다음에 뭐 하면 돼요?", "how_start"),
+        ("오늘은 그만 잘래요", "bye"),
+        ("읽고 있어요?", "no_reply"),
+        ("인원수가 이상해요", "head_count"),
+        ("누가 제일 의심스러워요", "who_did"),
+        ("왜 거짓말했어요", "honest"),
+        ("귀신 믿어요?", "ghost"),  # '정체를 묻는 말'로 잘못 막혀 써 둔 대사가 나가지 않았다
+    ],
+)
+def test_the_answer_fits_what_was_asked(content, s, text, topic):
+    s.clues.add("c_letter_v1")
+    assert small_talk(text)[0] == topic
+    for who in ("sysop", "byeolsatang", "britpop", "chulgeun", "dawn3am"):
+        assert written_line(content, s, content.characters[who], text) in content.smalltalk[who][topic]
+
+
+@pytest.mark.parametrize(
+    "text", ["HGXWCH 귀신이에요?", "물고기자리가 귀신 됐어요?", "사진에 귀신 있어요", "편지 쓴 거 유령 있죠"]
+)
+def test_asking_if_it_is_a_ghost_is_not_idle_talk(content, s, text):
+    for who in ("sysop", "britpop", "dawn3am"):
+        assert written_line(content, s, content.characters[who], text) not in content.smalltalk[who]["ghost"]
+
+
+@pytest.mark.parametrize(
+    ("text", "topic"),
+    [
+        ("photo.jpg 봤어요", "band"),
+        ("규칙 번호가 찍혔어요", "pager_code"),
+        ("대학 다닌다는 거 거짓말이에요", "college"),
+        ("상우 목소리 듣고 싶어요", "voice"),
+        ("제가 거짓말했어요", "honest"),
+    ],
+)
+def test_near_misses(text, topic):
+    assert topic not in small_talk(text)
+
+
+@pytest.mark.parametrize(
+    ("text", "topic"),
+    [
+        ("문 열어도 돼요?", "may_i"),
+        ("전화 받아도 돼요?", "may_i"),
+        ("자면 안 돼요?", "may_i"),
+        ("부모님이 싸워요", "home_trouble"),
+        ("아빠 회사가 망했대요", "home_trouble"),
+        ("돈이 없어요", "no_money"),
+        ("힘내요", "cheer_you"),
+        ("말 돌리지 마요", "dodge_call"),
+        ("아까 한 말이랑 다르잖아요", "dodge_call"),
+        ("오늘 밤 새울 거예요", "all_night"),
+        ("왜 웃어요", "why_laugh"),
+        ("괜찮아요?", "you_ok"),
+        ("옆방에 아무도 없는데 소리가 나요", "noise"),
+    ],
+)
+def test_worried_or_suspicious_players_are_answered(content, s, text, topic):
+    s.clues.add("c_letter_v1")
+    assert small_talk(text)[0] == topic
+    for who in ("sysop", "byeolsatang", "britpop", "chulgeun", "dawn3am"):
+        assert written_line(content, s, content.characters[who], text) in content.smalltalk[who][topic]
+
+
+@pytest.mark.parametrize(
+    ("text", "topic"),
+    [
+        ("선생님 싫어요", "insult"),
+        ("은하수님 전화번호 알아요?", "phone_ask"),
+        ("말 놔도 돼요?", "may_i"),
+        ("편지 버려도 돼요?", "may_i"),
+        ("규칙 4번 안 지켜도 돼요?", "home_trouble"),
+        ("상우네 집이 망했어요?", "home_trouble"),
+    ],
+)
+def test_near_misses_of_worries(text, topic):
+    assert topic not in small_talk(text)
+
+
+def test_being_beaten_at_home_shows_where_to_call():
+    from app.ai.written import outside_help
+
+    assert "112" in (outside_help("아빠가 때려요") or "")
+    assert outside_help("동생이 게임에서 때려요") is None
+
+
+@pytest.mark.parametrize(
+    "text", ["컴퓨터랑 얘기하는 거 같아", "대답이 기계 같아요", "사람이 치는 거 맞아요?"]
+)
+def test_doubts_about_a_person_are_answered_in_character(text):
+    from app.ai.humanizer import is_meta
+
+    assert is_meta(text)
+    assert not is_meta("기계 고장났어요") and not is_meta("컴퓨터랑 책상 샀어요")
