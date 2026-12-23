@@ -171,6 +171,16 @@ events:
       - npc_scripted: { npc: dawn3am, line: "...제 건요", delay: 3 }
       - npc_scripted: { npc: sysop, line: "1줄. 2년째 그대로임.", delay: 2 }
 
+  # 읽었을 때 한 줄도 없던 사람
+  - id: ev_tally_paper_zero
+    scene: sc_pcbang
+    when: { all: [ { event_done: ev_same_seat }, { time_gte: "21:50" }, { counter_gte: { erased_none: 1 } } ] }
+    sequence:
+      - npc_scripted: { npc: sysop, line: "집계 뽑아 왔음. 본인 거." }
+      - narration: "0000이 접은 종이를 내민다. 양옆에 구멍이 뚫린 프린터 용지다. 대화명 아래에 0이 찍혀 있다."
+      - npc_scripted: { npc: britpop, line: "종이 아깝게.", delay: 2 }
+      - npc_scripted: { npc: sysop, line: "0도 결과임.", delay: 2 }
+
   - id: ev_confront
     scene: sc_pcbang
     when: { time_gte: "22:00" }

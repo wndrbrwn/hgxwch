@@ -22,6 +22,14 @@ threads:
       - { npc: sysop, text: "집계와 일치함 ※", gap: 4 }
       - { npc: byeolsatang, text: "그걸 또 맞춰봤어용?", gap: 5 }
       - { npc: sysop, text: "맞는 사람이 드묾.", gap: 6 }
+  - id: ch_tally_zero
+    night: n4
+    tally: zero
+    cast: [sysop, byeolsatang, britpop]
+    lines:
+      - { npc: sysop, text: "집계도 0줄임 ※", gap: 4 }
+      - { npc: byeolsatang, text: "저랑 똑같당!!", gap: 4 }
+      - { npc: britpop, text: "그게 되는 사람이 있네", gap: 6 }
   - id: ch_tally_grew
     night: n4
     tally: grew

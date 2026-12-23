@@ -18,6 +18,7 @@ if TYPE_CHECKING:
     from app.content.schemas import ChatterThread
     from app.game.session import GameSession
 
+NONE = "erased_none"  # s.counters: 그때 한 줄도 없었으면 1 (입력 기록을 끈 판은 0)
 SEEN = "erased_seen"  # s.counters: 이용 현황을 마지막으로 읽었을 때 지운 말의 수
 ANSWER_WITHIN = 6  # 물은 뒤 대화가 이만큼 오가기 전의 답만
 FRESH_LINES = 6  # 답한 뒤 대화가 이만큼 흐르면 0000도 넘어간다
@@ -69,7 +70,7 @@ def hear(s: GameSession, channel: str, text: str) -> None:
 
 
 def kind(s: GameSession) -> str | None:
-    """honest | grew | under | over. 견줄 것이 없으면 None."""
+    """zero | honest | grew | under | over. 견줄 것이 없으면 None."""
     t = s.tally
     if t is None or t.claim is None or t.night != s.night or not s.traces.enabled:
         return None
@@ -77,7 +78,7 @@ def kind(s: GameSession) -> str | None:
         return None
     seen, now = s.counters.get(SEEN, 0), s.traces.erased
     if t.claim == now:
-        return "honest"
+        return "honest" if now else "zero"
     if seen <= t.claim < now:
         return "grew"
     return "under" if t.claim < now else "over"

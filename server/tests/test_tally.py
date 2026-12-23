@@ -104,3 +104,11 @@ def test_the_one_who_asked_answers_and_it_survives_a_save(content, asked):  # no
     back = loads(dumps(s), lambda: build_clock(content))
     assert back.tally == s.tally
     assert answer(content, s, "room", None, "3줄이요") == ["앗 그렇구낭^^;;"]
+
+
+def test_zero_and_really_zero(content, game):  # noqa: F811
+    s, _, _ = game
+    usage.fill(s, content.bbs[POST].body)
+    tally.ask(s)
+    say(content, s, "한 줄도 없어요")
+    assert tally.kind(s) == "zero"

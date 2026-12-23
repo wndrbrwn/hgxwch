@@ -631,7 +631,7 @@ class ChatterThread(Strict):
     typo: bool = False
     # 이용 현황을 읽은 플레이어에게 지운 말의 수를 묻는 줄기와, 답한 수에 따라 나오는 줄기 (game/tally.py)
     asks_erased: bool = False
-    tally: Literal["honest", "grew", "under", "over"] | None = None
+    tally: Literal["zero", "honest", "grew", "under", "over"] | None = None
     whisper: bool = Field(default=False, description="귓속말로 한다. 한 사람만")
     absent: bool = Field(default=False, description="접속해 있지 않은 사람에게서 온다")
     again: bool = Field(default=False, description="이미 누가 물은 얘기여도 꺼낸다")
