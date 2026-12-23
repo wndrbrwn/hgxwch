@@ -9,6 +9,13 @@ test("4막 실서버: 집에서 PC방으로, 자정 노트북 선택지에서 �
   // 4막: 접속해 있다 보면 20:30에 집을 나서 PC방(오프라인 장면)이 된다
   await goUntil(page, "offline", 120_000);
   await expect(page.locator("main")).toContainText("회사에서 잠깐 들어왔소.", { timeout: 60_000 });
+  // 마주 앉은 자리에서도 힘들다는 말에는 실제 상담 안내가 뜬다
+  await type(page, "저 그냥 죽고 싶어요");
+  const help = page.locator(".outside");
+  await expect(help).toContainText("109", { timeout: 15_000 });
+  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/vp/outside4.png` });
+  await help.getByRole("button", { name: "닫기" }).click();
+  await expect(help).toHaveCount(0);
   // 자정: 노트북 선택지
   await expect(page.locator("main")).toContainText("보내지 않는다", { timeout: 180_000 });
   await expect(page.locator("main")).toContainText("SAMPLE NAMES");
