@@ -42,7 +42,7 @@ from app.ai.written import (
     unknown_line,
     written_line,
 )
-from app.api.models import Channel, NpcMessageEvent, NpcTypingEvent, SseEvent
+from app.api.models import Channel, LineView, NpcMessageEvent, NpcTypingEvent, SseEvent
 from app.content import ContentBundle
 from app.content.schemas import Character
 from app.game.confession import LISTENER, confession_answer
@@ -50,7 +50,8 @@ from app.game.memory import classify
 from app.game.session import CHAT_LOG_KEEP, ChatLine, GameSession
 from app.game.topics import EMERGENCY, HURT, loose_topics, small_talk
 from app.llm import ChatMessage, GenerationParams, LLMError, LLMGateway, LLMProvider, complete
-from app.llm.gateway import cache_key
+from app.llm.gateway import LLMBudgetExceeded, cache_key
+from app.llm.quota import CallQuota
 from app.textnorm import is_question
 
 log = logging.getLogger(__name__)
@@ -79,6 +80,7 @@ RETRY_NUDGES: dict[str, str] = {
     "wrong_person": "방금 말을 건 사람에게 대답한다. 다른 회원의 이름을 부르지 않는다.",
     "explains": "왜 그런지, 누가 그랬는지는 모른다. 단정하지 말고 모르겠다는 듯, 꺼림칙하다는 듯 짧게.",
 }
+_THINKING = re.compile(r"<think>.*?(</think>|\Z)", re.DOTALL)  # 모델이 혼잣말로 남긴 생각 과정
 REPLY_TOKENS = 64
 CHAIN_MAX_SEC = (
     8.0  # 대답 하나에 이보다 오래 걸리는 PC에서는 연쇄 반응을 만들지 않는다 (수다 대본이 대신한다)
@@ -259,6 +261,8 @@ class NpcDialogue:
         clock: Callable[[], float] = time.monotonic,
         warmer: PromptWarmer | None = None,
         chat_first: bool = False,
+        quota: CallQuota | None = None,
+        max_retries: int = MAX_RETRIES,
     ) -> None:
         self._content = content
         self._members = member_lines(content.characters)  # 모두에게 같은 목록 (앞부분 캐시를 나눠 쓴다)
@@ -281,6 +285,8 @@ class NpcDialogue:
         self._clock = clock
         self._warmer = warmer
         self._chat_first = chat_first  # 작은 모델이면 잡담에 써 둔 맞장구를 먼저 쓴다 (written.chat_line)
+        self._quota = quota or CallQuota()  # 무료 한도 (기본은 제한 없음)
+        self._max_retries = max_retries
         self._pace: float | None = None  # 최근 대답 하나에 걸린 시간 (이동 평균, 초)
         self._outcome_sink = outcome_sink  # npc_replies 기록 (architecture 7: 검증 결과·재시도 수)
 
@@ -543,11 +549,33 @@ class NpcDialogue:
         params = self._params
         if retry:
             params = params.model_copy(update={"temperature": max(params.temperature, RETRY_TEMPERATURE)})
-        if isinstance(self._provider, LLMGateway):
-            done = await self._provider.run("npc", session.session_id, messages, params, key=key)
-        else:
-            done = await complete(self._provider, messages, params)
-        return _whole(done.text) if done.stats.finish_reason == "length" else done.text
+        gateway = self._provider if isinstance(self._provider, LLMGateway) else None
+        cached = gateway is not None and gateway.is_cached(key)
+        if not cached:
+            self._quota.spend(session.calls_by_act, session.act, session.source)
+        try:
+            if gateway is not None:
+                done = await gateway.run("npc", session.session_id, messages, params, key=key)
+            else:
+                done = await complete(self._provider, messages, params)  # type: ignore[arg-type]
+        except LLMBudgetExceeded:
+            raise
+        except LLMError as e:
+            self._quota.breaker.fail(e)
+            raise
+        if not cached:
+            self._quota.breaker.ok()
+        text = _THINKING.sub("", done.text)
+        return _whole(text) if done.stats.finish_reason == "length" else text
+
+    def line_view(self, session: GameSession) -> LineView:
+        """전화선 상태. 더 부를 수 없으면 no_carrier다. 대화는 써 둔 대사로 이어진다."""
+        why = self._quota.blocked(session.calls_by_act, session.act, session.source)
+        return LineView(
+            units=sum(session.calls_by_act.values()),
+            units_max=self._quota.limits.per_game or None,
+            state="open" if why is None else "no_carrier",
+        )
 
     def _cache_key(self, session: GameSession, npc: Character, text: str) -> str | None:
         if not isinstance(self._provider, LLMGateway):
@@ -649,7 +677,7 @@ class NpcDialogue:
         reasons: list[str] = []
         prompt = messages
         started = self._clock()
-        for _ in range(1 + MAX_RETRIES):
+        for _ in range(1 + self._max_retries):
             if attempts and self._budget > 0 and self._clock() - started >= self._budget:
                 reasons.append("budget")
                 break

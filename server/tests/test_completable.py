@@ -9,6 +9,9 @@ from test_fuzz import WORDS, _action, _listen, content, play  # noqa: F401
 
 from app.game.persist import dumps, loads
 from app.game.session import build_clock
+from app.llm import LLMDailyLimit, LLMGateway, LLMTimeout, LLMUnavailable
+from app.llm.fake import FakeProvider
+from app.llm.quota import CallQuota, QuotaLimits
 
 SEEDS = int(os.environ.get("FINISH_SEEDS", "4"))
 STEPS = int(os.environ.get("FINISH_STEPS", "60"))
@@ -102,3 +105,22 @@ def test_any_mess_can_still_be_finished(play, content, seed):  # noqa: F811 (픽
     s = p.s
     where = (s.night, s.scene, s.screen, s.connected, s.clock.iso(), sorted(s.events_running))
     assert ending is not None, (seed, where, p.trail[-6:])
+
+
+@pytest.mark.parametrize("seed", range(2))
+@pytest.mark.parametrize("error", [LLMUnavailable("down"), LLMDailyLimit("spent"), LLMTimeout("slow")])
+def test_the_game_ends_even_if_no_line_is_ever_generated(play, content, seed, error):  # noqa: F811
+    """대사 만들기가 한 번도 안 돼도 1막부터 엔딩까지 간다. 말을 걸면 써 둔 대사가 나온다."""
+    client, clock = play
+    dead = FakeProvider([error])
+    client.app.state.dialogue._provider = LLMGateway([dead])
+    client.app.state.dialogue._quota = CallQuota(QuotaLimits(per_act=8, per_game=30))
+    p = _Player(client, clock, random.Random(7000 + seed), content)
+    p.post("actions", {"type": "signup", "real_name": "김철수", "handle": "철수"})
+    p.mess_about(STEPS)
+    acts = {p.s.act}
+    ending = p.finish()
+    acts.add(p.s.act)
+    assert ending is not None
+    assert max(acts) == 4
+    assert len(dead.calls) <= 3  # 안 되는 것을 붙잡고 있지 않는다

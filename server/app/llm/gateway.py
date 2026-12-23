@@ -142,6 +142,9 @@ class LLMGateway:
     def invalidate(self, key: str) -> None:
         self._cache.pop(key, None)
 
+    def is_cached(self, key: str | None) -> bool:
+        return key is not None and self._cache_get(key) is not None
+
     def _cache_get(self, key: str) -> str | None:
         hit = self._cache.get(key)
         if hit is None:

@@ -7,6 +7,7 @@ SDK 없이 HTTP만 쓴다 (의존성 최소화).
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import AsyncIterator
 from typing import Any
 
@@ -17,6 +18,7 @@ from app.llm.base import (
     ChatMessage,
     GenerationParams,
     LLMBadResponse,
+    LLMDailyLimit,
     LLMError,
     LLMRateLimited,
     LLMTimeout,
@@ -34,11 +36,13 @@ class OpenAICompatProvider:
         api_key: str | None = None,
         timeout_sec: float = 60.0,
         connect_timeout_sec: float = 5.0,
+        extra_body: dict[str, Any] | None = None,
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         self.name = name
         self.default_model = default_model
         self._timeout_sec = timeout_sec
+        self._extra_body = extra_body or {}  # 모델마다 다른 설정 (생각 과정 끄기 등)
         self._connect_timeout_sec = connect_timeout_sec
         headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
         self._client = httpx.AsyncClient(
@@ -57,6 +61,7 @@ class OpenAICompatProvider:
 
     def _payload(self, messages: list[ChatMessage], params: GenerationParams, model: str) -> dict[str, Any]:
         payload: dict[str, Any] = {
+            **self._extra_body,
             "model": model,
             "messages": [m.model_dump() for m in messages],
             "temperature": params.temperature,
@@ -132,9 +137,17 @@ def _parse_sse_line(line: str, stats: CallStats) -> str | None:
     return content or None
 
 
+# Workers AI 내부 코드 3036: 하루 무료 할당을 다 썼다 (3040은 잠깐 붐비는 것이라 다르다)
+_DAILY_LIMIT = re.compile(r"\b3036\b|daily free allocation", re.IGNORECASE)
+
+
 def _status_error(response: httpx.Response) -> LLMError:
     code = response.status_code
     body = response.text[:200]
+    if code == 429 and _DAILY_LIMIT.search(response.text):
+        return LLMDailyLimit(f"하루 무료 몫을 다 씀 (429): {body}")
+    if code == 408:
+        return LLMTimeout(f"시간 초과 (408): {body}")
     if code == 429:
         return LLMRateLimited(f"요청 제한 (429): {body}")
     if code >= 500:

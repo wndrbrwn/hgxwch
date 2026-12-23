@@ -30,6 +30,7 @@ def create_gateway(settings: LLMSettings | None = None, call_log: CallLog | None
                         "base_url": settings.fallback_base_url,
                         "model": settings.fallback_model,
                         "api_key": settings.fallback_api_key,
+                        "extra_body": {},
                     }
                 )
             )
@@ -58,4 +59,5 @@ def create_provider(settings: LLMSettings | None = None) -> LLMProvider:
                 default_model=settings.resolved_model,
                 api_key=settings.api_key.get_secret_value() if settings.api_key else None,
                 timeout_sec=settings.timeout_sec,
+                extra_body=settings.extra_body,
             )

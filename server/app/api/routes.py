@@ -18,7 +18,7 @@ from fastapi.responses import StreamingResponse
 from app.ai.humanizer import Humanizer
 from app.ai.rag import body_at
 from app.ai.written import outside_help
-from app.api.limits import enforce_rate_limit
+from app.api.limits import client_key, enforce_edge, enforce_rate_limit
 from app.api.models import (
     AccuseAction,
     Action,
@@ -47,7 +47,9 @@ from app.api.models import (
     PostSummary,
     PostView,
     ReadPostAction,
+    RestoreSessionRequest,
     RuleNoteAction,
+    SaveSessionResponse,
     SendMessageRequest,
     SessionState,
     SessionStatePatch,
@@ -70,6 +72,7 @@ from app.game.events import EventRunner
 from app.game.homepage import read_page
 from app.game.letters import build_letter, edit_letter
 from app.game.live import LiveRules
+from app.game.seal import SessionSealer
 from app.game.server_logs import view_server_logs
 from app.game.session import SENT_MSGS_KEEP, SentMessage
 from app.game.tells import TellUnlocker
@@ -112,7 +115,9 @@ COMMON_ERRORS: dict[int | str, dict[str, Any]] = {
 
 # 경로 함수는 모두 async def다. 동기 def는 스레드풀에서 돌아 SSE 스트림(이벤트 루프)과 같은 세션을
 # 동시에 바꿀 수 있다. async면 세션 상태는 루프 한 줄에서만 바뀌고 await 사이에서만 끼어든다.
-router = APIRouter(prefix="/api", responses=COMMON_ERRORS, dependencies=[Depends(enforce_rate_limit)])
+router = APIRouter(
+    prefix="/api", responses=COMMON_ERRORS, dependencies=[Depends(enforce_edge), Depends(enforce_rate_limit)]
+)
 
 SessionId = Annotated[str, Path(description="세션 id")]
 Token = Annotated[str, Header(alias="X-Session-Token", description="세션 생성 때 받은 토큰")]
@@ -124,6 +129,7 @@ def _find(request: Request, session_id: str, token: str) -> GameSession:
     except GameError as e:
         status = 401 if e.code == "invalid_token" else 404
         raise HTTPException(status_code=status, detail=e.code) from e
+    session.source = client_key(request)
     return session
 
 
@@ -252,6 +258,9 @@ def _anomalies(request: Request, s: GameSession) -> AnomalyView:
 def _state(request: Request, s: GameSession) -> SessionState:
     state = s.to_state()
     state.anomalies = _anomalies(request, s)
+    dialogue = getattr(request.app.state, "dialogue", None)
+    if dialogue is not None:
+        state.line = s.line_sent = dialogue.line_view(s)
     content = request.app.state.content
     clues = {c.id: c for a in content.acts.values() for c in a.clues}
     clues |= {c.id: c for c in content.common.reaction_clues}  # 규칙을 어겼을 때의 반응 단서
@@ -263,6 +272,16 @@ def _state(request: Request, s: GameSession) -> SessionState:
         for i in sorted(s.clues)
     ]
     return state
+
+
+def _line_patch(request: Request, s: GameSession) -> list[StatePatchEvent]:
+    """전화선 상태(도수, NO CARRIER)가 바뀌었으면 알린다."""
+    dialogue = getattr(request.app.state, "dialogue", None)
+    view = dialogue.line_view(s) if dialogue is not None else None
+    if view is None or view == s.line_sent:
+        return []
+    s.line_sent = view
+    return [StatePatchEvent(patch=SessionStatePatch(line=view))]
 
 
 def _tell_events(request: Request, s: GameSession) -> list[StoryClueStep]:
@@ -328,6 +347,48 @@ async def create_session(request: Request, body: CreateSessionRequest) -> Create
         s = request.app.state.sessions.create(body.difficulty, body.record_input)
     except GameError as e:  # 세션이 가득 찼다 (쓰고 있는 세션은 지우지 않는다)
         raise HTTPException(status_code=429, detail=e.code, headers={"Retry-After": "600"}) from e
+    return CreateSessionResponse(session_id=s.session_id, token=s.token, state=_state(request, s))
+
+
+def _sealer(request: Request) -> SessionSealer | None:
+    st = request.app.state
+    if not hasattr(st, "sealer"):
+        st.sealer = SessionSealer.from_env()
+    return st.sealer  # type: ignore[no-any-return]
+
+
+@router.post(
+    "/sessions/{session_id}/save",
+    response_model=SaveSessionResponse,
+    tags=["session"],
+    openapi_extra={"x-proposal": True},
+)
+async def save_session(request: Request, session_id: SessionId, token: Token) -> SaveSessionResponse:
+    """진행 상황을 암호화해 돌려준다. 서버가 쉬었다 깨어나도 이어 갈 수 있게 브라우저가 맡아 둔다."""
+    s = _find(request, session_id, token)
+    sealer = _sealer(request)
+    return SaveSessionResponse(blob=sealer.seal(s) if sealer is not None else None)
+
+
+@router.post(
+    "/sessions/restore",
+    response_model=CreateSessionResponse,
+    responses={422: {"model": ErrorBody, "description": "save_invalid: 열 수 없거나 오래된 덩어리"}},
+    tags=["session"],
+    openapi_extra={"x-proposal": True},
+)
+async def restore_session(request: Request, body: RestoreSessionRequest) -> CreateSessionResponse:
+    """맡아 둔 덩어리로 같은 판을 이어 간다. 세션 id와 토큰은 그대로다."""
+    sealer = _sealer(request)
+    store = request.app.state.sessions
+    s = sealer.unseal(body.blob, store.new_clock) if sealer is not None else None
+    if s is None:
+        raise HTTPException(status_code=422, detail="save_invalid")
+    try:
+        s = store.adopt(s)
+    except GameError as e:
+        raise HTTPException(status_code=429, detail=e.code, headers={"Retry-After": "600"}) from e
+    s.source = client_key(request)
     return CreateSessionResponse(session_id=s.session_id, token=s.token, state=_state(request, s))
 
 
@@ -416,6 +477,10 @@ async def _answer(
             line = f"data: {event.model_dump_json()}\n\n"
             sent.lines.append(line)
             yield line
+    for patch in _line_patch(request, session):
+        line = f"data: {patch.model_dump_json(exclude_none=True)}\n\n"
+        sent.lines.append(line)
+        yield line
     sent.done = True
 
 
@@ -459,7 +524,9 @@ async def stream_events(request: Request, session_id: SessionId, token: Token) -
             request.app.state.sessions.touch(s.session_id)  # 스트림을 열어 둔 동안은 쉬는 세션이 아니다
             polled = runner.poll(s)
             ticked = [*polled, *live.tick(s, polled), *_story_tick(request, s), *chatter.tick(s)]
-            for event in _shown(s, [*ticked, *_end_night_if_over(s), *_clock_patch(s, clock_sent)]):
+            for event in _shown(
+                s, [*ticked, *_end_night_if_over(s), *_clock_patch(s, clock_sent), *_line_patch(request, s)]
+            ):
                 yield f"data: {event.model_dump_json(by_alias=True, exclude_none=True)}\n\n"
                 last_sent = time.monotonic()
             if time.monotonic() - last_sent >= HEARTBEAT_SEC:

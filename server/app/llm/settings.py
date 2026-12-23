@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import json
 import os
 from collections.abc import Mapping
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, model_validator
 
@@ -22,6 +23,8 @@ class LLMSettings(BaseModel):
     model: str | None = None
     api_key: SecretStr | None = None
     timeout_sec: float = Field(60.0, gt=0)
+    # 요청 본문에 그대로 더할 JSON (예: 생각 과정 끄기). 모델마다 달라서 코드에 박지 않는다
+    extra_body: dict[str, Any] = {}
     # 작업별 모델 (없으면 model). 분류·요약은 소형, NPC 대사는 중형
     model_small: str | None = None
     # 비용 제어. 가격은 1000토큰당 달러. 로컬 Provider는 0
@@ -96,4 +99,6 @@ class LLMSettings(BaseModel):
         ):
             if (value := get(key)) is not None:
                 data[field_name] = value
+        if (extra := get("LLM_EXTRA_BODY")) is not None:
+            data["extra_body"] = json.loads(extra)
         return cls.model_validate(data)
