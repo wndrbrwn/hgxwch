@@ -1,3 +1,4 @@
+import { ApiError } from "../api/client";
 // mock 서버로 화면 전환이 동작하는지 (클라이언트 뼈대 완료 기준).
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MockApiClient } from "../api/mock/server";
@@ -124,6 +125,16 @@ describe("화면 전환 (mock)", () => {
     const err = vi.spyOn(console, "error").mockImplementation(() => {});
     render(<App api={api} />);
     await waitFor(() => expect(screen.getByText(/접속 중입니다/)).toBeTruthy(), { timeout: 4000 });
+    err.mockRestore();
+  });
+
+  it("배포 설정이 빠졌으면 다시 걸지 않고 접속할 수 없다고 알린다", async () => {
+    const api = new MockApiClient({ delayMs: 0 });
+    const create = vi.spyOn(api, "createSession").mockRejectedValue(new ApiError(503, { code: "edge_not_configured", message: "" }));
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    render(<App api={api} />);
+    await screen.findByText(/지금은 접속할 수 없습니다/);
+    expect(create).toHaveBeenCalledTimes(1);
     err.mockRestore();
   });
 

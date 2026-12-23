@@ -3,7 +3,7 @@
 import type { ReactElement } from "react";
 import type { Screen } from "../api/types";
 import { useGame } from "../game/GameProvider";
-import { ChatRoom } from "./ChatRoom";
+import { ChatRoom, Line } from "./ChatRoom";
 import { Archive } from "./Archive";
 import { Bbs } from "./Bbs";
 import { Club } from "./Club";
@@ -40,6 +40,15 @@ export const SCREEN_VIEWS: Record<Screen, () => ReactElement> = {
 export function ScreenRouter() {
   const { state } = useGame();
   const s = state.session;
+  // 다시 걸어도 되지 않는 때만 그렇다고 알린다. 그 밖에는 이어질 때까지 다시 건다
+  if (!s && state.log.length)
+    return (
+      <div>
+        {state.log.map((l, i) => (
+          <Line key={i} line={l} />
+        ))}
+      </div>
+    );
   if (!s) return <Dialing />;
   const cut = isCutOff(s);
   const View = cut ? CutOff : SCREEN_VIEWS[s.screen];

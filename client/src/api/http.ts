@@ -1,5 +1,5 @@
 // 실제 서버(FastAPI) 클라이언트. 경로와 헤더는 shared/openapi.json을 따른다.
-import { ApiError, type ApiClient } from "./client";
+import { ApiError, isMisconfigured, type ApiClient } from "./client";
 import { parseSse, SILENCE_MS } from "./sse";
 import type {
   ActionResult,
@@ -153,7 +153,7 @@ export class HttpApiClient implements ApiClient {
       try {
         return await this.request(path, { ...opts, signal }, auth);
       } catch (err) {
-        if (!(err instanceof ApiError) || !WAKING.has(err.status) || Date.now() + this.wakeRetryMs >= until) throw err;
+        if (!(err instanceof ApiError) || !WAKING.has(err.status) || isMisconfigured(err) || Date.now() + this.wakeRetryMs >= until) throw err;
         await new Promise((r) => setTimeout(r, this.wakeRetryMs));
       }
     }

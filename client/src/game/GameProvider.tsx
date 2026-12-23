@@ -1,5 +1,5 @@
 import { createContext, useState, useCallback, useContext, useEffect, useMemo, useReducer, useRef, type ReactNode } from "react";
-import { ApiError, type ApiClient } from "../api/client";
+import { ApiError, isMisconfigured, type ApiClient } from "../api/client";
 import type { ActionResult, ChoiceRequest, GameAction, BbsSearchResponse, HomepagePage, LetterView, Screen, SseEvent } from "../api/types";
 import { loadSettings, saveSettings, fxIntensity, type Settings } from "./settings";
 import { finaleLines } from "../screens/Finale";
@@ -73,6 +73,7 @@ const CONN_ERROR = "*** 통신 상태가 고르지 않습니다. 다시 시도�
 export const SEAL_MS = 60_000;
 /** 게임을 열지 못했을 때 다시 거는 간격(ms) */
 export const START_RETRY_MS = [4000, 8000, 15_000, 30_000] as const;
+export const CLOSED_LINE = "*** 지금은 접속할 수 없습니다. 나중에 다시 접속하십시오 ***";
 export const LINE_DOWN = "*** 통신 상태가 고르지 않습니다. 잠시만 기다리십시오 ***";
 export const LINE_UP = "*** 다시 이어졌습니다 ***";
 export const LINE_GONE = "*** 접속이 끊어졌습니다. 처음부터 다시 접속하십시오 ***";
@@ -138,6 +139,7 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
           return await open();
         } catch (err) {
           console.error(err);
+          if (isMisconfigured(err)) return dispatch({ type: "system", text: CLOSED_LINE });
           await new Promise((r) => setTimeout(r, START_RETRY_MS[Math.min(tries, START_RETRY_MS.length - 1)]));
         }
       }

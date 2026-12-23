@@ -44,6 +44,9 @@ export interface ApiClient {
   searchBbs(q: string, page: number): Promise<BbsSearchResponse>;
 }
 
+/** 배포 설정이 빠졌다는 답. 기다리거나 다시 걸어도 풀리지 않는다 (Worker가 503으로 보낸다) */
+export const isMisconfigured = (err: unknown): boolean => err instanceof ApiError && err.body?.code === "edge_not_configured";
+
 /** 서버 오류. message는 개발용이라 게임 화면에 그대로 띄우지 않는다. */
 export class ApiError extends Error {
   constructor(
