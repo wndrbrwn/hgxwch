@@ -204,6 +204,11 @@ class LLMGateway:
         params = self._routed("npc", GenerationParams(max_tokens=1, timeout_sec=180))
         await complete(self._providers[0], messages, params)
 
+    async def load(self) -> None:
+        """로컬 모델을 메모리에 올린다. 느린 PC에서는 몇 분 걸린다. 끊으면 적재가 취소되므로 길게 기다린다."""
+        params = self._routed("npc", GenerationParams(max_tokens=1, timeout_sec=600))
+        await complete(self._providers[0], [ChatMessage(role="user", content=".")], params)
+
     def _routed(self, task: Task, params: GenerationParams | None) -> GenerationParams:
         params = params or GenerationParams()
         model = self.config.model_by_task.get(task)
