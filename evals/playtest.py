@@ -42,6 +42,7 @@ class Player:
         self.connected = False
         self.lock = threading.Lock()
         self.n = 0
+        self.listening = 0  # 지금 듣는 밤의 번호
 
     # -------------------------------------------------------------- HTTP
 
@@ -100,8 +101,9 @@ class Player:
             if line.startswith("data: "):
                 self.show(json.loads(line[6:]))
 
-    def listen(self) -> None:
-        while self.connected:
+    def listen(self, turn: int) -> None:
+        """한 밤에 하나만 듣는다. 지난 밤의 것이 남으면 서로 연결을 빼앗아 0.5초마다 끊긴다."""
+        while self.connected and self.listening == turn:
             try:
                 with self._open("GET", f"{self.path}/events") as r:
                     self.stream(r)
@@ -159,8 +161,9 @@ class Player:
         for screen in ("main_menu", "club", "chat_room"):
             self.act({"type": "move", "screen": screen})
         self.connected = True
+        self.listening += 1
         self.clock = self.call("GET", f"{self.path}/state")["game_clock"][11:16]
-        threading.Thread(target=self.listen, daemon=True).start()
+        threading.Thread(target=self.listen, args=(self.listening,), daemon=True).start()
         for line in lines:
             while self.connected and _minutes(self.clock) < _minutes(line["at"]):
                 time.sleep(0.2)
