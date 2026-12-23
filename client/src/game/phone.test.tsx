@@ -13,9 +13,9 @@ const patch = (line: PhoneLine) => ({ type: "sse", event: { type: "state_patch",
 
 it("도수를 요금으로 바꾼다", () => {
   expect(phoneBill(null)).toBe("");
-  expect(phoneBill({ units: 0 })).toBe("");
-  expect(phoneBill({ units: 3 })).toBe("전화 135원");
-  expect(phoneBill({ units: 30 })).toBe("전화 1,350원");
+  expect(phoneBill({ units: 0, state: "open" })).toBe("");
+  expect(phoneBill({ units: 3, state: "open" })).toBe("전화 135원");
+  expect(phoneBill({ units: 30, state: "open" })).toBe("전화 1,350원");
 });
 
 it("선이 끊긴 순간에만 한 줄 남기고, 같은 상태가 다시 와도 되풀이하지 않는다", () => {
@@ -30,7 +30,7 @@ it("선이 끊긴 순간에만 한 줄 남기고, 같은 상태가 다시 와도
   expect(s.session?.connected).toBe(true);
   // 이미 끊긴 채로 이어서 접속하면 찍지 않는다. 메뉴에서 끊겨도 찍을 줄이 없다
   expect(count(reduce(initialGameState, { type: "session", session: withLine({ units: 7, state: "no_carrier" }) }))).toBe(0);
-  const menu = reduce(initialGameState, { type: "session", session: withLine({ units: 5 }, { screen: "main_menu" }) });
+  const menu = reduce(initialGameState, { type: "session", session: withLine({ units: 5, state: "open" }, { screen: "main_menu" }) });
   expect(count(reduce(menu, patch({ units: 6, state: "no_carrier" })))).toBe(0);
 });
 

@@ -11,6 +11,8 @@ import type {
   GameAction,
   HomepagePage,
   LetterView,
+  RestoreSessionRequest,
+  SaveSessionResponse,
   SendMessageRequest,
   SessionState,
   SseEvent,
@@ -84,7 +86,7 @@ export class HttpApiClient implements ApiClient {
     if (this.noSave) return null;
     try {
       const res = await this.request(this.path("/save"), { method: "POST", keepalive: true });
-      return ((await res.json()) as { blob: string | null }).blob;
+      return ((await res.json()) as SaveSessionResponse).blob;
     } catch (err) {
       // 이 길이 없는 서버다 (세션이 사라진 404는 code가 다르다). 다시 묻지 않는다
       if (!(err instanceof ApiError) || err.status !== 404 || err.body?.code === "session_not_found") throw err;
@@ -189,7 +191,7 @@ export class HttpApiClient implements ApiClient {
     const blob = this.sessionId ? this.vault?.load(this.sessionId) : null;
     if (!blob) return false;
     try {
-      const res = await this.send("/api/sessions/restore", { method: "POST", body: { blob } }, false);
+      const res = await this.send("/api/sessions/restore", { method: "POST", body: { blob } satisfies RestoreSessionRequest }, false);
       const out = (await res.json()) as CreateSessionResponse;
       this.sessionId = out.session_id;
       this.token = out.token;

@@ -1,16 +1,11 @@
 // 전화 요금. 서버가 세는 통화 도수를 상태 줄의 금액으로 바꾼다.
 import { phoneCharge } from "../text/line";
-import type { SessionState } from "../api/types";
+import type { LineView, SessionState } from "../api/types";
 
-// 명세(shared/openapi.json)에 LineView가 들어오면 생성된 타입으로 바꾼다
-export interface PhoneLine {
-  units: number;
-  units_max?: number | null;
-  state?: "open" | "no_carrier";
-}
+export type PhoneLine = LineView;
 export const UNIT_WON = 45;
 
-export const lineOf = (s: SessionState | null | undefined): PhoneLine | null => (s as { line?: PhoneLine | null } | null | undefined)?.line ?? null;
+export const lineOf = (s: SessionState | null | undefined): PhoneLine | null => s?.line ?? null;
 
 /** "전화 1,350원". 아직 한 도수도 쓰지 않았으면 비운다 */
 export function phoneBill(line: PhoneLine | null): string {

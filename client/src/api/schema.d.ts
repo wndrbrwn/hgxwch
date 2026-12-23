@@ -204,6 +204,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sessions/{session_id}/save": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save Session
+         * @description 진행 상황을 암호화해 돌려준다. 서버가 쉬었다 깨어나도 이어 갈 수 있게 브라우저가 맡아 둔다.
+         */
+        post: operations["save_session_api_sessions__session_id__save_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore Session
+         * @description 맡아 둔 덩어리로 같은 판을 이어 간다. 세션 id와 토큰은 그대로다.
+         */
+        post: operations["restore_session_api_sessions_restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -846,6 +886,8 @@ export interface components {
              */
             unlocked_areas: string[];
             anomalies?: components["schemas"]["AnomalyView"] | null;
+            /** @description 전화선 상태 (전화 요금, NO CARRIER 표시) */
+            line?: components["schemas"]["LineView"] | null;
         };
         /**
          * SessionStatePatch
@@ -877,6 +919,7 @@ export interface components {
             screen?: ("member_check" | "modem" | "main_menu" | "club" | "chat_room" | "bbs" | "archive" | "homepage" | "letter" | "rule_note" | "room_vhs" | "offline" | "ending") | null;
             /** Unlocked Areas */
             unlocked_areas?: string[] | null;
+            line?: components["schemas"]["LineView"] | null;
         };
         /**
          * SignupAction
@@ -1700,6 +1743,41 @@ export interface components {
              */
             line_no: number | null;
         };
+        /**
+         * LineView
+         * @description 전화선 상태. 도수가 오르면 전화 요금이 오른다 (1도수 45원). no_carrier여도 접속과 대화는 이어진다.
+         */
+        LineView: {
+            /**
+             * State
+             * @default open
+             * @enum {string}
+             */
+            state: "open" | "no_carrier";
+            /**
+             * Units
+             * @description 이번 판의 통화 도수
+             */
+            units: number;
+            /**
+             * Units Max
+             * @description 이번 판의 도수 한도. 한도가 없으면 null
+             */
+            units_max?: number | null;
+        };
+        /** SaveSessionResponse */
+        SaveSessionResponse: {
+            /**
+             * Blob
+             * @description 암호화한 진행 상황. 브라우저에 두었다가 restore로 돌려보낸다. 맡길 것이 없으면 null
+             */
+            blob: string | null;
+        };
+        /** RestoreSessionRequest */
+        RestoreSessionRequest: {
+            /** Blob */
+            blob: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -2333,6 +2411,128 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description 요청 제한 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    save_session_api_sessions__session_id__save_post: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 세션 생성 때 받은 토큰 */
+                "X-Session-Token": string;
+            };
+            path: {
+                /** @description 세션 id */
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaveSessionResponse"];
+                };
+            };
+            /** @description 토큰 없음·불일치 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 세션 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description 요청 제한 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    restore_session_api_sessions_restore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestoreSessionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreateSessionResponse"];
+                };
+            };
+            /** @description 토큰 없음·불일치 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description 세션 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description save_invalid: 열 수 없거나 오래된 덩어리 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
             /** @description 요청 제한 */
