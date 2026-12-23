@@ -132,11 +132,12 @@ events:
     scene: sc_pcbang
     when: { all: [ { event_done: ev_brought }, { time_gte: "21:25" }, { any: [ { told: { npc: chulgeun, topic: cold } }, { told: { npc: chulgeun, topic: ramen } } ] } ] }
     sequence:
-      - vhs_still: chulgeun_seat
       - if: { told: { npc: chulgeun, topic: cold } }
         then:
+          - vhs_still: chulgeun_seat_cold
           - narration: "빈자리 책상에 약국 봉투가 놓여 있다. 겉에 볼펜으로 '감기, 식후'라고 적혀 있다."
         else:
+          - vhs_still: chulgeun_seat_meal
           - narration: "빈자리 책상에 식권 한 장이 놓여 있다. 날짜는 오늘이다."
       - screen_insert: { text: "필히 챙겨 드시오.", typing: slow }
 

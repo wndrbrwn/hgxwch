@@ -228,4 +228,4 @@ def test_the_camera_moves_to_the_empty_seat(content, s):
     s.clock.set_time(s.clock.night.start.replace(hour=21, minute=25))
     out = [e for e in EventRunner(content).poll(s) if getattr(e, "event_id", "") == "ev_brought_seat"]
     steps = [(e.step, getattr(e, "still", None)) for e in out]
-    assert steps[0] == ("vhs_still", "chulgeun_seat") and steps[1][0] == "narration"
+    assert steps[0] == ("vhs_still", "chulgeun_seat_cold") and steps[1][0] == "narration"
