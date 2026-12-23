@@ -727,3 +727,24 @@ def test_the_last_night_never_runs_out_before_an_ending(client):
     assert client.app.state.events.pending_choice(s)
     res = client.post(f"{base}/choices", headers=h, json={"choice": "mc_keep"})
     assert res.status_code == 200 and s.ending == "B"
+
+
+def test_real_help_is_shown_with_a_wish_to_die_even_when_nobody_is_there(client):
+    """게임 밖 상담 안내는 인물의 대답과 따로, 귓속말 상대가 없어도 나간다."""
+    client.app.state.clock_scale = 0.0
+    base, h = _start(client)
+    _play_in(client, base, h)
+    for screen in ("club", "chat_room"):
+        client.post(f"{base}/actions", headers=h, json={"type": "move", "screen": screen})
+
+    provider = FakeProvider(["네."] * 9)
+    client.app.state.dialogue = NpcDialogue(client.app.state.content, provider, RuleValidator())
+
+    def say(text, n, **to):
+        msg = {"channel": "room", "text": text, "client_msg_id": n, **to}
+        return client.post(f"{base}/messages", headers=h, json=msg).text
+
+    assert "109" in say("죽고 싶어요", "h1")
+    assert "109" in say("죽고 싶어요", "h2", channel="whisper", to="은하수")
+    assert "119" in say("숨이 안 쉬어져", "h3")
+    assert "게임 밖" not in say("배고파 죽겠다", "h4")

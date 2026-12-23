@@ -107,6 +107,23 @@ def _least_said(s: GameSession, npc: Character, lines: list[str]) -> str:
     return min(lines, key=said.count)  # 덜 쓴 것부터
 
 
+# 게임 밖 안내. 인물의 말이 아니라 실제 사람에게 하는 말이라, 1999년 말투와 용어 규칙을 따르지 않는다
+OUTSIDE = "[게임 밖 안내]"
+HELP_HURT = (
+    f"{OUTSIDE} 혹시 지금 정말 힘드시다면 혼자 견디지 마세요. "
+    "자살예방상담전화 109, 청소년상담전화 1388에서 24시간 이야기를 들어 줍니다. 급하면 119로 전화하세요."
+)
+HELP_EMERGENCY = f"{OUTSIDE} 실제로 일어난 일이라면 게임을 멈추고 지금 119로 전화하세요."
+
+
+def outside_help(text: str) -> str | None:
+    """정말로 한 말일 수 있을 때 화면에 함께 띄우는 실제 상담 안내."""
+    topics = small_talk(text)
+    if HURT in topics:
+        return HELP_HURT
+    return HELP_EMERGENCY if EMERGENCY in topics else None
+
+
 def hurt_line(content: ContentBundle, s: GameSession, npc: Character, text: str) -> str | None:
     """죽고 싶다는 말이나 사람이 쓰러졌다는 말. 정말로 한 말일 수 있다.
 

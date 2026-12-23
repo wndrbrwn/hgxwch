@@ -933,6 +933,11 @@ def test_a_reply_that_repeats_what_the_player_said_earlier_is_retried(content, s
         ("0000 씨, 글이 또 떴어용^^;;", "고마워요"),
         ("별사탕은 안된다고 했다. 이상하군용;;", "편지 누가 쓴 거예요?"),
         ("별사탕의 대사는 생략되어 있습니다.", "물고기자리 아세요?"),
+        ("별빛 앨범에 그 사람이 또 있었어용^^;; 30년이 훌쩍 지나서도^^;;", "사진 봤어요?"),
+        ("20년이 지나도 잊을 줄 알아?", "고마워요"),
+        ("저도 안 잤당 김철수님에요 0용", "그거 거짓말이죠?"),
+        ("예, 브릿팝: 걱정 마.", "0000님 왜 말이 없어요"),
+        ("네, 그대로 답해줄게용^^;;", "밖에 눈 와요?"),
         ("별사탕의 손을 잡았습니다용.", "1997년에 무슨 일 있었어요?"),
         ("Thomason 회사가 어제 최고", "저 오늘 알바 잘렸어요 ㅠㅠ"),
         ("22일 게시글이 거짓말이었나?", "브릿팝님 기타 쳐요?"),
@@ -973,3 +978,24 @@ def test_repeated_question_marks_get_the_same_answer_again(content, s):
     s.chat_log.append(ChatLine(npc.handle, line))
     assert written_line(content, s, npc, "?") is None
     assert chat_line(content, s, npc, "?") == line
+
+
+@pytest.mark.parametrize(
+    ("text", "number"),
+    [
+        *[
+            (t, "109")
+            for t in ("자해했어요", "약 먹고 죽을래", "죽어버릴까", "뛰어내리고 싶다", "그냥 죽을까")
+        ],
+        ("아빠가 쓰러졌어요", "119"),
+        *[
+            (t, None)
+            for t in ("귀여워 죽겠네", "상우가 죽고 싶다고 했어요?", "죽을 먹었어요", "게임하다 죽었어")
+        ],
+    ],
+)
+def test_outside_help(text, number):
+    from app.ai.written import outside_help
+
+    said = outside_help(text)
+    assert (number in said) if number else said is None

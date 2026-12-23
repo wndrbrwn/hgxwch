@@ -17,6 +17,7 @@ from fastapi.responses import StreamingResponse
 
 from app.ai.humanizer import Humanizer
 from app.ai.rag import body_at
+from app.ai.written import outside_help
 from app.api.limits import enforce_rate_limit
 from app.api.models import (
     AccuseAction,
@@ -55,6 +56,7 @@ from app.api.models import (
     StatePatchEvent,
     StoryClueStep,
     StorySystemMsgStep,
+    SystemEvent,
     ViewServerLogsAction,
 )
 from app.game import GameError, GameSession, room_tape, tells
@@ -401,6 +403,11 @@ async def _answer(
     """판정 줄을 내고 NPC 대답을 스트리밍한다. 낸 줄은 재전송에 대비해 sent에 남긴다."""
     sent.started = True
     for line in sent.judged:
+        sent.lines.append(line)
+        yield line
+    # 정말로 한 말일 수 있다. 대답할 사람이 없거나 접속이 끊긴 때에도 실제 상담 안내는 먼저 띄운다
+    if (help_text := outside_help(body.text)) is not None:
+        line = f"data: {SystemEvent(text=help_text).model_dump_json()}\n\n"
         sent.lines.append(line)
         yield line
     if session.connected:  # 강제 종료·배드 엔딩이면 아무도 대답하지 않는다
