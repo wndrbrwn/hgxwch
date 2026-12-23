@@ -20,6 +20,15 @@ from app.game.typo import FIXES, find
         ("왠지 무서워요", None),
         ("안 되면 말고요", None),
         ("넹 알겠당ㅋㅋ", None),
+        ("다시 들를께요", ("들를께", "들를게")),
+        ("늦게 되서요", ("되서", "돼서")),
+        ("어짜피 또 와요", ("어짜피", "어차피")),
+        # 비슷하지만 맞는 말
+        ("여러분들께 인사", None),
+        ("선생님께 말했어요", None),
+        ("구지가 외워야 돼요", None),
+        ("그러다 살찌게요", None),
+        ("그게 아니었어요", None),
     ],
 )
 def test_only_clear_mistakes_count(text, fix):
@@ -29,6 +38,8 @@ def test_only_clear_mistakes_count(text, fix):
 def test_the_other_members_misspelling_is_left_alone():
     """'몇일'은 아무도 아는 체하지 않는다."""
     assert find("몇일 전부터 그랬어요") is None
+    assert find("그게 아니였어요") is None  # 별사탕의 버릇
+    assert find("건강하십시요") is None  # 규칙에 섞인 오타
     assert not any("몇일" in bad or "며칠" in good for bad, good in FIXES)
 
 

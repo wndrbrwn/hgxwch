@@ -2,7 +2,7 @@
 
 - 글은 하룻밤에 하나. PII 필터를 통과한 것만 받는다. 받은 글은 이 세션 안에만 있다.
 - 답글은 content/config/guestbook.yaml에 써 둔 문장이다. 모델을 부르지 않는다.
-- 고치는 말은 typo.py의 표를 따른다. '몇일'은 그 표에 없으므로 고치지 않는다 (일부러 그렇다).
+- 고치는 말은 typo.py의 표와 아래 _ALSO를 따른다. '몇일'은 어디에도 없으므로 고치지 않는다 (일부러 그렇다).
 """
 
 from __future__ import annotations
@@ -26,6 +26,8 @@ AREA = "homepage_galaxy"
 MAX_LEN = 60
 SEEN = "guest_replied"  # 플레이어가 본 답글 수 (chatter/f_guestbook.yaml)
 _REPLY_AT = time(2, 22)
+# 대화방에서는 아는 체하지 않지만 여기서는 고치는 말
+_ALSO = (("아니였", "아니었"), ("아니예요", "아니에요"), ("저에요", "저예요"), ("십시요", "십시오"))
 _WORD = re.compile(r"[가-힣]+")
 
 
@@ -64,7 +66,7 @@ def _topic(word: str) -> str:
 
 def corrected(text: str) -> tuple[str, str] | None:
     """틀린 어절과 바로 쓴 것."""
-    hit = typo.find(text)
+    hit = typo.find(text) or next(((bad, good) for bad, good in _ALSO if bad in text), None)
     if hit is None:
         return None
     word = next((w for w in _WORD.findall(text) if hit[0] in w), None)

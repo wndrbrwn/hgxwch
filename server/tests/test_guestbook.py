@@ -110,7 +110,14 @@ def test_recording_off_reads_but_does_not_correct(content, s):
 
 @pytest.mark.parametrize(
     ("text", "fix"),
-    [("역활을 몰라요", ("역활을", "역할을")), ("됬어요", ("됬어요", "됐어요")), ("돼요", None)],
+    [
+        ("역활을 몰라요", ("역활을", "역할을")),
+        ("됬어요", ("됬어요", "됐어요")),
+        ("돼요", None),
+        ("들를께요", ("들를께요", "들를게요")),
+        ("아니였어요", ("아니였어요", "아니었어요")),
+        ("오십시요", ("오십시요", "오십시오")),
+    ],
 )
 def test_corrects_the_whole_word(text, fix):
     assert guestbook.corrected(text) == fix
