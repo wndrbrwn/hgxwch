@@ -1,6 +1,7 @@
 // 대화방에 보이는 문구와, 대화방에서 치는 명령어. 다른 언어판을 만들 때 이 파일을 옮긴다.
 import type { Screen } from "../api/types";
 import { isExit } from "./commands";
+import { MEMO } from "./memo";
 
 export const roomTitle = (count: number): string => `[대화방 3] 새벽 수다방 (${count}명)`;
 export const typingLine = (names: readonly string[]): string => `${names.join(", ")}님이 입력 중…`;
@@ -32,6 +33,7 @@ export const ROOM_HELP: readonly string[] = [
   "/편지        받은 편지 다시 읽기",
   "/규칙        규칙 노트 (진짜인지, 누가 썼는지 적기)",
   "/쪽지        쪽지함 (읽기, 지우기)",
+  "/할일        적어 둔 할 일 보기",
   "/대화명 이름 대화명 바꾸기",
   "/저장로그    저장한 로그 보기",
   "/나가기, /q  대화방 나가기",
@@ -43,12 +45,13 @@ export const ROOM_HELP: readonly string[] = [
 const SAVED_LOG = "/저장로그";
 
 /** 친 명령이 하는 일. server는 서버로 보낼 값 */
-export type RoomCommand = { kind: "move"; to: Screen } | { kind: "notes" } | { kind: "help" } | { kind: "server"; value: string };
+export type RoomCommand = { kind: "move"; to: Screen } | { kind: "notes" } | { kind: "help" } | { kind: "memo" } | { kind: "server"; value: string };
 const COMMANDS: Readonly<Record<string, RoomCommand>> = {
   "/편지": { kind: "move", to: "letter" },
   "/규칙": { kind: "move", to: "rule_note" },
   "/쪽지": { kind: "notes" },
   "/쪽지함": { kind: "notes" },
+  [MEMO]: { kind: "memo" },
   "/?": { kind: "help" },
   "/도움": { kind: "help" },
   "/도움말": { kind: "help" },

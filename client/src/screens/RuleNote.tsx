@@ -36,6 +36,8 @@ export function RuleNote({ onExit }: { onExit?: () => void } = {}) {
   const [msg, setMsg] = useState<string[]>([]);
   const sending = useRef(new Map<number, NoteEntry>());
   const accusing = useRef(false);
+  // 노트를 펴 둔 동안 새로 알게 된 것. 노트를 덮지 않고 바로 보여 준다
+  const [found, setFound] = useState<readonly string[]>([]);
   const [showClues, setShowClues] = useState(false);
   const clues = state.session?.clues ?? [];
 
@@ -61,11 +63,25 @@ export function RuleNote({ onExit }: { onExit?: () => void } = {}) {
   useEffect(() => {
     if (msg.length) turnTo(msgAt.current);
   }, [msg]);
+  // 적은 것의 답으로도, 조금 뒤 이벤트로도 온다. 노트를 펴기 전에 알던 것은 빼고, 이름과 설명은 상태에서 읽는다
+  const before = useRef(state.clues);
+  useEffect(() => {
+    const got = state.clues.filter((id) => !before.current.includes(id));
+    before.current = state.clues;
+    if (!got.length) return;
+    setFound(got);
+    void refresh();
+  }, [state.clues, refresh]);
+  const news = clues.filter((c) => found.includes(c.id));
+  useEffect(() => {
+    if (news.length) turnTo(msgAt.current);
+  }, [news.length, found]);
 
   const latest = letters[letters.length - 1];
   const rules = useMemo(() => (latest ? latest.lines.filter((l) => l.text != null) : []), [latest]);
 
   const submit = (t: string) => {
+    setFound([]);
     if (isExit(t)) return onExit ? onExit() : void move("chat_room").then((ok) => !ok && setMsg([EXIT_FAILED]));
     if (reading === "failed") setReload((n) => n + 1); // 읽지 못한 편지가 있으면 무엇을 쳐도 다시 읽는다
     if (T.isClues(t)) {
@@ -147,6 +163,12 @@ export function RuleNote({ onExit }: { onExit?: () => void } = {}) {
           </div>
         )}
         <div ref={msgAt}>
+          {news.map((c) => (
+            <div key={c.id} role="status">
+              <div className="hi">{T.foundLine(c.name)}</div>
+              {c.description && <div>{c.description}</div>}
+            </div>
+          ))}
           {msg.map((m, i) => (
             <div key={i} className="sys">
               {m}

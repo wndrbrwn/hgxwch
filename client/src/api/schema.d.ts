@@ -816,6 +816,25 @@ export interface components {
             type: "send_note";
         };
         /**
+         * MemoItem
+         * @description 주인공이 모니터 옆 종이에 적어 둔 할 일 한 줄. 지금 무엇을 하면 되는지를 주인공의 말로 적는다.
+         */
+        MemoItem: {
+            /**
+             * Done
+             * @description 다 한 일. 지우지 않고 줄을 긋는다
+             * @default false
+             */
+            done: boolean;
+            /** Id */
+            id: string;
+            /**
+             * Text
+             * @example 은하수 어디 갔는지 물어보기
+             */
+            text: string;
+        };
+        /**
          * SessionState
          * @description 클라이언트에 보여도 되는 게임 상태 전부.
          */
@@ -869,6 +888,12 @@ export interface components {
              */
             rule_notes: components["schemas"]["RuleNoteEntry"][];
             /**
+             * Memo
+             * @description 모니터 옆 할 일 종이. 이 밤에 적힌 것만, 적힌 순서대로
+             * @default []
+             */
+            memo: components["schemas"]["MemoItem"][];
+            /**
              * Scene
              * @description 4막 장면 id (sc_home, sc_pcbang)
              */
@@ -913,6 +938,8 @@ export interface components {
             room?: components["schemas"]["RoomView"] | null;
             /** Rule Notes */
             rule_notes?: components["schemas"]["RuleNoteEntry"][] | null;
+            /** Memo */
+            memo?: components["schemas"]["MemoItem"][] | null;
             /** Scene */
             scene?: string | null;
             /** Screen */

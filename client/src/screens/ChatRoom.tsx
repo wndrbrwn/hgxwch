@@ -1,4 +1,6 @@
 // 대화방. 일반 입력은 대화로 보내고, 일부 명령어는 화면 이동으로 바꾼다.
+import { useMemoPlace } from "../fx/MemoPaper";
+import { MEMO, MEMO_LABEL, memoSheet } from "../text/memo";
 import { nickClass } from "../game/handles";
 import { letterMark, seenBefore } from "../game/save";
 import {
@@ -94,6 +96,10 @@ export function ChatRoom() {
   const room = state.session?.room;
   const [typingNow, setTypingNow] = useState(false);
   const [help, setHelp] = useState(false);
+  const [memoOpen, setMemoOpen] = useState(false);
+  const memo = state.session?.memo ?? [];
+  // 옆에 종이를 붙일 자리가 없는 창에서만 안내 줄에 할 일을 둔다
+  const besides = useMemoPlace() !== null;
   const [whisperHelp, setWhisperHelp] = useState(false);
   const [noteBox, setNoteBox] = useState(false);
   // 명령 안내·결과 한 줄 (대화명 바꾸기, 저장로그. 화면에만)
@@ -112,6 +118,7 @@ export function ChatRoom() {
     if (!c) return false;
     if (c.kind === "notes") setNoteBox(true);
     if (c.kind === "help") setHelp(true);
+    if (c.kind === "memo") setMemoOpen((v) => !v);
     if (c.kind === "move") void move(c.to);
     if (c.kind === "server") {
       // 보여 줄 줄은 서버 이벤트가 대화 줄로 넣는다. 아무것도 안 오면 그렇다고만 알린다
@@ -154,6 +161,14 @@ export function ChatRoom() {
             </Pick>
           </span>
         ))}
+        {!besides && memo.length > 0 && (
+          <>
+            {"   "}
+            <Pick input={MEMO} onPick={command}>
+              {MEMO_LABEL}
+            </Pick>
+          </>
+        )}
       </div>
       <div>{HR}</div>
       {/* 머리줄과 입력줄은 고정, 대화 줄·도움말·알림만 이 칸에서 스크롤한다 (새 줄이 오면 맨 아래로) */}
@@ -166,6 +181,11 @@ export function ChatRoom() {
         {help && (
           <div className="sys" role="note">
             {ROOM_HELP.join("\n")}
+          </div>
+        )}
+        {memoOpen && (
+          <div className="sys" role="note" style={{ whiteSpace: "pre-wrap" }}>
+            {memoSheet(memo)}
           </div>
         )}
         {whisperHelp && <div className="sys">{WHISPER_HELP}</div>}

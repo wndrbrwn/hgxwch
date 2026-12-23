@@ -1075,3 +1075,66 @@ body,
   width: 340px;
   margin: 4px 0;
 }
+/* 모니터 옆에 붙인 할 일 종이. 연습장을 찢어 테이프로 붙였다 */
+.memo-paper {
+  position: fixed;
+  top: 9%;
+  box-sizing: border-box;
+  padding: 26px 8px 14px 14px;
+  color: #22305e;
+  background: #cfc9ae url("/assets/paper/ruled.svg");
+  clip-path: polygon(0 1%, 31% 0, 100% 0.6%, 99.2% 52%, 100% 98%, 83% 99%, 71% 98.2%, 52% 100%, 34% 98.8%, 17% 99.6%, 0.8% 98.4%);
+  transform: rotate(0.9deg);
+  transform-origin: 0 0;
+  font-family: "NeoDunggeunmo", "HgxSymbols", monospace;
+  line-height: 1.32;
+  cursor: default;
+  user-select: none;
+}
+/* 낮은 창(눕힌 휴대폰)에서는 위로 붙여 아래 버튼과 겹치지 않게 한다 */
+@media (max-height: 480px) {
+  .memo-paper {
+    top: 0;
+    padding: 18px 6px 8px 12px;
+    line-height: 1.22;
+  }
+}
+.memo-paper::before {
+  content: "";
+  position: absolute;
+  left: 34%;
+  top: 0;
+  width: 58px;
+  height: 15px;
+  background: rgba(176, 152, 88, 0.75);
+  transform: rotate(-2deg);
+}
+.memo-paper ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  filter: url(#memo-hand);
+}
+.memo-paper li {
+  margin-bottom: 0.5em;
+  transform-origin: 0 50%;
+}
+.memo-word {
+  display: inline-block;
+  position: relative;
+  white-space: nowrap;
+}
+.memo-ch {
+  display: inline-block;
+  margin-right: -0.06em;
+}
+.memo-paper .done .memo-word::after {
+  content: "";
+  position: absolute;
+  left: -0.3em;
+  right: -0.3em;
+  top: 50%;
+  height: 2px;
+  background: currentColor;
+  transform: rotate(-1.4deg);
+}

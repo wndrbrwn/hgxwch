@@ -48,6 +48,8 @@ export const ruleLine = (r: { no: number; text: string; status: Status; author: 
   `${r.no}. ${r.text} [${STATUS_LABEL[r.status]}] 작성자:${r.author ? wordOf(r.author) : "-"}${r.accused ? " (지목함)" : ""}${r.memo ? ` / ${r.memo}` : ""}`;
 
 export const KNOWN = "알게 된 것";
+/** 규칙을 적다가 새로 알게 된 것 */
+export const foundLine = (name: string): string => `※ 알게 된 것 : ${name}`;
 export const KNOWN_HEAD = `──── ${KNOWN} ────`;
 export const KNOWN_NONE = "아직 없습니다.";
 

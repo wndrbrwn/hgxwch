@@ -10,7 +10,7 @@ afterEach(cleanup);
 
 const ses: SessionState = {
   session_id: "s", act: 4, night: "n4", game_clock: "1999-12-31T23:58:00", difficulty: "normal", screen: "offline",
-  connected: true, handle: "나그네", room: null, clues: [], letters: [], rule_notes: [], unlocked_areas: [], scene: "sc_pcbang", countdown_seconds: 125,
+  connected: true, handle: "나그네", room: null, clues: [], letters: [], rule_notes: [], memo: [], unlocked_areas: [], scene: "sc_pcbang", countdown_seconds: 125,
 };
 const ev = (e: Record<string, unknown>) => ({ type: "event", event_id: "x", ...e }) as unknown as SseEvent;
 const run = (events: SseEvent[]): GameState =>
@@ -96,6 +96,47 @@ describe("자정 선택", () => {
     expect(screen.getByText("없는 번호입니다.")).toBeTruthy();
     await type("2");
     expect(choose).toHaveBeenCalledWith({ choice: "mc_keep", recipients: [] });
+  });
+
+  it("고르는 중에 번호가 아닌 말을 하면 버리지 않고 옆 사람들에게 말한다 (힘들다는 말에 상담 안내가 뜰 수 있게)", async () => {
+    const sent = vi.spyOn(MockApiClient.prototype, "sendMessage");
+    const { choose, type } = await setup([{ id: "mc_keep", label: "보내지 않는다" }]);
+    await screen.findByText("1. 보내지 않는다");
+    await type("나 너무 힘들어");
+    expect(sent.mock.calls.at(-1)![0]).toMatchObject({ channel: "offline", text: "나 너무 힘들어" });
+    const before = sent.mock.calls.length;
+    await type("/저장로그");
+    expect(screen.getByText("여기서는 쓸 수 없는 명령입니다.")).toBeTruthy();
+    expect(sent.mock.calls).toHaveLength(before);
+    expect(choose).not.toHaveBeenCalled();
+    sent.mockRestore();
+  });
+
+  it("치던 중에 선택지가 떠도 친 말이 남는다. 숫자만 쳤으면 비운다", async () => {
+    for (const [typed, kept] of [["저 그냥", "저 그냥"], ["2", ""]] as const) {
+      const api = new MockApiClient({ delayMs: 0, random: () => 0 });
+      const create = api.createSession.bind(api);
+      vi.spyOn(api, "createSession").mockImplementation(async (req) => {
+        const res = await create(req);
+        return { ...res, state: { ...res.state, connected: true, screen: "offline" } };
+      });
+      let open = () => {};
+      const opened = new Promise<void>((r) => (open = r));
+      vi.spyOn(api, "events").mockImplementation(async function* () {
+        await opened;
+        yield { type: "event", event_id: "c", step: "choice", options: [{ id: "mc_keep", label: "보내지 않는다" }] } as never;
+      });
+      render(
+        <GameProvider api={api} timing={{ modemMs: 0, typeCps: 0, fx: 0 }}>
+          <Offline />
+        </GameProvider>,
+      );
+      fireEvent.change(screen.getByLabelText("입력"), { target: { value: typed } });
+      open();
+      await screen.findByText("1. 보내지 않는다");
+      expect((screen.getByLabelText("입력") as HTMLInputElement).value).toBe(kept);
+      cleanup();
+    }
   });
 
   it("선택지는 눌러서도 고르고, 받는 사람 입력에서 뒤로 가면 다시 선택지로", async () => {

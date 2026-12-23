@@ -38,13 +38,15 @@ export function Prompt(props: {
   onBack?(): void;
   /** 서버 input_prefill: 입력창에 글자가 스스로 쳐진다. n이 바뀔 때마다 처음부터. 보내지는 않는다 */
   prefill?: { text: string; slow: boolean; n: number } | null;
+  /** 처음부터 적혀 있을 글. 치던 중에 입력줄이 바뀌어도 친 말을 잃지 않게 */
+  initial?: string;
   /** 앞서 보낸 줄을 ↑↓로 다시 부른다 */
   history?: boolean;
   /** 0이면 한 번에 채운다 (효과 끔) */
   fx?: number;
 }) {
   const missed = useMissed();
-  const [text, setText] = useState("");
+  const [text, setText] = useState(props.initial ?? "");
   const ref = useRef<HTMLInputElement>(null);
   const histAt = useRef(sentLines.length);
   useEffect(() => ref.current?.focus(), []);

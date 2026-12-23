@@ -13,7 +13,7 @@ const base: SessionState = {
   room: { room_id: "room3", members: ["나그네"], displayed_count: 1 },
   clues: [],
   letters: [],
-  rule_notes: [],
+  rule_notes: [], memo: [],
   unlocked_areas: [],
 };
 

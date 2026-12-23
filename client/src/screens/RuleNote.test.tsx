@@ -174,3 +174,31 @@ it("편지를 읽지 못했으면 받은 편지가 없다고 하지 않는다", 
   await act(async () => void fireEvent.submit(input.closest("form")!));
   await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
 });
+
+it("화면: 짐작을 적다가 새로 알게 되면 노트를 덮지 않아도 이름과 설명이 뜨고, 다음 줄을 치면 걷힌다", async () => {
+  const api = new MockApiClient({ delayMs: 0, random: () => 0 });
+  const action = api.action.bind(api);
+  vi.spyOn(api, "action").mockImplementation(async (a) => {
+    const res = await action(a);
+    if (a.type !== "rule_note" || a.entry.status !== "unknown") return res; // 단서는 한 번만 풀린다
+    const clue = { id: "c_tell", name: "별사탕의 버릇", description: "말끝마다 용을 붙인다." };
+    (api as unknown as { state: { clues: (typeof clue)[] } }).state.clues = [clue];
+    return { ...res, events: [...res.events, { type: "event", event_id: "tell_unlock", step: "clue", clue_id: "c_tell" } as never] };
+  });
+  render(
+    <GameProvider api={api} timing={{ modemMs: 0, typeCps: 0, fx: 0 }}>
+      <RuleNote />
+    </GameProvider>,
+  );
+  await waitFor(() => expect(screen.getByText(/^3\./)).toBeTruthy());
+  const input = screen.getByLabelText("입력");
+  const type = (v: string) =>
+    act(async () => {
+      fireEvent.change(input, { target: { value: v } });
+      fireEvent.submit(input.closest("form")!);
+    });
+  await type("3 작성자 별사탕");
+  expect((await screen.findByRole("status")).textContent).toBe("※ 알게 된 것 : 별사탕의 버릇말끝마다 용을 붙인다.");
+  await type("3 진짜");
+  expect(screen.queryByText(/알게 된 것 : 별사탕/)).toBeNull();
+});

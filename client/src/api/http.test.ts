@@ -12,7 +12,7 @@ const state: SessionState = {
   connected: false,
   clues: [],
   letters: [],
-  rule_notes: [],
+  rule_notes: [], memo: [],
   unlocked_areas: [],
 };
 

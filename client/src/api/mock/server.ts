@@ -40,6 +40,12 @@ const sleep = (ms: number, signal?: AbortSignal) =>
     });
   });
 
+/** 접속하면 옆에 붙는 할 일 종이 (모의 화면용) */
+const MOCK_MEMO = [
+  { id: "mock_club", text: "동호회 대화방에 들어가 보기", done: true },
+  { id: "mock_letter", text: "받은 편지 다시 읽어 보기", done: false },
+];
+
 export class MockApiClient implements ApiClient {
   private state: SessionState | null = null;
   private seq = 0;
@@ -68,7 +74,7 @@ export class MockApiClient implements ApiClient {
       room: null,
       clues: [],
       letters: ["v1"],
-      rule_notes: [],
+      rule_notes: [], memo: [],
       unlocked_areas: ["wav_london", "photo_a2", "homepage_galaxy"],
     };
     return { session_id: "mock-session", token: "mock-token", state: structuredClone(this.state) };
@@ -98,7 +104,7 @@ export class MockApiClient implements ApiClient {
         }
         if (action.screen === "chat_room") return this.enterRoom();
         const patch: SessionStatePatch = { screen: action.screen };
-        if (action.screen === "main_menu" && !s.connected) patch.connected = true;
+        if (action.screen === "main_menu" && !s.connected) Object.assign(patch, { connected: true, memo: structuredClone(MOCK_MEMO) });
         const res = this.apply(patch);
         if (s.room) {
           // 대화방을 나가면 room은 비운다

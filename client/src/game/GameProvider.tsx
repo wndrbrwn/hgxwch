@@ -91,6 +91,10 @@ export function onceAtATime<A extends unknown[], R>(fn: (...args: A) => Promise<
 /** 서버가 거절한 것(4xx)이 아니면, 서버가 하고도 답만 끊겼을 수 있다 */
 const maybeDone = (err: unknown) => !(err instanceof ApiError) || err.status >= 500;
 
+/** 어느 답에나 곁들여 오는 패치(할 일, 전화선, 시각)뿐인가. 한 일의 결과가 아니므로 상태는 따로 읽어야 한다 */
+const ASIDE_FIELDS: ReadonlySet<string> = new Set(["memo", "line", "game_clock"] satisfies (keyof SessionStatePatch)[]);
+const onlyAside = (patch: SessionStatePatch) => Object.entries(patch).every(([k, v]) => v == null || ASIDE_FIELDS.has(k));
+
 let msgSeq = 0;
 const newMsgId = () => `c${Date.now().toString(36)}-${(++msgSeq).toString(36)}`;
 
@@ -250,7 +254,7 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
         // 지목은 인정되지 않아도(accepted=false) 서버가 "한 번 썼다"고 기록하므로 항상 다시 읽는다.
         // 화면 이동은 서버가 인원(room)만 patch로 보낼 수 있어서 늘 다시 읽는다 (screen이 빠진 patch).
         const changed = res.accepted || action.type === "accuse";
-        const patched = res.events.some((e) => e.type === "state_patch");
+        const patched = res.events.some((e) => e.type === "state_patch" && !onlyAside(e.patch));
         if (changed && (!patched || action.type === "move" || action.type === "signup")) {
           // 이동이 아닌 행동은 화면을 바꾸지 않는다. 방 영상·오프라인 화면은 서버 세션에 없는 화면이라 그대로 둔다
           const goes = action.type === "move" || action.type === "signup";

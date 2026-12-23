@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ApiClient } from "./api/client";
 import { GameProvider, useGame, type Timing } from "./game/GameProvider";
+import { MemoPaper } from "./fx/MemoPaper";
 import { Monitor } from "./fx/Monitor";
 import { AMBIENCE, MOD_ASSETS, QUIET_GAIN, armAudioUnlock, audioEngine, onAudioReady, othersClick, playLoop, playModCue, playSfx } from "./fx/sound";
 import { CREEP_FADE_SEC, CREEP_NIGHT, FX_BOOST, ramp } from "./fx/crt";
@@ -36,13 +37,15 @@ function GameMonitor(props: { children: ReactNode }) {
     return () => clearInterval(id);
   }, [fx]);
   const s = state.session;
+  const info = roomInfo(state);
   return (
-    <Room info={roomInfo(state)} onSleep={async () => (await advance()) === "next"}>
+    <Room info={info} onSleep={async () => (await advance()) === "next"}>
       <Monitor screen={s ? s.screen : undefined} clock={s?.game_clock} bill={phoneBill(lineOf(s))} intensity={timing.fx > 0 ? Math.min(1, timing.fx + FX_BOOST.vhs_light! * level) : 0}
         creep={level * (CREEP_NIGHT[s?.night ?? ""] ?? 0.45)}
       >
         {props.children}
       </Monitor>
+      {s && !info.elsewhere && <MemoPaper key={s.session_id} lines={s.memo ?? []} instant={timing.fx <= 0} />}
     </Room>
   );
 }

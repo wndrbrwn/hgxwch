@@ -1,6 +1,7 @@
 // 오프라인 장면 (4막 PC방). VHS로 찍은 화면 위에 날짜·재생 표시, 형광등, 노트북, 대화창이 얹힌다.
 // 정전은 조용히: 형광등은 하나씩 꺼지고, 소리·번쩍임·부드러운 전환은 없다 (horror_direction).
 import * as T from "../text/pcbang";
+import { MEMO, memoSheet } from "../text/memo";
 import { NO_SUCH_NUMBER } from "../text/lists";
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ScrollPane } from "../fx/Monitor";
@@ -249,6 +250,8 @@ export function addRecipients(had: readonly string[], text: string): string[] {
   return out;
 }
 
+const isNumber = (t: string) => /^\d*$/.test(t.normalize("NFKC").trim());
+
 type Step = { kind: "pick" } | { kind: "send" } | { kind: "page" };
 
 /** 자정 선택. 서버가 보낸(지금 보이는) 선택지만 번호로 보여 준다. */
@@ -274,8 +277,9 @@ function Phone({ fx, onPicked }: { fx: number; onPicked(): void }) {
   );
 }
 
-function Choices({ options }: { options: { id: string; label: string }[] }) {
-  const { state, choose, timing, showStill } = useGame();
+/** draft: 선택지가 뜨는 순간 치고 있던 말. 숫자만 쳤으면 이어받지 않는다 (엔터 한 번에 결말을 고르지 않게) */
+function Choices({ options, draft }: { options: { id: string; label: string }[]; draft: string }) {
+  const { state, say, choose, timing, showStill } = useGame();
   const [step, setStep] = useState<Step>({ kind: "pick" });
   // 전화를 걸다 말았으면(뒤로, 새로 고침) 다시 노트북 앞이다
   const atPhone = state.stage.still?.id === PHONE_STILL;
@@ -300,6 +304,9 @@ function Choices({ options }: { options: { id: string; label: string }[] }) {
     }
     if (step.kind === "page") return picked ? void send({ choice: "mc_page", reply_text: t.slice(0, 200) }) : setMsg(T.NOT_PICKED_UP);
     const o = options[Number(t) - 1];
+    // 번호가 아니면 옆 사람들에게 한 말이다. 버리면 힘들다는 말에도 상담 안내가 뜨지 않는다
+    if (!o && T.isStrayCommand(t)) return setMsg(T.NOT_HERE);
+    if (!o && !isNumber(t)) return void say(t, "offline");
     if (!o) return setMsg(NO_SUCH_NUMBER);
     if (o.id === "mc_send") {
       setTo([]);
@@ -330,6 +337,7 @@ function Choices({ options }: { options: { id: string; label: string }[] }) {
       {msg && <div className="sys">{msg}</div>}
       <Prompt
         label={step.kind === "pick" ? T.CHOOSE_PROMPT : "> "}
+        initial={isNumber(draft) ? "" : draft}
         onSubmit={submit}
         onBack={step.kind === "pick" ? undefined : () => setStep({ kind: "pick" })}
       />
@@ -366,10 +374,16 @@ export function Offline() {
     setWalkLogAt(null);
     setOverlay(o);
   };
+  const draft = useRef("");
   const [stray, setStray] = useState(false);
+  // 할 일 종이는 집 모니터 옆에 있다. 여기서는 외워 온 것을 떠올리듯 화면에 편다
+  const memo = s?.memo ?? [];
+  const [memoOpen, setMemoOpen] = useState(false);
   const submit = (t: string) => {
     setStray(false);
     const c = T.pcbangCommand(t.trim());
+    if (c === "memo") return setMemoOpen((v) => !v);
+    setMemoOpen(false);
     if (c === "counter") return talkCounter();
     if (c === "rule_note" || c === "letter") return open(c);
     // 확대할 것이 없으면 그냥 한 말이다
@@ -465,6 +479,14 @@ export function Offline() {
               </Pick>
             </>
           )}
+          {memo.length > 0 && (
+            <>
+              {"   "}
+              <Pick input={MEMO} onPick={submit}>
+                {T.MEMO_HINT}
+              </Pick>
+            </>
+          )}
         </div>
       )}
       <div>{"─".repeat(60)}</div>
@@ -474,8 +496,13 @@ export function Offline() {
           <Line key={l.kind === "npc" ? l.id : `${l.kind}-${i}`} line={l} />
         ))}
       </ScrollPane>
+      {memoOpen && !stage.choice && (
+        <div className="sys" role="note" style={{ whiteSpace: "pre-wrap" }}>
+          {memoSheet(memo)}
+        </div>
+      )}
       {stray && !stage.choice && <div className="sys">{T.NOT_HERE}</div>}
-      {stage.choice ? <Choices options={stage.choice} /> : <Prompt history onSubmit={submit} prefill={stage.prefill} fx={timing.fx} />}
+      {stage.choice ? <Choices options={stage.choice} draft={draft.current} /> : <Prompt history onChange={(t) => (draft.current = t)} onSubmit={submit} prefill={stage.prefill} fx={timing.fx} />}
     </div>
   );
 }
