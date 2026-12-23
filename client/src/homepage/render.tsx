@@ -5,10 +5,12 @@ import { createElement, useEffect, useRef, useState, type ReactNode } from "reac
 import { bgmClock } from "../fx/bgm";
 import { playBgm } from "../fx/sound";
 
-const TAGS = new Set(["font", "center", "b", "i", "u", "br", "hr", "p", "div", "span", "blink", "marquee", "table", "tr", "td", "th", "img", "a"]);
+const TAGS = new Set(["font", "center", "b", "i", "u", "br", "hr", "p", "div", "span", "blink", "marquee", "table", "tbody", "tr", "td", "th", "img", "a"]);
 // script, style, iframe 등은 안의 글자까지 통째로 버린다
 const DROP = new Set(["script", "style", "iframe", "object", "embed", "link", "meta", "form", "input", "textarea", "button", "svg", "math", "template"]);
 const ATTRS = new Set(["color", "size", "align", "width", "height", "border", "alt", "colspan", "rowspan", "valign"]);
+/** 이 안의 공백 글자는 그리지 않는다 (칸 밖의 글자는 표에 놓일 수 없다) */
+const ROWS = new Set(["TABLE", "TBODY", "TR"]);
 const VOID = new Set(["br", "hr", "img"]);
 const SAFE_VALUE = /^[#\w.%\-* ]{1,24}$/;
 const SAFE_IMG = /^\/assets\/[\w\-./]+$/;
@@ -27,7 +29,7 @@ export function renderHomepage(html: string, onLink: (page: string) => void): Re
   let key = 0;
 
   const walk = (node: Node): ReactNode => {
-    if (node.nodeType === Node.TEXT_NODE) return node.textContent;
+    if (node.nodeType === Node.TEXT_NODE) return ROWS.has(node.parentNode?.nodeName ?? "") ? null : node.textContent;
     if (node.nodeType !== Node.ELEMENT_NODE) return null;
     const el = node as Element;
     const tag = el.tagName.toLowerCase();

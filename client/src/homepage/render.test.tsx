@@ -81,3 +81,11 @@ describe("홈페이지 렌더러", () => {
     expect(imgs[0]?.getAttribute("alt")).toBe("*");
   });
 });
+
+it("표를 그릴 때 브라우저가 받지 않는 구조를 만들지 않는다", () => {
+  const error = vi.spyOn(console, "error").mockImplementation(() => {});
+  const { container } = render(<>{renderHomepage("<table border=\"1\">\n<tr><th>이름</th></tr>\n<tr><td>별사탕</td></tr>\n</table>", () => {}).nodes}</>);
+  expect(container.querySelectorAll("table > tbody > tr")).toHaveLength(2);
+  expect(error).not.toHaveBeenCalled();
+  error.mockRestore();
+});
