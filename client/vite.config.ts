@@ -23,7 +23,7 @@ function relativeAssets(): Plugin {
     name: "relative-assets",
     apply: (_, env) => env.command === "build" && env.mode === "tour",
     generateBundle(_, bundle) {
-      for (const f of Object.values(bundle)) if (f.type === "chunk") f.code = f.code.replace(/(["'`(])\/assets\//g, "$1./assets/");
+      for (const f of Object.values(bundle)) if (f.type === "chunk") f.code = f.code.replace(/(["'`(])\/assets(?=["'`/])/g, "$1./assets");
     },
   };
 }
