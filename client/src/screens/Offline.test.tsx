@@ -6,6 +6,13 @@ import { initialGameState, reduce, type GameState } from "../game/state";
 import { addRecipients, fmtCountdown, HALLWAY_MS, lightOffDelay, Offline } from "./Offline";
 import { COVER_HINT } from "../text/letter";
 
+// jsdom에는 WebGL이 없다. 걷기 장면만 그려지는 것으로 친다 (나머지 그림은 원래대로 파일로 넘어간다)
+vi.mock("../scenes/SceneCanvas", async (load) => {
+  const real = await load<typeof import("../scenes/SceneCanvas")>();
+  const { AISLE } = await import("../text/pcbang");
+  return { ...real, SceneCanvas: (p: Parameters<typeof real.SceneCanvas>[0]) => (p.label === AISLE ? <div role="img" aria-label={AISLE} /> : <real.SceneCanvas {...p} />) };
+});
+
 afterEach(cleanup);
 
 const ses: SessionState = {
