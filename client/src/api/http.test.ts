@@ -1,5 +1,5 @@
 import { ApiError } from "./client";
-import { HttpApiClient } from "./http";
+import { ANSWER_MS, HttpApiClient } from "./http";
 import type { CreateSessionResponse, SessionState } from "./types";
 
 const state: SessionState = {
@@ -49,6 +49,34 @@ describe("HttpApiClient", () => {
     expect(h.get("X-Session-Token")).toBe("tok");
     expect(h.get("Content-Type")).toBe("application/json");
     expect(JSON.parse(String(calls[1]?.init.body))).toEqual({ type: "move", screen: "main_menu" });
+  });
+
+  it("답이 끝내 없으면 기다림을 끝내고, 답이 온 스트림은 끊지 않는다", async () => {
+    vi.useFakeTimers();
+    try {
+      let signal: AbortSignal | undefined;
+      const hang = ((_: string, init?: RequestInit) => {
+        signal = init?.signal ?? undefined;
+        return new Promise((_ok, no) => signal?.addEventListener("abort", () => no(signal!.reason)));
+      }) as unknown as typeof fetch;
+      const replies = [() => Promise.resolve(json(created, 201)), hang, () => Promise.resolve(new Response(new ReadableStream()))];
+      const api = new HttpApiClient("", ((...a: Parameters<typeof fetch>) => {
+        signal = a[1]?.signal ?? undefined;
+        return (replies.shift() as typeof fetch)(...a);
+      }) as typeof fetch);
+      await api.createSession({ difficulty: "normal", record_input: true });
+      const lost = expect(api.advance()).rejects.toBeInstanceOf(TypeError);
+      await vi.advanceTimersByTimeAsync(ANSWER_MS);
+      await lost;
+      const ctrl = new AbortController();
+      void api.sendMessage({ channel: "room", text: "안녕", client_msg_id: "c1" }, ctrl.signal).next();
+      await vi.advanceTimersByTimeAsync(ANSWER_MS * 2);
+      expect(signal?.aborted).toBe(false);
+      ctrl.abort(); // 밤이 바뀌면 끊는 것은 그대로다
+      expect(signal?.aborted).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("세션 없이 부르면 요청 전에 실패한다", async () => {

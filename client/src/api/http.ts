@@ -30,6 +30,8 @@ export interface Vault {
 /** 잠든 서버가 깨어나기를 기다리는 한도와 다시 묻는 간격(ms) */
 export const WAKE_MS = 90_000;
 export const WAKE_RETRY_MS = 4_000;
+/** 이만큼 답이 없으면 선이 죽은 것으로 본다(ms). 막 깨어나는 서버도 이 안에는 답한다 */
+export const ANSWER_MS = 60_000;
 const WAKING: ReadonlySet<number> = new Set([502, 503, 504]);
 
 interface Opts {
@@ -38,6 +40,8 @@ interface Opts {
   signal?: AbortSignal;
   accept?: string;
   keepalive?: boolean;
+  /** 답을 기다리는 한도(ms). 0이면 signal만 따른다 */
+  answerMs?: number;
 }
 
 export class HttpApiClient implements ApiClient {
@@ -164,7 +168,7 @@ export class HttpApiClient implements ApiClient {
     const signal = AbortSignal.timeout(WAKE_MS);
     for (;;) {
       try {
-        return await this.request(path, { ...opts, signal }, auth);
+        return await this.request(path, { ...opts, signal, answerMs: 0 }, auth);
       } catch (err) {
         if (!(err instanceof ApiError) || !WAKING.has(err.status) || isMisconfigured(err) || Date.now() + this.wakeRetryMs >= until) throw err;
         await new Promise((r) => setTimeout(r, this.wakeRetryMs));
@@ -209,13 +213,19 @@ export class HttpApiClient implements ApiClient {
     const headers: Record<string, string> = { Accept: opts.accept ?? "application/json" };
     if (opts.body !== undefined) headers["Content-Type"] = "application/json";
     if (auth && this.token) headers["X-Session-Token"] = this.token;
+    // 죽은 연결은 오류도 끝도 알려 주지 않는다. 기다림에 끝이 없으면 그 뒤로 누르는 것이 모두 묶인다
+    const ctrl = new AbortController();
+    const limit = opts.answerMs ?? ANSWER_MS;
+    const timer = limit > 0 ? setTimeout(() => ctrl.abort(new TypeError("답이 없다")), limit) : undefined;
+    if (opts.signal?.aborted) ctrl.abort(opts.signal.reason);
+    else opts.signal?.addEventListener("abort", () => ctrl.abort(opts.signal?.reason), { once: true });
     const res = await this.fetchFn(this.baseUrl + path, {
       method: opts.method,
       headers,
       body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
-      signal: opts.signal,
+      signal: ctrl.signal,
       ...(opts.keepalive ? { keepalive: true } : {}),
-    });
+    }).finally(() => clearTimeout(timer)); // 스트림은 답이 온 뒤로 오래 열려 있다
     if (!res.ok) {
       let body: ErrorBody | null = null;
       try {
