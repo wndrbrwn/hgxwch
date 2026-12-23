@@ -164,9 +164,11 @@ export function ChatRoom() {
         {!besides && memo.length > 0 && (
           <>
             {"   "}
-            <Pick input={MEMO} onPick={command}>
-              {MEMO_LABEL}
-            </Pick>
+            <span style={{ whiteSpace: "nowrap" }}>
+              <Pick input={MEMO} onPick={command}>
+                {MEMO_LABEL}
+              </Pick>
+            </span>
           </>
         )}
       </div>

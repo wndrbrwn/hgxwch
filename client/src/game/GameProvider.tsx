@@ -1,7 +1,7 @@
 import { LINE_CLOSED, LINE_DOWN, LINE_GONE, LINE_RETRY, LINE_UP } from "../text/line";
 import { createContext, useState, useCallback, useContext, useEffect, useMemo, useReducer, useRef, type ReactNode } from "react";
 import { ApiError, isMisconfigured, type ApiClient } from "../api/client";
-import type { ActionResult, ChoiceRequest, GameAction, BbsSearchResponse, HomepagePage, LetterView, Screen, SendMessageRequest, SseEvent } from "../api/types";
+import type { ActionResult, ChoiceRequest, GameAction, BbsSearchResponse, HomepagePage, LetterView, Screen, SendMessageRequest, SessionStatePatch, SseEvent } from "../api/types";
 import { loadSettings, saveSettings, fxIntensity, type Settings } from "./settings";
 import { finaleLines } from "../screens/Finale";
 import { clearSave, loadSave, loadView, writeSave, writeSealed, writeView } from "./save";

@@ -202,3 +202,39 @@ it("화면: 짐작을 적다가 새로 알게 되면 노트를 덮지 않아도 
   await type("3 진짜");
   expect(screen.queryByText(/알게 된 것 : 별사탕/)).toBeNull();
 });
+
+it("화면: 할 일만 바뀌었다는 답이 와도 적은 것이 노트에 남고, 단서가 이벤트로 늦게 와도 뜬다", async () => {
+  const api = new MockApiClient({ delayMs: 0, random: () => 0 });
+  const create = api.createSession.bind(api);
+  vi.spyOn(api, "createSession").mockImplementation(async (req) => {
+    const res = await create(req);
+    (api as unknown as { state: { connected: boolean } }).state.connected = true;
+    return { ...res, state: { ...res.state, connected: true } };
+  });
+  const action = api.action.bind(api);
+  vi.spyOn(api, "action").mockImplementation(async (a) => {
+    await action(a);
+    return { accepted: true, events: [{ type: "state_patch", patch: { screen: null, memo: [{ id: "m", text: "이름 적기", done: true }] } } as never] };
+  });
+  let tell = () => {};
+  const told = new Promise<void>((r) => (tell = r));
+  vi.spyOn(api, "events").mockImplementation(async function* () {
+    await told;
+    yield { type: "event", event_id: "tell_unlock", step: "clue", clue_id: "c_tell" } as never;
+  });
+  render(
+    <GameProvider api={api} timing={{ modemMs: 0, typeCps: 0, fx: 0 }}>
+      <RuleNote />
+    </GameProvider>,
+  );
+  await waitFor(() => expect(screen.getByText(/^3\./)).toBeTruthy());
+  const input = screen.getByLabelText("입력");
+  await act(async () => {
+    fireEvent.change(input, { target: { value: "3 가짜" } });
+    fireEvent.submit(input.closest("form")!);
+  });
+  await waitFor(() => expect(screen.getByText(/^3\..*\[가짜\]/)).toBeTruthy());
+  (api as unknown as { state: { clues: unknown[] } }).state.clues = [{ id: "c_tell", name: "별사탕의 버릇", description: "" }];
+  tell();
+  expect(await screen.findByText("※ 알게 된 것 : 별사탕의 버릇")).toBeTruthy();
+});
