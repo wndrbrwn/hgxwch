@@ -16,12 +16,12 @@ export const handleChanged = (handle: string): string => `*** 대화명이 ${han
 export const HANDLE_HELP = "대화명 바꾸기 : /대화명 새대화명 (띄어쓰기 없이 12자까지, ★ 은 ㅁ 을 치고 한자 키)";
 export const WHISPER_HELP = "귓속말 : /w 대화명 할 말";
 
-/** 대화방 위쪽 안내. 각 명령은 눌러도 된다. count가 있으면 읽지 않은 쪽지 수를 붙인다 */
-export const ROOM_HINT_ITEMS: readonly { input: string; label: string; count?: (unread: number) => string }[] = [
+/** 대화방 위쪽 안내. 각 명령은 눌러도 된다. fresh가 있으면 아직 펴 보지 않은 쪽지·편지 수를 붙인다 */
+export const ROOM_HINT_ITEMS: readonly { input: string; label: string; fresh?: { of: "notes" | "letters"; label: (unread: number) => string } }[] = [
   { input: "/?", label: "도움말 /?" },
-  { input: "/편지", label: "편지 /편지" },
+  { input: "/편지", label: "편지 /편지", fresh: { of: "letters", label: (n) => `편지 /편지 (새 ${n})` } },
   { input: "/규칙", label: "규칙 /규칙" },
-  { input: "/쪽지", label: "쪽지 /쪽지", count: (n) => `쪽지 /쪽지 (새 ${n})` },
+  { input: "/쪽지", label: "쪽지 /쪽지", fresh: { of: "notes", label: (n) => `쪽지 /쪽지 (새 ${n})` } },
   { input: "/q", label: "나가기 /q" },
 ];
 export const ROOM_HINT = "※ " + ROOM_HINT_ITEMS.map((h) => h.label).join("   ");
@@ -29,8 +29,8 @@ export const ROOM_HINT = "※ " + ROOM_HINT_ITEMS.map((h) => h.label).join("   "
 export const ROOM_HELP: readonly string[] = [
   "──── 대화방 명령어 ────",
   "/w 대화명 말  귓속말",
-  "/편지        받은 편지 보기",
-  "/규칙        규칙 노트",
+  "/편지        받은 편지 다시 읽기",
+  "/규칙        규칙 노트 (진짜인지, 누가 썼는지 적기)",
   "/쪽지        쪽지함 (읽기, 지우기)",
   "/대화명 이름 대화명 바꾸기",
   "/저장로그    저장한 로그 보기",

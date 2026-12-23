@@ -27,6 +27,8 @@ export const CLUES = "/단서";
 export const isClues = (t: string): boolean => t === CLUES || t === "단서";
 
 export const TITLE = "[규칙 노트]";
+/** 아직 아무것도 적지 않은 노트 맨 위. 무엇을 적는 노트인지만 말한다 */
+export const BLANK_NOTE = "이 규칙은 진짜일까. 누가 썼을까. 짐작 가는 대로 적어 둔다.\n틀려도 언제든 고쳐 적을 수 있다.";
 export const LOADING = "불러오는 중...";
 export const NO_LETTERS = "받은 편지가 없습니다.";
 export const NO_RULE = "없는 규칙 번호입니다.";

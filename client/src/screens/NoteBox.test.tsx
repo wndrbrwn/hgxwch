@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { MockApiClient } from "../api/mock/server";
 import { GameProvider } from "../game/GameProvider";
 import { initialGameState, reduce } from "../game/state";
+import { Letter } from "./Letter";
 import { ChatRoom } from "./ChatRoom";
 import { parseNoteInput } from "./NoteBox";
 
@@ -72,4 +73,23 @@ it("대화방에서 /쪽지로 쪽지함을 열어 읽고 지우고, 0으로 대
   await waitFor(() => expect(document.querySelector("[data-notebox]")).toBeNull());
   expect(sent.mock.calls.filter(([a]) => a.type !== "input_trace")).toEqual([]);
   expect(said).not.toHaveBeenCalled();
+});
+
+it("펴 보지 않은 편지는 안내줄에 새 편지로 보이고, 편지를 펴면 빠진다", async () => {
+  const api = new MockApiClient({ delayMs: 0, random: () => 0 });
+  const create = api.createSession.bind(api);
+  vi.spyOn(api, "createSession").mockImplementation(async (req) => {
+    const res = await create(req);
+    return { ...res, state: { ...res.state, session_id: "fresh-letters", letters: ["v1", "v2"] } };
+  });
+  vi.spyOn(api, "getLetter").mockImplementation(async (version) => ({ version, header: "편지", lines: [], footer: "", received_at: "1999-12-28T00:00", from_handle: "HGXWCH" }) as never);
+  const room = () => render(<GameProvider api={api} timing={{ modemMs: 0, typeCps: 0, fx: 0 }}><ChatRoom /></GameProvider>);
+  room();
+  await screen.findByText("편지 /편지 (새 2)");
+  cleanup();
+  render(<GameProvider api={api} timing={{ modemMs: 0, typeCps: 0, fx: 0 }}><Letter /></GameProvider>);
+  await screen.findByRole("document"); // 마지막 편지부터 편다
+  cleanup();
+  room();
+  await screen.findByText("편지 /편지 (새 1)");
 });

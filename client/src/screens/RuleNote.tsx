@@ -121,6 +121,7 @@ export function RuleNote({ onExit }: { onExit?: () => void } = {}) {
       <ScrollPane className="lt-body rn-page" start="top">
         {reading === "failed" && <div className="sys">{LINE_NOISY}</div>}
         {rules.length === 0 && reading !== "failed" && <div className="dim">{reading ? T.LOADING : T.NO_LETTERS}</div>}
+        {rules.length > 0 && notes.length === 0 && <div className="dim" style={{ whiteSpace: "pre-wrap" }}>{T.BLANK_NOTE}</div>}
         {rules.map((r) => {
           const n = notes.find((x) => x.rule_no === r.no);
           return (

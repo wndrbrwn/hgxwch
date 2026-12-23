@@ -1,5 +1,6 @@
 // 대화방. 일반 입력은 대화로 보내고, 일부 명령어는 화면 이동으로 바꾼다.
 import { nickClass } from "../game/handles";
+import { letterMark, seenBefore } from "../game/save";
 import {
   HANDLE_HELP, HANDLE_REFUSED, handleChanged, isWhisperTry, NOTHING_SAVED, noteLine, parseHandleChange, parseWhisper, ROOM_HELP, ROOM_HINT_ITEMS,
   roomCommand, roomTitle, typingLine, UNKNOWN_COMMAND, WHISPER_HELP, whisperFrom, whisperTo,
@@ -124,7 +125,10 @@ export function ChatRoom() {
     }
     return true;
   };
-  const unread = state.notes.filter((x) => !x.read).length;
+  const fresh = {
+    notes: state.notes.filter((x) => !x.read).length,
+    letters: (state.session?.letters ?? []).filter((v) => !seenBefore(state.session?.session_id ?? "", letterMark(v))).length,
+  };
   if (noteBox) return <NoteBox onExit={() => setNoteBox(false)} />;
   const typers = state.mirror && typingNow && !state.typing.includes(state.mirror) ? [...state.typing, state.mirror] : state.typing;
   return (
@@ -146,7 +150,7 @@ export function ChatRoom() {
           <span key={h.input}>
             {i > 0 && "   "}
             <Pick input={h.input} onPick={command}>
-              {h.count && unread > 0 ? h.count(unread) : h.label}
+              {h.fresh && fresh[h.fresh.of] > 0 ? h.fresh.label(fresh[h.fresh.of]) : h.label}
             </Pick>
           </span>
         ))}

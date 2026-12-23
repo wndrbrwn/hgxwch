@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { ApiError } from "../api/client";
 import type { LetterView } from "../api/types";
 import { useGame } from "../game/GameProvider";
+import { firstTime, letterMark } from "../game/save";
 import { useTypewriter } from "../fx/useTypewriter";
 import { ScrollPane } from "../fx/Monitor";
 import { Pick } from "./Pick";
@@ -130,6 +131,13 @@ export function Letter({ onExit }: { onExit?: () => void } = {}) {
       live = false;
     };
   }, [getLetter, version, reload]);
+
+  // 펴 본 편지는 대화방 안내줄의 새 편지에서 뺀다
+  const sid = state.session?.session_id;
+  const read = letter?.version;
+  useEffect(() => {
+    if (sid && read) firstTime(sid, letterMark(read));
+  }, [sid, read]);
 
   const submit = (t: string) => {
     if (confirm) {

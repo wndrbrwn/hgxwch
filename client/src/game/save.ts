@@ -126,18 +126,24 @@ export function clearSealed(): void {
 }
 const ONCE = "hgxwch.once";
 const onceHere = new Set<string>();
-/** 세션마다 한 번만 보여 줄 장면. 처음이면 true이고, 그 뒤로는 새로 고쳐도 false */
-export function firstTime(id: string, scene: string): boolean {
-  const key = `${id}/${scene}`;
-  let seen: string[] = [];
+function seenIn(id: string): string[] {
   try {
     const o = JSON.parse(localStorage.getItem(ONCE) ?? "null") as { id?: string; seen?: string[] } | null;
-    if (o?.id === id && Array.isArray(o.seen)) seen = o.seen;
+    if (o?.id === id && Array.isArray(o.seen)) return o.seen;
   } catch {
     /* 저장이 막히면 탭이 살아 있는 동안만 기억한다 */
   }
-  if (onceHere.has(key) || seen.includes(scene)) return false;
-  onceHere.add(key);
+  return [];
+}
+/** 이 세션에서 firstTime으로 적어 둔 것인가. 적지는 않는다 */
+export const seenBefore = (id: string, scene: string): boolean => onceHere.has(`${id}/${scene}`) || seenIn(id).includes(scene);
+/** 편지를 펴 보았다고 적는 이름 */
+export const letterMark = (version: string): string => `letter_${version}`;
+/** 세션마다 한 번만 보여 줄 장면. 처음이면 true이고, 그 뒤로는 새로 고쳐도 false */
+export function firstTime(id: string, scene: string): boolean {
+  if (seenBefore(id, scene)) return false;
+  const seen = seenIn(id);
+  onceHere.add(`${id}/${scene}`);
   try {
     localStorage.setItem(ONCE, JSON.stringify({ id, seen: [...seen, scene] }));
   } catch {
