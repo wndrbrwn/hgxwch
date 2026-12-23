@@ -10,7 +10,7 @@ import { roomInfo } from "./info";
 import { osdClock, Room, wrapCols } from "./Room";
 import { BOUNDS, deskCamera, DOOR, doorModel, SCREEN, SOLIDS, SPOTS, STAND } from "./room";
 import { canSleep, inkOf, knocking, strange } from "./strange";
-import { FEET_EVERY, feetAt, mix, pick, stepCamera, STOP_X } from "./walk";
+import { facing, FEET_EVERY, feetAt, mix, pick, stepCamera, STOP_X } from "./walk";
 
 afterEach(cleanup);
 const tile = { layer: 0, u: 0, v: 0, w: 1, h: 1 };
@@ -224,6 +224,15 @@ describe("방에서 하는 일", () => {
     expect(wiped.state.glass?.own).toBe(false);
     expect(twice(wiped.state, "n2")).toBe(true);
     expect(label("window", wiped.state, c2)).toBe("커튼 치기");
+  });
+  it("창에 쓸 때는 창 한가운데를 본다", () => {
+    const cam = facing({ ...STAND, yaw: 2 }, "window");
+    const f = forward(cam.yaw, cam.pitch);
+    const box = SPOTS.find((s) => s.id === "window")!.box;
+    const to = [0, 1, 2].map((k) => (box.min[k]! + box.max[k]!) / 2 - cam.pos[k]!);
+    const n = Math.hypot(...to);
+    expect(f[0] * to[0]! + f[1] * to[1]! + f[2] * to[2]!).toBeCloseTo(n, 5);
+    expect(pick(cam)).toBe("window");
   });
   it("라디오는 건전지가 있어야 켜지고, 테이프와 같이 틀 수 없다", () => {
     expect(use("radio", newNight(), ctx()).state.radio).toBe(false);

@@ -150,6 +150,17 @@ threads:
       - { npc: byeolsatang, text: "번개는 내일인데용ㅋㅋ", gap: 6 }
       - { npc: dawn3am, text: "...아. 네. 눈이 많이 와서요", gap: 14 }
       - { npc: britpop, text: "눈 안 오는데", gap: 9 }
+  - id: ch_n4_usage
+    night: n4
+    when: { time_gte: "23:14" }
+    until: "23:58"
+    cast: [byeolsatang, britpop]
+    lines:
+      - { npc: britpop, text: "이용 내역 봤냐. 나 어제 스무 시간 했대", gap: 6 }
+      - { npc: byeolsatang, text: "진짜 했어용?", gap: 4 }
+      - { npc: britpop, text: "낮에 알바 갔는데", gap: 7 }
+      - { npc: byeolsatang, text: "저는 내일 거까지 나와용ㅋㅋ 미리 계산해주나봐용", gap: 6 }
+      - { npc: britpop, text: "서비스 좋네ㅋ", gap: 5 }
   - id: ch_n4_warm
     night: n4
     when: { time_gte: "01:46" }

@@ -32,6 +32,13 @@ export function mix(a: Camera, b: Camera, t: number): Camera {
   return { pos: [l(a.pos[0], b.pos[0]), l(a.pos[1], b.pos[1]), l(a.pos[2], b.pos[2])], yaw: a.yaw + d * s, pitch: l(a.pitch, b.pitch), fov: l(a.fov, b.fov) };
 }
 
+/** 그 물건 한가운데를 보는 자세. 자리는 그대로다 */
+export function facing(cam: Camera, id: SpotId): Camera {
+  const { min, max } = SPOTS.find((s) => s.id === id)!.box;
+  const [x, y, z] = [0, 1, 2].map((k) => (min[k]! + max[k]!) / 2 - cam.pos[k]!) as [number, number, number];
+  return { ...cam, yaw: Math.atan2(-x, -z), pitch: Math.max(-PITCH_MAX, Math.min(PITCH_MAX, Math.atan2(y, Math.hypot(x, z)))) };
+}
+
 /** 지금 보고 있는 물건. 가운데에 걸린 것이 먼저, 없으면 시선에서 가까운 것 (키보드만으로도 고를 수 있게) */
 export function pick(cam: Camera): SpotId | null {
   const d: V3 = forward(cam.yaw, cam.pitch);

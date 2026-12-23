@@ -20,7 +20,7 @@ import { beep, footstep, murmur, mySteps, radioHiss, roomSound, type HissNode } 
 import { INK_RISE_SEC } from "./ink";
 import { canSleep, inkOf, knocking, strange } from "./strange";
 import { boilerPaint, calendarPaint, fogPaint, memoPaint, moldPaint, paintRoom, radioPaint, SCREEN_COLS, screenPaint, wallpaperPaint, type RoomTiles } from "./textures";
-import { bobbed, feetAt, inWindow, look, mix, pick, stepCamera } from "./walk";
+import { bobbed, facing, feetAt, inWindow, look, mix, pick, stepCamera } from "./walk";
 
 export interface RoomInfo {
   night: string;
@@ -104,6 +104,8 @@ const HISS_SEC = 4;
 const FOG_SEC = 24;
 const FOG_STEPS = 24;
 const WRITE_MS = 420;
+/** 창 쪽으로 시선이 가는 시간 */
+const AIM_MS = 1400;
 /** 앞 노크 뒤 다음 노크까지 (초) */
 const KNOCK_GAPS = [0, 9, 21] as const;
 const KEYMAP: Readonly<Record<string, readonly ["forward" | "side" | "turn", number]>> = {
@@ -133,6 +135,7 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
     queue: [] as string[], lineAt: 0, doorAngle: 0, ajar: false, satAt: 0, walked: 0, feetVisible: false,
     asked: false, knocks: 0, knockAt: 0, stopTape: null as ((fadeSec?: number) => void) | null, tapeAt: 0,
     heard: {} as Record<string, number>, airAt: 0, onAir: null as string | null, hiss: null as HissNode | null, hissed: null as Hiss | null, fog: 0, wroteAt: 0,
+    aim: null as { from: Camera; to: Camera; t0: number } | null,
   });
 
   const stand = useCallback(() => {
@@ -147,6 +150,7 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
     const w = world.current;
     if (w.mode === "desk" || w.mode === "sit") return;
     w.mode = "sit";
+    w.aim = null;
     w.t0 = performance.now();
     w.from = w.cam;
     w.queue = [];
@@ -170,7 +174,11 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
     // 켜고 잠깐 있다가 말이 들린다
     if (u.state.radio && !w.room.radio) w.airAt = now - RADIO_GAP_MS + 1500;
     if (u.state.glass && !w.room.glass) w.wroteAt = now;
-    if (u.state.glass && u.state.glass !== w.room.glass && info.current.session) saveGlass(info.current.session, u.state.glass);
+    if (u.state.glass && u.state.glass !== w.room.glass) {
+      if (info.current.session) saveGlass(info.current.session, u.state.glass);
+      // 쓰거나 문지르는 동안 천천히 창을 본다. 걷거나 둘러보면 그만둔다
+      w.aim = { from: w.cam, to: facing(w.cam, "window"), t0: now };
+    }
     w.room = u.state;
     if (u.sound) roomSound(u.sound);
     if (u.tape === "play") {
@@ -334,6 +342,12 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
           for (const code of w.keys) {
             const [axis, v] = KEYMAP[code]!;
             k[axis] = Math.max(-1, Math.min(1, k[axis] + v));
+          }
+          if (k.forward || k.side || k.turn) w.aim = null;
+          if (w.aim) {
+            const t = Math.min(1, (now - w.aim.t0) / AIM_MS);
+            w.cam = mix(w.aim.from, w.aim.to, t);
+            if (t >= 1) w.aim = null;
           }
           const next = stepCamera(w.cam, k, dt);
           const moved = Math.hypot(next.pos[0] - w.cam.pos[0], next.pos[2] - w.cam.pos[2]);
@@ -540,6 +554,11 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
     if (!away) document.querySelector<HTMLInputElement>(".prompt input")?.focus();
   }, [away]);
 
+  const turnBy = (dx: number, dy: number) => {
+    const w = world.current;
+    w.aim = null;
+    w.cam = look(w.cam, dx, dy);
+  };
   const drag = useRef(false);
   const finger = useRef({ x: 0, y: 0 });
   return (
@@ -574,10 +593,10 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
             // 손가락은 movementX가 오지 않는 브라우저가 있다
             const { x, y } = finger.current;
             finger.current = { x: e.clientX, y: e.clientY };
-            if (w.mode === "walk" && drag.current) w.cam = look(w.cam, x - e.clientX, y - e.clientY);
+            if (w.mode === "walk" && drag.current) turnBy(x - e.clientX, y - e.clientY);
             return;
           }
-          if (w.mode === "walk" && (drag.current || document.pointerLockElement === e.currentTarget)) w.cam = look(w.cam, e.movementX, e.movementY);
+          if (w.mode === "walk" && (drag.current || document.pointerLockElement === e.currentTarget)) turnBy(e.movementX, e.movementY);
         }}
       />
       <div className="room-desk" inert={away}>

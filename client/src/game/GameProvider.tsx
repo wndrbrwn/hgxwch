@@ -5,6 +5,8 @@ import type { ActionResult, ChoiceRequest, GameAction, BbsSearchResponse, Homepa
 import { loadSettings, saveSettings, fxIntensity, type Settings } from "./settings";
 import { finaleLines } from "../screens/Finale";
 import { clearSave, loadSave, loadView, writeSave, writeSealed, writeView } from "./save";
+import { nightNo } from "./omokGame";
+import { noteUse } from "./usage";
 import { keepStream } from "./stream";
 import { initialGameState, LOCAL_SCREENS, reduce, type GameState } from "./state";
 
@@ -163,6 +165,11 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
     if (s0.ending || s0.screen === "ending") clearSave();
     else writeSave({ ...c, handle: s0.handle, clock: s0.game_clock });
   }, [api, s0?.handle, s0?.game_clock, s0?.ending, s0?.screen]);
+
+  // 이용 내역에 적을 시각
+  useEffect(() => {
+    if (s0?.handle && s0.connected) noteUse(s0.session_id, nightNo(s0.night), s0.game_clock);
+  }, [s0?.session_id, s0?.handle, s0?.connected, s0?.night, s0?.game_clock]);
 
   // 창을 새로 고치기 직전의 화면을 탭에 남긴다
   const latest = useRef(state);

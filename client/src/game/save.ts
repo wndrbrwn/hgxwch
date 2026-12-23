@@ -5,6 +5,7 @@ import { FORTUNE_KEY } from "./fortune";
 import { GLASS_KEY } from "./glass";
 import { OMOK_KEY } from "./omokGame";
 import { TYPING_KEY } from "./typing";
+import { USAGE_KEY } from "./usage";
 import { initialGameState, type Duck, type GameState } from "./state";
 
 export interface Save {
@@ -103,6 +104,7 @@ export function clearSave(): void {
     localStorage.removeItem(TYPING_KEY);
     localStorage.removeItem(FORTUNE_KEY);
     localStorage.removeItem(GLASS_KEY);
+    localStorage.removeItem(USAGE_KEY);
     sessionStorage.removeItem(SNAP);
   } catch {
     /* 위와 같다 */
