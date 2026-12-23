@@ -12,7 +12,9 @@ export default defineConfig({
   // 밤을 여러 번 넘기는 테스트는 무겁다. 한꺼번에 많이 돌리면 느린 PC에서 시간 초과가 나서 둘씩만
   workers: 2,
   use: { baseURL: `http://localhost:${WEB_PORT}` },
-  webServer: [
+  // restart.spec은 서버를 제 손으로 껐다 켠다. vite는 한 폴더에 개발 서버를 하나만 두므로 이때는 공용 서버를 띄우지 않고 그 테스트만 돌린다
+  testMatch: process.env.RESTART_SERVER ? /restart\.spec\.ts/ : undefined,
+  webServer: process.env.RESTART_SERVER ? [] : [
     {
       command: `cd ../server && CLOCK_SCALE=15 LLM_WARMUP=0 uv run --with uvicorn uvicorn app.main:app --port ${API_PORT}`,
       url: `http://localhost:${API_PORT}/docs`,
