@@ -229,6 +229,13 @@ describe("PC방에서 말하기", () => {
       fireEvent.submit(input.closest("form")!);
     });
     expect(sent.mock.calls[0]![0]).toMatchObject({ channel: "offline", text: "다들 왔네요" });
+    // 통신에서 쓰던 명령을 습관처럼 쳐도 소리 내어 말하지 않는다
+    await act(async () => {
+      fireEvent.change(input, { target: { value: "/w 별사탕 안녕" } });
+      fireEvent.submit(input.closest("form")!);
+    });
+    expect(sent).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("여기서는 쓸 수 없는 명령입니다.")).toBeTruthy();
   });
 });
 

@@ -366,12 +366,15 @@ export function Offline() {
     setWalkLogAt(null);
     setOverlay(o);
   };
+  const [stray, setStray] = useState(false);
   const submit = (t: string) => {
+    setStray(false);
     const c = T.pcbangCommand(t.trim());
     if (c === "counter") return talkCounter();
     if (c === "rule_note" || c === "letter") return open(c);
     // 확대할 것이 없으면 그냥 한 말이다
     if (c === "zoom" && zoomRegion) return void zoom();
+    if (T.isStrayCommand(t.trim())) return setStray(true);
     void say(t, "offline");
   };
   const sid = s?.session_id ?? "";
@@ -471,6 +474,7 @@ export function Offline() {
           <Line key={l.kind === "npc" ? l.id : `${l.kind}-${i}`} line={l} />
         ))}
       </ScrollPane>
+      {stray && !stage.choice && <div className="sys">{T.NOT_HERE}</div>}
       {stage.choice ? <Choices options={stage.choice} /> : <Prompt history onSubmit={submit} prefill={stage.prefill} fx={timing.fx} />}
     </div>
   );
