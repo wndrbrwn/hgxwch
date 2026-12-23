@@ -1,0 +1,91 @@
+import { initialGameState, reduce, type GameState } from "../../game/state";
+import type { SseEvent } from "../types";
+import recorded from "./tour.json";
+import { nameTour, TourApiClient, type TourData, type TourStop } from "./tour";
+
+const data = recorded as unknown as TourData;
+const player = { handle: "나*그$네", name: "김\"견" };
+const FAST = 1e6;
+
+/** 스트림을 조건이 될 때까지 받아 화면 상태에 넣는다 */
+async function watch(api: TourApiClient, from: GameState, until: (s: GameState, e: SseEvent) => boolean): Promise<GameState> {
+  const ctrl = new AbortController();
+  let s = from;
+  for await (const event of api.events(ctrl.signal)) {
+    s = reduce(s, { type: "sse", event });
+    if (until(s, event)) ctrl.abort();
+  }
+  return s;
+}
+async function open(stop: TourStop) {
+  const api = new TourApiClient(data, { stop, player, speed: FAST });
+  const session = (await api.createSession()).state;
+  return { api, s: reduce(initialGameState, { type: "session", session }) };
+}
+const enter = async (api: TourApiClient) => {
+  await api.action({ type: "move", screen: "main_menu" });
+  await api.action({ type: "move", screen: "chat_room" });
+  return reduce(initialGameState, { type: "session", session: await api.getState() });
+};
+
+describe("확인용 시험판 재생", () => {
+  it("적을 때 쓴 이름은 플레이어의 이름으로 바뀐다", () => {
+    const text = JSON.stringify(nameTour(data, player));
+    expect(text).not.toContain(data.handle);
+    expect(text).not.toContain(data.name);
+    expect(JSON.stringify(data)).toContain(data.handle);
+  });
+
+  it.each(["n1", "n2", "n3", "n4"] as const)("%s: 새벽 네 시까지 흐르고 다음 밤으로 넘어간다", async (night) => {
+    const { api } = await open(night);
+    const s = await watch(api, await enter(api), () => false);
+    expect(s.session?.connected).toBe(false);
+    expect(s.session?.game_clock).toMatch(/T04:00/);
+    expect(s.session?.room?.members ?? [player.handle]).toContain(player.handle);
+    const next = await api.advance();
+    expect(next.state.night).toBe(`n${Number(night[1]) + 1}`);
+    expect(next.state.handle).toBe(player.handle);
+    for (const v of next.state.letters) await expect(api.getLetter(v)).resolves.toBeTruthy();
+  });
+
+  it("대화방 밖에서는 시계만 가고 이야기 줄은 기다린다", async () => {
+    const { api } = await open("n1");
+    await api.action({ type: "move", screen: "main_menu" });
+    const got: SseEvent[] = [];
+    const ctrl = new AbortController();
+    setTimeout(() => ctrl.abort(), 500);
+    for await (const e of api.events(ctrl.signal)) got.push(e);
+    expect(got.every((e) => e.type === "state_patch" && !e.patch.room && !e.patch.letters)).toBe(true);
+  });
+
+  it("PC방은 도착하기 직전부터, 자정은 선택지까지 이어진다", async () => {
+    const pc = await open("pcbang");
+    expect((await watch(pc.api, pc.s, (s) => !!s.session?.scene)).session?.scene).toBe("sc_pcbang");
+    const mid = await open("midnight");
+    const s = await watch(mid.api, mid.s, (x) => x.stage.choice !== null);
+    expect(s.stage.choice?.map((c) => c.id)).toEqual(["mc_send", "mc_keep", "mc_tell", "mc_page"]);
+    const end = await mid.api.choose({ choice: "mc_page", recipients: [], reply_text: "들려요" });
+    expect(end.ending).toBe("D");
+    expect(end.state.handle).toBe(player.handle);
+  });
+
+  it("마지막 밤에 끊으면 집을 나서는 장면으로 간다", async () => {
+    const { api } = await open("n5");
+    const from = await enter(api);
+    await expect(api.advance()).rejects.toMatchObject({ status: 409, body: { code: "quit_interrupted" } });
+    expect((await watch(api, from, (s) => s.session?.screen === "offline")).session?.screen).toBe("offline");
+  });
+
+  it("끊긴 밤은 배드 엔딩으로 간다", async () => {
+    const { api, s } = await open("bad");
+    expect((await watch(api, s, () => false)).session?.ending).toBe("bad");
+  });
+
+  it("방에 있는 사람만 대답한다", async () => {
+    const { api } = await open("n1");
+    await enter(api);
+    const got: SseEvent[] = [];
+    for await (const e of api.sendMessage({ channel: "room", text: "안녕하세요", client_msg_id: "1" })) got.push(e);
+    expect(got).toEqual([]);
+  });
+});
