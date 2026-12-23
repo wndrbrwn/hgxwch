@@ -3,6 +3,7 @@
 // 시계는 접속하면 흐른다. 이야기 줄은 대화방(또는 PC방)에 있을 때만 나오고, 밖에 있으면 그 앞에서 기다린다.
 import type { ApiClient } from "../client";
 import { ApiError } from "../client";
+import { helpFor } from "./tourHelp";
 import { GUEST_PAGE, withGuests, type GuestRow } from "./guestbook";
 import type {
   ActionResult,
@@ -144,7 +145,7 @@ export class TourApiClient implements ApiClient {
   private readonly pressed = new Map<string, number>();
   private readonly opened = new Set<string>();
   private readonly read = new Set<string>();
-  private readonly guests: { night: NightId; handle: string; text: string }[] = [];
+  private readonly guests: { night: NightId; handle: string; text: string; answered: boolean }[] = [];
   readonly id = `tour-${Date.now().toString(36)}-${++sessions}`;
   private readonly speed: number;
 
@@ -218,10 +219,13 @@ export class TourApiClient implements ApiClient {
         return yes();
       case "letter_edit":
         return s.letters.includes(a.version) ? yes() : no;
-      case "sign_guestbook":
-        if (this.guests.some((g) => g.night === this.night)) return no;
-        this.guests.unshift({ night: this.night, handle: this.player.handle, text: a.text });
-        return yes();
+      case "sign_guestbook": {
+        const help = helpFor(a.text);
+        const events: SseEvent[] = help !== null ? [{ type: "system", text: help }] : [];
+        if (this.guests.some((g) => g.night === this.night)) return { ...no, events };
+        this.guests.unshift({ night: this.night, handle: this.player.handle, text: a.text, answered: help === null });
+        return yes(events);
+      }
       case "input_trace":
         return yes();
       default:
@@ -230,6 +234,8 @@ export class TourApiClient implements ApiClient {
   }
 
   async *sendMessage(req: SendMessageRequest, signal?: AbortSignal): AsyncGenerator<SseEvent> {
+    const help = helpFor(req.text);
+    if (help !== null) yield { type: "system", text: help };
     const offline = req.channel === "offline";
     const pool = offline ? this.data.table : this.data.nights[this.night]!.replies;
     const here = this.state.room?.members ?? [];
@@ -313,7 +319,7 @@ export class TourApiClient implements ApiClient {
     const rows = this.guests.flatMap((g): GuestRow[] => {
       const at = NIGHTS.indexOf(g.night);
       const row: GuestRow = [g.handle, guestDate(at), g.text];
-      return NIGHTS.indexOf(this.night) > at ? [row, [GUEST_REPLY.handle, guestDate(at + 1), GUEST_REPLY.text]] : [row];
+      return g.answered && NIGHTS.indexOf(this.night) > at ? [row, [GUEST_REPLY.handle, guestDate(at + 1), GUEST_REPLY.text]] : [row];
     });
     return { ...got, html: withGuests(got.html, rows) };
   }
@@ -332,7 +338,7 @@ export class TourApiClient implements ApiClient {
     this.state = this.own(got.state);
     // 적을 때 전화에 대고 한 말 자리에 지금 한 말을 넣는다
     const put = (e: SseEvent): SseEvent => ("text" in e && e.text === this.data.reply && req.reply_text ? { ...e, text: req.reply_text } : e);
-    return { ...structuredClone(got), scene: (got.scene ?? []).map((e) => put(e as SseEvent)) as ChoiceResponse["scene"], state: await this.getState() };
+    return { ...structuredClone(got), scene: (got.scene ?? []).map((e) => put(e as SseEvent)) as ChoiceResponse["scene"], outside_help: req.reply_text ? helpFor(req.reply_text) : null, state: await this.getState() };
   }
 
   // ---------------------------------------------------------------- 안쪽

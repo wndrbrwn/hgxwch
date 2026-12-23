@@ -105,6 +105,9 @@ async def flow(http: httpx.AsyncClient, out: dict) -> Player:
             p.raw.counters[tally.SEEN] = 1
         menu, enter = await p.into_room()
         night = out["nights"].setdefault(n, {})
+        if n == "n2":
+            # 이 글을 읽어야 별사탕이 홈페이지 주소를 말하고 그때 홈페이지가 열린다 (ev_homepage_open)
+            await p.act("read_post", post_id="bbs_a1_byeol_worried")
         night.update(menu=menu, enter=enter, room=await p.get("/state"), events=[])
         await p.say("안녕하세요")
         stream, until = p.lines("GET", "/events"), None

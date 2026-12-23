@@ -1,6 +1,7 @@
 import { initialGameState, reduce, type GameState } from "../../game/state";
 import type { SseEvent } from "../types";
 import recorded from "./tour.json";
+import { HELP_HURT, helpFor } from "./tourHelp";
 import { nameTour, TourApiClient, type TourData, type TourStop } from "./tour";
 
 const data = recorded as unknown as TourData;
@@ -91,6 +92,28 @@ describe("확인용 시험판 재생", () => {
     expect(await rows()).toHaveLength(before + 1);
     await api.advance();
     expect((await rows())[1]).toContain("<td>은하수</td><td>12/29</td>");
+  });
+
+  it("둘째 밤에 별사탕이 주소를 말하면 홈페이지가 열리고, 다음 밤에도 열려 있다", async () => {
+    const { api } = await open("n2");
+    expect((await api.getState()).unlocked_areas).not.toContain("homepage_galaxy");
+    const s = await watch(api, await enter(api), (v) => v.session!.unlocked_areas.includes("homepage_galaxy"));
+    expect(JSON.stringify(s.log)).toContain("~galaxy");
+    await api.advance();
+    expect((await api.getState()).unlocked_areas).toContain("homepage_galaxy");
+  });
+
+  it("정말 힘들다는 말에는 실제 상담 안내가 먼저 뜨고, 방명록에서는 답글이 달리지 않는다", async () => {
+    const api = new TourApiClient(data, { speed: FAST, player, stop: "n2" });
+    const said: SseEvent[] = [];
+    for await (const e of api.sendMessage({ channel: "room", text: "그냥 죽고 싶어요", client_msg_id: "h" })) said.push(e);
+    expect(said[0]).toEqual({ type: "system", text: HELP_HURT });
+    const res = await api.action({ type: "sign_guestbook", text: "죽 고 싶 어 요" });
+    expect(res.events).toEqual([{ type: "system", text: HELP_HURT }]);
+    await api.advance();
+    expect((await api.getHomepage("hp_guestbook")).html).not.toContain("읽었습니다.");
+    for (const t of ["자해했어요", "약 먹고 죽을래", "죽어버릴까", "뛰어내리고 싶다"]) expect(helpFor(t)).toBe(HELP_HURT);
+    for (const t of ["귀여워 죽겠네", "상우가 죽고 싶다고 했어요?", "죽을 먹었어요", "게임하다 죽었어"]) expect(helpFor(t)).toBeNull();
   });
 
   it("방에 있는 사람만 대답한다", async () => {
