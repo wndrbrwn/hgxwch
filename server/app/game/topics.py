@@ -43,7 +43,12 @@ _TOPICS: dict[str, tuple[str, ...]] = {
     "tell_perfect": (r"맞춤법.*완벽", r"틀린(데|게|글자).*없", r"띄어쓰기.*(정확|완벽)"),
     "tell_spelling": (r"아니였", r"맞춤법(?!.*일부러).*틀"),
     "tell_oldword": (r"필히",),
-    "tell_precision": (r"분단위", r"몇분까지", r"\d{1,2}시\d{1,2}분.*(정확|딱)"),
+    "tell_precision": (
+        r"분단위",
+        r"몇분까지",
+        r"\d{1,2}시\d{1,2}분.*(정확|딱)",
+        r"왜.{0,8}분까지|(시간|시각).{0,8}정확",
+    ),
     "tell_kome": (r"※", r"당구장표시", r"쌀미"),
 }
 _CONFESSION: dict[str, tuple[str, ...]] = {

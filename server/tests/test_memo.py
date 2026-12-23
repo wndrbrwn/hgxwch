@@ -206,3 +206,23 @@ def test_members_tell_how_to_find_the_writer_but_not_who(content):
             line = unknown_line(content, s, c, a)
             assert line in content.smalltalk[c.id]["how_find"]
             assert not any(n in line for n in names)
+
+
+@pytest.mark.parametrize("night", ["n1", "n2"])
+@pytest.mark.parametrize(
+    ("npc", "text", "topic"),
+    [
+        ("sysop", "0000님 ※ 왜 붙여요?", "tell_kome"),
+        ("chulgeun", "왜 맨날 필히라고 해요?", "tell_oldword"),
+        ("byeolsatang", "아니였어 아니고 아니었어예요", "tell_spelling"),
+        ("dawn3am", "왜 분까지 말해요?", "tell_precision"),
+    ],
+)
+def test_owner_answers_when_their_habit_is_pointed_out(content, night, npc, text, topic):
+    from app.ai.written import written_line
+
+    s = new(content)
+    if night == "n2":
+        s.clock.restore("n2", datetime(1999, 12, 28, 23, 30), None)
+    line = written_line(content, s, content.characters[npc], text)
+    assert line in content.fallback["act1"].by_npc[npc][topic]

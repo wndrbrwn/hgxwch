@@ -43,6 +43,7 @@ _LASTING = (
     "work", "y2k", "birthday", "london", "meetup_1997", "pisces",
     "log_habit", "patrol", "counting", "family", "ghostwriting", "pcbang_seen",
     "trace", "reply_letter", "others_got", "seven_send", "letter_burn", "block", "everyday",
+    "tell_kome", "tell_oldword", "tell_spelling", "tell_precision",
 )  # fmt: skip
 # 3막에 새로 쓴 대사가 없으면 2막 것을 이어 쓰는 주제
 _STILL = ("homepage", "room_video", "elevator_5", "rule_gap")
