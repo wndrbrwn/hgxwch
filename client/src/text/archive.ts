@@ -35,3 +35,5 @@ export const DOWNLOAD_DONE = "  받기 끝";
 export const downloadRate = (kbps: string, left: string): string => `  ${kbps}KB/s  남은 시간 ${left}`;
 export const MARK = { failed: " (끊김)", done: " (받음)" } as const;
 export const markReceiving = (pct: number): string => ` (받는 중 ${pct}%)`;
+
+export const PHOTO = "사진";

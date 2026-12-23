@@ -1,4 +1,5 @@
 // 대화방. 일반 입력은 대화로 보내고, 일부 명령어는 화면 이동으로 바꾼다.
+import { nickClass } from "../game/handles";
 import {
   HANDLE_HELP, HANDLE_REFUSED, handleChanged, isWhisperTry, NOTHING_SAVED, noteLine, parseHandleChange, parseWhisper, ROOM_HELP, ROOM_HINT_ITEMS,
   roomCommand, roomTitle, typingLine, UNKNOWN_COMMAND, WHISPER_HELP, whisperFrom, whisperTo,
@@ -21,12 +22,6 @@ const savedLines = new Map<string, string[]>();
 // 메시지마다 화면에 찍힌 글자 수. 쪽지함·편지를 보고 돌아와도 이미 나온 대사를 처음부터 다시 치지 않는다
 const typedSoFar = new Map<string, number>();
 
-/** 회원별 글자색 번호 (styles.css .nick-N). 여기 없는 이름은 색이 없다 */
-export const NICK_COLOR: Readonly<Record<string, number>> = { "0000": 0, 별사탕: 1, 브릿팝: 2, 출근중: 3, 새벽세시: 4 };
-export const nickClass = (handle: string): string | undefined => {
-  const n = NICK_COLOR[handle.replace(/★/g, "").trim()];
-  return n === undefined ? undefined : `nick-${n}`;
-};
 /** 늘 드나드는 회원의 입장·퇴장 줄은 흐리게. 나머지 알림은 눈에 띄게 둔다 */
 export const quietNotice = (text: string): boolean => {
   const who = presenceOf(text);

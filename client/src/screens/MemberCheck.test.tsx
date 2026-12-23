@@ -2,7 +2,8 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MockApiClient } from "../api/mock/server";
 import { GameProvider } from "../game/GameProvider";
 import { HANDLE_TAKEN, SIGNUP_FAILED } from "../text/front";
-import { handleTaken, MemberCheck } from "./MemberCheck";
+import { handleTaken } from "../game/handles";
+import { MemberCheck } from "./MemberCheck";
 
 afterEach(cleanup);
 

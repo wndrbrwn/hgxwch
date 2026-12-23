@@ -2,6 +2,7 @@
 // 서버가 보내는 vhs_still(입구, 빈자리, 수첩)이 먼저다. 그 사이에는 말하는 사람의 뒷모습·손을 보여 주고,
 // 23번 자리(slow_turn)와 정전 뒤 노트북(screen: laptop), 집을 나설 때(screen: transition_to_vhs)는 그 장면 그림으로 바꾼다.
 // 3D를 못 쓰면 같은 장면을 찍어 둔 그림(scripts/gen_stills.mjs)을 보인다. 얼굴은 어느 그림에도 없다.
+import { HANDLE } from "./handles";
 import type { Stage } from "./state";
 
 /** 확대해 볼 수 있는 정지 화면 → 서버에 보낼 확대 부위. 확대 결과(단서)는 서버가 정한다 */
@@ -9,12 +10,12 @@ export const STILL_ZOOM: Readonly<Record<string, string>> = { notebook_page: "co
 
 /** 오프라인에서 말한 사람의 대화명 → 그 사람 자리 그림 (act4.yaml offline_cast: 뒷모습, 손, 모니터 불빛) */
 export const SPEAKER_STILLS: Readonly<Record<string, string>> = {
-  "0000": "sysop_back",
-  브릿팝: "britpop_back",
-  별사탕: "byeolsatang_back",
-  새벽세시: "dawn3am_back",
-  은하수: "eunhasu_hands",
-  "PC방 사장": "counter_desk",
+  [HANDLE.sysop]: "sysop_back",
+  [HANDLE.britpop]: "britpop_back",
+  [HANDLE.byeolsatang]: "byeolsatang_back",
+  [HANDLE.dawn3am]: "dawn3am_back",
+  [HANDLE.eunhasu]: "eunhasu_hands",
+  [HANDLE.owner]: "counter_desk",
 };
 
 /** 집을 나설 때의 현관 */

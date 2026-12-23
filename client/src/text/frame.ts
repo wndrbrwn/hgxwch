@@ -22,3 +22,4 @@ export const BAR_BACK = `◀ ${BACK} Esc`;
 export const PROMPT_BACK = `◀ ${BACK}`;
 export const INPUT = "입력";
 export const ANY_KEY = "[ 아무 키나 누르십시오 ]";
+export const CLOSE = "닫기";

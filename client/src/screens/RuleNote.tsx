@@ -1,5 +1,6 @@
 // 규칙 노트. 받은 편지의 규칙마다 진짜/가짜/모름, 작성자 추측, 메모를 적는다.
 // 저장은 서버가 한다. 판정이나 단서 해금은 여기서 하지 않는다.
+import { MEMBERS, nickClass } from "../game/handles";
 import { isExit } from "../text/commands";
 import { LINE_NOISY } from "../text/line";
 import * as T from "../text/ruleNote";
@@ -12,11 +13,10 @@ import { Prompt } from "./Prompt";
 import { ScrollPane } from "../fx/Monitor";
 import { COVER_HINT, EXIT_FAILED, EXIT_HINT } from "../text/letter";
 import { finaleLines } from "./Finale";
-import { nickClass } from "./ChatRoom";
 import { applyNoteCommand, diffLetters, parseAccuse, type NoteEntry } from "./ruleNote";
 
-/** 옆 칸에서 고를 수 있는 이름. 순서는 회원 목록 순서일 뿐이다. none은 아무도 쓰지 않았다 */
-export const SUSPECTS = ["0000", "별사탕", "브릿팝", "출근중", "새벽세시", "은하수", "none"] as const;
+/** 옆 칸에서 고를 수 있는 이름. none은 아무도 쓰지 않았다 */
+export const SUSPECTS = [...MEMBERS, "none"] as const;
 
 /** 종이(스크롤 칸)를 el이 맨 위에 오도록 넘긴다 */
 function turnTo(el: HTMLElement | null): void {

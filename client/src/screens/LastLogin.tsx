@@ -1,12 +1,12 @@
 // 2007년 서비스 종료일의 마지막 접속. 엔딩마다 content/acts/act4.yaml epilogue_2007에 적힌 일을 화면으로 보여 준다.
 // 무슨 일인지는 말하지 않는다. 소리도 갑작스러운 변화도 없다. 줄은 하나씩만 늘어난다.
+import { HANDLE, MEMBERS, nickClass } from "../game/handles";
 import * as T from "../text/ending";
 import { LAST_LOGIN } from "../text/front";
 import { ANY_KEY } from "../text/frame";
 import { typingLine } from "../text/chatRoom";
 import { useEffect, useMemo, useState } from "react";
 import { HR } from "./hr";
-import { nickClass } from "./ChatRoom";
 import { padCells } from "./Menu";
 
 /** 한 장면의 시간표(초). end가 되면 서비스가 끝난다 */
@@ -35,7 +35,7 @@ function Room(props: { members: readonly string[]; children?: React.ReactNode })
 }
 
 function SceneA({ t, me }: { t: number; me: string }) {
-  const all = [...T.SEVEN, me];
+  const all = [...MEMBERS, me]; // 일곱 명. 마지막 한 자리는 내 대화명이다
   const shown = Math.min(all.length, Math.max(0, Math.floor((t - 2) / 1.6)));
   return (
     <Room members={all}>
@@ -59,7 +59,7 @@ function SceneB({ t, me, words }: { t: number; me: string; words: string }) {
     <>
       <Room members={[me]} />
       <div className="ll-gap" />
-      <div className="dim">{t >= 6 ? typingLine([T.LEFT]) : " "}</div>
+      <div className="dim">{t >= 6 ? typingLine([HANDLE.fish]) : " "}</div>
       <div className="ll-input" aria-label={T.TYPING_BOX}>
         {`> ${chars.slice(0, typedAt(t, 11)).join("")}`}
         <span className="cursor">█</span>
@@ -83,9 +83,9 @@ function SceneC({ t }: { t: number }) {
 
 function SceneD({ t, me }: { t: number; me: string }) {
   return (
-    <Room members={t >= 4 ? [T.LEFT, me] : [me]}>
-      {t >= 4 && <div>{T.online(T.LEFT)}</div>}
-      {t >= 9 && <div className="dim">{T.lastSeenToday(padCells(T.LEFT, 14))}</div>}
+    <Room members={t >= 4 ? [HANDLE.fish, me] : [me]}>
+      {t >= 4 && <div>{T.online(HANDLE.fish)}</div>}
+      {t >= 9 && <div className="dim">{T.lastSeenToday(padCells(HANDLE.fish, 14))}</div>}
     </Room>
   );
 }

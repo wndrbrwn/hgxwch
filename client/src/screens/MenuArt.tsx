@@ -1,5 +1,6 @@
 // 메뉴 화면 위의 도트 그림 (16색). 메인 메뉴는 연말 밤 도시와 남은 시간, 동호회는 별자리.
 // 창문과 별의 수는 밤마다 달라진다. 화면 어디에서도 이유를 말하지 않는다.
+import { CLUB } from "../text/front";
 import { useEffect, useRef } from "react";
 import { rng } from "../room3d/engine";
 import { minutesToY2K } from "../game/y2k";
@@ -128,9 +129,9 @@ export function paintStars(c: CanvasRenderingContext2D, night: string) {
   c.font = '32px "NeoDunggeunmo", "HgxSymbols", "GulimChe", monospace';
   c.textBaseline = "top";
   c.fillStyle = PAL.blue;
-  c.fillText("별빛통신", 14, 16);
+  c.fillText(CLUB.title, 14, 16);
   c.fillStyle = PAL.white;
-  c.fillText("별빛통신", 12, 14);
+  c.fillText(CLUB.title, 12, 14);
 }
 
 export function MenuArt(props: { paint(c: CanvasRenderingContext2D): void; label: string }) {

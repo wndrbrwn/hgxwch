@@ -1,6 +1,7 @@
 // 자료실 사진.jpg 보기·확대. 그림은 /assets/photos/<id>.png (scripts/gen_photos.mjs, 사람이 나중에 바꾼다).
 // 확대는 정한 영역을 픽셀 그대로 키운다 (부드러운 전환 없음). 무엇이 보이는지 글로 설명하지 않는다.
 // 어떤 사진이 열렸는지는 서버 unlocked_areas(photo_a2, photo_a3)만 따른다. 단서 판정은 서버 몫.
+import { PHOTO } from "../text/archive";
 
 export const PHOTO_DIR = "/assets/photos";
 export type PhotoView = "full" | "zoom" | "background";
@@ -25,7 +26,7 @@ export function Photo({ id, view }: { id: string; view: PhotoView }) {
   const [x, y, w] = r ?? [0, 0, 320];
   const k = 320 / w;
   return (
-    <div className="photo" role="img" aria-label="사진">
+    <div className="photo" role="img" aria-label={PHOTO}>
       <img
         src={`${PHOTO_DIR}/${id}.png`}
         alt=""

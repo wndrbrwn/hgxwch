@@ -3,10 +3,6 @@
 
 // ---- 마지막 접속 (content/acts/act4.yaml epilogue_2007)
 export const CLOSED = "*** 누리넷 서비스가 종료되었습니다 ***";
-/** 마지막에 남은 대화명 */
-export const LEFT = "물고기자리";
-/** 일곱 명. 마지막 한 자리는 내 대화명이다 */
-export const SEVEN = ["0000", "별사탕", "브릿팝", "출근중", "새벽세시", "은하수"] as const;
 export const A_LINE = "왔어? 기다렸는데.";
 export const C_LINES = ["찾았다.", "생각보다 가까이 있었다."] as const;
 export const roomTitle = (count: number): string => `[대화방 3] 새벽 수다방 (${count}명)`;
