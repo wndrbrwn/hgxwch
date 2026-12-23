@@ -64,6 +64,10 @@ class ChatterPlayer:
 
     # ------------------------------------------------------------------ 멈출 때
 
+    def busy(self, s: GameSession) -> bool:
+        """지금은 회원이 먼저 말을 꺼낼 때가 아니다 (연출 중, 플레이어가 말하는 중, 02:22)."""
+        return self._blocked(s, self._now())
+
     def _blocked(self, s: GameSession, now: float) -> bool:
         if s.screen != "chat_room" or s.events_running or s.clock.night_over:
             return True

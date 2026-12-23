@@ -47,7 +47,7 @@ from app.content import ContentBundle
 from app.content.schemas import Character
 from app.game.confession import LISTENER, confession_answer
 from app.game.memory import classify
-from app.game.session import CHAT_LOG_KEEP, ChatLine, GameSession
+from app.game.session import CHAT_LOG_KEEP, ChatLine, GameSession, OwedReply
 from app.game.topics import EMERGENCY, HURT, loose_topics, small_talk
 from app.llm import ChatMessage, GenerationParams, LLMError, LLMGateway, LLMProvider, complete
 from app.llm.gateway import LLMBudgetExceeded, cache_key
@@ -798,6 +798,9 @@ class NpcDialogue:
                     self._content, session, npc, text
                 ):
                     gate = Gate("reply")
+            session.human.owed.pop(npc.id, None)  # 새로 건 말이 먼저다
+            if gate.kind == "away" and is_question(text) and (channel == "whisper" or npc.called_in(text)):
+                session.human.owed[npc.id] = OwedReply(session.night, channel, to, text)
             if gate.kind != "reply":
                 if gate.line:
                     async for ev in self._emit(session, npc, channel, to, [gate.line], human=True):

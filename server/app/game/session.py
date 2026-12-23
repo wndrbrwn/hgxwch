@@ -66,11 +66,22 @@ def build_clock(content: ContentBundle) -> GameClock:
 
 
 @dataclass
+class OwedReply:
+    """자리를 비운 사이에 받아 아직 대답하지 못한 물음."""
+
+    night: str
+    channel: str
+    to: str | None
+    text: str
+
+
+@dataclass
 class HumanState:
     """사람다움 레이어의 세션 상태. 무시 연속 횟수, 자리 비움, 글자 비율 집계."""
 
     ignored_streak: int = 0
     away_until: dict[str, datetime] = field(default_factory=dict)
+    owed: dict[str, OwedReply] = field(default_factory=dict)  # NPC id → 돌아와서 대답할 물음
     greeted_night: str | None = None  # 대화방에서 첫마디에 대답을 받은 밤
     human_chars: int = 0  # 사람이 쓴 글자 (스크립트 대사, 메타 반응 템플릿)
     llm_chars: int = 0  # 생성된 글자
