@@ -152,3 +152,20 @@ it("화면: 결과 줄이 나오면 종이를 그 자리로 넘긴다", async ()
   expect(container.querySelector(".rn-page")!.scrollTop).toBe(400);
   top.mockRestore();
 });
+
+it("편지를 읽지 못했으면 받은 편지가 없다고 하지 않는다", async () => {
+  const api = new MockApiClient({ delayMs: 0, random: () => 0 });
+  const make = api.createSession.bind(api);
+  vi.spyOn(api, "createSession").mockImplementation(async (r) => {
+    const res = await make(r);
+    return { ...res, state: { ...res.state, letters: ["v1"] } };
+  });
+  vi.spyOn(api, "getLetter").mockRejectedValue(new TypeError("network"));
+  render(
+    <GameProvider api={api}>
+      <RuleNote />
+    </GameProvider>,
+  );
+  await screen.findByText(/통신 상태가 고르지 않습니다/);
+  expect(document.body.textContent).not.toContain("받은 편지가 없습니다");
+});

@@ -27,6 +27,8 @@ export function RuleNote({ onExit }: { onExit?: () => void } = {}) {
   const versions = state.session?.letters ?? [];
   const notes = state.session?.rule_notes ?? [];
   const [letters, setLetters] = useState<LetterView[]>([]);
+  // 편지를 읽는 중이거나 읽지 못한 것을 "받은 편지가 없다"고 하지 않는다
+  const [reading, setReading] = useState<"busy" | "failed" | null>("busy");
   const [msg, setMsg] = useState<string[]>([]);
   const sending = useRef(new Map<number, NoteEntry>());
   const accusing = useRef(false);
@@ -35,8 +37,11 @@ export function RuleNote({ onExit }: { onExit?: () => void } = {}) {
 
   useEffect(() => {
     let live = true;
+    setReading("busy");
     Promise.all(versions.map((v) => getLetter(v).catch(() => null))).then((all) => {
-      if (live) setLetters(all.filter((l): l is LetterView => l !== null));
+      if (!live) return;
+      setLetters(all.filter((l): l is LetterView => l !== null));
+      setReading(all.includes(null) ? "failed" : null);
     });
     return () => {
       live = false;
@@ -109,7 +114,8 @@ export function RuleNote({ onExit }: { onExit?: () => void } = {}) {
       {/* 머리줄과 아래 안내는 고정, 규칙·알게 된 것·결과 줄만 스크롤 (규칙이 늘어도 머리줄이 밀려 올라가지 않게) */}
       <div className="rn-cols">
       <ScrollPane className="lt-body rn-page" start="top">
-        {rules.length === 0 && <div className="dim">받은 편지가 없습니다.</div>}
+        {reading === "failed" && <div className="sys">*** 통신 상태가 고르지 않습니다 ***</div>}
+        {rules.length === 0 && reading !== "failed" && <div className="dim">{reading ? "불러오는 중..." : "받은 편지가 없습니다."}</div>}
         {rules.map((r) => {
           const n = notes.find((x) => x.rule_no === r.no);
           const guess = n?.author_guess ? (n.author_guess === "none" ? "없음" : n.author_guess) : "-";

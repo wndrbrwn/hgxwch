@@ -42,7 +42,10 @@ export function Bbs() {
   const { move, act, searchBbs } = useGame();
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
-  const [list, setList] = useState<BbsSearchResponse | null>(null);
+  // 받은 목록과 그 쪽 번호. 다음 쪽이 오기 전에는 앞쪽 글과 번호를 그대로 둔다 (번호와 글이 어긋나 엉뚱한 글이 열리지 않게)
+  const [got, setGot] = useState<{ list: BbsSearchResponse; page: number } | null>(null);
+  const list = got?.list ?? null;
+  const shownPage = got?.page ?? page;
   const [post, setPost] = useState<PostView | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
@@ -50,7 +53,7 @@ export function Bbs() {
   useEffect(() => {
     let live = true;
     searchBbs(q, page)
-      .then((r) => live && setList(r))
+      .then((r) => live && setGot({ list: r, page }))
       .catch(() => live && setNote("*** 통신 상태가 고르지 않습니다 ***"));
     return () => {
       live = false;
@@ -79,13 +82,14 @@ export function Bbs() {
       return;
     }
     if (c.kind === "page") {
-      const next = page + c.delta;
+      const next = shownPage + c.delta;
       if (next < 1 || next > pages) return setNote("더 이상 글이 없습니다.");
       setPost(null);
       setPage(next);
+      if (next === page) setReload((n) => n + 1); // 앞서 받지 못한 쪽이면 다시 받는다
       return;
     }
-    const i = c.index - (page - 1) * PAGE_SIZE - 1;
+    const i = c.index - (shownPage - 1) * PAGE_SIZE - 1;
     const target = list?.posts[i];
     if (!target) return setNote("없는 번호입니다.");
     const r = await act({ type: "read_post", post_id: target.id });
@@ -115,13 +119,13 @@ export function Bbs() {
           {list?.posts.length === 0 && <div className="dim">글이 없습니다.</div>}
           {list?.posts.map((p, i) => (
             <div key={p.id} className={p.read ? "dim" : undefined}>
-              <Pick block input={String(listNo(page, i))} onPick={pick}>
-                {`${String(listNo(page, i)).padStart(4)} ${pad(p.title, TITLE_W)} ${pad(p.handle, HANDLE_W)} ${p.date.slice(5, 10)}`}
+              <Pick block input={String(listNo(shownPage, i))} onPick={pick}>
+                {`${String(listNo(shownPage, i)).padStart(4)} ${pad(p.title, TITLE_W)} ${pad(p.handle, HANDLE_W)} ${p.date.slice(5, 10)}`}
               </Pick>
             </div>
           ))}
           <div className="dim">
-            {`[${page}/${pages}쪽]  번호 : 읽기 / 찾기 단어 / `}
+            {`[${shownPage}/${pages}쪽]  번호 : 읽기 / 찾기 단어 / `}
             <Pick input="다음" onPick={pick}>
               다음
             </Pick>
