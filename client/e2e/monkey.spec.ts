@@ -5,6 +5,9 @@ import { appendFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { screenOf, signup, type } from "./helpers";
 
+// PHONE=1이면 세로 휴대폰 창에서 손가락으로 누른다
+if (process.env.PHONE) test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
 const RUNS = Number(process.env.MONKEY ?? 0);
 const SEED = Number(process.env.SEED ?? 1);
 const MINUTES = Number(process.env.MINUTES ?? 4);
@@ -128,7 +131,7 @@ for (let run = 0; run < RUNS; run++)
         } else if (r < 0.4 && n) {
           const p = picks.nth(Math.floor(rnd() * n));
           trail.push(`${at}:누름(${((await p.innerText({ timeout: 500 })) || "").slice(0, 16)})`);
-          await p.click({ timeout: 1000 });
+          await (process.env.PHONE ? p.tap({ timeout: 1000 }) : p.click({ timeout: 1000 }));
         } else if (r < 0.7 && has) {
           const k = String(Math.floor(rnd() * 10));
           trail.push(`${at}:${k}`);
