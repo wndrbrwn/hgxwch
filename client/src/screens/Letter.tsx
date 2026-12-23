@@ -1,5 +1,6 @@
 // 편지 뷰어. 받은 버전을 보여 주고, 지워진 줄은 쓰인 뒤 줄이 그어진다.
 import * as T from "../text/letter";
+import { BAD_COMMAND, NO_SUCH_NUMBER } from "../text/lists";
 import { LINE_NOISY } from "../text/line";
 import { isExit } from "../text/commands";
 import { HR } from "./hr";
@@ -147,7 +148,7 @@ export function Letter({ onExit }: { onExit?: () => void } = {}) {
     if (Number.isInteger(n) && n >= 1 && n <= versions.length) {
       setSel(n - 1);
       setInfo(null);
-    }
+    } else setInfo(/^\d+$/.test(t.trim()) ? NO_SUCH_NUMBER : BAD_COMMAND);
   };
   const from = letter ? letter.from_handle || T.UNKNOWN_SENDER : "";
   // 보낸 사람 정보: 서버가 이벤트로 답하면 그 문구, 아니면 대화명만

@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { MockApiClient } from "../api/mock/server";
 import { MainMenu } from "../screens/MainMenu";
 import { Letter } from "../screens/Letter";
+import { BAD_COMMAND, NO_SUCH_NUMBER } from "../text/lists";
 import { LINE_RETRY } from "../text/line";
 import { GameProvider, useGame } from "./GameProvider";
 
@@ -63,4 +64,18 @@ it("편지 화면에서도 닿지 않은 것을 알린다", async () => {
   vi.spyOn(t.api, "action").mockRejectedValue(new TypeError("network"));
   await t.type("0");
   expect(screen.getByRole("status").textContent).toBe(LINE_RETRY);
+});
+
+it("모르는 번호나 명령에는 그렇다고 답한다", async () => {
+  const menu = await setup(() => <MainMenu />);
+  await menu.type("7");
+  expect(screen.getByText(NO_SUCH_NUMBER)).toBeTruthy();
+  await menu.type("9");
+  expect(screen.queryByText(NO_SUCH_NUMBER)).toBeNull();
+  cleanup();
+  const letter = await setup(() => <Letter />);
+  await letter.type("77");
+  expect(screen.getByText(NO_SUCH_NUMBER)).toBeTruthy();
+  await letter.type("뭐지");
+  expect(screen.getByText(BAD_COMMAND)).toBeTruthy();
 });

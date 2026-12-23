@@ -1,5 +1,6 @@
 // 방 VHS 뷰어. vhs/ 이미지 틀 위에 데크 표시를 얹고, 서버가 돌려준 글줄은 틀 아래에 보여 준다.
 // 재생·거꾸로·확대는 서버에 MediaAction으로 보내고, 돌아온 이벤트의 글줄을 그대로 보여 준다.
+import { NO_SUCH_NUMBER } from "../text/lists";
 import * as T from "../text/tape";
 import { isExit } from "../text/commands";
 import { isHungUp, presenceOf } from "../text/serverLines";
@@ -107,6 +108,7 @@ export function TapeView({ tape }: { tape: NonNullable<Stage["roomTape"]> }) {
 export function RoomVhs() {
   const { state, act, move, advance } = useGame();
   const [mode, setMode] = useState<string | null>(null);
+  const [bad, setBad] = useState(false);
   const tape = state.stage.roomTape;
   const showTape = mode === "1" && tape !== null;
   const lines = tapeLines(state.log).slice(-8);
@@ -114,10 +116,10 @@ export function RoomVhs() {
     // 밤이 끝나 접속이 끊긴 뒤의 방이면 테이프를 끄고 다음 밤으로 간다
     if (isExit(t)) return void (state.session?.connected ? move("main_menu") : advance());
     const a = parseVhsInput(t);
-    if (a) {
-      setMode(t.trim());
-      void act(a);
-    }
+    setBad(!a);
+    if (!a) return;
+    setMode(t.trim());
+    void act(a);
   };
   return (
     <div className="rv-play">
@@ -147,6 +149,7 @@ export function RoomVhs() {
           </span>
         ))}
       </div>
+      {bad && <div className="sys">{NO_SUCH_NUMBER}</div>}
       <Prompt onSubmit={submit} onBack={() => submit("0")} />
     </div>
   );

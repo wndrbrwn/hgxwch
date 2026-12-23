@@ -1,5 +1,6 @@
 // 박스 문자 메뉴와 번호 입력. 메뉴 입력줄에서는 통신식 GO 명령도 받는다 (GO HOME → 주소 → 개인 홈페이지).
 import * as T from "../text/front";
+import { NO_SUCH_NUMBER } from "../text/lists";
 import { useState, type ReactNode } from "react";
 import type { Screen } from "../api/types";
 import { toKeys } from "../game/hangul";
@@ -102,6 +103,7 @@ export function Menu(props: { title: string; items: MenuItem[]; header?: string[
     const hit = props.items.find((i) => i.key === t);
     if (hit?.run) hit.run();
     else if (hit?.to) void move(hit.to);
+    else setNote(NO_SUCH_NUMBER);
   };
   return (
     <div>

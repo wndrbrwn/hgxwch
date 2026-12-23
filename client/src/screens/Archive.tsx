@@ -1,7 +1,7 @@
 // 자료실. 파일을 고르면 종류에 맞는 명령(재생·거꾸로·확대·미리듣기)을 MediaAction으로 보낸다.
 // 돌아온 글줄만 보여 준다. 소리·그림 에셋은 사람이 만든 것만 쓴다 (여기서는 글과 잡음 줄뿐).
 import * as T from "../text/archive";
-import { DAWN_TITLE, LEAVE_HINT, SERVER_LOG_TITLE } from "../text/lists";
+import { DAWN_TITLE, LEAVE_HINT, NO_SUCH_NUMBER, SERVER_LOG_TITLE } from "../text/lists";
 import { isExit } from "../text/commands";
 import { presenceOf } from "../text/serverLines";
 import { useEffect, useRef, useState } from "react";
@@ -132,7 +132,9 @@ export function Archive() {
     return () => clearInterval(id);
   }, [receiving]);
   const dl = f ? downloadState(f.id) : null;
+  const [note, setNote] = useState<string | null>(null);
   const submit = (t: string) => {
+    setNote(null);
     if (isExit(t)) {
       setTape(null);
       setPhoto(null);
@@ -149,7 +151,7 @@ export function Archive() {
     const picked = !sel ? TEXT_FILES[Number(t) - firstText] : undefined;
     if (picked) return setDoc(picked);
     if (!sel) {
-      if (!files[Number(t) - 1]) return;
+      if (!files[Number(t) - 1]) return setNote(NO_SUCH_NUMBER);
       setBefore(new Set(state.log));
       return setSel(t);
     }
@@ -161,7 +163,7 @@ export function Archive() {
       return setTick((n) => n + 1);
     }
     const a = toMedia(files, sel, t);
-    if (!a) return;
+    if (!a) return setNote(NO_SUCH_NUMBER);
     if (f?.voicemail && (verb === "play" || verb === "reverse_play")) {
       setTape((p) => ({ mode: verb, run: (p?.run ?? 0) + 1 }));
       clip({ reverse: verb === "reverse_play" });
@@ -248,6 +250,7 @@ export function Archive() {
           {LEAVE_HINT}
         </Pick>
       </div>
+      {note && <div className="sys">{note}</div>}
       <Prompt onSubmit={submit} onBack={() => submit("0")} />
     </div>
   );
