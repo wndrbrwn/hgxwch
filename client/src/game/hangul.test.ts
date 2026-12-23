@@ -1,4 +1,4 @@
-import { parseGo } from "../screens/Menu";
+import { parseGo } from "./goHome";
 import { toKeys } from "./hangul";
 
 it("두벌식으로 친 글을 영문 자판 글자로 되돌린다", () => {

@@ -9,6 +9,7 @@ import { MOD_PREVIEW_SEC, playModCue, playSfx } from "../fx/sound";
 import type { GameAction } from "../api/types";
 import { BYTES_PER_SEC, downloadState, FILE_BYTES, listMark, progressLine, startDownload, syncDownloadSession } from "../game/downloads";
 import { useGame } from "../game/GameProvider";
+import { useGoHome } from "../game/goHome";
 import { TEXT_FILES, type TextFile } from "../game/textFiles";
 import { HR } from "./hr";
 import { padCells } from "../text/cells";
@@ -135,6 +136,7 @@ export function Archive() {
   }, [receiving]);
   const dl = f ? downloadState(f.id) : null;
   const [note, setNote] = useState<string | null>(null);
+  const go = useGoHome(setNote);
   const submit = (t: string) => {
     setNote(null);
     if (isExit(t)) {
@@ -254,7 +256,7 @@ export function Archive() {
         </Pick>
       </div>
       {note && <div className="sys">{note}</div>}
-      <Prompt onSubmit={submit} onBack={() => submit("0")} />
+      <Prompt label={go.label} onSubmit={(t) => void (go.take(t) || submit(t))} onBack={go.asking ? go.cancel : () => submit("0")} />
     </div>
   );
 }

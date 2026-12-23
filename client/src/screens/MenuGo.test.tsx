@@ -2,6 +2,9 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { MockApiClient } from "../api/mock/server";
 import type { SessionState } from "../api/types";
 import { GameProvider, useGame } from "../game/GameProvider";
+import { Archive } from "./Archive";
+import { Bbs } from "./Bbs";
+import { ChatRoom } from "./ChatRoom";
 import { Club } from "./Club";
 
 afterEach(cleanup);
@@ -22,6 +25,9 @@ function Probe() {
       </button>
       <span data-testid="s">{state.session?.screen}</span>
       {state.session?.screen === "club" && <Club />}
+      {state.session?.screen === "chat_room" && <ChatRoom />}
+      {state.session?.screen === "bbs" && <Bbs />}
+      {state.session?.screen === "archive" && <Archive />}
     </div>
   );
 }
@@ -60,4 +66,19 @@ it("주소를 알면 GO HOME → 주소 > ~galaxy로 홈페이지에 간다", as
   expect(document.body.textContent).toContain("주소 >");
   await type("~galaxy");
   await waitFor(() => expect(screen.getByTestId("s").textContent).toBe("homepage"));
+});
+
+it.each([["3", "chat_room"], ["1", "bbs"], ["2", "archive"]])("메뉴 %s(%s)에서도 GO HOME으로 간다. 말로 나가지 않는다", async (key, at) => {
+  const sent = vi.spyOn(MockApiClient.prototype, "sendMessage");
+  await start(["homepage_galaxy"]);
+  await type(key);
+  await waitFor(() => expect(screen.getByTestId("s").textContent).toBe(at));
+  await type("GO HOME ~nobody");
+  expect(document.body.textContent).toContain("없는 주소입니다.");
+  await type("GO HOME");
+  expect(document.body.textContent).toContain("주소 >");
+  await type("~galaxy");
+  await waitFor(() => expect(screen.getByTestId("s").textContent).toBe("homepage"));
+  expect(sent).not.toHaveBeenCalled();
+  sent.mockRestore();
 });

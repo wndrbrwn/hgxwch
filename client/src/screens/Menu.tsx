@@ -4,7 +4,7 @@ import { cells } from "../text/cells";
 import { NO_SUCH_NUMBER } from "../text/lists";
 import { useState, type ReactNode } from "react";
 import type { Screen } from "../api/types";
-import { toKeys } from "../game/hangul";
+import { useGoHome } from "../game/goHome";
 import { useGame } from "../game/GameProvider";
 import { Pick } from "./Pick";
 import { Prompt } from "./Prompt";
@@ -54,30 +54,14 @@ export function BoxMenu(props: { title: string; rows: { input: string; text: str
   );
 }
 
-/** 개인 홈페이지 주소 → 열려 있어야 하는 영역. 주소를 아는지는 서버가 준 unlocked_areas로 본다 (서버도 다시 막는다) */
-export const HOME_ADDRESSES: Record<string, string> = { "~galaxy": "homepage_galaxy", galaxy: "homepage_galaxy" };
-
-/** "go home", "GO HOME ~galaxy" → { address } (주소가 없으면 ""). GO 명령이 아니면 null */
-export function parseGo(t: string): { address: string } | null {
-  const m = /^go\s+home(?:\s+(\S+))?$/i.exec(toKeys(t.trim()));
-  return m ? { address: (m[1] ?? "").toLowerCase() } : null;
-}
-
 export function Menu(props: { title: string; items: MenuItem[]; header?: string[]; art?: ReactNode; side?: { title: string; rows: readonly string[] } }) {
-  const { move, state } = useGame();
-  const [asking, setAsking] = useState(false);
+  const { move } = useGame();
   const [note, setNote] = useState<string | null>(null);
-  const goHome = (address: string) => {
-    setAsking(false);
-    const area = HOME_ADDRESSES[address];
-    if (area && state.session?.unlocked_areas.includes(area)) return void move("homepage");
-    setNote(T.NO_ADDRESS);
-  };
+  const go = useGoHome(setNote);
+  const asking = go.asking;
   const choose = (t: string) => {
     setNote(null);
-    if (asking) return goHome(toKeys(t.trim()).toLowerCase());
-    const go = parseGo(t);
-    if (go) return go.address ? goHome(go.address) : setAsking(true);
+    if (go.take(t)) return;
     const hit = props.items.find((i) => i.key === t);
     if (hit?.run) hit.run();
     else if (hit?.to) void move(hit.to);
@@ -112,7 +96,7 @@ export function Menu(props: { title: string; items: MenuItem[]; header?: string[
         maxLength={24}
         onSubmit={choose}
         // 뒤로는 화면 이동인 0번만. 메인 메뉴의 "0. 접속 종료"처럼 밤을 끝내는 일은 Esc로 하지 않는다
-        onBack={asking ? () => setAsking(false) : props.items.some((i) => i.key === "0" && i.to) ? () => choose("0") : undefined}
+        onBack={asking ? go.cancel : props.items.some((i) => i.key === "0" && i.to) ? () => choose("0") : undefined}
       />
     </div>
   );

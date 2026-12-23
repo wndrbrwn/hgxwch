@@ -6,6 +6,7 @@ import { isExit } from "../text/commands";
 import { useEffect, useRef, useState } from "react";
 import type { BbsSearchResponse, PostView } from "../api/types";
 import { useGame } from "../game/GameProvider";
+import { useGoHome } from "../game/goHome";
 import { padCells } from "../text/cells";
 import { Pick } from "./Pick";
 import { Prompt } from "./Prompt";
@@ -50,6 +51,7 @@ export function Bbs() {
   const shownPage = got?.page ?? page;
   const [post, setPost] = useState<PostView | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const go = useGoHome(setNote);
   const [reload, setReload] = useState(0);
   // 글을 부른 뒤에 다른 목록을 찾았으면, 늦게 온 글로 그 목록을 덮지 않는다
   const asked = useRef(0);
@@ -152,7 +154,7 @@ export function Bbs() {
         </div>
       )}
       {note && <div className="sys">{note}</div>}
-      <Prompt onSubmit={pick} onBack={() => pick("0")} />
+      <Prompt label={go.label} onSubmit={(t) => void (go.take(t) || pick(t))} onBack={go.asking ? go.cancel : () => pick("0")} />
     </div>
   );
 }

@@ -12,6 +12,7 @@ import { HR } from "./hr";
 import { useEffect, useRef, useState } from "react";
 import { InputTracer } from "../game/inputTrace";
 import { useGame } from "../game/GameProvider";
+import { useGoHome } from "../game/goHome";
 import type { LogLine } from "../game/state";
 import { ScrollPane } from "../fx/Monitor";
 import { useTypewriter } from "../fx/useTypewriter";
@@ -104,6 +105,7 @@ export function ChatRoom() {
   const [noteBox, setNoteBox] = useState(false);
   // 명령 안내·결과 한 줄 (대화명 바꾸기, 저장로그. 화면에만)
   const [notice, setNotice] = useState<string | null>(null);
+  const go = useGoHome(setNotice);
   const changeHandle = async (h: string) => {
     const res = await act({ type: "change_handle", handle: h });
     if (!res) return; // 닿지 않은 것은 거절이 아니다
@@ -198,7 +200,8 @@ export function ChatRoom() {
         history
         prefill={state.stage.prefill}
         fx={timing.fx}
-        onBack={() => command("/q")}
+        label={go.label}
+        onBack={go.asking ? go.cancel : () => command("/q")}
         onChange={(t) => {
           setTypingNow(t.length > 0);
           tracer.current?.change(t, Date.now());
@@ -209,6 +212,7 @@ export function ChatRoom() {
           setHelp(false);
           setWhisperHelp(false);
           setNotice(null);
+          if (go.take(t)) return;
           const h = parseHandleChange(t);
           if (h === null) return void setNotice(HANDLE_HELP);
           if (h) return void changeHandle(h);
