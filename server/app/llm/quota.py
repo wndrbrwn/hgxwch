@@ -82,6 +82,7 @@ class CallQuota:
     limits: QuotaLimits = field(default_factory=QuotaLimits)
     breaker: Breaker = field(default_factory=Breaker)
     today: Callable[[], str] = utc_today
+    off: bool = False  # 모델 없이 운영한다. 고장이나 한도가 아니므로 전화선은 멀쩡하다
     _day: str = ""
     _by_source: OrderedDict[str, int] = field(default_factory=OrderedDict)
 
@@ -107,7 +108,7 @@ class CallQuota:
 
     def spend(self, calls_by_act: dict[int, int], act: int, source: str | None) -> None:
         """부르기 직전에 센다 (재시도·실패도 한 번이다). 못 부르면 LLMBudgetExceeded."""
-        why = self.blocked(calls_by_act, act, source)
+        why = "꺼 둠" if self.off else self.blocked(calls_by_act, act, source)
         if why is not None:
             raise LLMBudgetExceeded(why)
         calls_by_act[act] = calls_by_act.get(act, 0) + 1

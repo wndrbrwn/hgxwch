@@ -6,10 +6,12 @@ import pytest
 from fastapi.testclient import TestClient
 from test_persist import content, played  # noqa: F401
 
+from app.ai import NpcDialogue, RuleValidator
 from app.api.models import CreateSessionResponse
 from app.game import SessionStore
 from app.game.persist import dumps
 from app.game.seal import SessionSealer
+from app.llm.fake import FakeProvider
 from app.main import create_app
 
 KEY = "k" * 40
@@ -41,6 +43,12 @@ def test_restart_and_restore_resumes_the_same_game(content) -> None:  # noqa: F8
     assert back.state.game_clock == s.clock.iso()
     assert back.state.connected and back.state.screen == "chat_room"  # 끊겼던 요청을 그대로 다시 보내도 된다
     assert c2.get(f"/api/sessions/{s.session_id}/state", headers=h).status_code == 200
+    # 404를 받았던 말을 되돌린 뒤 그대로 다시 보낸다
+    fake = FakeProvider(["안 나와야 함"])
+    c2.app.state.dialogue = NpcDialogue(content, fake, RuleValidator())
+    msg = {"channel": "room", "text": "저 왔어요", "client_msg_id": "again1"}
+    sent = c2.post(f"/api/sessions/{s.session_id}/messages", headers=h, json=msg)
+    assert sent.status_code == 200 and "data:" in sent.text
 
 
 def test_live_game_wins_over_an_older_blob(content) -> None:  # noqa: F811

@@ -153,7 +153,7 @@ def _wire_game(app: FastAPI) -> None:
     settings = LLMSettings.from_env()
     for warning in settings.deploy_warnings():
         log.warning("설정 확인: %s", warning)
-    remote = settings.provider == "openai_compatible"
+    remote = settings.provider in ("openai_compatible", "none")
     if remote and not app.state.edge_secret and not os.environ.get("CORS_ORIGINS", "").strip():
         log.warning("설정 확인: CORS_ORIGINS와 EDGE_SECRET이 비어 있다 (다른 출처에서 부를 수 없다)")
     if remote and not os.environ.get("SESSION_SEAL_KEY", "").strip():
@@ -184,8 +184,8 @@ def _wire_game(app: FastAPI) -> None:
         warmer=PromptWarmer(gateway.warm) if warm else None,
         # 써 둔 잡담을 먼저 쓴다: 소형 모델은 엉뚱한 답을 하고, 배포에서는 무료 한도를 아낀다
         chat_first=os.environ.get("CHAT_LINES", "1") != "0",
-        quota=CallQuota(QuotaLimits.from_env(limited=remote)),
-        max_retries=int(os.environ.get("LLM_MAX_RETRIES", "1" if remote else "2")),
+        quota=CallQuota(QuotaLimits.from_env(limited=remote), off=settings.provider == "none"),
+        max_retries=int(os.environ.get("LLM_MAX_RETRIES", "").strip() or ("1" if remote else "2")),
     )
 
 

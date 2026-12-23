@@ -9,7 +9,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, model_validator
 
-ProviderKind = Literal["ollama", "openai_compatible", "fake"]
+ProviderKind = Literal["ollama", "openai_compatible", "fake", "none"]  # none: 아예 부르지 않고 써 둔 대사만
 
 OLLAMA_DEFAULT_URL = "http://localhost:11434/v1"
 OLLAMA_DEFAULT_MODEL = "qwen2.5:3b"

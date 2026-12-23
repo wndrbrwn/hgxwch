@@ -143,3 +143,23 @@ def test_room_keeps_talking_when_blocked(content) -> None:
         return [e async for e in d.reply(s, "whisper", "별사탕", ODD)]
 
     assert any(isinstance(e, NpcMessageEvent) and e.chunk for e in asyncio.run(go()))
+
+
+def test_with_generation_turned_off_nobody_is_called_and_the_line_stays_up(content):
+    s = SessionStore(content).create()
+    s.signup("김철수", "철수")
+    p = FakeProvider(["안 나와야 함"])
+
+    async def nosleep(_):
+        return None
+
+    d = NpcDialogue(content, LLMGateway([p]), RuleValidator(), sleep=nosleep, quota=CallQuota(off=True))
+
+    async def go():
+        return [e async for e in d.reply(s, "whisper", "별사탕", ODD) if isinstance(e, NpcMessageEvent)]
+
+    for _ in range(5):
+        assert "".join(e.chunk for e in asyncio.run(go()))
+    assert p.calls == [] and s.calls_by_act == {}
+    line = d.line_view(s)
+    assert (line.units, line.state) == (0, "open")

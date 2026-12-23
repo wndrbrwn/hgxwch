@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from app.llm.base import LLMProvider
+from app.llm.base import LLMProvider, LLMUnavailable
 from app.llm.fake import FakeProvider
 from app.llm.gateway import GatewayConfig, LLMGateway, utc_today
 from app.llm.openai_compat import OpenAICompatProvider
@@ -52,6 +52,8 @@ def create_provider(settings: LLMSettings | None = None) -> LLMProvider:
     match settings.provider:
         case "fake":
             return FakeProvider()
+        case "none":
+            return FakeProvider([LLMUnavailable("꺼 둠")], name="none", default_model="none")
         case "ollama" | "openai_compatible":
             return OpenAICompatProvider(
                 name=settings.provider,
