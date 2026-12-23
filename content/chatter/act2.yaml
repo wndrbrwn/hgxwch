@@ -48,6 +48,19 @@ threads:
       - { npc: chulgeun, text: "쌀은 샀소?", gap: 5 }
       - { npc: sysop, text: "...안 샀음.", gap: 7 }
       - { npc: chulgeun, text: "불만 밝히고 굶겠구려.", gap: 5 }
+  - id: ch_a2_omok
+    night: n2
+    when: { time_gte: "00:20" }
+    until: "01:15"
+    cast: [byeolsatang, sysop, chulgeun]
+    lines:
+      - { npc: byeolsatang, text: "어제 오목 두다가 졸려서 껐거든용", gap: 6 }
+      - { npc: byeolsatang, text: "오늘 켜니까 돌이 더 있어용", gap: 4 }
+      - { npc: sysop, text: "상대가 둔 거임.", gap: 4 }
+      - { npc: byeolsatang, text: "아니 내 돌이용", gap: 5 }
+      - { npc: chulgeun, text: "좋은 자리에 놓였소?", gap: 8 }
+      - { npc: byeolsatang, text: "네 나보다 잘둬용", gap: 5 }
+      - { npc: chulgeun, text: "그럼 놔두시오.", gap: 9 }
   - id: ch_a2_london_time
     night: n2
     when: { time_gte: "00:45" }

@@ -1,6 +1,7 @@
 // 이어서 접속. 서버 세션의 id와 토큰은 브라우저에 남기고, 화면에 있던 것(대화 줄, 쪽지, 장면)은
 // 탭이 살아 있는 동안만(sessionStorage) 남긴다. 플레이어가 친 말이 들어 있어서 창을 닫으면 사라져야 한다.
 import { saveLine } from "../text/front";
+import { OMOK_KEY } from "./omokGame";
 import { initialGameState, type Duck, type GameState } from "./state";
 
 export interface Save {
@@ -95,6 +96,7 @@ export function clearSave(): void {
     localStorage.removeItem(PLACE);
     localStorage.removeItem(ONCE);
     localStorage.removeItem(SEALED);
+    localStorage.removeItem(OMOK_KEY);
     sessionStorage.removeItem(SNAP);
   } catch {
     /* 위와 같다 */

@@ -39,6 +39,7 @@ export const MAIN = {
   art: "연말 밤 도시와 남은 시간 전광판",
   notices: "[누리넷 공지]",
   club: "동호회 - 별빛통신",
+  omok: "심심풀이 오목",
   settings: "환경 설정",
   quit: "접속 종료",
 } as const;

@@ -534,6 +534,33 @@ body,
   padding-top: 10px;
 }
 
+/* 오목: 판 320x320, 옆에 둔 차례 여덟 줄 */
+.omok {
+  display: flex;
+  gap: 16px;
+}
+.omok-board {
+  display: block;
+  flex: none;
+  width: 320px;
+  height: 320px;
+  image-rendering: pixelated;
+  cursor: crosshair;
+}
+/* 줄여서 보는 화면에서는 한 점짜리 줄이 통째로 빠지지 않게 */
+@media (max-width: 639px), (max-height: 479px) {
+  .omok-board {
+    image-rendering: auto;
+  }
+}
+.omok-side,
+.omok-moves {
+  white-space: pre;
+}
+.omok-moves {
+  height: 160px;
+}
+
 /* 편지: 도트 프린터 연속용지에 찍힌 것처럼. 띠와 구멍은 줄 높이(20px)에 맞춘 그림 */
 .lt-paper {
   padding: 0 30px;
