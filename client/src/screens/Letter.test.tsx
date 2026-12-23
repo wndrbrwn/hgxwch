@@ -3,7 +3,8 @@ import { MockApiClient } from "../api/mock/server";
 import type { LetterView } from "../api/types";
 import { App } from "../App";
 import { GameProvider } from "../game/GameProvider";
-import { corrupt, EXIT_FAILED, EXIT_HINT, Letter, LetterBody, parseLetterEdit, toSegments, visibleParts } from "./Letter";
+import { EXIT_FAILED, EXIT_HINT } from "../text/letter";
+import { corrupt, Letter, LetterBody, parseLetterEdit, toSegments, visibleParts } from "./Letter";
 
 afterEach(cleanup);
 

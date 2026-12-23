@@ -1,5 +1,6 @@
 // 동호회 게시판. 목록·검색은 GET bbs/search, 본문은 read_post 행동으로 연다 (읽은 글 추적은 서버 몫).
 // 명령: 번호 = 글 읽기, 찾기 단어 = 검색, 다음/이전 = 쪽 넘기기, 0 = 목록으로 또는 나가기.
+import * as T from "../text/lists";
 import { LINE_NOISY } from "../text/line";
 import { isExit } from "../text/commands";
 import { useEffect, useState } from "react";
@@ -23,12 +24,10 @@ export function parseBbsInput(t: string): BbsCmd {
   const s = t.trim();
   if (isExit(s)) return { kind: "back" };
   if (/^\d+$/.test(s)) return { kind: "read", index: Number(s) };
-  const m = /^(?:찾기|\/찾기)\s+(.+)$/.exec(s);
-  if (m?.[1]) return { kind: "search", q: m[1].slice(0, 40) };
-  if (s === "찾기" || s === "/찾기") return { kind: "search", q: "" };
-  if (s === "다음" || s === "n" || s === "N" || s === "ㅜ") return { kind: "page", delta: 1 };
-  if (s === "이전" || s === "p" || s === "P" || s === "ㅔ") return { kind: "page", delta: -1 };
-  return null;
+  const q = T.searchWord(s);
+  if (q !== null) return { kind: "search", q: q.slice(0, 40) };
+  const delta = T.pageWord(s);
+  return delta ? { kind: "page", delta } : null;
 }
 
 /** 목록 번호는 전체에서 위에서부터 센다 (쪽이 넘어가도 이어진다). */
@@ -68,7 +67,7 @@ export function Bbs() {
   const onSubmit = async (t: string) => {
     const c = parseBbsInput(t);
     setNote(null);
-    if (!c) return setNote("명령을 확인하십시오.");
+    if (!c) return setNote(T.BAD_COMMAND);
     if (c.kind === "back") {
       if (post) {
         setPost(null);
@@ -85,7 +84,7 @@ export function Bbs() {
     }
     if (c.kind === "page") {
       const next = shownPage + c.delta;
-      if (next < 1 || next > pages) return setNote("더 이상 글이 없습니다.");
+      if (next < 1 || next > pages) return setNote(T.NO_MORE_POSTS);
       setPost(null);
       setPage(next);
       if (next === page) setReload((n) => n + 1); // 앞서 받지 못한 쪽이면 다시 받는다
@@ -93,32 +92,32 @@ export function Bbs() {
     }
     const i = c.index - (shownPage - 1) * PAGE_SIZE - 1;
     const target = list?.posts[i];
-    if (!target) return setNote("없는 번호입니다.");
+    if (!target) return setNote(T.NO_SUCH_NUMBER);
     const r = await act({ type: "read_post", post_id: target.id });
     if (r?.accepted && r.post) setPost(r.post);
-    else setNote("글을 열 수 없습니다.");
+    else setNote(T.POST_FAILED);
   };
 
   return (
     <div>
-      <div className="hi">{q ? `게시판 - "${q}" 찾기` : "게시판"}</div>
+      <div className="hi">{T.bbsTitle(q)}</div>
       {post ? (
         <div>
-          <div>{`제목 : ${post.title}`}</div>
+          <div>{T.postTitle(post.title)}</div>
           <div className="dim">{`${post.handle}  ${post.date}  [${post.board}]`}</div>
           <div>────────────────────────────────────────</div>
           <div style={{ whiteSpace: "pre-wrap" }}>{post.body}</div>
           <div>────────────────────────────────────────</div>
           <div className="dim">
             <Pick input="0" onPick={pick}>
-              0 : 목록
+              {T.TO_LIST}
             </Pick>
           </div>
         </div>
       ) : (
         <div>
-          <div className="dim">{`번호 ${pad("제목", TITLE_W)} ${pad("대화명", HANDLE_W)} 날짜`}</div>
-          {list?.posts.length === 0 && <div className="dim">글이 없습니다.</div>}
+          <div className="dim">{T.bbsHead(pad(T.BBS_COLUMNS.title, TITLE_W), pad(T.BBS_COLUMNS.handle, HANDLE_W))}</div>
+          {list?.posts.length === 0 && <div className="dim">{T.NO_POSTS}</div>}
           {list?.posts.map((p, i) => (
             <div key={p.id} className={p.read ? "dim" : undefined}>
               <Pick block input={String(listNo(shownPage, i))} onPick={pick}>
@@ -127,17 +126,17 @@ export function Bbs() {
             </div>
           ))}
           <div className="dim">
-            {`[${shownPage}/${pages}쪽]  번호 : 읽기 / 찾기 단어 / `}
-            <Pick input="다음" onPick={pick}>
-              다음
+            {T.bbsHint(shownPage, pages)}
+            <Pick input={T.NEXT} onPick={pick}>
+              {T.NEXT}
             </Pick>
             {" / "}
-            <Pick input="이전" onPick={pick}>
-              이전
+            <Pick input={T.PREV} onPick={pick}>
+              {T.PREV}
             </Pick>
             {" / "}
             <Pick input="0" onPick={pick}>
-              0 : 나가기
+              {T.TO_CLUB}
             </Pick>
           </div>
         </div>

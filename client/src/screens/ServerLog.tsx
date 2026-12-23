@@ -1,5 +1,6 @@
 // 누리넷 서버 로그 뷰어 (3막부터). 달 목록과 접속 기록 수만 보여 준다.
 // 목록은 서버가 준 그대로 그린다. 빠진 달을 채우거나 이유를 붙이지 않는다.
+import * as T from "../text/lists";
 import { isExit } from "../text/commands";
 import { useEffect, useState } from "react";
 import type { ServerLogView } from "../api/types";
@@ -58,7 +59,7 @@ export function ServerLog({ onExit }: { onExit: () => void }) {
     const c = parseBbsInput(t);
     if (c?.kind === "page") {
       const next = yearIdx + c.delta;
-      if (next < 0 || next >= years.length) setNote(c.delta > 0 ? "마지막 쪽입니다." : "첫 쪽입니다.");
+      if (next < 0 || next >= years.length) setNote(c.delta > 0 ? T.LAST_PAGE : T.FIRST_PAGE);
       else setYearIdx(next);
       return;
     }
@@ -76,40 +77,40 @@ export function ServerLog({ onExit }: { onExit: () => void }) {
 
   return (
     <div>
-      <div className="hi">누리넷 서버 로그</div>
-      {failed && <div className="sys">접근할 수 없습니다.</div>}
-      {!view && !failed && <div className="dim">불러오는 중...</div>}
+      <div className="hi">{T.SERVER_LOG_TITLE}</div>
+      {failed && <div className="sys">{T.NO_ACCESS}</div>}
+      {!view && !failed && <div className="dim">{T.LOADING}</div>}
       {months.map((m, i) => m.month.startsWith(year ?? "") && (
         <div key={m.month} className={m.month === opened ? "hi" : undefined}>
           <Pick block input={String(i + 1)} onPick={submit}>
-            {`${String(i + 1).padStart(2, " ")}. ${monthLabel(m.month)}  접속 기록 ${m.connections}건`}
+            {T.monthRow(String(i + 1).padStart(2, " "), monthLabel(m.month), m.connections)}
           </Pick>
         </div>
       ))}
       {opened && (
         <div className="sys">
           {`[${monthLabel(opened)}] `}
-          {openedCount ? `접속 기록 ${openedCount}건` : "기록이 없습니다."}
+          {T.connections(openedCount ?? 0)}
         </div>
       )}
       {note && <div className="sys">{note}</div>}
       <div className="dim">
-        {years.length > 1 && `[${(year ?? "").slice(2)}년 ${years.indexOf(year ?? "") + 1}/${years.length}쪽]  `}
+        {years.length > 1 && T.yearOf((year ?? "").slice(2), years.indexOf(year ?? "") + 1, years.length)}
         {years.length > 1 && (
           <>
-            <Pick input="다음" onPick={submit}>
-              다음
+            <Pick input={T.NEXT} onPick={submit}>
+              {T.NEXT}
             </Pick>
             {" / "}
-            <Pick input="이전" onPick={submit}>
-              이전
+            <Pick input={T.PREV} onPick={submit}>
+              {T.PREV}
             </Pick>
             {" / "}
           </>
         )}
-        {"번호 또는 년-월(예: 1999-12) : 열기 / "}
+        {T.MONTH_HINT}
         <Pick input="0" onPick={submit}>
-          0 : 이전 화면
+          {T.BACK_HINT}
         </Pick>
       </div>
       <Prompt onSubmit={submit} onBack={() => submit("0")} />

@@ -10,7 +10,7 @@ import { useGame } from "../game/GameProvider";
 import { Pick } from "./Pick";
 import { Prompt } from "./Prompt";
 import { ScrollPane } from "../fx/Monitor";
-import { COVER_HINT, EXIT_FAILED, EXIT_HINT } from "./Letter";
+import { COVER_HINT, EXIT_FAILED, EXIT_HINT } from "../text/letter";
 import { finaleLines } from "./Finale";
 import { nickClass } from "./ChatRoom";
 import { applyNoteCommand, diffLetters, parseAccuse, type NoteEntry } from "./ruleNote";

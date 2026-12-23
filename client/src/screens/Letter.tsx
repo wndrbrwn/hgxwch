@@ -1,4 +1,5 @@
 // 편지 뷰어. 받은 버전을 보여 주고, 지워진 줄은 쓰인 뒤 줄이 그어진다.
+import * as T from "../text/letter";
 import { LINE_NOISY } from "../text/line";
 import { isExit } from "../text/commands";
 import { HR } from "./hr";
@@ -10,11 +11,6 @@ import { useTypewriter } from "../fx/useTypewriter";
 import { ScrollPane } from "../fx/Monitor";
 import { Pick } from "./Pick";
 import { Prompt } from "./Prompt";
-
-export const EXIT_HINT = "※ 대화방으로 돌아가기 0 또는 /q";
-/** 4막 PC방에서 겹쳐 열었을 때. 돌아갈 대화방이 없다 */
-export const COVER_HINT = "※ 덮기 0 또는 /q";
-export const EXIT_FAILED = "대화방으로 돌아가지 못했습니다. 잠시 후 다시 입력하세요.";
 
 const GLYPHS = ["▒", "░", "▓", "□"];
 
@@ -65,7 +61,7 @@ export function LetterBody({ letter, cps }: { letter: LetterView; cps: number })
   const typed = useTypewriter("x".repeat(total), cps).length;
   const parts = visibleParts(segs, typed);
   return (
-    <div role="document" aria-label={`편지 ${letter.version}`}>
+    <div role="document" aria-label={T.letterLabel(letter.version)}>
       {segs.map((s, i) => {
         const p = parts[i];
         // 아직 쓰기 시작하지 않은 줄은 그리지 않는다. 본문 칸이 쓰는 줄을 따라 내려간다 (빈 줄만 미리 깔려 아래로 밀리지 않게)
@@ -86,11 +82,10 @@ export function LetterBody({ letter, cps }: { letter: LetterView; cps: number })
 export type LetterEditReq = { kind: "delete_letter" } | { kind: "delete_line"; line: number };
 export function parseLetterEdit(t: string): LetterEditReq | null {
   const c = t.trim();
-  if (c === "/삭제" || c === "삭제") return { kind: "delete_letter" };
-  const m = /^\/?지우기\s+(\d+)$/.exec(c);
-  return m ? { kind: "delete_line", line: Number(m[1]) } : null;
+  if (T.isDelete(c)) return { kind: "delete_letter" };
+  const line = T.deleteLineNo(c);
+  return line !== null ? { kind: "delete_line", line } : null;
 }
-export const YES_INPUTS = new Set(["y", "Y", "ㅛ", "예"]);
 
 /** onExit이 있으면 나갈 때 대화방으로 옮기지 않고 그것을 부른다 (4막 PC방에서 겹쳐 열 때) */
 export function Letter({ onExit }: { onExit?: () => void } = {}) {
@@ -113,7 +108,7 @@ export function Letter({ onExit }: { onExit?: () => void } = {}) {
         : { type: "letter_edit", version, kind: "delete_line", line_no: req.line },
     );
     if (!res) return; // 통신 오류는 GameProvider가 알린다
-    setInfo(res.accepted ? "삭제되었습니다." : "지울 수 없습니다.");
+    setInfo(res.accepted ? T.DELETED : T.NOT_DELETED);
     // 줄이 그어졌을 수 있으니 다시 읽는다. 편지를 통째로 지웠으면 목록이 줄며 화면이 바뀐다
     if (res.accepted && req.kind === "delete_line") void getLetter(version).then(setLetter, () => undefined);
   };
@@ -127,7 +122,7 @@ export function Letter({ onExit }: { onExit?: () => void } = {}) {
       .then((l) => live && setLetter(l))
       .catch((e: unknown) => {
         if (!live) return;
-        setErr(e instanceof ApiError && e.status === 404 ? "받은 편지가 없습니다." : LINE_NOISY);
+        setErr(e instanceof ApiError && e.status === 404 ? T.NO_LETTERS : LINE_NOISY);
       });
     return () => {
       live = false;
@@ -137,44 +132,44 @@ export function Letter({ onExit }: { onExit?: () => void } = {}) {
   const submit = (t: string) => {
     if (confirm) {
       setConfirm(null);
-      if (YES_INPUTS.has(t.trim())) return void edit(confirm);
-      return setInfo("취소했습니다.");
+      if (T.isYes(t)) return void edit(confirm);
+      return setInfo(T.CANCELLED);
     }
     const e = parseLetterEdit(t);
     if (e && version) {
-      if (e.kind === "delete_line" && !letter?.lines.some((l) => l.no === e.line && l.text != null)) return setInfo("그런 줄이 없습니다.");
+      if (e.kind === "delete_line" && !letter?.lines.some((l) => l.no === e.line && l.text != null)) return setInfo(T.NO_LINE);
       return setConfirm(e);
     }
     if (isExit(t)) return onExit ? onExit() : void move("chat_room").then((ok) => setExitErr(!ok));
-    if (t === "/정보" || t === "정보") return void senderInfo();
+    if (T.isInfo(t)) return void senderInfo();
     const n = Number(t);
     if (Number.isInteger(n) && n >= 1 && n <= versions.length) {
       setSel(n - 1);
       setInfo(null);
     }
   };
-  const from = letter ? letter.from_handle || "(알 수 없음)" : "";
+  const from = letter ? letter.from_handle || T.UNKNOWN_SENDER : "";
   // 보낸 사람 정보: 서버가 이벤트로 답하면 그 문구, 아니면 대화명만
   const senderInfo = async () => {
     if (!version) return;
-    const res = await act({ type: "command", command: "/정보", target: `${version}_sender` });
+    const res = await act({ type: "command", command: T.SENDER_COMMAND, target: `${version}_sender` });
     const said = (res?.events ?? []).flatMap((e) => ("step" in e && e.step === "system_msg" ? [e.text] : []));
-    setInfo(said.length ? said.join(" ") : `대화명 : ${from}`);
+    setInfo(said.length ? said.join(" ") : T.senderLine(from));
   };
   return (
     <div className="lt-play">
       <div className="hi">
-        {letter ? `[편지함] ${letter.version} · 보낸이 ${from} · ${letter.received_at.replace("T", " ")}` : "[편지함]"}
+        {letter ? T.boxHead(letter.version, from, letter.received_at.replace("T", " ")) : T.BOX_TITLE}
       </div>
       <div className="dim">
         <Pick input="0" onPick={submit}>
-          {onExit ? COVER_HINT : EXIT_HINT}
+          {onExit ? T.COVER_HINT : T.EXIT_HINT}
         </Pick>
       </div>
       <div>{HR}</div>
       {/* 머리줄과 아래 안내는 고정, 편지 본문만 이 칸에서 스크롤한다 (긴 편지에서 머리줄이 밀려 올라가지 않게) */}
       <ScrollPane className={`lt-body${letter ? " lt-paper" : ""}`}>
-        {versions.length === 0 && <div className="dim">받은 편지가 없습니다.</div>}
+        {versions.length === 0 && <div className="dim">{T.NO_LETTERS}</div>}
         {err && <div className="sys">{err}</div>}
         {letter && <LetterBody key={letter.version} letter={letter} cps={timing.typeCps * 4} />}
       </ScrollPane>
@@ -182,25 +177,25 @@ export function Letter({ onExit }: { onExit?: () => void } = {}) {
       {info && <div className="sys">{info}</div>}
       {confirm && (
         <div className="hi">
-          {confirm.kind === "delete_letter" ? "이 편지를 지우시겠습니까? (Y/N)" : `${confirm.line}번 줄을 지우시겠습니까? (Y/N)`}
+          {confirm.kind === "delete_letter" ? T.ASK_DELETE_LETTER : T.askDeleteLine(confirm.line)}
         </div>
       )}
       <div className="dim">
-        {versions.length > 1 ? `1~${versions.length} : 편지 고르기   ` : ""}
-        <Pick input="/정보" onPick={submit}>
-          /정보 : 보낸 사람
+        {versions.length > 1 ? T.pickHint(versions.length) : ""}
+        <Pick input={T.INFO} onPick={submit}>
+          {T.INFO_HINT}
         </Pick>
         {version && (
           <>
             {"   "}
-            <Pick input="/삭제" onPick={submit}>
-              /삭제 : 지우기
+            <Pick input={T.DELETE} onPick={submit}>
+              {T.DELETE_HINT}
             </Pick>
           </>
         )}
-        {onExit ? "   0 또는 /q : 덮기" : "   0 또는 /q : 대화방"}
+        {`   ${onExit ? T.COVER : T.TO_ROOM}`}
       </div>
-      {exitErr && <div className="sys">{EXIT_FAILED}</div>}
+      {exitErr && <div className="sys">{T.EXIT_FAILED}</div>}
       <Prompt onSubmit={submit} onBack={() => submit("0")} />
     </div>
   );

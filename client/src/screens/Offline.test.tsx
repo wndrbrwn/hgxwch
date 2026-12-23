@@ -4,7 +4,7 @@ import { MockApiClient } from "../api/mock/server";
 import { GameProvider } from "../game/GameProvider";
 import { initialGameState, reduce, type GameState } from "../game/state";
 import { addRecipients, fmtCountdown, HALLWAY_MS, lightOffDelay, Offline } from "./Offline";
-import { COVER_HINT } from "./Letter";
+import { COVER_HINT } from "../text/letter";
 
 afterEach(cleanup);
 
