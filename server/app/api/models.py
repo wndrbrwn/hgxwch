@@ -114,6 +114,14 @@ class LineView(ApiModel):
     state: Literal["open", "no_carrier"] = "open"
 
 
+class MemoItem(ApiModel):
+    """주인공이 모니터 옆 종이에 적어 둔 할 일 한 줄. 지금 무엇을 하면 되는지를 주인공의 말로 적는다."""
+
+    id: str
+    text: str = Field(examples=["은하수 어디 갔는지 물어보기"])
+    done: bool = Field(False, description="다 한 일. 지우지 않고 줄을 긋는다")
+
+
 class SessionState(ApiModel):
     """클라이언트에 보여도 되는 게임 상태 전부."""
 
@@ -131,6 +139,7 @@ class SessionState(ApiModel):
     clues: list[ClueView] = []
     letters: list[str] = Field([], description="받은 편지 버전 id. 본문은 GET letters")
     rule_notes: list[RuleNoteEntry] = []
+    memo: list[MemoItem] = Field([], description="모니터 옆 할 일 종이. 이 밤에 적힌 것만, 적힌 순서대로")
     unlocked_areas: list[str] = []
     ending: str | None = None
     anomalies: AnomalyView | None = None
@@ -151,6 +160,7 @@ class SessionStatePatch(ApiModel):
     room: RoomView | None = None
     letters: list[str] | None = None
     rule_notes: list[RuleNoteEntry] | None = None
+    memo: list[MemoItem] | None = None
     unlocked_areas: list[str] | None = None
     ending: str | None = None
     line: LineView | None = None
