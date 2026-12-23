@@ -57,6 +57,15 @@ class Told:
 
 
 @dataclass
+class Waited:
+    """02:22의 아이디 앞에서 첫마디를 하기까지. 끝까지 말하지 않았으면 said가 False."""
+
+    sec: int
+    said: bool
+    erased: bool = False  # 그동안 쳤다가 지웠다
+
+
+@dataclass
 class Awaited:
     """먼저 안부를 물은 사람이 대답을 기다린다. 무슨 대답에든 맞는 써 둔 말로 받는다."""
 
@@ -98,3 +107,50 @@ def ready(s: GameSession, t: ChatterThread) -> bool:
     if t.again:
         return True
     return t.recalls not in s.recalled and s.night not in s.recalled.values()  # 하룻밤에 하나만
+
+
+# ------------------------------------------------------------------ 02:22에 망설인 시간
+
+FAST_SEC = 10  # 읽고 치는 시간까지 이 안이면 기다렸다는 듯 대답한 것이다
+SLOW_SEC = 20
+WON_PER_SEC = 45 / 180  # 시내 통화 3분에 45원
+
+
+def entity_came(s: GameSession, now: float) -> None:
+    s.live.entity_since, s.live.entity_erased = now, False
+
+
+def first_word(s: GameSession, now: float, *, said: bool = True) -> None:
+    """그 아이디가 있는 동안의 첫마디, 또는 말없이 나간 때. 한 밤에 한 번만 적는다."""
+    since, s.live.entity_since = s.live.entity_since, None
+    if since is not None and s.traces.enabled:
+        s.waited[s.night] = Waited(round(now - since), said, s.live.entity_erased)
+
+
+def erased_something(s: GameSession) -> None:
+    if s.live.entity_since is not None:
+        s.live.entity_erased = True
+
+
+def last_wait(s: GameSession) -> Waited | None:
+    """바로 전에 02:22를 겪은 밤의 기록."""
+    return next((w for n, w in sorted(s.waited.items(), reverse=True) if n < s.night), None)
+
+
+def wait_kind(s: GameSession) -> str | None:
+    """fast | slow | erased | silent. 어중간하면 None (아무도 말하지 않는다)."""
+    w = last_wait(s)
+    if w is None:
+        return None
+    if not w.said:
+        return "erased" if w.erased else "silent"
+    return "fast" if w.sec <= FAST_SEC else "slow" if w.sec >= SLOW_SEC else None
+
+
+def fill(s: GameSession, text: str) -> str:
+    """대사의 자리표시자를 채운다."""
+    text = text.replace("{handle}", (s.handle or "").replace("★", ""))
+    w = last_wait(s)
+    if w is not None:
+        text = text.replace("{wait}", str(w.sec)).replace("{won}", str(max(1, round(w.sec * WON_PER_SEC))))
+    return text

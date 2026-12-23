@@ -132,6 +132,7 @@ def loads(raw: str, new_clock: Callable[[], Any], greet_window_sec: float = 60.0
     s.chatter.typing = s.chatter.blocked_since = None
     for owed in s.human.owed.values():
         owed.due = None
+    s.live.entity_since = None  # 껐다 켠 사이를 망설인 시간으로 세지 않는다
     s.live.room_sent = None  # 새 화면에 인원을 다시 보낸다
     s.sent_msgs = OrderedDict()
     for pb in s.playbacks:  # 연출 시계는 0부터 다시 돈다. 옛 시각까지 기다리면 장면이 몇 분씩 멈춘다

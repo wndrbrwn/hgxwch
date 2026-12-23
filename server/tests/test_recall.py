@@ -12,6 +12,7 @@ from app.content import load_content
 from app.content.loader import default_content_dir
 from app.game import EventRunner, SessionStore, recall
 from app.game.chatter import ChatterPlayer
+from app.game.live import LiveRules
 from app.game.persist import dumps, loads
 from app.game.topics import TopicTracker
 from app.llm.fake import FakeProvider
@@ -205,3 +206,51 @@ def test_other_words_are_answered_as_usual(content, game, text):
 def test_every_topic_can_come_back(content):
     said = {t.recalls for t in content.chatter if t.recalls and not t.again}
     assert said == set(recall.TOPICS)
+
+
+# ------------------------------------------------------------------ 02:22에 망설인 시간
+
+
+@pytest.fixture
+def at_222(content, game, monkeypatch):
+    s, p, clock = game
+    live = LiveRules(content, EventRunner(content))
+    monkeypatch.setattr("app.game.live.time.monotonic", clock)
+    live._join(s, "은하수", announce=False)
+    return s, p, clock, live
+
+
+@pytest.mark.parametrize(
+    ("sec", "act", "kind"),
+    [(4, "say", "fast"), (15, "say", None), (41, "say", "slow"), (41, "erase", "erased"), (41, "", "silent")],
+)
+def test_the_time_spent_facing_the_id_is_read_out_the_next_night(content, at_222, sec, act, kind):
+    s, p, clock, live = at_222
+    if act == "erase":
+        recall.erased_something(s)
+    clock.t += sec
+    if act == "say":
+        live.on_message(s, "room", "누구세요", None)
+        clock.t += 30
+        live.on_message(s, "room", "저기요", None)  # 두 번째 말부터는 세지 않는다
+    live._leave(s, "은하수", announce=False)
+    assert recall.wait_kind(s) is None  # 그날 밤에는 꺼내지 않는다
+    next_night(s, ["0000", "별사탕"], "23:50")
+    assert s.waited["n1"].sec == sec and recall.wait_kind(s) == kind
+    said = [e.chunk for e in run(p, s, clock) if f"{sec}초" in e.chunk]
+    assert len(said) == (0 if kind is None else 1)
+    assert all("철수" in line for line in said)
+
+
+def test_the_wait_is_not_kept_when_the_record_is_off(at_222):
+    s, _, clock, live = at_222
+    s.traces.enabled = False
+    clock.t += 41
+    live.on_message(s, "room", "누구세요", None)
+    assert s.waited == {}
+
+
+def test_a_restart_in_the_middle_is_not_counted_as_waiting(content, at_222):
+    s, _, _, _ = at_222
+    back = loads(dumps(s), SessionStore(content).new_clock)
+    assert back.live.entity_since is None

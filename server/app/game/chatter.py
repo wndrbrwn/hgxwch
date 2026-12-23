@@ -90,6 +90,8 @@ class ChatterPlayer:
             return False
         if t.recalls is not None and not recall.ready(s, t):
             return False
+        if t.waited is not None and t.waited != recall.wait_kind(s):
+            return False
         if t.again and any(
             d.again and d.lines[0].npc == t.lines[0].npc for d in self._c.chatter if d.id in s.chatter.done
         ):
@@ -154,7 +156,7 @@ class ChatterPlayer:
         st = s.chatter
         ln = t.lines[st.line]
         npc = self._c.characters[ln.npc]
-        text = ln.text.replace("{handle}", (s.handle or "").replace("★", ""))
+        text = recall.fill(s, ln.text)
         channel: Channel = "whisper" if t.whisper else "room"
         if st.typing is None and not t.absent:  # 먼저 입력 중을 켜고, 타자 시간이 지나면 줄을 보낸다
             st.typing = npc.handle
