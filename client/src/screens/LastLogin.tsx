@@ -1,5 +1,6 @@
 // 2007년 서비스 종료일의 마지막 접속. 엔딩마다 content/acts/act4.yaml epilogue_2007에 적힌 일을 화면으로 보여 준다.
 // 무슨 일인지는 말하지 않는다. 소리도 갑작스러운 변화도 없다. 줄은 하나씩만 늘어난다.
+import { typingLine } from "../text/chatRoom";
 import { useEffect, useMemo, useState } from "react";
 import { HR } from "./hr";
 import { nickClass } from "./ChatRoom";
@@ -45,7 +46,7 @@ function SceneA({ t, me }: { t: number; me: string }) {
       {all.slice(0, shown).map((m, i) => (
         <div key={i} className={i === 6 ? "hi" : undefined}>{`${padCells(m, 14)}접속 2000-01-01 00:00   종료 --:--`}</div>
       ))}
-      {t >= 16 && t < 20 && <div className="dim">{`${me}님이 입력 중…`}</div>}
+      {t >= 16 && t < 20 && <div className="dim">{typingLine([me])}</div>}
       {t >= 20 && (
         <>
           <div> </div>
@@ -62,7 +63,7 @@ function SceneB({ t, me, words }: { t: number; me: string; words: string }) {
     <>
       <Room members={[me]} />
       <div className="ll-gap" />
-      <div className="dim">{t >= 6 ? `${LEFT}님이 입력 중…` : " "}</div>
+      <div className="dim">{t >= 6 ? typingLine([LEFT]) : " "}</div>
       <div className="ll-input" aria-label="입력창">
         {`> ${chars.slice(0, typedAt(t, 11)).join("")}`}
         <span className="cursor">█</span>

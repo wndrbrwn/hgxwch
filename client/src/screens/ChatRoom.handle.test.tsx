@@ -2,7 +2,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { MockApiClient } from "../api/mock/server";
 import type { ActionResult } from "../api/types";
 import { GameProvider } from "../game/GameProvider";
-import { ChatRoom, HANDLE_HELP, NOTHING_SAVED, parseHandleChange } from "./ChatRoom";
+import { HANDLE_HELP, NOTHING_SAVED, parseHandleChange } from "../text/chatRoom";
+import { ChatRoom } from "./ChatRoom";
 
 afterEach(cleanup);
 
@@ -100,7 +101,7 @@ it("/저장로그는 서버 명령으로 보내고, 돌아온 줄을 대화창�
 });
 
 it("하다 만 귓속말과 모르는 명령은 대화로 새지 않는다", async () => {
-  const { isWhisperTry, parseWhisper, UNKNOWN_COMMAND } = await import("./ChatRoom");
+  const { isWhisperTry, parseWhisper, UNKNOWN_COMMAND } = await import("../text/chatRoom");
   for (const t of ["/w", "/귓", "/귓 별사탕", "/ㅈ 별사탕"]) expect(isWhisperTry(t)).toBe(true);
   for (const t of ["/www", "/귓밥", "귓"]) expect(isWhisperTry(t)).toBe(false);
   expect(parseWhisper("/ㅈ 별사탕 안녕")).toEqual({ to: "별사탕", text: "안녕" });

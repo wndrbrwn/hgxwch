@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { MockApiClient } from "../api/mock/server";
 import { SCREENS } from "../api/types";
 import { App } from "../App";
-import { ROOM_HINT } from "./ChatRoom";
+import { ROOM_HINT } from "../text/chatRoom";
 import { SCREEN_VIEWS } from "./ScreenRouter";
 
 afterEach(cleanup);
