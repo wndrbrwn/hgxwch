@@ -3,6 +3,8 @@ import { goUntil, signup, type } from "./helpers";
 
 // 전화 요금과 NO CARRIER. 서버가 보낼 patch를 응답 앞에 끼워 넣어, 상태 줄이 넘치지 않고 대화가 이어지는지 본다
 test("전화 요금이 상태 줄에 오르고, NO CARRIER 뒤에도 대화방에 남는다", async ({ page }) => {
+  // 밤의 이야기는 흘려보내지 않는다. 1막에는 우연히 접속이 끊겨 메뉴로 돌아가는 일이 있어, 느린 기계에서는 그것이 먼저 온다
+  await page.route("**/events", () => {});
   await signup(page);
   await goUntil(page, "chat_room", 60_000);
   let line = { units: 88, state: "open" };

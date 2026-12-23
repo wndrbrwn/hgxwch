@@ -31,9 +31,21 @@ export async function towardRoom(page: Page): Promise<string> {
 
 export const goUntil = (page: Page, to: string, timeout = 120_000) => expect.poll(() => towardRoom(page), { timeout, intervals: [1000] }).toBe(to);
 
-/** 대화방에서 밤을 보낸다. 밤이 끝나 방(VHS)이 나오면 테이프를 끄고 다음 밤으로 */
+/**
+ * 대화방에서 밤을 보낸다. 밤이 끝나 방(VHS)이 나오면 테이프를 끄고 다음 밤으로.
+ * 느린 기계에서는 대화방에 닿기 전에 밤이 다 가기도 한다. 그때는 끊긴 화면에서 넘어간다
+ */
 export async function passNight(page: Page) {
-  await goUntil(page, "room_vhs");
-  await type(page, "0");
+  let end = "";
+  await expect
+    .poll(
+      async () => {
+        end = await towardRoom(page);
+        return end === "room_vhs" || end === "cut_off";
+      },
+      { timeout: 120_000, intervals: [1000] },
+    )
+    .toBe(true);
+  await type(page, end === "cut_off" ? "1" : "0");
   await expect(page.locator("[data-screen=main_menu]")).toBeVisible({ timeout: 30_000 });
 }
