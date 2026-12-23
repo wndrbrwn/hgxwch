@@ -11,7 +11,7 @@ import { Atlas, createEngine, place, translation, type Camera, type Light, type 
 import { loadGlass, saveGlass } from "../game/glass";
 import { chores, label, newNight, settle, steamy, TAPE_SEC, twice, use, type Ctx, type RoomState } from "./chores";
 import {
-  BAKE_LIGHTS, LAMPS, buildChair, buildCurtain, buildDoor, buildFlake, buildFog, buildFoot, buildFootShadow, buildFurniture, buildLamp, buildRamen, buildShell, buildSlips, CHAIR_IN, CHAIR_OUT,
+  BAKE_LIGHTS, LAMPS, buildChair, buildCurtain, buildDoor, buildFlake, buildFog, buildFoot, buildFootShadow, buildFurniture, buildLamp, buildRamen, buildShell, buildSlips, buildStars, CHAIR_IN, CHAIR_OUT,
   deskCamera, doorModel, FLAKES, flakeAt, GROUND_Y, LIE, STAND, type SpotId,
 } from "./room";
 import { useGlRestore } from "./glRestore";
@@ -305,6 +305,7 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
         door: selfShade(buildDoor(tiles)), chair: selfShade(buildChair(tiles)), open: selfShade(buildCurtain(tiles, false)), closed: selfShade(buildCurtain(tiles, true)),
         sneaker: eng.mesh(buildFoot(tiles, false)), dress: eng.mesh(buildFoot(tiles, true)), flake: eng.mesh(buildFlake(tiles)), shadow: eng.mesh(buildFootShadow(tiles)),
         cup: eng.mesh(buildRamen(tiles, false)), cupOpen: eng.mesh(buildRamen(tiles, true)), fog: eng.mesh(buildFog(tiles)),
+        stars: eng.mesh(buildStars(tiles, 7, false)), stars8: eng.mesh(buildStars(tiles, 8, false)), glow: eng.mesh(buildStars(tiles, 7, true)), glow8: eng.mesh(buildStars(tiles, 8, true)),
       };
       let slips: Mesh | null = null;
       const painted: Record<string, string> = {};
@@ -486,6 +487,7 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
           { mesh: m.shell }, { mesh: m.furniture }, { mesh: f > 0.4 ? m.lampOn : m.lampOff }, { mesh: m.door, model: doorModel(w.doorAngle) },
           { mesh: m.chair, model: w.mode === "walk" ? CHAIR_OUT : CHAIR_IN }, { mesh: w.room.curtain ? m.closed : m.open },
         ];
+        items.push({ mesh: f > 0.4 ? (odd.stars === 8 ? m.stars8 : m.stars) : odd.stars === 8 ? m.glow8 : m.glow });
         w.feetVisible = false;
         if (walk) {
           const mesh = odd.shoes === "dress" ? m.dress : m.sneaker;

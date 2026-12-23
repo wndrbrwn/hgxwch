@@ -427,6 +427,22 @@ const keyboard: P = (c, w, h) => {
       key(x, y, kw * 0.93, row === 0 || k === 0 || k > 12);
     }
 };
+/** 야광별: 끝이 둥근 플라스틱 별 */
+const star: P = (c, w, h) => {
+  c.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2 - Math.PI / 2;
+    const k = (i % 2 ? 0.22 : 0.46) * w;
+    c.lineTo(w / 2 + Math.cos(a) * k, h / 2 + Math.sin(a) * k);
+  }
+  c.closePath();
+  c.lineJoin = "round";
+  c.lineWidth = w * 0.06;
+  c.fillStyle = c.strokeStyle = "#dfe6c4";
+  c.fill();
+  c.stroke();
+};
+
 /** 창에 쓴 것: 내가 쓴 자국, 바깥에서 쓴 자국 */
 export interface Written {
   own: string;
@@ -833,6 +849,7 @@ export function paintRoom(a: Atlas) {
     linen: t(linen),
     fruit: t(plastic([226, 122, 34], 251, 0.2)),
     light: t(lampTube, 8, 8),
+    star: t(star, 64, 64),
     fog: t(fogPaint(0, { own: "", other: "" }), 512, 266),
   };
 }

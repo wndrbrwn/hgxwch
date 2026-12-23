@@ -225,6 +225,13 @@ describe("방에서 하는 일", () => {
     expect(twice(wiped.state, "n2")).toBe(true);
     expect(label("window", wiped.state, c2)).toBe("커튼 치기");
   });
+  it("야광별은 올려다보아야 보이고, 셋째 밤부터 하나가 더 있다. 불을 꺼야 센다", () => {
+    expect(pick({ ...STAND, pitch: 0.95 })).toBe("ceiling");
+    expect(pick({ ...STAND, pitch: 0 })).not.toBe("ceiling");
+    const dark = use("light", newNight(), ctx()).state;
+    expect(use("ceiling", newNight(), ctx({ odd: strange("n3", null) })).lines).toEqual(["야광별이다.", "일곱 개 붙였다."]);
+    expect(["n1", "n2", "n3", "n4", "n5"].map((n) => use("ceiling", dark, ctx({ odd: strange(n, null) })).lines[0])).toEqual(["일곱 개다.", "일곱 개다.", "여덟 개다.", "여덟 개다.", "여덟 개다."]);
+  });
   it("창에 쓸 때는 창 한가운데를 본다", () => {
     const cam = facing({ ...STAND, yaw: 2 }, "window");
     const f = forward(cam.yaw, cam.pitch);

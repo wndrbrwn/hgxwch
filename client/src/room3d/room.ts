@@ -28,7 +28,7 @@ export const SOLIDS: readonly Rect[] = [
 ];
 
 export type SpotId =
-  | "computer" | "phone" | "memo" | "calendar" | "window" | "books" | "cassette" | "radio" | "door" | "boiler" | "light" | "ramen" | "bed" | "wardrobe" | "slips" | "poster";
+  | "computer" | "phone" | "memo" | "calendar" | "window" | "books" | "cassette" | "radio" | "door" | "boiler" | "light" | "ramen" | "bed" | "wardrobe" | "slips" | "poster" | "ceiling";
 export interface Spot {
   id: SpotId;
   box: Aabb;
@@ -52,6 +52,7 @@ export const SPOTS: readonly Spot[] = [
   spot("bed", [-1.8, 0, -0.75], [-0.85, 0.3, 1.25]),
   spot("wardrobe", [-1.8, 0, 1.4], [-0.9, 1.7, 2]),
   spot("slips", [-1.8, 0.9, -0.7], [-1.74, 1.75, 1.2]),
+  spot("ceiling", [-0.95, H - 0.03, -1.85], [1.25, H, -0.4]),
 ];
 /** 손이 닿는 거리 (눈에서). 창은 조금 멀어도 내다본다 */
 export const REACH = 1.95;
@@ -435,6 +436,20 @@ export function buildFootShadow(t: RoomTiles): MeshBuilder {
   // 바짓단이 살짝 퍼지고, 그 아래 구두코가 둥글게 비친다
   const half = (v: number) => (v < 0.82 ? 0.062 + v * 0.008 : v < 0.88 ? 0.074 : 0.056 * Math.sqrt(Math.max(0, 1 - ((v - 0.88) / 0.12) ** 2)) + 0.004);
   return new MeshBuilder().sheet(4, 26, (s, v) => [(s - 0.5) * 2 * half(v) + Math.sin(v * 9) * 0.003, WIN.y1 + 0.075 - v * (WIN.y1 - WIN.y0 + 0.07), z], t.curtain, { tint: [0.3, 0.2, 0.2], glow: 1 });
+}
+
+/** 천장에 붙인 야광별: x, z, 크기, 돌아간 각도. 누우면 보이는 쪽이다. 여덟째는 셋째 밤부터 */
+const STARS = [
+  [-0.62, -0.95, 0.1, 0.3], [-0.2, -1.45, 0.075, 1.1], [0.08, -0.82, 0.12, 0.1], [0.42, -1.2, 0.08, 0.7], [0.66, -1.72, 0.1, 0.5], [0.95, -0.95, 0.075, 0.2], [-0.42, -1.75, 0.085, 0.9],
+  [1.12, -1.5, 0.1, 0.45],
+] as const;
+export function buildStars(t: RoomTiles, count: number, dark: boolean): MeshBuilder {
+  const b = new MeshBuilder();
+  for (const [x, z, size, turn] of STARS.slice(0, count)) {
+    const p = (dx: number, dz: number): V3 => [x + (dx * Math.cos(turn) - dz * Math.sin(turn)) * size, H - 0.006, z + (dx * Math.sin(turn) + dz * Math.cos(turn)) * size];
+    b.quad(p(-0.5, 0.5), p(0.5, 0.5), p(0.5, -0.5), p(-0.5, -0.5), t.star, dark ? { cell: 9, glow: 1, tint: [0.42, 0.72, 0.34] } : { cell: 9, tint: [1.02, 1.08, 0.86] });
+  }
+  return b;
 }
 
 /** 창유리에 서린 김. 문틀 바로 뒤, 쇠창살 앞 */

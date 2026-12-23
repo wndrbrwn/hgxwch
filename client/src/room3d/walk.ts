@@ -51,6 +51,7 @@ export function pick(cam: Camera): SpotId | null {
   const f = forward(cam.yaw, 0);
   let near: { id: SpotId; score: number } | null = null;
   for (const s of SPOTS) {
+    if (s.id === "ceiling") continue; // 올려다보아야 고른다
     const cx = Math.max(s.box.min[0], Math.min(s.box.max[0], cam.pos[0]));
     const cz = Math.max(s.box.min[2], Math.min(s.box.max[2], cam.pos[2]));
     const mx = (s.box.min[0] + s.box.max[0]) / 2 - cam.pos[0];

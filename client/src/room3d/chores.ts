@@ -109,6 +109,7 @@ export function label(id: SpotId, s: RoomState, c: Ctx): string {
     case "wardrobe": return T.DO.wardrobe;
     case "slips": return T.DO.wall;
     case "poster": return T.DO.poster;
+    case "ceiling": return T.DO.ceiling;
   }
 }
 
@@ -175,6 +176,7 @@ export function use(id: SpotId, s: RoomState, c: Ctx): Use {
       return say(T.BED[c.night] ?? T.NOT_YET_BED);
     case "wardrobe": return c.night === "n3" || c.night === "n4" ? say(T.SAY.zipper) : say(T.SAY.jacket);
     case "poster": return say(T.SAY.poster);
+    case "ceiling": return say(s.light ? T.SAY.starsLit : T.SAY.starsDark[c.odd.stars]);
     case "slips": {
       const last = c.clues.slice(-3).map((x) => x.name);
       return last.length ? say([T.slipCount(c.clues.length), last.join(" / ")]) : say(T.SAY.wallpaper);

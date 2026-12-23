@@ -39,6 +39,7 @@ export const DO = {
   wardrobe: "옷장",
   wall: "벽",
   poster: "포스터",
+  ceiling: "천장",
 } as const;
 
 /** 만졌을 때의 혼잣말 */
@@ -70,6 +71,8 @@ export const SAY = {
   zipper: ["지퍼가 열려 있다.", "올렸다."],
   jacket: ["고3 때 입던 잠바가 아직 있다."],
   poster: ["천문대에서 받은 거다.", "간 적은 없다. 별사탕이 우편으로 보냈다."],
+  starsLit: ["야광별이다.", "일곱 개 붙였다."],
+  starsDark: { 7: ["일곱 개다."], 8: ["여덟 개다."] },
   wallpaper: ["벽지가 들떴다."],
   notYet: ["아직 안 끓는다."],
   steeping: ["젓가락으로 눌러 놨다."],
