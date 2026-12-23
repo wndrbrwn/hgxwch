@@ -239,7 +239,7 @@ describe("화면 연결", () => {
     expect(roomInfo(session({ screen: "offline" }))).toMatchObject({ canStand: false, elsewhere: true });
   });
   it("형광등을 끄는 연출이면 방 불도 꺼진다. 형광등만 남기는 연출에서는 켜져 있다", () => {
-    const duck = (l: string) => roomInfo({ ...session({}), duck: { layers: [l], sec: 1, hold: false, oneByOne: false } }).dim;
+    const duck = (l: string) => roomInfo({ ...session({}), duck: { layers: [l], off: [l], sec: 1, hold: false, oneByOne: false } }).dim;
     expect(duck("fluorescent")).toBe(true);
     expect(duck("all")).toBe(true);
     expect(duck("all_but_fluorescent")).toBe(false);

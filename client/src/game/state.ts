@@ -74,7 +74,9 @@ export interface GameState {
   /** 서버가 올린 화면 효과 목표. 실제 연출은 공포 연출 엔진이 맡는다. */
   fx: { to: string; sec: number } | null;
   /** 줄여 둔 소리 층. 연출 엔진이 읽는다. */
-  duck: { layers: string[]; sec: number; hold: boolean; oneByOne: boolean } | null;
+  duck: Duck | null;
+  /** 마지막 audio_release가 정한 되돌리는 시간(초) */
+  releaseSec: number;
   /** 소리 재생기가 읽을 효과음 (sfx·play_audio step). 재생기가 비운다. */
   sfx: SfxCue[];
   /** 오프라인 장면 연출 상태 (4막). 화면이 읽고 CSS 단계로 그린다. */
@@ -183,6 +185,7 @@ export const initialGameState: GameState = {
   mirror: null,
   fx: null,
   duck: null,
+  releaseSec: 0,
   sfx: [],
   stage: initialStage,
   clues: [],
@@ -297,6 +300,15 @@ function reduceMsg(state: GameState, msg: GameMsg): GameState {
   }
 }
 
+/** 줄여 둔 소리. layers는 이번에 줄인 층, off는 되돌리기 전까지 줄여 온 층 전부 */
+export interface Duck {
+  layers: string[];
+  off: string[];
+  sec: number;
+  hold: boolean;
+  oneByOne: boolean;
+}
+
 /** 대화방 위에 잠깐 여는 화면. 돌아오면 대화 줄이 그대로 있다. */
 export const ROOM_OVERLAYS: ReadonlySet<Screen> = new Set<Screen>(["letter", "rule_note"]);
 
@@ -387,10 +399,10 @@ function reduceStory(state: GameState, e: StoryEvent): GameState {
     case "audio_duck":
       return {
         ...state,
-        duck: { layers: e.layers, sec: e.sec ?? 0, hold: !!e.hold, oneByOne: !!e.one_by_one },
+        duck: { layers: e.layers, off: [...new Set([...(state.duck?.off ?? []), ...e.layers])], sec: e.sec ?? 0, hold: !!e.hold, oneByOne: !!e.one_by_one },
       };
     case "audio_release":
-      return { ...state, duck: null, fx: null };
+      return { ...state, duck: null, releaseSec: e.sec, fx: null };
     case "typing": {
       // handle이 없으면 대화명을 알 수 없으므로 건너뛴다 (npc id를 화면에 내지 않는다)
       if (!e.handle) return state;

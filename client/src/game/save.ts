@@ -1,6 +1,6 @@
 // 이어서 접속. 서버 세션의 id와 토큰은 브라우저에 남기고, 화면에 있던 것(대화 줄, 쪽지, 장면)은
 // 탭이 살아 있는 동안만(sessionStorage) 남긴다. 플레이어가 친 말이 들어 있어서 창을 닫으면 사라져야 한다.
-import { initialGameState, type GameState } from "./state";
+import { initialGameState, type Duck, type GameState } from "./state";
 
 export interface Save {
   id: string;
@@ -14,12 +14,14 @@ const SNAP = "hgxwch.view";
 const PLACE = "hgxwch.place";
 
 /** 다시 그릴 때 필요한 것만. 소리·효과·입력 중·스스로 쳐지는 글은 이어 붙이지 않는다 */
-export type View = Pick<GameState, "log" | "notes" | "noteSeq" | "storySeq" | "stage" | "actSeen" | "clues" | "outside"> & { localScreen: "room_vhs" | "offline" | null };
+export type View = Pick<GameState, "log" | "notes" | "noteSeq" | "storySeq" | "stage" | "actSeen" | "clues" | "outside" | "duck"> & { localScreen: "room_vhs" | "offline" | null };
 
 export function viewOf(s: GameState): View {
   const screen = s.session?.screen;
   return {
     log: s.log.slice(-200), notes: s.notes, noteSeq: s.noteSeq, storySeq: s.storySeq, stage: { ...s.stage, prefill: null, focus: null }, actSeen: s.actSeen, clues: s.clues, outside: s.outside,
+    // 꺼 둔 소리가 새로 고쳤다고 돌아오지 않게. 이미 꺼진 뒤이므로 바로 끈다
+    duck: s.duck && { ...s.duck, layers: s.duck.off, sec: 0, oneByOne: false },
     localScreen: screen === "room_vhs" || screen === "offline" ? screen : null,
   };
 }
@@ -35,6 +37,10 @@ export function writeView(id: string, s: GameState): void {
     /* 화면 줄은 없어도 이어서 접속할 수 있다 */
   }
 }
+const isDuck = (d: unknown): d is Duck => {
+  const o = d as Partial<Duck> | null | undefined;
+  return !!o && Array.isArray(o.layers) && Array.isArray(o.off);
+};
 function readView(raw: string | null, id: string): Partial<View> | null {
   try {
     const o = JSON.parse(raw ?? "null") as { id?: string; view?: Partial<View> } | null;
@@ -50,7 +56,7 @@ export function loadView(id: string): View | null {
     if (!v) return null;
     const { log, notes, noteSeq, storySeq, stage, actSeen, clues } = initialGameState;
     return {
-      noteSeq: v.noteSeq ?? noteSeq, storySeq: v.storySeq ?? storySeq, actSeen: v.actSeen ?? actSeen, clues: v.clues ?? clues, outside: typeof v.outside === "string" ? v.outside : null, localScreen: v.localScreen ?? null,
+      noteSeq: v.noteSeq ?? noteSeq, storySeq: v.storySeq ?? storySeq, actSeen: v.actSeen ?? actSeen, clues: v.clues ?? clues, outside: typeof v.outside === "string" ? v.outside : null, duck: isDuck(v.duck) ? v.duck : null, localScreen: v.localScreen ?? null,
       log: Array.isArray(v.log) ? v.log : log, notes: Array.isArray(v.notes) ? v.notes : notes, stage: { ...stage, ...v.stage },
     };
   } catch {

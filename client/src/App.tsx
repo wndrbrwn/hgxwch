@@ -55,20 +55,26 @@ function AudioLayer() {
   baseRef.current = base;
   const [ready, setReady] = useState(() => audioEngine() !== null);
   const prevDuck = useRef(state.duck);
+  const duckRef = useRef(state.duck);
+  duckRef.current = state.duck;
   useEffect(() => armAudioUnlock(() => baseRef.current), []);
   useEffect(() => onAudioReady(() => setReady(true)), []);
   useEffect(() => {
     const e = audioEngine();
     const d = state.duck;
     if (e && d) e.duck(d.layers, d.sec, d.oneByOne);
-    else if (e && prevDuck.current && !d) e.release(0, baseRef.current);
+    else if (e && prevDuck.current && !d) e.release(state.releaseSec, baseRef.current);
     prevDuck.current = d;
-  }, [state.duck]);
-  // 설정에서 소리를 바꾸면 줄여 둔 상태가 아닐 때만 층 음량을 맞춘다 (연출 중에는 건드리지 않는다)
+  }, [state.duck, state.releaseSec]);
+  // 소리가 켜지거나 설정에서 소리를 바꾸면 층 음량을 맞춘다. 줄여 둔 동안에는 건드리지 않고, 켜지기 전에 이미 줄인 층은 바로 끈다
   useEffect(() => {
     const e = audioEngine();
-    if (e && !state.duck) e.release(0, base);
-  }, [base, state.duck, ready]);
+    if (!e) return;
+    if (!duckRef.current) e.release(0, base);
+  }, [base, ready]);
+  useEffect(() => {
+    if (ready && duckRef.current) audioEngine()?.duck(duckRef.current.off, 0);
+  }, [ready]);
   // 방 소리: 게임 중(세션이 있고 엔딩 전)에는 형광등·방 울림을, 접속 중에는 전화선 잡음까지 깐다
   const s = state.session;
   const inGame = ready && !!s && s.screen !== "ending";

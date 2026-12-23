@@ -173,3 +173,16 @@ it("새로 고쳐도 게임 밖 안내가 남고, 창을 닫아도 남는 저장
   sessionStorage.clear();
   expect(loadView("s9")?.outside).toBeNull();
 });
+
+it("꺼 둔 소리는 새로 고쳐도 꺼져 있고, 창을 닫으면 남기지 않는다", () => {
+  const ev = (e: object) => ({ type: "sse", event: { type: "event", event_id: "x", ...e } }) as never;
+  let s = reduce(initialGameState, ev({ step: "audio_duck", layers: ["fluorescent"], sec: 4 }));
+  s = reduce(s, ev({ step: "audio_duck", layers: ["modem_hiss"], sec: 6, one_by_one: true }));
+  expect(s.duck?.layers).toEqual(["modem_hiss"]);
+  writeView("s7", s);
+  expect(loadView("s7")?.duck).toMatchObject({ layers: ["fluorescent", "modem_hiss"], sec: 0, oneByOne: false });
+  sessionStorage.clear();
+  expect(loadView("s7")?.duck).toBeNull();
+  s = reduce(s, ev({ step: "audio_release", sec: 8 }));
+  expect(s).toMatchObject({ duck: null, releaseSec: 8 });
+});
