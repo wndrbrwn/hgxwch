@@ -138,4 +138,15 @@ def test_api():
         app.state.sessions.get(body["session_id"], body["token"]).areas.add("homepage_galaxy")
         act(type="move", screen="homepage")
         assert act(type="sign_guestbook", text="안녕하세요")
+        r = client.post(
+            f"{base}/actions", headers=h, json={"type": "sign_guestbook", "text": "죽고 싶어요"}
+        ).json()
+        assert not r["accepted"] and "109" in r["events"][0]["text"]
         assert "안녕하세요" in client.get(f"{base}/homepage/hp_guestbook", headers=h).json()["html"]
+
+
+def test_a_real_cry_for_help_is_never_corrected(content, s):
+    assert guestbook.sign(s, "죽고 싶어요. 이제 안되요", answered=False)
+    late(s)
+    assert "죽고 싶어요" in rows(content, s)[0]
+    assert "별사탕" in rows(content, s)[1]

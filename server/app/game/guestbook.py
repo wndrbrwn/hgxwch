@@ -35,6 +35,7 @@ class GuestEntry:
     at: datetime
     handle: str
     text: str
+    answered: bool = True  # False면 답글이 달리지 않는다
 
     @property
     def reply_at(self) -> datetime:
@@ -43,7 +44,7 @@ class GuestEntry:
         return t if t > self.at else t + timedelta(days=1)
 
 
-def sign(s: GameSession, text: str) -> bool:
+def sign(s: GameSession, text: str, *, answered: bool = True) -> bool:
     """글을 남긴다. 오늘 이미 남겼거나 남길 수 없는 글이면 False."""
     line = " ".join(nfkc(text).split())
     if not s.connected or s.screen != "homepage" or AREA not in s.areas or not s.handle:
@@ -52,7 +53,7 @@ def sign(s: GameSession, text: str) -> bool:
         return False
     if not PiiFilter().check(line, s.real_name).ok:
         return False
-    s.guestbook.append(GuestEntry(s.night, s.clock.now, s.handle, line))
+    s.guestbook.append(GuestEntry(s.night, s.clock.now, s.handle, line, answered))
     return True
 
 
@@ -75,7 +76,8 @@ def replies(s: GameSession, lines: GuestbookReplies) -> list[str | None]:
     out: list[str | None] = []
     used = {"fixed": 0, "clean": 0}
     for e in s.guestbook:
-        if s.clock.now < e.reply_at:
+        # 정말로 힘들다는 말일 수 있는 글에는 답글을 달지 않는다. 상담 안내만 뜬다 (api/routes.py)
+        if s.clock.now < e.reply_at or not e.answered:
             out.append(None)
             continue
         if not s.traces.enabled:

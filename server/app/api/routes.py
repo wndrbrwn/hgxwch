@@ -638,7 +638,12 @@ async def _do_action(request: Request, session_id: SessionId, token: Token, body
             patch = SessionStatePatch(letters=s.visible_letters())
             return ActionResult(accepted=True, events=[StatePatchEvent(patch=patch), *events])
         elif isinstance(body, SignGuestbookAction):
-            return ActionResult(accepted=guestbook.sign(s, body.text))
+            # 정말로 한 말일 수 있다. 글을 받지 않은 때에도 실제 상담 안내는 띄운다
+            help_text = outside_help(body.text)
+            notice = [SystemEvent(text=help_text)] if help_text is not None else []
+            return ActionResult(
+                accepted=guestbook.sign(s, body.text, answered=help_text is None), events=notice
+            )
         elif isinstance(body, AccuseAction):
             result = _endings(request).accuse(s, body.rule_no, body.accused_handle)
             reaction = _endings(request).accusation_reaction(s, body.accused_handle, result)
