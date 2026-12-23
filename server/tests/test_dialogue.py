@@ -200,7 +200,13 @@ def test_messages_endpoint_streams_sse(content):
     assert r.status_code == 200 and r.headers["content-type"].startswith("text/event-stream")
     events = [json.loads(ln[6:]) for ln in r.text.splitlines() if ln.startswith("data: ")]
     assert events[0]["type"] == "state_patch" and "room" in events[0]["patch"]  # 처음 보는 대화방 인원
-    assert [e["type"] for e in events[1:]] == ["npc_typing", "npc_message", "npc_message", "npc_typing", "state_patch"]
+    assert [e["type"] for e in events[1:]] == [
+        "npc_typing",
+        "npc_message",
+        "npc_message",
+        "npc_typing",
+        "state_patch",
+    ]
 
 
 def test_messages_endpoint_rejects_bad_requests(content):

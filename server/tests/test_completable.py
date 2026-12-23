@@ -107,20 +107,54 @@ def test_any_mess_can_still_be_finished(play, content, seed):  # noqa: F811 (픽
     assert ending is not None, (seed, where, p.trail[-6:])
 
 
-@pytest.mark.parametrize("seed", range(2))
-@pytest.mark.parametrize("error", [LLMUnavailable("down"), LLMDailyLimit("spent"), LLMTimeout("slow")])
-def test_the_game_ends_even_if_no_line_is_ever_generated(play, content, seed, error):  # noqa: F811
-    """대사 만들기가 한 번도 안 돼도 1막부터 엔딩까지 간다. 말을 걸면 써 둔 대사가 나온다."""
-    client, clock = play
+DOWN = [LLMUnavailable("down"), LLMDailyLimit("spent"), LLMTimeout("slow")]
+
+
+def _without_generation(client, error):
     dead = FakeProvider([error])
     client.app.state.dialogue._provider = LLMGateway([dead])
     client.app.state.dialogue._quota = CallQuota(QuotaLimits(per_act=8, per_game=30))
+    return dead
+
+
+@pytest.mark.parametrize("error", DOWN, ids=lambda e: type(e).__name__)
+def test_a_quiet_player_reaches_the_last_act_without_generation(play, content, error):  # noqa: F811
+    """대사 만들기가 한 번도 안 돼도 1막부터 4막 엔딩까지 간다. 밤마다 말을 걸면 써 둔 대사가 나온다."""
+    client, clock = play
+    dead = _without_generation(client, error)
+    p = _Player(client, clock, random.Random(1), content)
+    p.post("actions", {"type": "signup", "real_name": "김철수", "handle": "철수"})
+    acts, answered = [], 0
+    for _ in range(80):
+        s = p.s
+        if s.ending is not None:
+            break
+        acts.append(s.act)
+        if client.app.state.events.pending_choice(s):
+            p.post("choices", {"choice": "mc_keep"})
+        elif s.connected:
+            offline = s.scene == "sc_pcbang"
+            if not offline and s.screen != "chat_room":
+                p.sit_down()
+            body = {
+                "channel": "offline" if offline else "room",
+                "text": "어제 산 양말이 짝짝이인데 그냥 신을까요",
+                "client_msg_id": f"q{next(p.ids)}",
+            }
+            answered += "npc_message" in p.post("messages", body).text
+            _listen(client, s, clock, 60)
+        elif not p.sit_down():
+            p.post("advance")
+    assert p.s.ending is not None and sorted(set(acts)) == [1, 2, 3, 4], (p.s.ending, acts)
+    assert answered >= 4
+    assert 0 < len(dead.calls) <= 3  # 안 되는 것을 붙잡고 있지 않는다
+
+
+@pytest.mark.parametrize("seed", range(2))
+def test_any_mess_can_be_finished_without_generation(play, content, seed):  # noqa: F811
+    client, clock = play
+    _without_generation(client, DOWN[0])
     p = _Player(client, clock, random.Random(7000 + seed), content)
     p.post("actions", {"type": "signup", "real_name": "김철수", "handle": "철수"})
     p.mess_about(STEPS)
-    acts = {p.s.act}
-    ending = p.finish()
-    acts.add(p.s.act)
-    assert ending is not None
-    assert max(acts) == 4
-    assert len(dead.calls) <= 3  # 안 되는 것을 붙잡고 있지 않는다
+    assert p.finish() is not None
