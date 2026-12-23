@@ -1,11 +1,10 @@
-# Render 배포 설정 (Blueprint).
+# Render 배포 설정 (Blueprint). 순서는 docs/deploy.md.
 #
 # 주의
-# - 세션은 서버 메모리에 있다. 재시작·슬립 후에는 진행 중인 세션이 사라진다 (디스크 저장 없음).
-# - free 플랜은 15분 무접속이면 슬립, 깨어나는 데 수십 초 걸린다. 첫 글자 지연 목표(p95 2.5초)와 안 맞는다.
-# - Render에서는 로컬 Ollama에 닿지 않는다. openai_compatible Provider와 API 키가 필요하다 (사람이 정한다).
-# - 클라이언트는 itch.io 정적 업로드라 이 서비스에 없다. CORS_ORIGINS에 그 출처를 넣는다.
+# - 화면은 Cloudflare Worker(deploy/edge)가 내주고 /api만 이 서버로 넘긴다. 직접 부르면 403 edge_only.
+# - 무료 플랜은 15분 무접속이면 잠들고 깨는 데 1분쯤 걸린다. 진행 상황은 암호화해 브라우저에 맡긴다.
 # - 비밀값(sync: false)은 Render 대시보드에서 직접 입력한다. 저장소에 넣지 않는다.
+# - 결제 수단을 등록하지 않는다. 유료 전환은 사람이 결정한다.
 
 services:
   - type: web
@@ -20,17 +19,28 @@ services:
       - key: CONTENT_DIR
         value: /app/content
       - key: LLM_PROVIDER
-        value: openai_compatible
-      - key: LLM_BASE_URL     # 예: Provider의 OpenAI 호환 주소
+        value: none           # 써 둔 대사만으로 운영. 모델을 고른 뒤 openai_compatible로 바꾼다
+      # 아래 셋은 openai_compatible일 때만 쓴다. 그때 주석을 푼다
+      # - key: LLM_BASE_URL   # https://api.cloudflare.com/client/v4/accounts/<계정 ID>/ai/v1
+      #   sync: false
+      # - key: LLM_MODEL
+      #   sync: false
+      # - key: LLM_API_KEY
+      #   sync: false
+      - key: EDGE_SECRET      # Worker에 넣은 값과 같게 (32자 이상 무작위)
         sync: false
-      - key: LLM_MODEL
-        sync: false
-      - key: LLM_API_KEY
-        sync: false
-      - key: LLM_SESSION_CALL_LIMIT
-        value: "300"
-      - key: LLM_DAILY_COST_LIMIT_USD   # 0이면 상한 없음. Provider를 정하면 반드시 양수로
-        sync: false
+      - key: SESSION_SEAL_KEY # 바꾸면 브라우저에 맡긴 진행 상황을 못 연다
+        generateValue: true
+      - key: AI_CALLS_PER_ACT
+        value: "8"
+      - key: AI_CALLS_PER_GAME
+        value: "30"
+      - key: AI_CALLS_PER_IP_DAY
+        value: "90"
+      - key: LLM_MAX_RETRIES
+        value: "1"
+      - key: CHAT_LINES
+        value: "1"
       # IP별 요청 제한과 메모리 세션 상한 (architecture 8). 값 0이면 그 제한을 끈다
       - key: RATE_SESSIONS_PER_HOUR
         value: "30"
@@ -42,5 +52,3 @@ services:
         value: "500"
       - key: SESSION_IDLE_HOURS
         value: "24"
-      - key: CORS_ORIGINS     # 예: https://html-classic.itch.zone (쉼표로 여러 개)
-        sync: false
