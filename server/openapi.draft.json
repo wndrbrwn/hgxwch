@@ -940,6 +940,44 @@
         "title": "LetterView",
         "type": "object"
       },
+      "LineView": {
+        "additionalProperties": false,
+        "description": "전화선 상태. 도수가 오르면 전화 요금이 오른다 (1도수 45원). no_carrier여도 접속과 대화는 이어진다.",
+        "properties": {
+          "state": {
+            "default": "open",
+            "enum": [
+              "open",
+              "no_carrier"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "units": {
+            "description": "이번 판의 통화 도수",
+            "minimum": 0.0,
+            "title": "Units",
+            "type": "integer"
+          },
+          "units_max": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "이번 판의 도수 한도. 한도가 없으면 null",
+            "title": "Units Max"
+          }
+        },
+        "required": [
+          "units"
+        ],
+        "title": "LineView",
+        "type": "object"
+      },
       "ListLogsAction": {
         "additionalProperties": false,
         "description": "새벽세시 자료실 파일 목록 (비밀번호로 연 뒤). 날짜순 log_id. 닫혀 있으면 accepted=false.",
@@ -1327,6 +1365,22 @@
         "title": "ReadPostAction",
         "type": "object"
       },
+      "RestoreSessionRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "blob": {
+            "maxLength": 524288,
+            "minLength": 1,
+            "title": "Blob",
+            "type": "string"
+          }
+        },
+        "required": [
+          "blob"
+        ],
+        "title": "RestoreSessionRequest",
+        "type": "object"
+      },
       "RoomView": {
         "additionalProperties": false,
         "properties": {
@@ -1455,6 +1509,28 @@
           "consequence"
         ],
         "title": "RuleViolationEvent",
+        "type": "object"
+      },
+      "SaveSessionResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "blob": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "암호화한 진행 상황. 브라우저에 두었다가 restore로 돌려보낸다. 맡길 것이 없으면 null",
+            "title": "Blob"
+          }
+        },
+        "required": [
+          "blob"
+        ],
+        "title": "SaveSessionResponse",
         "type": "object"
       },
       "SendMessageRequest": {
@@ -1671,6 +1747,17 @@
             "title": "Letters",
             "type": "array"
           },
+          "line": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LineView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "전화선 상태 (전화 요금, NO CARRIER 표시)"
+          },
           "night": {
             "examples": [
               "n1"
@@ -1835,6 +1922,16 @@
               }
             ],
             "title": "Letters"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LineView"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "night": {
             "anyOf": [
@@ -3589,6 +3686,79 @@
         ]
       }
     },
+    "/api/sessions/restore": {
+      "post": {
+        "description": "맡아 둔 덩어리로 같은 판을 이어 간다. 세션 id와 토큰은 그대로다.",
+        "operationId": "restore_session_api_sessions_restore_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreSessionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateSessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "토큰 없음·불일치"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "세션 없음"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "save_invalid: 열 수 없거나 오래된 덩어리"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "요청 제한"
+          }
+        },
+        "summary": "Restore Session",
+        "tags": [
+          "session"
+        ],
+        "x-proposal": true
+      }
+    },
     "/api/sessions/{session_id}/actions": {
       "post": {
         "description": "조사 행동. 판정은 전부 서버. 1막은 signup, move까지 (나머지는 이후 작업).",
@@ -4432,6 +4602,93 @@
         "tags": [
           "chat"
         ]
+      }
+    },
+    "/api/sessions/{session_id}/save": {
+      "post": {
+        "description": "진행 상황을 암호화해 돌려준다. 서버가 쉬었다 깨어나도 이어 갈 수 있게 브라우저가 맡아 둔다.",
+        "operationId": "save_session_api_sessions__session_id__save_post",
+        "parameters": [
+          {
+            "description": "세션 id",
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "description": "세션 id",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "세션 생성 때 받은 토큰",
+            "in": "header",
+            "name": "X-Session-Token",
+            "required": true,
+            "schema": {
+              "description": "세션 생성 때 받은 토큰",
+              "title": "X-Session-Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaveSessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "토큰 없음·불일치"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "세션 없음"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "요청 제한"
+          }
+        },
+        "summary": "Save Session",
+        "tags": [
+          "session"
+        ],
+        "x-proposal": true
       }
     },
     "/api/sessions/{session_id}/state": {

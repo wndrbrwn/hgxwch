@@ -86,6 +86,12 @@ class LLMRateLimited(LLMError):
     retryable = True
 
 
+class LLMDailyLimit(LLMError):
+    """무료 하루 몫을 다 썼다. 날짜(UTC)가 바뀔 때까지 다시 불러도 소용없다."""
+
+    retryable = True  # 다른 Provider가 있으면 그쪽으로는 넘어갈 수 있다
+
+
 class LLMBadResponse(LLMError):
     """요청 거부(4xx)나 해석할 수 없는 응답. 같은 요청을 다시 보내도 소용없다."""
 

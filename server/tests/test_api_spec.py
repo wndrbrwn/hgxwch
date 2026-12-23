@@ -39,6 +39,8 @@ ARCHITECTURE_PATHS = [
 PROPOSED_PATHS = [
     ("get", "/api/sessions/{session_id}/events"),
     ("get", "/api/sessions/{session_id}/letters/{version}"),
+    ("post", "/api/sessions/{session_id}/save"),
+    ("post", "/api/sessions/restore"),
 ]
 
 
