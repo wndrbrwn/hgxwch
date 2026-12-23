@@ -920,6 +920,18 @@ def about_case(text: str) -> bool:
     return bool(_STORY.search(t) or _ABOUT_CASE.search(t))
 
 
+# 다음 밤에 기억할 얘기(recall.py)인데 잡담 낱말에는 없는 말. 그 자리에서도 같은 주제로 받는다
+_TOLD_AS = {
+    "cold": "sick",
+    "sleepless": "sleepy",
+    "coldroom": "weather",
+    "ramen": "hungry",
+    "exam": "exam",
+    "cat": "pet",
+    "broke": "no_money",
+}
+
+
 def small_talk(text: str) -> list[str]:
     """이 말이 건드리는 잡담 주제 (SMALL_TALK 순서)."""
     t = _squash(text).rstrip("~!.?^")
@@ -930,6 +942,8 @@ def small_talk(text: str) -> list[str]:
         found = [topic for topic in found if topic not in _MINE]
     if HURT in found and _NOT_ME.search(t):
         found.remove(HURT)
+    if not found and not _STORY.search(t) and not _ABOUT_CASE.search(t):
+        found = [_TOLD_AS[k] for k in recall.topics_of(text) if k in _TOLD_AS]
     return found
 
 
