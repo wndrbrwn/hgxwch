@@ -153,3 +153,14 @@ def test_stage_narration_is_broken():
 def test_novel_style_and_wrong_endings_are_broken(text):
     assert broken(text, "byeolsatang", "밖에 눈 와요?") and broken(text, "sysop", "무서워요")
     assert not broken("나도 무서워함 ※", "sysop", "안녕")
+
+
+def test_only_one_person_ends_words_her_way_and_never_twice():
+    from app.ai.style import broken
+
+    assert broken("저 편지 보내면 좋겠어용 ※", "sysop") and broken("그건 아니에용", "britpop")
+    assert not broken("저 편지 보내면 좋겠어용", "byeolsatang")
+    assert broken("몇 시면 시작해요용^^;;", "byeolsatang") and broken("겨울이 와서군용", "byeolsatang")
+    assert not broken("공지 내용 확인 바람 ※", "sysop") and not broken(
+        "그건 네 거 아냐. 비용은 각자", "britpop"
+    )

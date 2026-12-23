@@ -80,6 +80,9 @@ _PAST_TENSE = "".join(chr(0xAC00 + i * 28 + 20) for i in range(399))  # 받침�
 _KNOWN_DATES = {("1", "1"), ("2", "29"), ("12", "20"), ("12", "25"), ("12", "26"), ("12", "28"), ("12", "31")}
 
 
+_LINE_END = r"(?=[\s.?!~^※ㅋㅎㅠ;,]|$)"
+
+
 def broken(text: str, npc_id: str, player_text: str = "") -> bool:
     """작은 모델이 말을 맺지 못했거나 뜻 없는 조각만 낸 대답인가 ('그요', 'Oh,', '02시 01분 15초...')."""
     t = text.strip()
@@ -87,6 +90,10 @@ def broken(text: str, npc_id: str, player_text: str = "") -> bool:
         return False
     if t.endswith((",", "、", "~주용")) or re.search(r"요요[.!?]*$|임임|용용[.!?]*$", t):
         return True
+    if re.search(rf"요용{_LINE_END}|서군용", t):  # 말끝이 겹쳤다 ('시작해요용')
+        return True
+    if npc_id != "byeolsatang" and re.search(rf"([어아해에예네세까래게]|구|군)용{_LINE_END}", t):
+        return True  # 별사탕의 말끝을 남이 썼다
     if re.search(r"(대답|답|말|생각|침묵|입력)(을|만)?\s?한다[.]?$", t):  # 소설의 지문
         return True
     if npc_id not in ("britpop", "eunhasu") and re.search(rf"[{_PAST_TENSE}]다\.(\s|$)", t):  # 해라체 서술문
