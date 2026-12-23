@@ -999,3 +999,25 @@ def test_outside_help(text, number):
 
     said = outside_help(text)
     assert (number in said) if number else said is None
+
+
+@pytest.mark.parametrize(
+    ("text", "topic"),
+    [
+        ("오빠라고 불러도 돼요?", "casual"),
+        ("말 놔도 돼요?", "casual"),
+        ("지금 몇 시예요", "what_time"),
+        ("전화가 계속 와요", "rings"),
+        ("저주예요?", "curse"),
+        ("그래서요?", "so_what"),
+        ("왜요?", "so_what"),
+        ("잘 모르겠어요", "dont_know"),
+        ("저는 아니에요", "not_me"),
+        ("말도 안 돼", "no_way"),
+    ],
+)
+def test_short_reactions_are_answered_in_every_act(content, s, pcbang, text, topic):
+    assert small_talk(text)[0] == topic
+    assert written_line(content, s, content.characters["britpop"], text), text
+    if topic != "rings":
+        assert written_line(content, pcbang, content.characters["eunhasu"], text), text
