@@ -62,7 +62,7 @@ events:
     effects: [ { unlock_clue: c_count_7 } ]
 
   - id: ev_homepage_open
-    when: { all: [ { time_gte: "23:12" }, { any: [ { topic_asked: { npc: byeolsatang, topic: homepage } }, { read_post: bbs_a1_byeol_worried } ] } ] }   # 별사탕은 23:10에 들어온다
+    when: { all: [ { time_gte: "23:12" }, { any: [ { topic_asked: { npc: byeolsatang, topic: homepage } }, { topic_asked: { npc: sysop, topic: homepage } }, { topic_asked: { npc: chulgeun, topic: homepage } }, { topic_asked: { npc: britpop, topic: homepage } }, { topic_asked: { npc: dawn3am, topic: homepage } }, { read_post: bbs_a1_byeol_worried } ] } ] }   # 별사탕은 23:10에 들어온다. 그 전에 방에서 물은 것도 듣고 답한다
     sequence: [ { npc_scripted: { npc: byeolsatang, line: "하수 홈피? GO HOME 치고 ~galaxy 쳐봐용" } } ]
     effects: [ { unlock_area: homepage_galaxy }, { unlock_clue: c_homepage } ]
 

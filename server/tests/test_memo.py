@@ -226,3 +226,14 @@ def test_owner_answers_when_their_habit_is_pointed_out(content, night, npc, text
         s.clock.restore("n2", datetime(1999, 12, 28, 23, 30), None)
     line = written_line(content, s, content.characters[npc], text)
     assert line in content.fallback["act1"].by_npc[npc][topic]
+
+
+def test_homepage_asked_before_byeolsatang_arrives_still_opens(content):
+    from app.game.topics import small_talk
+
+    s = new(content)
+    s.clock.restore("n2", datetime(1999, 12, 28, 23, 14), None)
+    s.topics_asked.add(("sysop", "homepage"))
+    EventRunner(content).poll(s)
+    assert by_id(content, s)["m2_home"].done
+    assert "her_contact" not in small_talk("은하수 홈페이지 주소 아세요?")
