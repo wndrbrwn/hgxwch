@@ -14,9 +14,10 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from app.api.models import NpcMessageEvent, NpcTypingEvent, SseEvent
+from app.api.models import Channel, NpcMessageEvent, NpcTypingEvent, SseEvent
 from app.content import ContentBundle
 from app.content.schemas import Character, ChatterThread
+from app.game import recall
 from app.game.events import EventRunner, conditions_hold
 from app.game.session import ChatLine, GameSession
 
@@ -87,7 +88,15 @@ class ChatterPlayer:
             return False
         if t.until and _minutes(f"{s.clock.now:%H:%M}") > _minutes(t.until):
             return False
-        if any(self._c.characters[n].handle not in s.live.room for n in t.cast):
+        if t.recalls is not None and not recall.ready(s, t):
+            return False
+        if t.again and any(
+            d.again and d.lines[0].npc == t.lines[0].npc for d in self._c.chatter if d.id in s.chatter.done
+        ):
+            return False  # 한 사람이 한 판에 한 번만. 되풀이하면 장난처럼 보인다
+        if t.absent == any(self._c.characters[n].handle in s.live.room for n in t.cast):
+            return False
+        if not t.absent and any(self._c.characters[n].handle not in s.live.room for n in t.cast):
             return False
         if any(s.human.is_away(n, s.clock.now) for n in t.cast):
             return False
@@ -112,7 +121,9 @@ class ChatterPlayer:
         if st.thread is None:
             return self._begin(s, now)
         t = self._threads[st.thread]
-        gone = any(self._c.characters[ln.npc].handle not in s.live.room for ln in t.lines[st.line :])
+        gone = not t.absent and any(
+            self._c.characters[ln.npc].handle not in s.live.room for ln in t.lines[st.line :]
+        )
         late = t.until is not None and _minutes(f"{s.clock.now:%H:%M}") > _minutes(t.until)
         if gone or late or len(s.events_done) != st.events_at_start:
             out = self._stop_typing(st)
@@ -128,10 +139,14 @@ class ChatterPlayer:
         st = s.chatter
         if now < st.due:
             return []
-        t = next((t for t in self._c.chatter if self._startable(s, t)), None)
+        # 되짚는 말은 나올 때가 짧아서 다른 수다보다 먼저 고른다
+        order = sorted(self._c.chatter, key=lambda t: not t.again)
+        t = next((t for t in order if self._startable(s, t)), None)
         if t is None:
             return []
         st.thread, st.line, st.events_at_start = t.id, 0, len(s.events_done)
+        if t.recalls is not None and not t.again:
+            s.recalled[t.recalls] = s.night
         st.due = now + t.lines[0].gap
         return []
 
@@ -140,17 +155,18 @@ class ChatterPlayer:
         ln = t.lines[st.line]
         npc = self._c.characters[ln.npc]
         text = ln.text.replace("{handle}", (s.handle or "").replace("★", ""))
-        if st.typing is None:  # 먼저 입력 중을 켜고, 타자 시간이 지나면 줄을 보낸다
+        channel: Channel = "whisper" if t.whisper else "room"
+        if st.typing is None and not t.absent:  # 먼저 입력 중을 켜고, 타자 시간이 지나면 줄을 보낸다
             st.typing = npc.handle
             st.due = now + self._typing(npc, text)
             return [NpcTypingEvent(handle=npc.handle, typing=True)]
         date = s.npc_stamps.get(npc.id)
-        s.chat_log.append(ChatLine(npc.handle, text))
+        s.chat_log.append(ChatLine(npc.handle, text, channel, s.handle if t.whisper else None))
         s.human.human_chars += len(text)
         out: list[SseEvent] = [
             NpcMessageEvent(
                 handle=npc.handle,
-                channel="room",
+                channel=channel,
                 message_id=f"ch-{uuid.uuid4().hex[:12]}",
                 chunk=text,
                 done=True,
@@ -161,6 +177,8 @@ class ChatterPlayer:
         st.line += 1
         if st.line >= len(t.lines):
             self._finish(st, now)
+            if t.answer:
+                s.awaited = recall.Awaited(npc.id, t.answer, channel, len(s.chat_log))
         else:
             st.due = now + t.lines[st.line].gap
         return out

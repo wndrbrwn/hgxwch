@@ -52,10 +52,10 @@ _TRANSIENT = frozenset(
 def _classes() -> dict[str, type]:
     from app.api import models
     from app.content import schemas
-    from app.game import chatter, events, memory, rules, session, traces
+    from app.game import chatter, events, memory, recall, rules, session, traces
 
     out: dict[str, type] = {}
-    for mod in (session, rules, memory, traces, chatter, events):
+    for mod in (session, rules, memory, recall, traces, chatter, events):
         for name, c in vars(mod).items():
             if isinstance(c, type) and dataclasses.is_dataclass(c) and c.__module__ == mod.__name__:
                 out[name] = c
