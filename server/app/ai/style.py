@@ -108,6 +108,12 @@ def broken(text: str, npc_id: str, player_text: str = "") -> bool:
         r"대사(는|가|를|도)|생략(되|됨|했|합)|대본|각본|니다용|하단 말|나도 (안 )?주무|(때|것|거)였다\.", t
     ):
         return True  # 대본 설명, 지문, 어긋난 말끝
+    if re.search(
+        r"\d{2,}\s?년(이|은|도)?\s*(훌쩍|지나|넘|전)|님에요|(?<!\d)0용|그대로 (답|말)해", t
+    ):  # 지어낸 세월, 조각, 지시문
+        return True
+    if re.search(r"(0000|별사탕|브릿팝|은하수|출근중|새벽세시|철수)\s?:", t):  # 대본처럼 적은 이름
+        return True
     if re.match(r"별사탕의\s", t) or re.search(
         r"\d일\s?(자\s?)?게시(글|물)", t
     ):  # 남처럼 적은 자기, 지어낸 글

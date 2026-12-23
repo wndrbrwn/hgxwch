@@ -227,7 +227,7 @@ NPC 대사가 "AI 게임" 티를 내지 않도록 생성 앞뒤에 붙는 층. �
 npc_typing      {npc_id}
 npc_message     {npc_id, chunk, done}
 npc_join/leave  {npc_id}
-system          {text}                      # 입퇴장, 공지
+system          {text}                      # 입퇴장, 공지. "[게임 밖 안내]"로 시작하면 실제 상담 안내 (흐리거나 숨기지 않는다)
 rule_violation  {rule_id, consequence}
 clue_unlocked   {clue_id}
 event           {event_id, payload}         # 공포 연출 트리거

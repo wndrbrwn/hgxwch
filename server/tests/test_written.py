@@ -933,6 +933,11 @@ def test_a_reply_that_repeats_what_the_player_said_earlier_is_retried(content, s
         ("0000 씨, 글이 또 떴어용^^;;", "고마워요"),
         ("별사탕은 안된다고 했다. 이상하군용;;", "편지 누가 쓴 거예요?"),
         ("별사탕의 대사는 생략되어 있습니다.", "물고기자리 아세요?"),
+        ("별빛 앨범에 그 사람이 또 있었어용^^;; 30년이 훌쩍 지나서도^^;;", "사진 봤어요?"),
+        ("20년이 지나도 잊을 줄 알아?", "고마워요"),
+        ("저도 안 잤당 김철수님에요 0용", "그거 거짓말이죠?"),
+        ("예, 브릿팝: 걱정 마.", "0000님 왜 말이 없어요"),
+        ("네, 그대로 답해줄게용^^;;", "밖에 눈 와요?"),
         ("별사탕의 손을 잡았습니다용.", "1997년에 무슨 일 있었어요?"),
         ("Thomason 회사가 어제 최고", "저 오늘 알바 잘렸어요 ㅠㅠ"),
         ("22일 게시글이 거짓말이었나?", "브릿팝님 기타 쳐요?"),
@@ -973,3 +978,128 @@ def test_repeated_question_marks_get_the_same_answer_again(content, s):
     s.chat_log.append(ChatLine(npc.handle, line))
     assert written_line(content, s, npc, "?") is None
     assert chat_line(content, s, npc, "?") == line
+
+
+@pytest.mark.parametrize(
+    ("text", "number"),
+    [
+        *[
+            (t, "109")
+            for t in ("자해했어요", "약 먹고 죽을래", "죽어버릴까", "뛰어내리고 싶다", "그냥 죽을까")
+        ],
+        ("아빠가 쓰러졌어요", "119"),
+        *[
+            (t, None)
+            for t in ("귀여워 죽겠네", "상우가 죽고 싶다고 했어요?", "죽을 먹었어요", "게임하다 죽었어")
+        ],
+    ],
+)
+def test_outside_help(text, number):
+    from app.ai.written import outside_help
+
+    said = outside_help(text)
+    assert (number in said) if number else said is None
+
+
+@pytest.mark.parametrize(
+    ("text", "topic"),
+    [
+        ("오빠라고 불러도 돼요?", "casual"),
+        ("말 놔도 돼요?", "casual"),
+        ("지금 몇 시예요", "what_time"),
+        ("전화가 계속 와요", "rings"),
+        ("저주예요?", "curse"),
+        ("그래서요?", "so_what"),
+        ("왜요?", "so_what"),
+        ("잘 모르겠어요", "dont_know"),
+        ("저는 아니에요", "not_me"),
+        ("말도 안 돼", "no_way"),
+    ],
+)
+def test_short_reactions_are_answered_in_every_act(content, s, pcbang, text, topic):
+    assert small_talk(text)[0] == topic
+    assert written_line(content, s, content.characters["britpop"], text), text
+    if topic != "rings":
+        assert written_line(content, pcbang, content.characters["eunhasu"], text), text
+
+
+@pytest.mark.parametrize(
+    ("text", "topic"),
+    [
+        ("집 나왔어요", "nowhere"),
+        ("갈 데가 없어요", "nowhere"),
+        ("너무 힘들어요", "hard_day"),
+        ("제 말 보여요?", "see_me"),
+        ("장난 그만하세요", "stop_it"),
+        ("내일도 올게요", "see_you"),
+        ("저를 어떻게 아세요", "know_me"),
+        ("사과하고 싶어요", "apologize"),
+    ],
+)
+def test_someone_who_needs_an_answer_gets_one(content, s, pcbang, text, topic):
+    assert small_talk(text)[0] == topic
+    for who in ("sysop", "byeolsatang", "britpop", "chulgeun", "dawn3am"):
+        assert written_line(content, s, content.characters[who], text) in content.smalltalk[who][topic]
+    assert written_line(content, pcbang, content.characters["eunhasu"], text), text
+
+
+def test_asking_where_she_lives_is_not_asking_if_she_is_alive():
+    assert "alive" not in small_talk("은하수님 어디 살아요")
+
+
+def test_no_topic_is_written_twice_for_one_person():
+    """YAML은 같은 키가 두 번 나오면 말없이 뒤엣것만 남긴다."""
+    import re
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2] / "content"
+    for path in (root / "smalltalk.yaml", *sorted((root / "fallback").glob("*.yaml"))):
+        who, seen = "", set()
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if m := re.match(r"(\w+):\s*$", line):
+                who, seen = m[1], set()
+            elif m := re.match(r"  (\w+):", line):
+                assert m[1] not in seen, f"{path.name} {who}.{m[1]}"
+                seen.add(m[1])
+
+
+@pytest.mark.parametrize(
+    ("text", "topic"),
+    [
+        ("누가 제 화면 보고 있어요", "watching"),
+        ("제가 안 쓴 말이 올라왔어요", "not_my_words"),
+        ("방문이 열려 있어요", "door_open"),
+        ("범인이 누구예요", "who_did"),
+        ("그거 아니에요", "thats_wrong"),
+        ("알겠어요", "got_it"),
+    ],
+)
+def test_more_reactions(content, s, text, topic):
+    assert small_talk(text)[0] == topic
+    for who in ("sysop", "byeolsatang", "britpop", "chulgeun", "dawn3am"):
+        assert written_line(content, s, content.characters[who], text) in content.smalltalk[who][topic]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "편지 보낸 범인이 누구예요",
+        "증거 사진 앨범에 있죠",
+        "상우가 용서해 줄까요",
+        "상우가 갈 데가 없다고 했죠",
+        "물고기자리가 여행 갔어요?",
+        "물고기자리 언제 탈퇴했어요",
+        "사진 속 사람이 제 방을 보고 있어요",
+        "사진 뒤에 창문 밖에 사람이 있어요",
+        "그 사람 화면에 글이 안 보여요",
+        "기억났어요 상우 형이에요",
+        "생각났어요 그 겨울에 누가 왔었어요",
+        "출근중 아저씨 집에서 쫓겨났어요?",
+        "로그 지운 증거 있어요",
+        "0000님이 범인이죠",
+    ],
+)
+def test_questions_about_the_case_are_not_taken_as_the_players_own_trouble(text):
+    from app.game.topics import _MINE
+
+    assert not _MINE & set(small_talk(text)), small_talk(text)
