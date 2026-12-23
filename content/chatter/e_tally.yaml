@@ -1,0 +1,46 @@
+# 0000의 이용 현황(bbs_a3_f_usage)을 읽고 대화방에 돌아오면 별사탕이 지운 말이 몇 줄이었는지 묻는다.
+# 숫자로 답하면 0000이 집계와 견준다 (server/app/game/tally.py). {count}는 지금까지 지운 말의 수.
+# 0000은 따지는 것이 아니라 맞추는 것이다. 무엇을 지웠는지는 아무도 묻지 않는다.
+# ai_tell: 에이전트가 씀. 사람이 인물 말투로 다듬을 것
+threads:
+  - id: ch_tally_ask
+    night: n4
+    when: { read_post: bbs_a3_f_usage }
+    until: "01:05"
+    cast: [byeolsatang, britpop]
+    asks_erased: true
+    lines:
+      - { npc: byeolsatang, text: "공지 봤어용? 지운 말두 센대용ㅋㅋ", gap: 6 }
+      - { npc: britpop, text: "난 0이라니까", gap: 5 }
+      - { npc: byeolsatang, text: "{handle}님은 몇줄 나왔어용??", gap: 5 }
+    answer: "앗 그렇구낭^^;;"
+  - id: ch_tally_honest
+    night: n4
+    tally: honest
+    cast: [sysop, byeolsatang]
+    lines:
+      - { npc: sysop, text: "집계와 일치함 ※", gap: 4 }
+      - { npc: byeolsatang, text: "그걸 또 맞춰봤어용?", gap: 5 }
+      - { npc: sysop, text: "맞는 사람이 드묾.", gap: 6 }
+  - id: ch_tally_grew
+    night: n4
+    tally: grew
+    cast: [sysop, byeolsatang]
+    lines:
+      - { npc: sysop, text: "조회했을 때는 맞음. 지금은 {count}줄 ※", gap: 4 }
+      - { npc: byeolsatang, text: "그새 또 지운 거에용?ㅠ", gap: 5 }
+  - id: ch_tally_under
+    night: n4
+    tally: under
+    cast: [sysop, britpop]
+    lines:
+      - { npc: sysop, text: "집계는 {count}줄임 ※", gap: 4 }
+      - { npc: britpop, text: "아 그걸 왜 말해", gap: 5 }
+      - { npc: sysop, text: "내용은 안 봄. 줄 수만 맞춤.", gap: 6 }
+  - id: ch_tally_over
+    night: n4
+    tally: over
+    cast: [sysop, britpop]
+    lines:
+      - { npc: sysop, text: "집계보다 많음. {count}줄임 ※", gap: 4 }
+      - { npc: britpop, text: "늘려서 말하는 사람은 처음 보네ㅋ", gap: 6 }

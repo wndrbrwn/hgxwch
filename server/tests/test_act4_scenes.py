@@ -228,4 +228,17 @@ def test_the_camera_moves_to_the_empty_seat(content, s):
     s.clock.set_time(s.clock.night.start.replace(hour=21, minute=25))
     out = [e for e in EventRunner(content).poll(s) if getattr(e, "event_id", "") == "ev_brought_seat"]
     steps = [(e.step, getattr(e, "still", None)) for e in out]
-    assert steps[0] == ("vhs_still", "chulgeun_seat") and steps[1][0] == "narration"
+    assert steps[0] == ("vhs_still", "chulgeun_seat_cold") and steps[1][0] == "narration"
+
+
+# ------------------------------------------------------------------ 0000이 뽑아 온 집계
+
+
+@pytest.mark.parametrize(("erased_seen", "given"), [(3, True), (0, False), (None, False)])
+def test_the_printed_count_goes_only_to_someone_who_had_one(content, s, erased_seen, given):
+    if erased_seen is not None:
+        s.counters["erased_seen"] = erased_seen
+    s.events_done |= {"ev_arrive", "ev_seats", "ev_brought", "ev_eunhasu", "ev_same_seat"}
+    s.clock.set_time(s.clock.night.start.replace(hour=21, minute=50))
+    out = [e for e in EventRunner(content).poll(s) if getattr(e, "event_id", "") == "ev_tally_paper"]
+    assert bool(out) is given

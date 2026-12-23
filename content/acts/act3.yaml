@@ -261,7 +261,7 @@ bbs_posts:
     - { id: bbs_a3_count_table, author: sysop, date: "1999-12-30 00:12" }
     - { id: bbs_a3_byeol_album, author: byeolsatang, date: "1999-12-30 00:41" }
     - { id: bbs_a3_chulgeun_greetings, author: chulgeun, date: "1999-12-30 09:00" }   # 꼬리말로 13:00, 18:00, 22:22
-  filler: { count: 12, themes: ["★ 붙이기", "번개 준비물", "다른 동호회에도 HGXWCH가 있다는 소문"] }
+  filler: { count: 13, themes: ["★ 붙이기", "번개 준비물", "다른 동호회에도 HGXWCH가 있다는 소문"] }
 
 act_complete_when: { all: [ { flag: act3_complete }, { clue: c_letter_v3 } ] }
 next_act: act4

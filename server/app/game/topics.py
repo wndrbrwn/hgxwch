@@ -12,7 +12,7 @@ import re
 from functools import cache
 
 from app.content import ContentBundle
-from app.game import recall, typo
+from app.game import recall, tally, typo
 from app.game.session import GameSession
 from app.textnorm import is_question, nfkc
 
@@ -996,6 +996,7 @@ class TopicTracker:
         who = self.listeners(s, channel, to)
         recall.listen(s, channel, who, text)
         typo.notice(s, channel, who, text)
+        tally.hear(s, channel, text)
         for npc in who:
             for topic in topics:
                 s.topics_asked.add((npc, topic))

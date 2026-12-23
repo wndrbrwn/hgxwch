@@ -9,10 +9,10 @@ import { PcbangWalk } from "../fx/PcbangWalk";
 import { nightEnd, NIGHT_ENDS } from "../scenes/nightEnd";
 import { hallway } from "../scenes/hallway";
 import { notebook, NOTEBOOKS, RULE_NOTE } from "../scenes/notebook";
-import { LAPTOP_SHOTS, pcbang, SHOTS } from "../scenes/pcbang";
+import { LAPTOP_SHOTS, pcbang, SEAT_GIFTS, SHOTS, type SeatGift } from "../scenes/pcbang";
 import { SceneCanvas } from "../scenes/SceneCanvas";
 import { useGame } from "../game/GameProvider";
-import { HALLWAY, PHONE_STILL, RULE_NOTE_STILL, SCREEN_STILLS, STILL_ZOOM, TURN_STILL } from "../game/stills";
+import { HALLWAY, PHONE_STILL, RULE_NOTE_STILL, SCREEN_STILLS, STILL_ZOOM, TURN_STILL, WALK_STILL } from "../game/stills";
 import { firstTime } from "../game/save";
 import type { Stage } from "../game/state";
 import { Line } from "./ChatRoom";
@@ -133,11 +133,16 @@ function PcbangShot({ id, lights, turn, fallback }: { id: string; lights: Stage[
   shotId.current = id;
   // 노트북이 같으면 같은 방이다. 말하는 사람이 바뀔 때는 카메라만 옮긴다
   const laptop = LAPTOP_SHOTS[id];
+  // 한 번 놓인 것은 다른 사람을 비추는 동안에도 그 자리에 있다
+  const placed = useRef<SeatGift | undefined>(undefined);
+  placed.current = SEAT_GIFTS[id] ?? placed.current;
+  const gift = placed.current;
   if (live.lights !== lights) Object.assign(live, { lights, lightsAt: performance.now() });
   if (live.turn !== turn) Object.assign(live, { turn, turnAt: performance.now() });
   const def = useMemo(() => {
     return pcbang({
       laptop,
+      gift,
       camera: (t) => {
         const shot = SHOTS[shotId.current]!;
         return { ...shot, yaw: shot.yaw + Math.sin(t * 0.4) * 0.006, pitch: shot.pitch + Math.sin(t * 0.63) * 0.005 };
@@ -159,7 +164,7 @@ function PcbangShot({ id, lights, turn, fallback }: { id: string; lights: Stage[
       },
       typed: (t) => Math.floor(t * 1.5),
     });
-  }, [laptop]);
+  }, [laptop, gift]);
   return <SceneCanvas def={def} className="room-scene" label={T.LABEL.pcbang} fallback={fallback} />;
 }
 
@@ -212,7 +217,7 @@ export function Still({ id, lights = null, turn = null, corner = false, children
       {missing ? (
         <img src="/assets/vhs/noise_03.png" alt="" style={style} />
       ) : (
-        <img src={`${STILL_DIR}/${encodeURIComponent(id)}.png`} alt="" style={style} onError={() => setMissing(true)} />
+        <img src={`${STILL_DIR}/${encodeURIComponent(SEAT_GIFTS[id] ? WALK_STILL : id)}.png`} alt="" style={style} onError={() => setMissing(true)} />
       )}
       {children && <div style={{ position: "absolute", inset: 0, ...style }}>{children}</div>}
       <span className="of-still-osd">❚❚ STILL</span>

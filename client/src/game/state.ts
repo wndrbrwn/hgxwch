@@ -425,6 +425,7 @@ function reduceStory(state: GameState, e: StoryEvent): GameState {
         text: e.line,
         done: true,
         stamp: null,
+        ...(e.channel === "whisper" ? { whisper: true } : {}),
       };
       return {
         ...state,

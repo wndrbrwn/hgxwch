@@ -19,6 +19,16 @@ const CEIL = 2.45;
 const DARK_GLOW = 0.05;
 const HALF_PI = Math.PI / 2;
 
+/** 빈자리 책상에 놓인 것과 그때 모니터에 쳐지는 말 (act4 ev_brought_seat). 정지 화면 id로 고른다 */
+export interface SeatGift {
+  item: "medicine" | "ticket";
+  words: string;
+}
+export const SEAT_GIFTS: Readonly<Record<string, SeatGift>> = {
+  chulgeun_seat_cold: { item: "medicine", words: "필히 챙겨 드시오." },
+  chulgeun_seat_meal: { item: "ticket", words: "필히 챙겨 드시오." },
+};
+
 /** 0000의 노트북 화면: 닫힘 / 트래커 / 대화방 / 정전 뒤 */
 export type LaptopView = "none" | "tracker" | "chat" | "midnight";
 /** 노트북이 나오는 컷 → 노트북 화면 */
@@ -33,6 +43,8 @@ export interface PcbangLive {
   off(t: number): number;
   /** 책상 위 노트북 */
   laptop?: LaptopView;
+  /** 빈자리 책상에 놓인 것 */
+  gift?: SeatGift;
   /** 빈자리 모니터에 쳐진 글자 수 */
   typed(t: number): number;
 }
@@ -50,10 +62,15 @@ function over(side: Side, row: number, eye: V3, look: V3, fov: number): Camera {
   return { pos: p, yaw: Math.atan2(-dx, -dz), pitch: Math.atan2(dy, Math.hypot(dx, dz)), fov };
 }
 
+const EMPTY_SEAT = over(1, EMPTY_ROW, [-0.55, 1.3, 1.0], [0.05, 0.86, -0.4], 0.85);
+const GIFT_SEAT = over(1, EMPTY_ROW, [-0.42, 1.24, 0.5], [-0.06, 0.82, -0.52], 0.85);
+
 /** 정지 화면 id → 카메라 (game/stills.ts). 여기 없는 그림은 예전 그림 파일을 쓴다 */
 export const SHOTS: Readonly<Record<string, Camera>> = {
   pcbang_entrance: { pos: [0.35, 1.62, 1.1], yaw: 0.05, pitch: -0.07, fov: 1.0 },
-  chulgeun_seat: over(1, EMPTY_ROW, [-0.55, 1.3, 1.0], [0.05, 0.86, -0.4], 0.85),
+  chulgeun_seat: EMPTY_SEAT,
+  chulgeun_seat_cold: GIFT_SEAT,
+  chulgeun_seat_meal: GIFT_SEAT,
   sysop_back: over(1, 13, [-0.5, 1.22, 0.85], [0.02, 0.95, -0.25], 0.78),
   britpop_back: over(1, 11, [0.62, 1.2, 0.72], [-0.02, 0.98, -0.12], 0.82),
   byeolsatang_back: over(-1, 13, [0.42, 1.12, 0.78], [-0.02, 0.92, -0.25], 0.76),
@@ -94,18 +111,20 @@ const fixtures = [-1, -4.5, -8, -11.5, -15];
 export function pcbang(live: PcbangLive): SceneDef {
   const T: Record<string, Tile> = {};
   const people = new Map<string, { look: Look; skin: Skin }>();
+  const words = live.gift?.words ?? EMPTY_SEAT_TEXT;
+  const cut = words.lastIndexOf(" ", 7); // 첫 줄은 일곱 자까지, 낱말 사이에서 넘긴다
   const paintTerm = (n: number) => (c: CanvasRenderingContext2D, w: number, h: number) => {
     c.fillStyle = "#0000a8";
     c.fillRect(0, 0, w, h);
     c.fillStyle = "#a8a8a8";
     c.fillRect(0, 0, w, 10);
-    const s = [...EMPTY_SEAT_TEXT].slice(0, n).join("");
-    text(c, s.slice(0, 7), 6, 34, "#ffffff", 16);
-    text(c, s.slice(7), 6, 52, "#ffffff", 16);
+    const s = [...words].slice(0, n).join("");
+    text(c, s.slice(0, cut), 6, 34, "#ffffff", 16);
+    text(c, s.slice(cut), 6, 52, "#ffffff", 16);
     c.fillStyle = "#e0e0e0";
-    const line2 = n > 7;
+    const line2 = n > cut;
     c.font = '16px "NeoDunggeunmo", monospace';
-    c.fillRect(8 + c.measureText(line2 ? s.slice(7) : s).width, line2 ? 52 : 34, 8, 15);
+    c.fillRect(8 + c.measureText(line2 ? s.slice(cut) : s).width, line2 ? 52 : 34, 8, 15);
   };
   const makeModel = (): Model => {
       const t = T as Record<string, Tile>;
@@ -180,11 +199,17 @@ export function pcbang(live: PcbangLive): SceneDef {
                 tube(b, [x * 0.195, 0.745, 0.22], [x * 0.235, 0.5, 0.235], 0.045, 0.038, t.jacket!, {}, 7);
                 tube(b, [x * 0.235, 0.5, 0.235], [x * 0.225, 0.26, 0.225], 0.038, 0.034, t.jacket!, {}, 7);
               }
+              if (live.gift) {
+                const [w, h, tile] = live.gift.item === "medicine" ? [0.17, 0.23, t.medicine!] : [0.15, 0.08, t.ticket!];
+                const [x0, z0] = [-0.45, -0.42 - h]; // 자판 왼쪽, 책상 앞 끝
+                b.box([x0, 0.73, z0], [x0 + w, 0.742, z0 + h], t.white!);
+                b.quad([x0, 0.744, z0], [x0 + w, 0.744, z0], [x0 + w, 0.744, z0 + h], [x0, 0.744, z0 + h], tile, { cell: 1 });
+              }
             } else {
               const p = people.get(k)!;
               buildBody(d, p.look, p.skin);
             }
-            if (g() < 0.4) ramen(d, P, -0.4, -0.6);
+            if (g() < 0.4) ramen(d, P, empty ? -0.62 : -0.4, -0.6);
             if (k === "1:13" && live.laptop) {
               // 가방에서 꺼낸 노트북. 정전 때는 이 화면만 남으므로 어두워진 만큼 되돌려 밝힌다
               const up = live.laptop === "midnight" ? 1 / DARK_GLOW : 1;
@@ -349,6 +374,23 @@ export function pcbang(live: PcbangLive): SceneDef {
         c.fillRect(15, 6, 2, 26);
         c.fillRect(4, 0, 24, 3);
       });
+      // 약국 봉투와 식권. 글씨는 볼펜이다
+      T.medicine = a.add(96, 128, (c, w, h) => {
+        grain("#e9e5d8", 0.05, 81)(c, w, h);
+        c.fillStyle = "#2f7a4c";
+        c.fillRect(0, 0, w, 24);
+        text(c, "약", w / 2, 4, "#f2f4ea", 16, "center");
+        text(c, "감기", 14, 46, "#26345e", 32);
+        text(c, "식후", 14, 84, "#26345e", 32);
+      });
+      T.ticket = a.add(96, 48, (c, w, h) => {
+        grain("#d9c78e", 0.08, 82)(c, w, h);
+        c.fillStyle = "#8a4a30";
+        c.fillRect(3, 3, w - 6, 1);
+        c.fillRect(3, h - 4, w - 6, 1);
+        text(c, "식권", w / 2, 7, "#5a2c1c", 16, "center");
+        text(c, "12.31", w / 2, 25, "#26345e", 16, "center");
+      });
       T.white = a.add(16, 16, grain("#e6e0cf", 0.05, 63));
       T.red = a.add(16, 16, grain("#a83226", 0.1, 64));
       for (const side of [-1, 1] as const)
@@ -361,7 +403,7 @@ export function pcbang(live: PcbangLive): SceneDef {
     build(mesh, atlas, shade) {
       const t = T as Record<string, Tile>;
       // 방은 한 번만 짓고 굽는다. 컷이 바뀔 때마다 다시 만들지 않는다
-      const key = live.laptop ?? "none";
+      const key = `${live.laptop ?? "none"}:${live.gift?.item ?? ""}`;
       const model = MODELS.get(key) ?? makeModel();
       MODELS.set(key, model);
       const world = mesh(model.big);
@@ -371,7 +413,7 @@ export function pcbang(live: PcbangLive): SceneDef {
       const heads = model.heads.map((h) => ({ ...h, mesh: mesh(h.head) }));
       let typed = 0;
       return (time) => {
-        const n = Math.min([...EMPTY_SEAT_TEXT].length, live.typed(time));
+        const n = Math.min([...words].length, live.typed(time));
         if (n !== typed) {
           typed = n;
           atlas.repaint(t.term!, paintTerm(n));

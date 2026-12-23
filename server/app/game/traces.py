@@ -176,6 +176,11 @@ class PlayerTraces:
     chars_per_sec: float | None = None  # 타자 속도 (이동 평균)
     _counter: int = 0
 
+    @property
+    def erased(self) -> int:
+        """지금까지 쓰다가 지운 말의 수 (오래된 것을 버린 뒤에도 센다)."""
+        return self._counter
+
     def record(
         self,
         night: str,
