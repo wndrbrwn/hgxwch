@@ -226,3 +226,68 @@ it("지난밤에 늦게 오던 답은 다음 밤 화면에 찍히지 않고, 오
   await act(async () => late());
   expect(game.state.log.at(-1)).toMatchObject({ kind: "npc", text: "늦은 답" });
 });
+
+describe("밤을 넘기라는 요청의 답이 끊겼을 때", () => {
+  const setup = async (reached: boolean) => {
+    const api = new MockApiClient({ delayMs: 0, random: () => 0 });
+    const real = api.getState.bind(api);
+    const server = { night: "n1", down: false };
+    vi.spyOn(api, "getState").mockImplementation(async () => {
+      if (server.down) throw new TypeError("fetch failed");
+      return { ...(await real()), night: server.night } as never;
+    });
+    const advance = vi.spyOn(api, "advance").mockImplementation(async () => {
+      if (advance.mock.calls.length > 1) {
+        server.night = `n${Number(server.night[1]) + 1}`;
+        return { state: await api.getState(), monologue: [] } as never;
+      }
+      if (reached) server.night = "n2";
+      server.down = lineDown;
+      throw new TypeError("fetch failed");
+    });
+    let lineDown = false;
+    let game!: ReturnType<typeof useGame>;
+    function Grab() {
+      game = useGame();
+      return null;
+    }
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    render(
+      <GameProvider api={api}>
+        <Grab />
+      </GameProvider>,
+    );
+    await waitFor(() => expect(game.state.session).toBeTruthy());
+    const press = async () => {
+      let r = "";
+      await act(async () => void (r = await game.advance()));
+      return r;
+    };
+    return { press, advance, server, cut: () => (lineDown = true), night: () => game.state.session?.night };
+  };
+
+  it("서버가 이미 넘겼으면 그 밤으로 맞춘다", async () => {
+    const t = await setup(true);
+    expect(await t.press()).toBe("next");
+    expect(t.night()).toBe("n2");
+    expect(t.advance).toHaveBeenCalledTimes(1);
+  });
+
+  it("바로 확인하지 못했으면 다시 누를 때 먼저 확인해서, 밤을 건너뛰지 않는다", async () => {
+    const t = await setup(true);
+    t.cut();
+    expect(await t.press()).toBe("no");
+    t.server.down = false;
+    expect(await t.press()).toBe("next");
+    expect(t.night()).toBe("n2");
+    expect(t.advance).toHaveBeenCalledTimes(1);
+  });
+
+  it("서버에 닿지 않았으면 다시 눌러 넘긴다", async () => {
+    const t = await setup(false);
+    expect(await t.press()).toBe("no");
+    expect(await t.press()).toBe("next");
+    expect(t.night()).toBe("n2");
+    expect(t.advance).toHaveBeenCalledTimes(2);
+  });
+});

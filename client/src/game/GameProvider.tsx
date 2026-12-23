@@ -345,9 +345,27 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
   const endFinale = useCallback(() => dispatch({ type: "finale_done" }), []);
   const showStill = useCallback((id: string) => dispatch({ type: "still_show", id }), []);
 
+  // 넘기라고 했는데 답을 못 받은 밤. 서버는 이미 넘겼을 수 있다
+  const unsure = useRef<string | null>(null);
+  /** 답만 끊기고 밤은 넘어가 있었으면 그 밤으로 맞추고 true. 밤 끝 독백은 답과 함께 사라졌다 */
+  const caughtUp = useCallback(async () => {
+    const session = await api.getState();
+    const moved = session.night !== unsure.current;
+    unsure.current = null;
+    if (!moved) return false;
+    dropReplies();
+    dispatch({ type: "night", session, monologue: [] });
+    void seal();
+    return true;
+  }, [api, dropReplies, seal]);
+
   // 서버는 부를 때마다 밤을 하나 넘긴다. 두 번 눌러 밤 하나가 통째로 사라지지 않게
   const advance = useMemo(() => onceAtATime(async (): Promise<"next" | "held" | "no"> => {
+    const night = latest.current.session?.night ?? null;
     try {
+      // 그사이 화면이 서버를 따라잡았으면 더 의심할 것이 없다
+      if (unsure.current !== null && unsure.current !== night) unsure.current = null;
+      if (unsure.current !== null && (await caughtUp())) return "next";
       const res = await api.advance();
       dropReplies();
       dispatch({ type: "night", session: res.state, monologue: res.monologue });
@@ -374,10 +392,19 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
         return "no"; // last_night, game_over: 끊을 수 없다. 아무 말도 하지 않는다
       }
       console.error(err);
+      // 서버가 거절한 것(4xx)이 아니면 넘어갔는지 알 수 없다. 지금 물어보고, 그것도 안 되면 다음에 누를 때 먼저 묻는다
+      if (!(err instanceof ApiError) || err.status >= 500) {
+        unsure.current = night;
+        try {
+          if (await caughtUp()) return "next";
+        } catch (e) {
+          console.error(e);
+        }
+      }
       dispatch({ type: "system", text: LINE_RETRY });
       return "no";
     }
-  }), [api, feed, move, seal, dropReplies]);
+  }), [api, feed, move, seal, dropReplies, caughtUp]);
 
   const value = useMemo(
     () => ({ state, timing, settings, setSettings, move, choose, act, say, whisper, refresh, closeOutside, trace, getLetter, getHomepage, searchBbs, clearSfx, markActSeen, readNote, deleteNote, showStill, endFinale, advance }),
