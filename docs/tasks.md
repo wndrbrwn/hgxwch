@@ -134,7 +134,7 @@ git worktree add ../hgxwch-server -b agent/server
 | 🔶 설정 메뉴, 방 소리 루프(형광등·방 울림·전화선 잡음), 다른 사람 타자 소리, 층 별칭 완료. PC방 웅성거림·게임 소리 녹음은 사람이 나중에 | 사운드 정리, 설정 메뉴(음량, 효과 강도) | A | |
 | 🔶 Dockerfile·render.yaml 초안, IP별 요청 제한·세션 상한·본문 상한, SSE 하트비트, llm_calls·npc_replies 기록, 시작 시 설정 경고, 이미지 점검 스크립트(`bash server/scripts/docker_smoke.sh`, 로컬 통과). 실제 배포·Provider·프록시 대역 확인은 사람 | 서버 배포 (Render/Oracle), itch.io 업로드 | 사람 + B | 외부에서 플레이 가능 |
 | 🔶 구현·로컬 종단 확인 완료(Worker→서버, 재시작 뒤 되돌리기). 모델 3개 비교는 키가 없어 미측정, 실제 배포는 사람 | 0원 배포 준비: 호출 한도, 암호화 보관, Worker 앞단, 모델 없이 완주, 모델 비교 스크립트 | B | `docs/deploy.md` 순서대로 외부에서 플레이 가능 |
-| 🔶 커밋됨(agent/client). 새 서버와 함께 e2e 확인 남음 | 되돌리기(`restore`)·서버 깨우기 재시도·전화요금·NO CARRIER | A | e2e 통과 |
+| ✅ 서버를 껐다 켠 뒤 이어지는 것 e2e 통과(`RESTART_SERVER`). 502·429·422는 실서버로 미확인 | 되돌리기(`restore`)·서버 깨우기 재시도·전화요금·NO CARRIER | A | e2e 통과 |
 | ⬜ | 플레이 테스트 5명 이상, 버그 수정 | 사람 | |
 | ⬜ | README, 스크린샷, 트레일러 | 사람 | |
 
