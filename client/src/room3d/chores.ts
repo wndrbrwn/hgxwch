@@ -1,6 +1,7 @@
 // 방에서 하는 일: 물건을 만졌을 때의 말과 방 상태. 순수 함수다. 게임 판정과는 상관없고 서버에 알리지 않는다.
 // 말은 주인공의 짧은 혼잣말이다. 감정이나 이상한 일을 설명하지 않는다 (CLAUDE.md 원칙 6).
 import * as T from "../text/room";
+import type { Air } from "./radio";
 import type { SpotId } from "./room";
 import type { Strange } from "./strange";
 
@@ -22,9 +23,11 @@ export interface RoomState {
   battery: boolean;
   /** 카세트가 돌고 있다 */
   playing: boolean;
+  /** 라디오가 켜져 있다 */
+  radio: boolean;
 }
 export const newNight = (prev?: RoomState): RoomState => ({
-  light: true, doorOpen: false, locked: false, curtain: prev?.curtain ?? false, boiler: false, ramen: "none", ramenAt: 0, opened: false, battery: prev?.battery ?? false, playing: false,
+  light: true, doorOpen: false, locked: false, curtain: prev?.curtain ?? false, boiler: false, ramen: "none", ramenAt: 0, opened: false, battery: prev?.battery ?? false, playing: false, radio: false,
 });
 
 export const BOIL_MS = 25_000;
@@ -50,6 +53,8 @@ export interface Ctx {
   knock: boolean;
   /** 밤이 깊어 누울 수 있다 */
   sleepy: boolean;
+  /** 라디오를 켜면 들리는 것 */
+  air: Air;
 }
 
 export interface Chore {
@@ -76,6 +81,7 @@ export function label(id: SpotId, s: RoomState, c: Ctx): string {
     case "window": return s.curtain ? T.DO.curtainOpen : T.DO.curtainClose;
     case "books": return T.DO.books;
     case "cassette": return s.playing ? T.DO.tapeStop : s.battery ? T.DO.tapePlay : T.DO.cassette;
+    case "radio": return s.radio ? T.DO.radioOff : s.battery ? T.DO.radioOn : T.DO.radio;
     case "door": return c.knock && !s.doorOpen ? T.DO.doorOpen : s.doorOpen ? T.DO.doorClose : c.ajar ? T.DO.doorClose : s.locked ? T.DO.doorOpen : T.DO.doorLock;
     case "boiler": return s.boiler ? T.DO.boilerOff : T.DO.boilerOn;
     case "light": return s.light ? T.DO.lightOff : T.DO.lightOn;
@@ -135,8 +141,13 @@ export function use(id: SpotId, s: RoomState, c: Ctx): Use {
     case "books": return say(T.SAY.books);
     case "cassette":
       if (s.playing) return { state: { ...s, playing: false }, lines: [], sound: "click", tape: "stop" };
-      if (s.battery) return { state: { ...s, playing: true }, lines: T.SAY.tapeOn, sound: "click", tape: "play" };
+      if (s.battery) return { state: { ...s, playing: true, radio: false }, lines: T.SAY.tapeOn, sound: "click", tape: "play" };
       return say(T.SAY.noBattery);
+    case "radio":
+      if (s.radio) return { state: { ...s, radio: false }, lines: [], sound: "click" };
+      if (!s.battery) return say(T.SAY.radioDead);
+      // 한 대라서 테이프를 멈추고 켠다
+      return { state: { ...s, radio: true, playing: false }, lines: T.ON_AIR[c.air], sound: "click", ...(s.playing ? { tape: "stop" as const } : {}) };
     case "bed":
       if (!s.battery && c.night !== "n1" && !c.sleepy) return { state: { ...s, battery: true }, lines: T.SAY.batteries, sound: "click" };
       if (c.sleepy) return { state: { ...s, light: false }, lines: T.SAY.lightsOut, sound: "click", sleep: true };

@@ -169,7 +169,7 @@ describe("틀어지는 것", () => {
 });
 
 describe("방에서 하는 일", () => {
-  const ctx = (o: Partial<Ctx> = {}): Ctx => ({ night: "n1", connected: true, now: 0, odd: strange("n1", null), ajar: false, clues: [], feetVisible: false, knock: false, sleepy: false, ...o });
+  const ctx = (o: Partial<Ctx> = {}): Ctx => ({ night: "n1", connected: true, now: 0, odd: strange("n1", null), ajar: false, clues: [], feetVisible: false, knock: false, sleepy: false, air: "talk", ...o });
   it("컵라면: 물을 올리고, 끓으면 붓고, 익으면 먹는다", () => {
     let s = use("ramen", newNight(), ctx()).state;
     expect(boiled(s, BOIL_MS - 1)).toBe(false);
@@ -201,6 +201,20 @@ describe("방에서 하는 일", () => {
     expect(on).toMatchObject({ tape: "play", state: { playing: true } });
     expect(use("cassette", on.state, ctx({ night: "n2" })).tape).toBe("stop");
     expect(newNight(on.state)).toMatchObject({ battery: true, playing: false });
+  });
+  it("라디오는 건전지가 있어야 켜지고, 테이프와 같이 틀 수 없다", () => {
+    expect(use("radio", newNight(), ctx()).state.radio).toBe(false);
+    const tape = use("cassette", { ...newNight(), battery: true }, ctx()).state;
+    const on = use("radio", tape, ctx());
+    expect(on).toMatchObject({ tape: "stop", state: { radio: true, playing: false } });
+    expect(use("cassette", on.state, ctx())).toMatchObject({ tape: "play", state: { radio: false, playing: true } });
+    expect(use("radio", on.state, ctx()).state.radio).toBe(false);
+    expect(newNight(on.state).radio).toBe(false);
+  });
+  it("방송이 없을 때 켜면 무엇이 들리는지 한 줄로 안다", () => {
+    const s = { ...newNight(), battery: true };
+    expect(use("radio", s, ctx({ air: "static" })).lines).toEqual(["지지직거린다."]);
+    expect(use("radio", s, ctx({ air: "talk" })).lines).toEqual([]);
   });
   it("눕기: 02:30부터 불을 끄고 누울 수 있다. 그 전에는 눕지 않는다", () => {
     expect(canSleep("1999-12-28T02:22:00")).toBe(false);

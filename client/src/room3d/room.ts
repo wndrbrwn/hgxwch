@@ -28,7 +28,7 @@ export const SOLIDS: readonly Rect[] = [
 ];
 
 export type SpotId =
-  | "computer" | "phone" | "memo" | "calendar" | "window" | "books" | "cassette" | "door" | "boiler" | "light" | "ramen" | "bed" | "wardrobe" | "slips" | "poster";
+  | "computer" | "phone" | "memo" | "calendar" | "window" | "books" | "cassette" | "radio" | "door" | "boiler" | "light" | "ramen" | "bed" | "wardrobe" | "slips" | "poster";
 export interface Spot {
   id: SpotId;
   box: Aabb;
@@ -41,7 +41,9 @@ export const SPOTS: readonly Spot[] = [
   spot("poster", [-1.78, 0.95, -2], [-1.2, 1.8, -1.94]),
   spot("window", [WIN.x0 - 0.08, WIN.y0 - 0.08, -2.2], [WIN.x1 + 0.08, WIN.y1 + 0.08, -1.9]),
   spot("books", [1.48, 0, -1.25], [1.8, 0.92, 0.35]),
-  spot("cassette", [1.48, 0.92, -0.75], [1.8, 1.2, -0.1]),
+  // 한 대다. 왼쪽 반은 라디오, 오른쪽 반은 테이프
+  spot("radio", [1.48, 0.92, -0.75], [1.8, 1.2, -0.43]),
+  spot("cassette", [1.48, 0.92, -0.42], [1.8, 1.2, -0.1]),
   spot("calendar", [1.72, 1.2, 0.55], [1.8, 1.72, 1.05]),
   spot("door", [DOOR.x0, 0, 1.9], [DOOR.x1, DOOR.y1, 2.1]),
   spot("boiler", [0.42, 1.12, 1.92], [0.64, 1.32, 2]),

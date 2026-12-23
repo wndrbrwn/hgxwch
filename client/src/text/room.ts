@@ -14,8 +14,11 @@ export const DO = {
   curtainClose: "커튼 치기",
   books: "책꽂이",
   tapeStop: "멈춤",
-  tapePlay: "틀기",
+  tapePlay: "테이프 틀기",
   cassette: "카세트",
+  radio: "라디오",
+  radioOn: "라디오 켜기",
+  radioOff: "라디오 끄기",
   doorOpen: "문 열기",
   doorClose: "문 닫기",
   doorLock: "문 잠그기",
@@ -60,6 +63,7 @@ export const SAY = {
   december99: ["원서 접수가 28일부터다."],
   books: ["수리탐구 II는 재작년 거다.", "앨범은 맨 끝에 꽂혀 있다."],
   noBattery: ["쌤 곡. 볼펜 글씨다.", "건전지가 없다. 리모컨에 빼 썼다."],
+  radioDead: ["안 켜진다.", "건전지는 리모컨에 있다."],
   zipper: ["지퍼가 열려 있다.", "올렸다."],
   jacket: ["고3 때 입던 잠바가 아직 있다."],
   poster: ["천문대에서 받은 거다.", "간 적은 없다. 별사탕이 우편으로 보냈다."],
@@ -92,3 +96,7 @@ export const KEYS = "이동 W A S D · 둘러보기 마우스/←→ · 앉기 F
 // ---- 방 안 모니터에 비치는 통신 화면
 export const NETWORK = "누리넷";
 export const noteLine = (handle: string, text: string): string => `[쪽지] ${handle} : ${text}`;
+/** 라디오를 켰을 때. 말이 나오면 그 말만 보이고, 아무 소리도 없으면 말하지 않는다 */
+export const ON_AIR = { talk: [], song: ["모르는 노래가 나온다."], static: ["지지직거린다."], none: [] } as const;
+/** 라디오에서 나오는 말 */
+export const onAir = (line: string): string => `(라디오) ${line}`;

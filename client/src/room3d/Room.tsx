@@ -14,10 +14,11 @@ import {
   deskCamera, doorModel, FLAKES, flakeAt, GROUND_Y, LIE, STAND, type SpotId,
 } from "./room";
 import { useGlRestore } from "./glRestore";
-import { beep, footstep, mySteps, roomSound } from "./roomSound";
+import { airNow, hissAt, nextOnAir, RADIO_GAP_MS, type Heard, type Hiss } from "./radio";
+import { beep, footstep, murmur, mySteps, radioHiss, roomSound, type HissNode } from "./roomSound";
 import { INK_RISE_SEC } from "./ink";
 import { canSleep, inkOf, knocking, strange } from "./strange";
-import { boilerPaint, calendarPaint, memoPaint, moldPaint, paintRoom, SCREEN_COLS, screenPaint, wallpaperPaint, type RoomTiles } from "./textures";
+import { boilerPaint, calendarPaint, memoPaint, moldPaint, paintRoom, radioPaint, SCREEN_COLS, screenPaint, wallpaperPaint, type RoomTiles } from "./textures";
 import { bobbed, feetAt, inWindow, look, mix, pick, stepCamera } from "./walk";
 
 export interface RoomInfo {
@@ -34,6 +35,8 @@ export interface RoomInfo {
   /** 방이 아닌 곳(PC방, 2007년)이라 방을 그리지 않는다 */
   elsewhere: boolean;
   clues: readonly { id: string; name: string }[];
+  /** 내 대화명 */
+  handle: string | null;
 }
 
 /** 모니터 폭에 맞춰 줄을 나눈다 */
@@ -91,6 +94,9 @@ const MOVE_MS = 1100;
 const LIE_MS = 2600;
 const LIE_HOLD_MS = 2600;
 const LINE_MS = 3800;
+/** 라디오 잡음 크기와 바뀌는 데 걸리는 시간 (초). 커질 때도 천천히 */
+const HISS: Readonly<Record<Hiss, number>> = { static: 0.06, thin: 0.015, none: 0 };
+const HISS_SEC = 4;
 /** 앞 노크 뒤 다음 노크까지 (초) */
 const KNOCK_GAPS = [0, 9, 21] as const;
 const KEYMAP: Readonly<Record<string, readonly ["forward" | "side" | "turn", number]>> = {
@@ -119,6 +125,7 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
     mode: "desk" as Mode, t0: 0, from: STAND as Camera, cam: STAND as Camera, keys: new Set<string>(), room: newNight(), spot: null as SpotId | null,
     queue: [] as string[], lineAt: 0, doorAngle: 0, ajar: false, satAt: 0, walked: 0, feetVisible: false,
     asked: false, knocks: 0, knockAt: 0, stopTape: null as ((fadeSec?: number) => void) | null, tapeAt: 0,
+    heard: {} as Record<string, number>, airAt: 0, onAir: null as string | null, hiss: null as HissNode | null, hissed: null as Hiss | null,
   });
 
   const stand = useCallback(() => {
@@ -153,6 +160,8 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
     if (w.spot === "door" && w.ajar) w.ajar = false;
     // 형광등을 끄면 웅 소리도 멎는다 (누우려고 끈 것도)
     if (u.state.light !== w.room.light) audioEngine()?.setLamp(u.state.light);
+    // 켜고 잠깐 있다가 말이 들린다
+    if (u.state.radio && !w.room.radio) w.airAt = now - RADIO_GAP_MS + 1500;
     w.room = u.state;
     if (u.sound) roomSound(u.sound);
     if (u.tape === "play") {
@@ -356,6 +365,30 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
             w.lineAt = now;
           }
         }
+        // 라디오. 앉아 있는 동안에는 말이 나가지 않고 잡음만 깔린다. 방 소리를 끄는 연출 중에도 기다린다
+        if (w.room.radio) {
+          const hiss = hissAt(i.night, i.clock);
+          w.hiss ??= radioHiss();
+          if (w.hiss && w.hissed !== hiss) {
+            w.hiss.to(HISS[hiss], HISS_SEC);
+            w.hissed = hiss;
+          }
+          if (w.onAir && now - w.airAt > LINE_MS) w.onAir = null;
+          if (w.mode === "walk" && !i.dim && !w.queue.length && now - w.airAt > RADIO_GAP_MS) {
+            const said = nextOnAir(i.night, i.clock, w.heard, i.handle);
+            if (said) {
+              w.heard[said.key] = (w.heard[said.key] ?? 0) + 1;
+              w.onAir = said.text;
+              w.airAt = now;
+              murmur(said.text);
+            }
+          }
+        } else if (w.hiss || w.onAir) {
+          w.hiss?.stop();
+          w.hiss = null;
+          w.hissed = null;
+          w.onAir = null;
+        }
         // 노크: 세 번까지, 문을 열면 그친다. 작고 드문드문
         if (knocking(i.night, i.clock) && !w.room.opened && w.knocks < KNOCK_GAPS.length && now - w.knockAt > KNOCK_GAPS[w.knocks]! * 1000) {
           w.knocks++;
@@ -379,6 +412,7 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
         w.doorAngle += Math.max(-speed, Math.min(speed, wantDoor - w.doorAngle));
         const list = chores(w.room, odd);
         repaint("memo", JSON.stringify(list), () => atlas.repaint(tiles.memo, memoPaint(list)));
+        repaint("radio", String(w.room.radio), () => atlas.repaint(tiles.radio, radioPaint(w.room.radio)));
         repaint("boiler", String(w.room.boiler), () => atlas.repaint(tiles.boiler, boilerPaint(w.room.boiler)));
         if (w.mode !== "desk") {
           const blink = Math.floor(now / 500) % 2 === 0;
@@ -449,7 +483,7 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
         }
         w.spot = w.mode === "walk" ? pick(w.cam) : null;
         const text = w.spot && !w.queue.length ? label(w.spot, w.room, context(w, i, now)) : null;
-        const line = w.queue[0] ?? null;
+        const line = w.queue[0] ?? (w.onAir && w.mode === "walk" ? T.onAir(w.onAir) : null);
         setHud((h) => (h.label === text && h.line === line ? h : { label: text, line }));
       };
       raf = requestAnimationFrame(frame);
@@ -458,6 +492,9 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
       dispose = () => {
         world.current.stopTape?.(1);
         world.current.stopTape = null;
+        world.current.hiss?.stop();
+        world.current.hiss = null;
+        world.current.hissed = null;
         for (const x of [...Object.values(m), ...(slips ? [slips] : [])]) eng.free(x);
         eng.dispose();
       };
@@ -578,6 +615,6 @@ const count_ = (l: readonly string[]) => l.join("\n");
 /** 불을 꺼도 완전히 캄캄하지는 않다 */
 const ambient = (f: number): V3 => [0.06 + 0.36 * f, 0.066 + 0.38 * f, 0.125 + 0.28 * f];
 
-function context(w: { ajar: boolean; feetVisible: boolean; knocks: number; room: RoomState }, i: RoomInfo, now: number): Ctx {
-  return { night: i.night, connected: i.connected, now, odd: strange(i.night, i.clock), ajar: w.ajar, clues: i.clues, feetVisible: w.feetVisible, knock: w.knocks > 0 && !w.room.opened, sleepy: canSleep(i.clock) };
+function context(w: { ajar: boolean; feetVisible: boolean; knocks: number; room: RoomState; heard: Heard }, i: RoomInfo, now: number): Ctx {
+  return { night: i.night, connected: i.connected, now, odd: strange(i.night, i.clock), ajar: w.ajar, clues: i.clues, feetVisible: w.feetVisible, knock: w.knocks > 0 && !w.room.opened, sleepy: canSleep(i.clock), air: airNow(i.night, i.clock, w.heard) };
 }

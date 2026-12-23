@@ -66,6 +66,82 @@ export const mySteps = () => noise(140, 0.09, 0.1, 0, 0.7);
 /** 화면에 새 글이 올라왔을 때 본체 스피커 */
 export const beep = () => tone(880, 0.05, 0.025, "square");
 
+/** 라디오 진행자의 말소리. 낱말은 들리지 않고 웅얼거림만 난다. 글자마다 높이가 조금씩 다르다 */
+export function murmur(text: string) {
+  const o = out();
+  if (!o) return;
+  const { c, node } = o;
+  const osc = c.createOscillator();
+  osc.type = "sawtooth";
+  const f = c.createBiquadFilter();
+  f.type = "bandpass";
+  f.frequency.value = 900;
+  f.Q.value = 1.4;
+  const g = c.createGain();
+  const t0 = c.currentTime + 0.05;
+  g.gain.setValueAtTime(0, t0);
+  let t = t0;
+  for (const ch of text) {
+    if (/[\s.,'?]/.test(ch)) {
+      t += 0.14;
+      continue;
+    }
+    const n = ch.charCodeAt(0);
+    osc.frequency.setValueAtTime(176 + (n % 7) * 6 - ((t - t0) / 6) * 12, t);
+    f.frequency.setValueAtTime(650 + (n % 5) * 170, t);
+    g.gain.linearRampToValueAtTime(0.05, t + 0.03);
+    g.gain.linearRampToValueAtTime(0.012, t + 0.13);
+    t += 0.14;
+  }
+  g.gain.linearRampToValueAtTime(0, t + 0.05);
+  osc.connect(f);
+  f.connect(g);
+  g.connect(node);
+  osc.start(t0);
+  osc.stop(t + 0.1);
+}
+
+export interface HissNode {
+  /** 잡음 크기를 sec초에 걸쳐 바꾼다 */
+  to(level: number, sec: number): void;
+  stop(): void;
+}
+/** 라디오 잡음. 소리가 아직 켜지지 않았으면 null */
+export function radioHiss(): HissNode | null {
+  const o = out();
+  if (!o) return null;
+  const { c, node } = o;
+  const buf = c.createBuffer(1, c.sampleRate * 3, c.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const src = c.createBufferSource();
+  src.buffer = buf;
+  src.loop = true;
+  const f = c.createBiquadFilter();
+  f.type = "bandpass";
+  f.frequency.value = 2600;
+  f.Q.value = 0.5;
+  const g = c.createGain();
+  g.gain.value = 0;
+  src.connect(f);
+  f.connect(g);
+  g.connect(node);
+  src.start();
+  const to = (level: number, sec: number) => {
+    const t = c.currentTime;
+    g.gain.cancelScheduledValues(t);
+    g.gain.setValueAtTime(g.gain.value, t);
+    g.gain.linearRampToValueAtTime(Math.min(PEAK, level), t + sec);
+  };
+  return {
+    to,
+    stop: () => {
+      to(0, 0.2);
+      src.stop(c.currentTime + 0.25);
+    },
+  };
+}
+
 export function roomSound(s: Sound): void {
   switch (s) {
     case "click": return noise(1800, 0.03, 0.2);

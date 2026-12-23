@@ -657,7 +657,7 @@ const cassette: P = aged((c, w, h) => {
   }
 }, 162, 0.6);
 /** 카세트 겸용 라디오 앞면 */
-const radio: P = aged((c, w, h) => {
+export const radioPaint = (on: boolean): P => aged((c, w, h) => {
   plastic([74, 76, 84], 171, 0.1)(c, w, h);
   for (const cx of [0.19, 0.81]) {
     const g = c.createRadialGradient(w * cx, h * 0.58, 2, w * cx, h * 0.58, h * 0.33);
@@ -678,7 +678,8 @@ const radio: P = aged((c, w, h) => {
   c.fillRect(w * 0.38, h * 0.34, w * 0.24, h * 0.3);
   c.fillStyle = "rgba(200,220,255,.16)";
   c.fillRect(w * 0.38, h * 0.34, w * 0.1, h * 0.3);
-  c.fillStyle = "#d8d2b8";
+  // 켜면 눈금 뒤에 불이 들어온다
+  c.fillStyle = on ? "#ffc860" : "#d8d2b8";
   c.fillRect(w * 0.06, h * 0.07, w * 0.88, h * 0.12);
   c.fillStyle = "#403c30";
   for (let i = 0; i < 24; i++) c.fillRect(w * (0.09 + i * 0.034), h * 0.09, 1.2, h * (i % 4 ? 0.03 : 0.06));
@@ -765,7 +766,7 @@ export function paintRoom(a: Atlas) {
     ramen: t(ramen, 256, 128),
     broth: t(broth),
     cassette: t(cassette, 256, 160),
-    radio: t(radio, 256, 110),
+    radio: t(radioPaint(false), 256, 110),
     alley: t(alley),
     curtain: t(curtain),
     snow: t(snow),

@@ -8,7 +8,7 @@ import type { RoomInfo } from "./Room";
 
 /** 세션을 받기 전: 첫날 밤 방 */
 export const BEFORE_SESSION: RoomInfo = {
-  night: "n1", clock: null, connected: false, title: WAITING, lines: [], dim: false, canStand: false, elsewhere: false, clues: [],
+  night: "n1", clock: null, connected: false, title: WAITING, lines: [], dim: false, canStand: false, elsewhere: false, clues: [], handle: null,
 };
 
 /** 접속해 있는 통신 화면에서만 일어날 수 있다. 이름을 묻거나 모뎀이 도는 동안, 테이프를 보는 동안은 앉아 있는다 */
@@ -45,5 +45,6 @@ export function roomInfo(state: GameState): RoomInfo {
     canStand: s.connected && !SEATED.has(s.screen),
     elsewhere: ELSEWHERE.has(s.screen),
     clues: s.clues ?? [],
+    handle: s.handle ?? null,
   };
 }

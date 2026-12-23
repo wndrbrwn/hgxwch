@@ -1028,6 +1028,11 @@ body,
 }
 .room-line {
   bottom: 96px;
+  /* 긴 말은 좁은 창에서 두 줄로 */
+  box-sizing: border-box;
+  max-width: 100%;
+  width: max-content;
+  white-space: pre-wrap;
 }
 .room-keys {
   position: absolute;
@@ -1075,12 +1080,6 @@ body,
   .room-osd-date {
     top: auto;
     bottom: 72px;
-  }
-  .room-line {
-    box-sizing: border-box;
-    max-width: 100%;
-    width: max-content;
-    white-space: pre-wrap;
   }
 }
 
