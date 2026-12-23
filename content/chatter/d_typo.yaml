@@ -1,0 +1,52 @@
+# 플레이어가 대화방에서 오타를 낸 직후 (server/app/game/typo.py). 하룻밤에 한 번, 그 말을 본 사람만.
+# 은하수가 늘 하던 일이다. 이제 할 사람이 없어서 다들 어설프게 대신하거나 그냥 둔다. 놀리지 않는다.
+# {wrong}은 틀린 말, {right}는 맞는 말. 받침이 있을 수도 없을 수도 있으니 바로 뒤에 조사를 붙이지 않는다.
+# 02:22의 아이디와 '몇일'은 여기서 다루지 않는다. ai_tell: 에이전트가 씀. 사람이 인물 말투로 다듬을 것
+threads:
+  - id: ch_typo_memorized
+    night: n1
+    typo: true
+    cast: [byeolsatang, sysop]
+    lines:
+      - { npc: byeolsatang, text: "{wrong} 아니구 {right} 맞죠용?", gap: 4 }
+      - { npc: byeolsatang, text: "하수가 하두 고쳐줘서 외웠당ㅋㅋ", gap: 4 }
+      - { npc: sysop, text: "본인 오타는 그대로임.", gap: 5 }
+  - id: ch_typo_nobody
+    night: n1
+    typo: true
+    cast: [sysop]
+    lines:
+      - { npc: sysop, text: "오타 1건. 신고하던 회원이 부재중이라 처리 보류 ※", gap: 5 }
+  - id: ch_typo_oldman
+    night: n2
+    typo: true
+    cast: [chulgeun]
+    lines:
+      - { npc: chulgeun, text: "{right}.", gap: 5 }
+      - { npc: chulgeun, text: "그 아가씨가 하던 대로 해 봤소. 영 어색하구려.", gap: 7 }
+  - id: ch_typo_waiting
+    night: n2
+    typo: true
+    cast: [byeolsatang]
+    lines:
+      - { npc: byeolsatang, text: "방금 하수가 고쳐줄 차례였는뎅", gap: 6 }
+  - id: ch_typo_britpop
+    night: [n2, n3]
+    typo: true
+    cast: [britpop]
+    lines:
+      - { npc: britpop, text: "{right}", gap: 4 }
+      - { npc: britpop, text: "...내가 왜 이러고 있냐", gap: 6 }
+  - id: ch_typo_count
+    night: [n3, n4]
+    typo: true
+    cast: [sysop]
+    lines:
+      - { npc: sysop, text: "{wrong}. 예전 같으면 10초 안에 지적 들어왔음.", gap: 5 }
+      - { npc: sysop, text: "지금 1분 지남.", gap: 14 }
+  - id: ch_typo_left
+    night: n4
+    typo: true
+    cast: [dawn3am]
+    lines:
+      - { npc: dawn3am, text: "...그냥 두셔도 돼요. 이제 다들 그냥 둬요", gap: 7 }

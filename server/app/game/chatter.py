@@ -17,7 +17,7 @@ from datetime import datetime
 from app.api.models import Channel, NpcMessageEvent, NpcTypingEvent, SseEvent
 from app.content import ContentBundle
 from app.content.schemas import Character, ChatterThread
-from app.game import recall
+from app.game import recall, typo
 from app.game.events import EventRunner, conditions_hold
 from app.game.session import ChatLine, GameSession
 
@@ -90,6 +90,8 @@ class ChatterPlayer:
             return False
         if t.recalls is not None and not recall.ready(s, t):
             return False
+        if t.typo and not typo.ready(s, t):
+            return False
         if t.waited is not None and t.waited != recall.wait_kind(s):
             return False
         if t.again and any(
@@ -142,13 +144,17 @@ class ChatterPlayer:
         if now < st.due:
             return []
         # 되짚는 말은 나올 때가 짧아서 다른 수다보다 먼저, 그다음은 플레이어가 한 일을 두고 하는 말
-        order = sorted(self._c.chatter, key=lambda t: (not t.again, t.recalls is None and t.waited is None))
+        order = sorted(
+            self._c.chatter, key=lambda t: (not (t.again or t.typo), t.recalls is None and t.waited is None)
+        )
         t = next((t for t in order if self._startable(s, t)), None)
         if t is None:
             return []
         st.thread, st.line, st.events_at_start = t.id, 0, len(s.events_done)
         if t.recalls is not None and not t.again:
             s.recalled[t.recalls] = s.night
+        if t.typo:
+            s.typo_nights.add(s.night)
         st.due = now + t.lines[0].gap
         return []
 
@@ -156,7 +162,7 @@ class ChatterPlayer:
         st = s.chatter
         ln = t.lines[st.line]
         npc = self._c.characters[ln.npc]
-        text = recall.fill(s, ln.text)
+        text = typo.fill(s, recall.fill(s, ln.text))
         channel: Channel = "whisper" if t.whisper else "room"
         if st.typing is None and not t.absent:  # 먼저 입력 중을 켜고, 타자 시간이 지나면 줄을 보낸다
             st.typing = npc.handle
