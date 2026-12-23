@@ -159,8 +159,23 @@ def test_bad_can_trigger_anytime(judge, s):
 def test_no_second_ending(judge, s):
     judge.choose(s, "mc_keep")
     with pytest.raises(GameError) as e:
+        judge.choose(s, "mc_send", recipients=["a"])
+    assert e.value.code == "game_over" and s.ending == "B"
+
+
+def test_bad_ending_without_a_choice_cannot_be_chosen_over(judge, s):
+    s.rule_state.violations.extend(Violation("r3", "n", True, 1, (), ()) for _ in range(6))
+    judge.check_bad(s)
+    with pytest.raises(GameError) as e:
         judge.choose(s, "mc_keep")
     assert e.value.code == "game_over"
+
+
+def test_sending_twice_does_not_count_the_letters_twice(judge, s):
+    s.letters_sent = 5
+    assert judge.choose(s, "mc_send", recipients=["a", "b"]) == "A"
+    assert judge.choose(s, "mc_send", recipients=["a", "b"]) == "A"
+    assert s.letters_sent == 7
 
 
 # ---------------------------------------------------------------- 지목
@@ -258,6 +273,12 @@ def test_choices_endpoint_and_accuse_action(content):
     assert hidden.status_code == 409
     res = c.post(f"{base}/choices", headers=h, json={"choice": "mc_keep"})
     assert res.json()["ending"] == "B" and res.json()["state"]["ending"] == "B"
+    # 답이 오다가 끊겨 같은 것을 다시 고르면 장면과 공지를 그대로 다시 받는다
+    retry = c.post(f"{base}/choices", headers=h, json={"choice": "mc_keep"})
+    assert retry.status_code == 200
+    for key in ("ending", "scene", "epilogue"):
+        assert retry.json()[key] == res.json()[key]
+    assert c.post(f"{base}/choices", headers=h, json={"choice": "mc_send"}).status_code == 409
 
 
 @pytest.mark.parametrize("ending", ["A", "B", "C", "D", "bad"])

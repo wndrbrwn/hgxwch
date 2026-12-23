@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 from app.api.models import (
     ChoiceId,
@@ -211,6 +211,9 @@ class EndingJudge:
         reply_text: str | None = None,
     ) -> EndingId:
         if s.ending is not None:
+            # 답이 오다가 끊겨 같은 것을 다시 고른 것이면 정해진 엔딩을 그대로 다시 준다
+            if s.ending_record.get("choice") == choice:
+                return cast(EndingId, s.ending)
             raise GameError("game_over")
         if s.act != 4 or "ev_midnight" not in s.events_done:
             raise GameError("not_midnight")
@@ -218,6 +221,7 @@ class EndingJudge:
             raise GameError("choice_hidden")  # 보이지 않는 선택지는 거절
         if self.bad_ending(s):
             s.ending = "bad"
+            s.ending_record["choice"] = choice
             return "bad"
         ending: EndingId
         if choice == "mc_page":
@@ -239,6 +243,7 @@ class EndingJudge:
         else:
             ending = "B"
         s.ending = ending
+        s.ending_record["choice"] = choice
         return ending
 
     def scene(self, ending: EndingId, s: GameSession) -> list[StoryEvent]:
