@@ -9,10 +9,20 @@
 from __future__ import annotations
 
 import re
+from functools import cache
 
 from app.content import ContentBundle
 from app.game.session import GameSession
 from app.textnorm import is_question, nfkc
+
+
+@cache
+def _rx(pattern: str, flags: int = 0) -> re.Pattern[str]:
+    """컴파일해 둔 패턴.
+
+    re 모듈의 캐시는 512개까지라, 주제가 그보다 많아지면 말 한마디마다 전부 다시 만든다."""
+    return re.compile(pattern, flags)
+
 
 # 주제 → 이 중 하나라도 맞으면 그 주제 (정규식, 공백 무시하고 비교)
 _TOPICS: dict[str, tuple[str, ...]] = {
@@ -395,7 +405,7 @@ def loose_topics(text: str) -> set[str]:
     """대체 대사용 주제 추정. classify의 결과(정밀)에 느슨한 키워드 결과를 더한다."""
     t = _squash(text).lower()
     found = classify(text)
-    found |= {topic for topic, pats in _LOOSE.items() if any(re.search(p, t) for p in pats)}
+    found |= {topic for topic, pats in _LOOSE.items() if any(_rx(p).search(t) for p in pats)}
     return found
 
 
@@ -876,7 +886,7 @@ def about_case(text: str) -> bool:
 def small_talk(text: str) -> list[str]:
     """이 말이 건드리는 잡담 주제 (SMALL_TALK 순서)."""
     t = _squash(text).rstrip("~!.?^")
-    found = [topic for topic, pat in SMALL_TALK.items() if re.search(pat, t, re.IGNORECASE)]
+    found = [topic for topic, pat in SMALL_TALK.items() if _rx(pat, re.IGNORECASE).search(t)]
     if _STORY.search(t):
         found = [topic for topic in found if topic not in _PLAIN]
     if _STORY.search(t) or _ABOUT_CASE.search(t):
@@ -893,7 +903,7 @@ def _squash(text: str) -> str:
 
 def classify(text: str) -> set[str]:
     t = _squash(text)
-    found = {topic for topic, pats in _TOPICS.items() if any(re.search(p, t) for p in pats)}
+    found = {topic for topic, pats in _TOPICS.items() if any(_rx(p).search(t) for p in pats)}
     if confession_items(text):
         found.add("confession")
     return found
@@ -907,7 +917,7 @@ def confession_items(text: str) -> set[str]:
         return set()
     # 고백 끝의 마침표·말줄임은 무시한다 ('삼수해요..')
     t = t.rstrip(".~!ㅠㅜ")
-    return {k for k, pats in _CONFESSION.items() if any(re.search(p, t) for p in pats)}
+    return {k for k, pats in _CONFESSION.items() if any(_rx(p).search(t) for p in pats)}
 
 
 class TopicTracker:
@@ -943,3 +953,12 @@ class TopicTracker:
             if len(s.confession_items) >= CONFESSION_ALL:
                 s.flags.add("confessed_all")
         return topics
+
+
+# 첫 마디가 느리지 않게 불러올 때 다 만들어 둔다
+for _group in (_TOPICS, _LOOSE, _CONFESSION):
+    for _patterns in _group.values():
+        for _pattern in _patterns:
+            _rx(_pattern)
+for _pattern in SMALL_TALK.values():
+    _rx(_pattern, re.IGNORECASE)

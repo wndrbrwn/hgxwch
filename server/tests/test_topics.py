@@ -248,3 +248,17 @@ def test_my_chat_is_not_the_army(text):
 def test_blaming_us_is_not_blaming_someone_else():
     assert "your_fault" in small_talk("당신들 때문이잖아요")
     assert "your_fault" not in small_talk("선생님 때문에 왔어요")
+
+
+def test_topic_patterns_are_compiled_once(monkeypatch):
+    """주제가 re 모듈의 캐시(512개)보다 많아 말 한마디마다 0.1초씩 다시 컴파일하던 문제."""
+    from app.game import topics
+
+    def boom(*_):
+        raise AssertionError("말을 들을 때 패턴을 새로 컴파일했다")
+
+    monkeypatch.setattr(topics.re, "compile", boom)
+    for text in ("상우 어디 있어요", "바다 가 봤어요", "규칙 누가 썼어요"):
+        small_talk(text)
+        topics.loose_topics(text)
+        confession_items(text)
