@@ -24,6 +24,7 @@ from app.game.topics import (
     HOUR,
     HURT,
     LISTEN,
+    OWN_NAME,
     POINTED,
     REAL_NAME,
     SHRUG,
@@ -100,6 +101,10 @@ _AFTER: dict[tuple[int, str], str] = {
     (3, "table_mean"): "c_count_table",
     (3, "how_many_then"): "c_log_meetup_notice",
 }
+# 뜻이 뚜렷한 물음(POINTED) 가운데 그 일이 일어난 뒤에만 쓰는 것
+_POINTED_AFTER = {"her_visit": "ev_222", "behind_who": "c_photo_plus1"}
+# 정체를 묻는 말로 들려도 쓸 수 있는 것. 대사가 모른다고만 하고 아무것도 설명하지 않는다
+_POINTED_ODD = {"how_read", "my_words"}
 # 정체·원인을 물어도 쓸 수 있는 대사. 수를 세거나, 못 읽었다고만 한다
 _NO_ANSWER = {"hgxwch_count", "struck_13"}
 # 그 일이 일어난 뒤에는 쓰지 않는 대사. 다 털어놓은 자리에서 '그 이름 어디서 봤어'라고 되묻지 않는다
@@ -188,6 +193,15 @@ def real_name_line(content: ContentBundle, s: GameSession, npc: Character, text:
     return _least_said(s, npc, lines)
 
 
+def own_name_line(content: ContentBundle, s: GameSession, npc: Character, text: str) -> str | None:
+    """플레이어가 자기 본명을 방에 쳤을 때 (1~3막). 이름은 되뇌지 않고, 여기서는 대화명만 쓴다고만 한다."""
+    lines = content.smalltalk.get(npc.id, {}).get(OWN_NAME, [])
+    own = squash(s.real_name or "")
+    if s.act >= 4 or not lines or len(own) < 3 or own in squash(s.handle or "") or is_question(text):
+        return None
+    return _least_said(s, npc, lines) if own in squash(text) else None
+
+
 def author_line(
     content: ContentBundle, s: GameSession, npc: Character, text: str, opened: Collection[str]
 ) -> str | None:
@@ -235,7 +249,9 @@ def dodge_line(content: ContentBundle, s: GameSession, npc: Character, text: str
     if len(text) > MAX_HEARD:
         return None
     heard = small_talk(text)
-    topic = "fate" if "fate" in heard else "rule_any" if "rule_any" in heard else None
+    topic = (
+        "fate" if "fate" in heard else "rule_any" if "rule_any" in heard and "my_words" not in heard else None
+    )
     if topic is None or (topic == "rule_any" and "c_letter_v1" not in s.clues):
         return None
     lines = _lines_for(content, s, npc, topic)
@@ -286,7 +302,8 @@ def _harmless(text: str) -> bool:
 
 
 def written_line(content: ContentBundle, s: GameSession, npc: Character, text: str) -> str | None:
-    if len(text) > MAX_HEARD or asks_author(text):
+    # '10번 이거 내가 쓴 말인데'는 누가 썼는지 묻는 말이 아니다
+    if len(text) > MAX_HEARD or (asks_author(text) and "my_words" not in small_talk(text)):
         return None
     # 마주 앉은 은하수에게 '진짜 은하수님 맞아요?'는 떠보기가 아니라 본인 확인이다
     herself = npc.id == "eunhasu" and s.act >= 4 and "really_you" in loose_topics(text)
@@ -300,7 +317,10 @@ def written_line(content: ContentBundle, s: GameSession, npc: Character, text: s
     asked = loose_topics(text)
     if s.act >= 4:  # 마주 앉은 자리의 잡담은 content/fallback/act4.yaml에 같은 주제 이름으로 따로 있다
         chat = set(small_talk(text)) - asked
-    pointed = [t for t in small_talk(text) if t in POINTED] if s.act < 4 and not odd else []
+    pointed = [t for t in small_talk(text) if t in POINTED and (not odd or t in _POINTED_ODD)]
+    pointed = pointed if s.act < 4 else []
+    seen = s.clues | s.events_done
+    pointed = [t for t in pointed if _POINTED_AFTER.get(t, "") in seen or t not in _POINTED_AFTER]
     if pointed:  # 무엇을 묻는지 뚜렷하다. 낱말만 겹치는 막별 대사는 보지 않는다
         mine = content.smalltalk.get(npc.id, {})
         by_topic, asked = {}, set()

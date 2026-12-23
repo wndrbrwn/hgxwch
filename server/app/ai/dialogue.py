@@ -36,6 +36,7 @@ from app.ai.warm import PromptWarmer
 from app.ai.written import (
     chat_line,
     hurt_line,
+    own_name_line,
     puzzled_line,
     real_name_line,
     topic_ready,
@@ -634,6 +635,7 @@ class NpcDialogue:
             hurt_line(self._content, session, npc, text)
             or puzzled_line(self._content, session, npc, text)
             or real_name_line(self._content, session, npc, text)
+            or own_name_line(self._content, session, npc, text)
         )
         if fixed is not None:
             self._report(session, npc, 1, [], ok=True)
