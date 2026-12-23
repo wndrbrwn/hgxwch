@@ -1021,3 +1021,27 @@ def test_short_reactions_are_answered_in_every_act(content, s, pcbang, text, top
     assert written_line(content, s, content.characters["britpop"], text), text
     if topic != "rings":
         assert written_line(content, pcbang, content.characters["eunhasu"], text), text
+
+
+@pytest.mark.parametrize(
+    ("text", "topic"),
+    [
+        ("집 나왔어요", "nowhere"),
+        ("갈 데가 없어요", "nowhere"),
+        ("너무 힘들어요", "hard_day"),
+        ("제 말 보여요?", "see_me"),
+        ("장난 그만하세요", "stop_it"),
+        ("내일도 올게요", "see_you"),
+        ("저를 어떻게 아세요", "know_me"),
+        ("사과하고 싶어요", "apologize"),
+    ],
+)
+def test_someone_who_needs_an_answer_gets_one(content, s, pcbang, text, topic):
+    assert small_talk(text)[0] == topic
+    for who in ("sysop", "byeolsatang", "britpop", "chulgeun", "dawn3am"):
+        assert written_line(content, s, content.characters[who], text) in content.smalltalk[who][topic]
+    assert written_line(content, pcbang, content.characters["eunhasu"], text), text
+
+
+def test_asking_where_she_lives_is_not_asking_if_she_is_alive():
+    assert "alive" not in small_talk("은하수님 어디 살아요")
