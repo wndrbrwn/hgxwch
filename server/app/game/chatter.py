@@ -141,8 +141,8 @@ class ChatterPlayer:
         st = s.chatter
         if now < st.due:
             return []
-        # 되짚는 말은 나올 때가 짧아서 다른 수다보다 먼저 고른다
-        order = sorted(self._c.chatter, key=lambda t: not t.again)
+        # 되짚는 말은 나올 때가 짧아서 다른 수다보다 먼저, 그다음은 플레이어가 한 일을 두고 하는 말
+        order = sorted(self._c.chatter, key=lambda t: (not t.again, t.recalls is None and t.waited is None))
         t = next((t for t in order if self._startable(s, t)), None)
         if t is None:
             return []

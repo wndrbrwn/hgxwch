@@ -119,6 +119,15 @@ def test_members_ask_the_next_night_once(content, game):
     assert recalled(content, run(p, s, clock)) == []
 
 
+def test_the_question_comes_before_other_chatter(content, game):
+    """밤을 짧게 보내도 묻는다. 고를 수 있는 수다가 여럿이면 플레이어 얘기가 먼저다."""
+    s, p, clock = game
+    TopicTracker(content).hear(s, "room", None, "보일러가 고장나서 방이 추워요")
+    next_night(s, ["별사탕", "0000", "출근중"], "23:31")
+    first = run(p, s, clock)[0]
+    assert recalled(content, [first]) == [("별사탕", "room", "철수님 방은 이제 따뜻해용?")]
+
+
 def test_only_one_a_night(content, game):
     s, p, clock = game
     for text in ("감기 걸렸어요", "컵라면 먹는 중"):
@@ -137,7 +146,8 @@ def test_a_whispered_word_never_comes_back_in_the_room(content, game):
     next_night(s, ["별사탕", "0000", "출근중"], "23:14")
     got = recalled(content, run(p, s, clock))
     assert [g[:2] for g in got] == [("별사탕", "whisper")]
-    assert not s.chat_log[-1].heard_by("0000")
+    (line,) = [c for c in s.chat_log if c.text == got[0][2]]
+    assert not line.heard_by("0000")
 
 
 def test_someone_who_did_not_hear_it_does_not_ask(content, game):
