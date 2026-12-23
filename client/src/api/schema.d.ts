@@ -954,6 +954,19 @@ export interface components {
             line?: components["schemas"]["LineView"] | null;
         };
         /**
+         * SignGuestbookAction
+         * @description 은하수 홈페이지 방명록에 글을 남긴다. 하룻밤에 하나. 이미 남겼거나 남길 수 없는 글이면 accepted=false. 남긴 글은 homepage/hp_guestbook 본문에 나온다.
+         */
+        SignGuestbookAction: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "sign_guestbook";
+            /** Text */
+            text: string;
+        };
+        /**
          * SignupAction
          * @description 1막 Y2K 회원정보 재확인. 생년월일은 장식이라 받지 않는다.
          */
@@ -1894,7 +1907,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SignupAction"] | components["schemas"]["ReadPostAction"] | components["schemas"]["OpenLogAction"] | components["schemas"]["SendNoteAction"] | components["schemas"]["ChangeHandleAction"] | components["schemas"]["MoveAction"] | components["schemas"]["CommandAction"] | components["schemas"]["MediaAction"] | components["schemas"]["PasswordAction"] | components["schemas"]["RuleNoteAction"] | components["schemas"]["AccuseAction"] | components["schemas"]["InputTraceAction"] | components["schemas"]["ViewServerLogsAction"] | components["schemas"]["ListLogsAction"] | components["schemas"]["LetterEditAction"];
+                "application/json": components["schemas"]["SignupAction"] | components["schemas"]["ReadPostAction"] | components["schemas"]["OpenLogAction"] | components["schemas"]["SendNoteAction"] | components["schemas"]["ChangeHandleAction"] | components["schemas"]["MoveAction"] | components["schemas"]["CommandAction"] | components["schemas"]["MediaAction"] | components["schemas"]["PasswordAction"] | components["schemas"]["RuleNoteAction"] | components["schemas"]["AccuseAction"] | components["schemas"]["InputTraceAction"] | components["schemas"]["ViewServerLogsAction"] | components["schemas"]["ListLogsAction"] | components["schemas"]["LetterEditAction"] | components["schemas"]["SignGuestbookAction"];
             };
         };
         responses: {

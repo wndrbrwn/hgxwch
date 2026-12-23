@@ -12,6 +12,10 @@ import { renderHomepage } from "../homepage/render";
 import { Pick } from "./Pick";
 import { Prompt } from "./Prompt";
 
+/** 글을 남길 수 있는 쪽과 글 길이 (서버 game/guestbook.py) */
+const GUEST_PAGE = "hp_guestbook";
+const GUEST_MAX = 60;
+
 type View = { kind: "loading" } | { kind: "locked"; page: string; note?: string } | { kind: "page"; html: string } | { kind: "error"; text: string };
 
 export function Homepage() {
@@ -39,9 +43,31 @@ export function Homepage() {
   usePageKeys(body);
   const [view, setView] = useState<View>({ kind: "loading" });
   const [bad, setBad] = useState(false);
+  // 방명록에 쓰는 중인가와 남긴 결과
+  const [signing, setSigning] = useState(false);
+  const [signed, setSigned] = useState<boolean | null>(null);
   // 지금 보는 쪽. 비밀번호 답이 늦게 와도 그사이 옮긴 쪽을 덮지 않는다
   const shown = useRef(page);
   shown.current = page;
+  const canSign = page === GUEST_PAGE && view.kind === "page";
+  const startSign = () => {
+    setBad(false);
+    setSigned(null);
+    setSigning(true);
+  };
+  const sign = (text: string) => {
+    setSigning(false);
+    void act({ type: "sign_guestbook", text }).then((res) => {
+      if (!res || shown.current !== GUEST_PAGE) return;
+      setSigned(res.accepted);
+      if (res.accepted) setReload((n) => n + 1);
+    });
+  };
+
+  useEffect(() => {
+    setSigning(false);
+    setSigned(null);
+  }, [page]);
 
   useEffect(() => {
     let live = true;
@@ -108,11 +134,26 @@ export function Homepage() {
         <Pick input="0" onPick={() => void move("main_menu")}>
           {T.LEAVE}
         </Pick>
+        {canSign && !signing && (
+          <>
+            {" / "}
+            <Pick input={T.SIGN} onPick={startSign}>
+              {T.SIGN_HINT}
+            </Pick>
+          </>
+        )}
       </div>
       {bad && <div className="sys">{NO_SUCH_NUMBER}</div>}
+      {signed !== null && <div className="sys">{signed ? T.SIGNED : T.NOT_SIGNED}</div>}
       <Prompt
-        onBack={back}
+        key={signing ? "sign" : "go"}
+        label={signing ? T.SIGN_LABEL : undefined}
+        maxLength={signing ? GUEST_MAX : undefined}
+        onBack={signing ? () => setSigning(false) : back}
         onSubmit={(t) => {
+          if (signing) return isExit(t) ? setSigning(false) : sign(t);
+          if (canSign && t === T.SIGN) return startSign();
+          setSigned(null);
           if (isExit(t)) return void move("main_menu");
           setBad(false);
           if (view.kind === "locked") {

@@ -59,4 +59,15 @@ test("2막 실서버: 다음 밤에 별사탕 글을 읽으면 GO HOME ~galaxy�
   await expect(page.locator(".hp-frame")).toContainText("잠긴 페이지입니다.");
   await type(page, "1004");
   await expect(body).toContainText("일곱 집을 찾아갔다. 전부 모른다고 했다.");
+  // 방명록에 글을 남긴다. 하룻밤에 하나
+  await type(page, "1"); // 처음으로
+  await expect(body).toContainText("최근 업데이트 12/21");
+  await type(page, "3");
+  await expect(body).toContainText("방명록");
+  await type(page, "글쓰기");
+  await type(page, "잘 보고 갑니다. 또 와도 되요?");
+  await expect(body).toContainText("잘 보고 갑니다. 또 와도 되요?");
+  await type(page, "글쓰기");
+  await type(page, "하나 더");
+  await expect(page.locator("main")).toContainText("등록되지 않았습니다.");
 });

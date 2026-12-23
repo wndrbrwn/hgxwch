@@ -3,6 +3,7 @@
 // 시계는 접속하면 흐른다. 이야기 줄은 대화방(또는 PC방)에 있을 때만 나오고, 밖에 있으면 그 앞에서 기다린다.
 import type { ApiClient } from "../client";
 import { ApiError } from "../client";
+import { GUEST_PAGE, withGuests, type GuestRow } from "./guestbook";
 import type {
   ActionResult,
   AdvanceResponse,
@@ -118,6 +119,11 @@ export interface TourOptions {
   onPlayer?(p: TourPlayer): void;
 }
 
+/** 방명록 답글. 글을 고치는 일은 서버 몫이라 여기서는 고치지 않는 답글만 단다 (content/config/guestbook.yaml unread) */
+const GUEST_REPLY = { handle: "은하수", text: "-> 읽었습니다." } as const;
+/** 첫 밤이 12월 27일이다 */
+const guestDate = (at: number): string => `12/${27 + at}`;
+
 let sessions = 0;
 
 export class TourApiClient implements ApiClient {
@@ -138,6 +144,7 @@ export class TourApiClient implements ApiClient {
   private readonly pressed = new Map<string, number>();
   private readonly opened = new Set<string>();
   private readonly read = new Set<string>();
+  private readonly guests: { night: NightId; handle: string; text: string }[] = [];
   readonly id = `tour-${Date.now().toString(36)}-${++sessions}`;
   private readonly speed: number;
 
@@ -211,6 +218,10 @@ export class TourApiClient implements ApiClient {
         return yes();
       case "letter_edit":
         return s.letters.includes(a.version) ? yes() : no;
+      case "sign_guestbook":
+        if (this.guests.some((g) => g.night === this.night)) return no;
+        this.guests.unshift({ night: this.night, handle: this.player.handle, text: a.text });
+        return yes();
       case "input_trace":
         return yes();
       default:
@@ -298,7 +309,13 @@ export class TourApiClient implements ApiClient {
     if (page === "hp_secret" && !this.opened.has("homepage_secret")) throw new ApiError(403, { code: "locked", message: "" });
     const got = this.data.nights[this.night]!.homepage[page];
     if (!got || "status" in got) throw new ApiError(404, { code: "page_not_found", message: "" });
-    return got;
+    if (page !== GUEST_PAGE) return got;
+    const rows = this.guests.flatMap((g): GuestRow[] => {
+      const at = NIGHTS.indexOf(g.night);
+      const row: GuestRow = [g.handle, guestDate(at), g.text];
+      return NIGHTS.indexOf(this.night) > at ? [row, [GUEST_REPLY.handle, guestDate(at + 1), GUEST_REPLY.text]] : [row];
+    });
+    return { ...got, html: withGuests(got.html, rows) };
   }
 
   async searchBbs(q: string, page: number): Promise<BbsSearchResponse> {

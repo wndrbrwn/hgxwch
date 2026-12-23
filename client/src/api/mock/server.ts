@@ -20,6 +20,7 @@ import type {
   SseEvent,
 } from "../types";
 import { SCREENS } from "../types";
+import { GUEST_PAGE, withGuests, type GuestRow } from "./guestbook";
 import { MOCK_POSTS, MOCK_HOMEPAGE, MOCK_SERVER_LOG_MONTHS, MOCK_LOG_IDS, MOCK_LETTERS, MOCK_LINES, MOCK_PRESENT, MOCK_ROOM_ID, MOCK_START_CLOCK } from "./data";
 
 export interface MockOptions {
@@ -52,6 +53,7 @@ export class MockApiClient implements ApiClient {
   private readonly unlocked = new Set<string>();
   private readonly readPosts = new Set<string>();
   private roomViews = 0;
+  private guests: GuestRow[] = [];
   private readonly delayMs: number;
   private readonly random: () => number;
 
@@ -136,6 +138,10 @@ export class MockApiClient implements ApiClient {
         this.unlocked.add("hp_secret");
         return { accepted: true, events: [] };
       }
+      case "sign_guestbook":
+        if (this.guests.length) return { accepted: false, events: [] };
+        this.guests = [[s.handle ?? "", s.game_clock.slice(5, 10).replace("-", "/"), action.text]];
+        return { accepted: true, events: [] };
       case "rule_note": {
         const e = action.entry;
         s.rule_notes = [...s.rule_notes.filter((n) => n.rule_no !== e.rule_no), e];
@@ -291,7 +297,7 @@ export class MockApiClient implements ApiClient {
     if (page === "hp_secret" && !this.unlocked.has(page)) throw new ApiError(403, { code: "locked", message: "잠긴 페이지" });
     const html = MOCK_HOMEPAGE[page];
     if (html === undefined) throw new ApiError(404, { code: "page_not_found", message: "없는 페이지" });
-    return { page, html };
+    return { page, html: page === GUEST_PAGE ? withGuests(html, this.guests) : html };
   }
 
   private enterRoom(): ActionResult {

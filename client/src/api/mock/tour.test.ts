@@ -81,6 +81,18 @@ describe("확인용 시험판 재생", () => {
     expect((await watch(api, s, () => false)).session?.ending).toBe("bad");
   });
 
+  it("방명록에 남긴 글은 그 자리에 남고, 다음 밤에 답글이 달려 있다", async () => {
+    const api = new TourApiClient(data, { speed: FAST, player, stop: "n2" });
+    const rows = async () => (await api.getHomepage("hp_guestbook")).html.split("<tr>").slice(2);
+    const before = (await rows()).length;
+    expect((await api.action({ type: "sign_guestbook", text: "<b>안녕" })).accepted).toBe(true);
+    expect((await api.action({ type: "sign_guestbook", text: "하나 더" })).accepted).toBe(false);
+    expect((await rows())[0]).toContain("<td>12/28</td><td>&lt;b&gt;안녕</td>");
+    expect(await rows()).toHaveLength(before + 1);
+    await api.advance();
+    expect((await rows())[1]).toContain("<td>은하수</td><td>12/29</td>");
+  });
+
   it("방에 있는 사람만 대답한다", async () => {
     const { api } = await open("n1");
     await enter(api);

@@ -109,3 +109,35 @@ it("비밀번호 답이 늦게 와도 그사이 옮긴 쪽을 덮지 않는다",
   await act(async () => answer({ accepted: false, events: [] }));
   expect(body()).toContain("최근 업데이트");
 });
+
+it("방명록에 글을 남긴다. 하룻밤에 하나이고, 쓰다가 뒤로 가면 그만둔다", async () => {
+  const api = new MockApiClient({ delayMs: 0, random: () => 0 });
+  await api.createSession({ difficulty: "normal", record_input: true });
+  const sent = vi.spyOn(api, "action");
+  const { container } = render(<GameProvider api={api} timing={{ modemMs: 0, typeCps: 0, fx: 0 }}><Homepage /></GameProvider>);
+  const type = async (text: string) => {
+    const input = screen.getByLabelText("입력");
+    await act(async () => {
+      fireEvent.change(input, { target: { value: text } });
+      fireEvent.submit(input.closest("form")!);
+    });
+  };
+  const body = () => container.querySelector(".hp-body")?.textContent ?? "";
+  await waitFor(() => expect(body()).toContain("최근 업데이트"));
+  await type("글쓰기"); // 방명록이 아닌 쪽에서는 모르는 말이다
+  expect(screen.getByText("없는 번호입니다.")).toBeTruthy();
+  await type("3");
+  await waitFor(() => expect(body()).toContain("방명록 (1/2)"));
+  await act(async () => screen.getByText("글쓰기 : 방명록에 남기기").click());
+  await act(async () => screen.getByRole("button", { name: "◀ 뒤로" }).click());
+  expect(body()).toContain("방명록 (1/2)");
+  await type("글쓰기");
+  await type("<b>잘 보고</b> 갑니다");
+  expect(sent).toHaveBeenCalledWith({ type: "sign_guestbook", text: "<b>잘 보고</b> 갑니다" });
+  await waitFor(() => expect(body()).toContain("<b>잘 보고</b> 갑니다"));
+  expect(screen.getByText("글이 등록되었습니다.")).toBeTruthy();
+  await type("글쓰기");
+  await type("하나 더");
+  await waitFor(() => expect(screen.getByText(/^등록되지 않았습니다/)).toBeTruthy());
+  expect(body()).not.toContain("하나 더");
+});

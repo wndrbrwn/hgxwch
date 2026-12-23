@@ -44,6 +44,7 @@ export type GameAction =
   | S["PasswordAction"]
   | S["RuleNoteAction"]
   | S["AccuseAction"]
+  | S["SignGuestbookAction"]
   | S["InputTraceAction"]
   | S["ViewServerLogsAction"]
   | S["LetterEditAction"];

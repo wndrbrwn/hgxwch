@@ -12,6 +12,12 @@ export const STATUS = { loading: "연결하는 중...", error: "오류", done: "
 export const nthPage = (n: number): string => `${n}번째 쪽`;
 export const LINK_HINT = "번호 : 링크 이동 / ";
 export const LEAVE = "0 또는 /나가기 : 나가기";
+/** 방명록 쪽에서 글을 남기는 명령 */
+export const SIGN = "글쓰기";
+export const SIGN_HINT = `${SIGN} : 방명록에 남기기`;
+export const SIGN_LABEL = "글 > ";
+export const SIGNED = "글이 등록되었습니다.";
+export const NOT_SIGNED = "등록되지 않았습니다. 글은 하루에 한 번이며, 연락처와 욕설은 적을 수 없습니다.";
 export const PLAY = "재생";
 export const STOP = "정지";
 export const fileMissing = (file: string): string => `${file} 파일을 찾을 수 없습니다.`;
