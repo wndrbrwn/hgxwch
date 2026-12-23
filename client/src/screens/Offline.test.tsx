@@ -174,6 +174,14 @@ describe("자정 선택", () => {
     expect(choose).toHaveBeenCalledWith({ choice: "mc_page", recipients: [], reply_text: "여보세요" });
   });
 
+  it("전화에 한 말이 힘들다는 말이면 서버가 준 상담 안내가 남는다", () => {
+    const s = reduce(run([]), { type: "chose", session: { ...ses, screen: "ending", ending: "D" }, scene: [{ kind: "narration", text: "전화가 끊긴다." }], outside: "안내" });
+    expect(s.outside).toBe("안내");
+    expect(s.finale).toHaveLength(1);
+    // 먼저 뜬 안내는 닫기 전까지 새 답이 비어 와도 지우지 않는다
+    expect(reduce(s, { type: "chose", session: s.session!, outside: null }).outside).toBe("안내");
+  });
+
   it("전화를 걸다 뒤로 가면 다시 노트북 그림이다", async () => {
     const { type } = await setup([{ id: "mc_page", label: "카운터 전화로 그 번호를 누른다" }]);
     await screen.findByText(/카운터 전화/);

@@ -344,7 +344,7 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
         const res = await api.choose(req);
         chosen.current = true;
         dropReplies();
-        dispatch({ type: "chose", session: res.state, scene: finaleLines(res.scene ?? []) });
+        dispatch({ type: "chose", session: res.state, scene: finaleLines(res.scene ?? []), outside: res.outside_help });
         feed(res.epilogue ?? []);
         return true;
       } catch (err) {

@@ -53,3 +53,16 @@ it("읽을 만큼 머문 뒤 넘어가고, 키로도 넘어가며, 끝나면 알
   fireEvent.keyDown(window, { key: " " });
   expect(done).toHaveBeenCalled();
 });
+
+it("상담 안내가 떠 있는 동안에는 장면이 시작되지 않고 키로도 넘어가지 않는다", () => {
+  vi.useFakeTimers();
+  const done = vi.fn();
+  const lines = finaleLines([{ step: "narration", text: "전화가 끊긴다." }]);
+  const { rerender } = render(<Finale held ending="D" lines={lines} fx={0} onDone={done} />);
+  act(() => void vi.advanceTimersByTime(60_000));
+  fireEvent.keyDown(window, { key: " " });
+  expect(screen.queryByRole("log")).toBeNull();
+  expect(done).not.toHaveBeenCalled();
+  rerender(<Finale ending="D" lines={lines} fx={0} onDone={done} />);
+  expect(screen.getByRole("log").textContent).toBe("전화가 끊긴다.");
+});

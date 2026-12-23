@@ -357,6 +357,11 @@ export interface components {
              * @description 엔딩 장면. 고른 직후, 2007년 공지(epilogue) 전에 한 줄씩 보여 준다. 한꺼번에 오므로 읽을 시간은 클라이언트가 둔다
              */
             scene?: components["schemas"]["StoryEvent"][];
+            /**
+             * Outside Help
+             * @description reply_text가 정말로 힘들다는 말일 때 엔딩 장면보다 먼저 띄울 게임 밖 상담 안내 (`/messages`의 system 이벤트와 같은 문장). 아니면 null
+             */
+            outside_help?: string | null;
         };
         /** ClueUnlockedEvent */
         ClueUnlockedEvent: {

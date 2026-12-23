@@ -176,7 +176,7 @@ export type GameMsg =
   /** 정지 화면을 다시 띄운다 (확대하려고 수첩을 다시 펼 때) */
   | { type: "still_show"; id: string }
   /** 선택을 보냈다. 선택지를 걷고 서버가 준 세션 상태로 맞춘다. */
-  | { type: "chose"; session: SessionState; scene?: FinaleLine[] }
+  | { type: "chose"; session: SessionState; scene?: FinaleLine[]; outside?: string | null }
   /** 엔딩 장면을 다 봤다. 2007년 공지로 넘어간다 */
   | { type: "finale_done" };
 
@@ -294,7 +294,7 @@ function reduceMsg(state: GameState, msg: GameMsg): GameState {
     case "line_down":
       return { ...state, typing: [], log: pushLog(state.log, { kind: "system", text: msg.text }) };
     case "chose":
-      return { ...state, session: msg.session, stage: { ...state.stage, choice: null }, log: [], finale: msg.scene?.length ? msg.scene : null };
+      return { ...state, session: msg.session, stage: { ...state.stage, choice: null }, log: [], finale: msg.scene?.length ? msg.scene : null, outside: msg.outside ?? state.outside };
     case "finale_done":
       return { ...state, finale: null };
     case "sfx_clear":

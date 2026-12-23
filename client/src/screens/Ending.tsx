@@ -44,7 +44,7 @@ export function Ending() {
     window.addEventListener("keydown", go);
     return () => window.removeEventListener("keydown", go);
   }, [quiet, credits, login, next, state.finale]);
-  if (state.finale) return <Finale ending={state.session?.ending ?? ""} lines={state.finale} fx={timing.fx} onDone={endFinale} />;
+  if (state.finale) return <Finale held={state.outside !== null} ending={state.session?.ending ?? ""} lines={state.finale} fx={timing.fx} onDone={endFinale} />;
   if (credits) return <Credits fx={timing.fx} ending={state.session?.ending} onDone={toTitle} />;
   if (login) return <LastLogin ending={state.session?.ending ?? ""} handle={state.session?.handle ?? ""} words={state.ownWords} fx={timing.fx} onDone={toCredits} />;
   const s = state.session;

@@ -54,11 +54,13 @@ export function shotFor(ending: string, i: number, total: number): string {
 /** 한 줄에 머무는 시간. 긴 줄은 더 오래 */
 export const lineMs = (text: string): number => 2600 + [...text].length * 75;
 
-export function Finale(props: { ending: string; lines: readonly FinaleLine[]; fx: number; onDone(): void }) {
+/** held: 상담 안내가 떠 있는 동안. 직접 닫을 때까지 장면을 시작하지도 넘기지도 않는다 */
+export function Finale(props: { held?: boolean; ending: string; lines: readonly FinaleLine[]; fx: number; onDone(): void }) {
   const [i, setI] = useState(0);
-  const { lines, onDone, fx } = props;
+  const { lines, onDone, fx, held = false } = props;
   const line = lines[i];
   useEffect(() => {
+    if (held) return;
     if (!line) return onDone();
     const next = () => setI((n) => n + 1);
     const t = setTimeout(next, lineMs(line.text));
@@ -75,8 +77,8 @@ export function Finale(props: { ending: string; lines: readonly FinaleLine[]; fx
       window.removeEventListener("keydown", key);
       window.removeEventListener("pointerdown", next);
     };
-  }, [line, onDone]);
-  if (!line) return null;
+  }, [line, onDone, held]);
+  if (!line || held) return null;
   const shot = shotFor(props.ending, i, lines.length);
   return (
     <div className="of-walk finale" data-shot={shot}>
