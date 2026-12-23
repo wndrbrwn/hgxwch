@@ -140,3 +140,69 @@ def test_state_and_patch_carry_the_slip(content):
         ]
         assert [m["id"] for m in patches[-1]] == ["m1_ask", "m1_post"]
         assert c.get(f"{base}/state", headers=h).json()["memo"] == patches[-1]
+
+
+def test_every_asked_topic_can_be_recognised(content):
+    """조건에 쓴 topic_asked 주제는 플레이어의 말에서 실제로 잡힐 수 있어야 한다."""
+    from app.game.topics import _TOPICS
+
+    def walk(node):
+        if isinstance(node, dict):
+            if isinstance(node.get("topic_asked"), dict):
+                yield node["topic_asked"]["topic"]
+            for v in node.values():
+                yield from walk(v)
+        elif isinstance(node, list):
+            for v in node:
+                yield from walk(v)
+
+    conds = [c for m in content.memo for c in (m.when, m.done_when, m.gone_when)]
+    conds += [t.unlock_when for t in content.common.tell_clues]
+    conds += [e.when for a in content.acts.values() for e in a.events]
+    used = {t for c in conds if c is not None for t in walk(c)}
+    assert "eunhasu_missing" in used
+    assert used <= set(_TOPICS)
+
+
+@pytest.mark.parametrize(
+    ("text", "topic"),
+    [
+        ("은하수 왜 안 와요?", "eunhasu_missing"),
+        ("혹시 은하수님 연락 되세요?", "eunhasu_missing"),
+        ("하수 어디 갔어?", "eunhasu_missing"),
+        ("은하수 왜 안 와?", "eunhasu_missing"),
+        ("은하수 왜 안 오는지 아세요?", "eunhasu_missing"),
+        ("은하수 어디 갔어요?", "eunhasu_missing"),
+        ("은하수 요즘 안 보이네요", "eunhasu_missing"),
+        ("은하수는요?", "eunhasu_missing"),
+        ("은하수 무슨 일 있어요?", "eunhasu_missing"),
+        ("하수 왜 안 들어와요?", "eunhasu_missing"),
+        ("은하수님 왜 안 오세요?", "eunhasu_missing"),
+        ("은하수 언제 와요?", "eunhasu_missing"),
+        ("은하수 소식 아는 사람?", "eunhasu_missing"),
+        ("아저씨 왜 안 와요?", "chulgeun_missing"),
+        ("출근중님은요?", "chulgeun_missing"),
+        ("출근중 안 보이네", "chulgeun_missing"),
+        ("출근중 아저씨 어디 갔어요?", "chulgeun_missing"),
+    ],
+)
+def test_asking_after_someone_is_heard(text, topic):
+    from app.game.topics import classify
+
+    assert topic in classify(text)
+
+
+def test_members_tell_how_to_find_the_writer_but_not_who(content):
+    from app.ai.written import unknown_line
+
+    s = new(content)
+    npcs = [c for c in content.characters.values() if c.uses_llm and c.id != "eunhasu"]
+    asks = ["그럼 어떻게 알아내요?", "규칙 누가 쓴 건지 어떻게 알아요?", "쓴 사람 어떻게 찾아요?"]
+    assert all(unknown_line(content, s, c, asks[0]) is None for c in npcs)  # 편지가 오기 전
+    s.clues.add("c_letter_v1")
+    names = [c.handle for c in content.characters.values()]
+    for c in npcs:
+        for a in asks:
+            line = unknown_line(content, s, c, a)
+            assert line in content.smalltalk[c.id]["how_find"]
+            assert not any(n in line for n in names)

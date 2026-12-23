@@ -408,6 +408,22 @@ def test_midnight_choice_waits_and_comes_back_after_a_reload(client, monkeypatch
     assert client.app.state.events.pending_choice(s) is None
 
 
+@pytest.mark.parametrize(("text", "helped"), [("그냥 죽고 싶어요", True), ("나 왔어. 늦어서 미안해", False)])
+def test_ending_reply_that_sounds_hurt_gets_real_help(client, text, helped):
+    base, h = _start(client)
+    _play_in(client, base, h)
+    s = _session(client, base, h)
+    while s.act < 4:
+        s.clock.advance(10_000)
+        s.clock.next_night()
+    s.screen, s.scene, s.night_started = "offline", "sc_pcbang", True
+    s.events_done |= {e.id for e in client.app.state.content.acts["act4"].events}
+    s.clock.set_time(s.clock.night.end - timedelta(minutes=20))
+    res = client.post(f"{base}/choices", headers=h, json={"choice": "mc_keep", "reply_text": text}).json()
+    assert res["ending"] == "B"
+    assert ("109" in (res["outside_help"] or "")) is helped
+
+
 def test_event_stream_closes_after_an_ending(client):
     base, h = _start(client)
     _play_in(client, base, h)

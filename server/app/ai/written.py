@@ -202,6 +202,14 @@ def author_line(
     return _least_said(s, npc, lines)
 
 
+def how_line(content: ContentBundle, s: GameSession, npc: Character, text: str) -> str | None:
+    """쓴 사람을 어떻게 알아내냐는 말 (1~3막). 견줘 보라고만 하고 누구 버릇인지는 안 말한다."""
+    lines = content.smalltalk.get(npc.id, {}).get("how_find", [])
+    if s.act >= 4 or not lines or "c_letter_v1" not in s.clues or len(text) > MAX_HEARD:
+        return None
+    return _least_said(s, npc, lines) if "how_find" in small_talk(text) else None
+
+
 def hour_line(content: ContentBundle, s: GameSession, npc: Character, text: str) -> str | None:
     """02:22를 물었을 때. 못 봤거나 모른다고만 한다. 새벽세시는 자기 대사가 따로 있다."""
     lines = _lines_for(content, s, npc, HOUR)
@@ -246,7 +254,8 @@ def unknown_line(
 ) -> str | None:
     """설명하지 않는 것을 물었을 때의 대사: 규칙 작성자, 02:22, HGXWCH, 한 명 많은 인원."""
     return (
-        author_line(content, s, npc, text, opened)
+        how_line(content, s, npc, text)
+        or author_line(content, s, npc, text, opened)
         or hour_line(content, s, npc, text)
         or who_line(content, s, npc, text)
         or one_more_line(content, s, npc, text)
