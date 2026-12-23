@@ -1,5 +1,6 @@
 // 서버가 준 1999년식 HTML 조각을 허용 목록으로 걸러 React 요소로 만든다.
 // dangerouslySetInnerHTML은 쓰지 않는다. 목록에 없는 태그·속성·주소는 버린다.
+import * as T from "../text/homepage";
 import { createElement, useEffect, useRef, useState, type ReactNode } from "react";
 import { bgmClock } from "../fx/bgm";
 import { playBgm } from "../fx/sound";
@@ -135,13 +136,13 @@ function BgmPlayer({ file }: { file: string }) {
   return (
     <div className="hp-bgm">
       <span className="hp-bgm-name">♪ {file}</span>
-      <button type="button" className="hp-bgm-btn" aria-label="재생" onClick={play}>
+      <button type="button" className="hp-bgm-btn" aria-label={T.PLAY} onClick={play}>
         ▶
       </button>
-      <button type="button" className="hp-bgm-btn" aria-label="정지" onClick={halt}>
+      <button type="button" className="hp-bgm-btn" aria-label={T.STOP} onClick={halt}>
         ■
       </button>
-      <span className="hp-bgm-state">{state === "missing" ? `${file} 파일을 찾을 수 없습니다.` : bgmClock(sec)}</span>
+      <span className="hp-bgm-state">{state === "missing" ? T.fileMissing(file) : bgmClock(sec)}</span>
     </div>
   );
 }

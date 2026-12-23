@@ -1,5 +1,6 @@
 // 2007년 서비스 종료일의 마지막 접속. 엔딩마다 content/acts/act4.yaml epilogue_2007에 적힌 일을 화면으로 보여 준다.
 // 무슨 일인지는 말하지 않는다. 소리도 갑작스러운 변화도 없다. 줄은 하나씩만 늘어난다.
+import { ANY_KEY } from "../text/frame";
 import { typingLine } from "../text/chatRoom";
 import { useEffect, useMemo, useState } from "react";
 import { HR } from "./hr";
@@ -142,7 +143,7 @@ export function LastLogin(props: { ending: string; handle: string; words: string
           <div className="sys">{CLOSED}</div>
         </>
       )}
-      {ready && <div className="dim">[ 아무 키나 누르십시오 ]</div>}
+      {ready && <div className="dim">{ANY_KEY}</div>}
     </div>
   );
 }

@@ -1,5 +1,7 @@
 // 은하수 홈페이지 렌더러. 서버가 준 HTML 조각을 허용 목록으로 걸러 은빛 프레임 안에 그린다.
 // 링크는 번호로도 고를 수 있다. 0 또는 /나가기로 메인 메뉴로 돌아간다.
+import * as T from "../text/homepage";
+import { LOADING, WRONG_PASSWORD } from "../text/lists";
 import { LINE_NOISY } from "../text/line";
 import { isExit } from "../text/commands";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -47,9 +49,7 @@ export function Homepage() {
         if (!live) return;
         if (err instanceof ApiError && err.status === 403) return setView({ kind: "locked", page });
         const text =
-          err instanceof ApiError && err.status === 404
-              ? "페이지를 찾을 수 없습니다."
-              : LINE_NOISY;
+          err instanceof ApiError && err.status === 404 ? T.NOT_FOUND : LINE_NOISY;
         setView({ kind: "error", text });
       });
     return () => {
@@ -64,44 +64,44 @@ export function Homepage() {
     <div className="hp-frame">
       <div className="hp-title">
         <span>
-          <span className="hp-spark">✦</span> ~galaxy 홈페이지 - 누리 탐색기
+          <span className="hp-spark">✦</span> {T.WINDOW_TITLE}
         </span>
         <span aria-hidden="true">_ □ ×</span>
       </div>
       {/* 1999년 탐색기 창. 뒤로 단추는 되고, 나머지는 그 시절처럼 눌러 봐야 별일 없다 */}
       <div className="hp-tools">
         <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={back}>
-          ← 이전
+          {T.TOOL.back}
         </button>
         <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => setReload((n) => n + 1)}>
-          새로 고침
+          {T.TOOL.reload}
         </button>
         <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => setPage("hp_index")}>
-          처음
+          {T.TOOL.home}
         </button>
-        <span className="hp-addr">{`주소  GO HOME ~galaxy/${page.replace(/^hp_/, "")}`}</span>
+        <span className="hp-addr">{T.address(page.replace(/^hp_/, ""))}</span>
       </div>
       <div className="hp-body" ref={body}>
-        {view.kind === "loading" && <div className="dim">불러오는 중...</div>}
+        {view.kind === "loading" && <div className="dim">{LOADING}</div>}
         {view.kind === "locked" && (
           <div className="sys">
-            잠긴 페이지입니다.
+            {T.LOCKED}
             <br />
-            {view.note ?? "비밀번호를 입력하세요. (/뒤로 : 처음으로)"}
+            {view.note ?? T.ASK_PASSWORD}
           </div>
         )}
         {view.kind === "error" && <div className="sys">{view.text}</div>}
         {rendered?.nodes}
       </div>
       <div className="hp-status" aria-hidden="true">
-        <span>{view.kind === "loading" ? "연결하는 중..." : view.kind === "error" ? "오류" : "완료"}</span>
-        <span>{`${history.length + 1}번째 쪽`}</span>
+        <span>{view.kind === "loading" ? T.STATUS.loading : view.kind === "error" ? T.STATUS.error : T.STATUS.done}</span>
+        <span>{T.nthPage(history.length + 1)}</span>
         <span>28.8K</span>
       </div>
       <div className="dim">
-        {"번호 : 링크 이동 / "}
+        {T.LINK_HINT}
         <Pick input="0" onPick={() => void move("main_menu")}>
-          0 또는 /나가기 : 나가기
+          {T.LEAVE}
         </Pick>
       </div>
       <Prompt
@@ -109,13 +109,13 @@ export function Homepage() {
         onSubmit={(t) => {
           if (isExit(t)) return void move("main_menu");
           if (view.kind === "locked") {
-            if (t === "/뒤로") return setPage("hp_index");
+            if (t === T.TO_INDEX) return setPage("hp_index");
             // 판정은 서버가 한다. 맞으면 같은 페이지를 다시 읽는다.
             const locked = view.page;
             void act({ type: "password", target: locked.replace(/^hp_/, "homepage_"), value: t }).then((res) => {
               if (!res) setView({ kind: "locked", page: locked, note: LINE_NOISY });
               else if (res.accepted) setReload((n) => n + 1);
-              else setView({ kind: "locked", page: locked, note: "비밀번호가 맞지 않습니다." });
+              else setView({ kind: "locked", page: locked, note: WRONG_PASSWORD });
             });
             return;
           }

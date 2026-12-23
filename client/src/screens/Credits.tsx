@@ -1,6 +1,7 @@
 // 엔딩 뒤 크레딧. 통신 프로그램 화면에 한 줄씩 찍히고 NO CARRIER로 끝난다.
 // 확인할 수 있는 것만 적는다 (글꼴·재생기 라이선스, 허구 고지). 만든 사람 줄은 사람이 나중에 넣는다 (AI_TELLS.md).
 // 놀래키기 금지: 소리 없음, 줄은 일정한 간격으로만 늘어난다.
+import { ANY_KEY } from "../text/frame";
 import { useEffect, useMemo, useState } from "react";
 import { writeAfter } from "../game/save";
 import { alley, LATER } from "../scenes/alley";
@@ -62,7 +63,7 @@ export function Credits(props: { fx: number; ending?: string | null; onDone?: ()
         </div>
       ))}
       </div>
-      {ready && <span className="of-walk-skip">[ 아무 키나 누르십시오 ]</span>}
+      {ready && <span className="of-walk-skip">{ANY_KEY}</span>}
     </div>
   );
 }

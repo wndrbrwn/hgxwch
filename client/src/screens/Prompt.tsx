@@ -1,4 +1,5 @@
 // 한 줄 입력. 엔터로 보낸다. 브라우저 기본 커서 대신 블록 커서를 그린다.
+import { INPUT, PROMPT_BACK } from "../text/frame";
 import { useEffect, useRef, useState } from "react";
 import { keyClick } from "../fx/sound";
 import { registerBack, triggerBack } from "../game/back";
@@ -87,7 +88,7 @@ export function Prompt(props: {
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => triggerBack()}
           >
-            ◀ 뒤로
+            {PROMPT_BACK}
           </button>
         </div>
       )}
@@ -116,7 +117,7 @@ export function Prompt(props: {
           </span>
           <input
             ref={ref}
-            aria-label="입력"
+            aria-label={INPUT}
             value={text}
             maxLength={props.maxLength ?? 200}
             spellCheck={false}

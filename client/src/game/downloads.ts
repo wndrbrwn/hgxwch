@@ -2,6 +2,7 @@
 // 게임 상태를 바꾸지 않는 연출이다: 서버에 알리지 않고, 받은 파일로 열리는 것도 없다.
 // 시작 시각만 적어 두고 진행은 그때그때 계산한다. 그래서 자료실을 나갔다 와도 계속 받고 있다.
 // 222.MOD는 98%에서 끊긴다 (act3.yaml ev_mod_preview note: "다운로드는 98%에서 NO CARRIER").
+import * as T from "../text/archive";
 
 /** 28.8k 모뎀 실제 속도 (초당 바이트). 브릿팝 글 "28800 나옴" */
 export const BYTES_PER_SEC = 3200;
@@ -57,14 +58,14 @@ export function progressLine(s: DownloadState, width = 20): string {
   const bar = "█".repeat(full) + ".".repeat(width - full); // 빈 칸은 점 (░는 CRT 색 번짐 효과에서 무지개처럼 번진다)
   const mm = String(Math.floor(s.leftSec / 60)).padStart(2, "0");
   const ss = String(s.leftSec % 60).padStart(2, "0");
-  const tail = s.failed ? "" : s.done ? "  받기 끝" : `  ${(BYTES_PER_SEC / 1024).toFixed(1)}KB/s  남은 시간 ${mm}:${ss}`;
+  const tail = s.failed ? "" : s.done ? T.DOWNLOAD_DONE : T.downloadRate((BYTES_PER_SEC / 1024).toFixed(1), `${mm}:${ss}`);
   return `[${bar}] ${String(s.pct).padStart(3)}%${tail}`;
 }
 
 /** 파일 목록 옆 표시 */
 export function listMark(s: DownloadState | null): string {
   if (!s) return "";
-  if (s.failed) return " (끊김)";
-  if (s.done) return " (받음)";
-  return ` (받는 중 ${s.pct}%)`;
+  if (s.failed) return T.MARK.failed;
+  if (s.done) return T.MARK.done;
+  return T.markReceiving(s.pct);
 }

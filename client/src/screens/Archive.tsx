@@ -1,5 +1,7 @@
 // 자료실. 파일을 고르면 종류에 맞는 명령(재생·거꾸로·확대·미리듣기)을 MediaAction으로 보낸다.
 // 돌아온 글줄만 보여 준다. 소리·그림 에셋은 사람이 만든 것만 쓴다 (여기서는 글과 잡음 줄뿐).
+import * as T from "../text/archive";
+import { DAWN_TITLE, LEAVE_HINT, SERVER_LOG_TITLE } from "../text/lists";
 import { isExit } from "../text/commands";
 import { presenceOf } from "../text/serverLines";
 import { useEffect, useRef, useState } from "react";
@@ -33,41 +35,40 @@ export const FILES: { id: string; name: string; fromAct?: number; voicemail?: bo
   {
     // 브릿팝이 삐삐 음성사서함에서 받아 올린 메시지 (act2 ev_london_wav). 사서함 안내처럼 보여 준다
     id: "wav_london",
-    name: "런던.wav",
+    name: T.FILE_NAME.wav_london,
     voicemail: true,
     verbs: {
-      "1": { action: "preview", label: "미리듣기" },
-      "2": { action: "play", label: "재생" },
-      "3": { action: "reverse_play", label: "거꾸로" },
-      "4": { action: "download", label: "다운로드" },
+      "1": { action: "preview", label: T.VERB.listen },
+      "2": { action: "play", label: T.VERB.play },
+      "3": { action: "reverse_play", label: T.VERB.reverse },
+      "4": { action: "download", label: T.VERB.download },
     },
   },
   {
     id: "photo_a3",
-    name: "사진.jpg",
+    name: T.FILE_NAME.photo_a3,
     verbs: {
-      "1": { action: "preview", label: "보기" },
-      "2": { action: "zoom", label: "확대" },
-      "3": { action: "zoom", region: "background", label: "뒤쪽 확대" },
-      "4": { action: "download", label: "다운로드" },
+      "1": { action: "preview", label: T.VERB.view },
+      "2": { action: "zoom", label: T.VERB.zoom },
+      "3": { action: "zoom", region: "background", label: T.VERB.zoomBack },
+      "4": { action: "download", label: T.VERB.download },
     },
   },
   {
     id: "vhs_room",
-    name: "동생방.avi",
-    verbs: { "1": { action: "preview", label: "미리보기" }, "2": { action: "play_video", label: "재생" }, "3": { action: "download", label: "다운로드" } },
+    name: T.FILE_NAME.vhs_room,
+    verbs: { "1": { action: "preview", label: T.VERB.previewVideo }, "2": { action: "play_video", label: T.VERB.play }, "3": { action: "download", label: T.VERB.download } },
   },
   // 내려받기는 98%에서 끊긴다 (act3 ev_mod_preview). 끝까지 들을 수 있는 건 미리듣기뿐
-  { id: "mod222", name: "222.MOD", fromAct: 3, verbs: { "1": { action: "preview", label: "미리듣기" }, "2": { action: "download", label: "다운로드" } } },
+  { id: "mod222", name: T.FILE_NAME.mod222, fromAct: 3, verbs: { "1": { action: "preview", label: T.VERB.listen }, "2": { action: "download", label: T.VERB.download } } },
 ];
 
-const KIND: Readonly<Record<string, string>> = { wav_london: "소리", photo_a3: "그림", vhs_room: "동영상", mod222: "음악" };
 /** 목록 한 줄: 이름 40칸, 종류 12칸, 크기 10칸, 받는 데 걸리는 시간 */
 export const fileRow = (name: string, kind: string, size: string, time: string) => ` ${padCells(name, 40)}${padCells(kind, 12)}${size.padStart(8)}  ${time}`;
 const sizeText = (id: string) => `${Math.round((FILE_BYTES[id] ?? 0) / 1024).toLocaleString("en-US")}K`;
 const eta = (id: string) => {
   const s = Math.ceil((FILE_BYTES[id] ?? 0) / BYTES_PER_SEC);
-  return s < 60 ? `${s}초` : `${Math.round(s / 60)}분`;
+  return s < 60 ? T.seconds(s) : T.minutes(Math.round(s / 60));
 };
 
 /** 지금 막에서 보이는 파일 목록 */
@@ -183,16 +184,16 @@ export function Archive() {
   if (dawn) return <DawnArchive onExit={() => setDawn(false)} />;
   return (
     <div>
-      <div className="hi">{f ? "자료실" : "자료실 ─ 별빛통신 공유 파일"}</div>
-      {doc && <div className="dim">{`${doc.name}  올린이 ${doc.by}`}</div>}
+      <div className="hi">{f ? T.TITLE : T.LIST_TITLE}</div>
+      {doc && <div className="dim">{T.uploadedBy(doc.name, doc.by)}</div>}
       {doc ? null : !f
         ? [
-            <div key="head" className="dim">{fileRow("번호 파일", "종류", "크기", "받기")}</div>,
+            <div key="head" className="dim">{fileRow(T.COLUMNS.name, T.COLUMNS.kind, T.COLUMNS.size, T.COLUMNS.time)}</div>,
             <div key="hr">{HR}</div>,
-            ...files.map((x, i) => row(String(i + 1), fileRow(`${i + 1}. ${x.name}${listMark(downloadState(x.id))}`, KIND[x.id] ?? "", sizeText(x.id), eta(x.id)))),
-            logNo && row(logNo, fileRow(`${logNo}. 누리넷 서버 로그`, "보기 전용", "", "")),
-            dawnNo && row(dawnNo, fileRow(`${dawnNo}. 새벽세시 자료실`, "비밀번호", "", "")),
-            ...TEXT_FILES.map((x, i) => row(String(firstText + i), fileRow(`${firstText + i}. ${x.name}`, "글", "1K", x.by))),
+            ...files.map((x, i) => row(String(i + 1), fileRow(`${i + 1}. ${x.name}${listMark(downloadState(x.id))}`, T.KIND[x.id] ?? "", sizeText(x.id), eta(x.id)))),
+            logNo && row(logNo, fileRow(`${logNo}. ${SERVER_LOG_TITLE}`, T.READ_ONLY, "", "")),
+            dawnNo && row(dawnNo, fileRow(`${dawnNo}. ${DAWN_TITLE}`, T.NEEDS_PASSWORD, "", "")),
+            ...TEXT_FILES.map((x, i) => row(String(firstText + i), fileRow(`${firstText + i}. ${x.name}`, T.TEXT_KIND, "1K", x.by))),
             <div key="hr2">{HR}</div>,
           ]
         : [
@@ -200,13 +201,13 @@ export function Archive() {
             ...(f.voicemail
               ? [
                   <div key="vm" className="vm-head">
-                    [ 음성사서함 ] 저장된 메시지 1건
+                    {T.VOICEMAIL[0]}
                     <br />
-                    원하시는 번호를 누르세요.
+                    {T.VOICEMAIL[1]}
                   </div>,
                 ]
               : []),
-            ...Object.entries(f.verbs).map(([k, v]) => row(k, f.voicemail ? `${k}번 : ${v.label}` : `${k}. ${v.label}`)),
+            ...Object.entries(f.verbs).map(([k, v]) => row(k, f.voicemail ? T.voicemailKey(k, v.label) : `${k}. ${v.label}`)),
           ]}
       {doc && (
         <div className="lt-paper doc" role="document" aria-label={doc.name}>
@@ -217,7 +218,7 @@ export function Archive() {
       )}
       {f && dl && (
         <div>
-          <div className="dim">{`ZMODEM 받는 중 : ${f.name}`}</div>
+          <div className="dim">{T.receiving(f.name)}</div>
           <div>{progressLine(dl)}</div>
           {dl.failed && <div className="sys">NO CARRIER</div>}
         </div>
@@ -244,7 +245,7 @@ export function Archive() {
       {f && fileLines.map((l, i) => <div key={i}>{"text" in l ? l.text : ""}</div>)}
       <div className="dim">
         <Pick input="0" onPick={submit}>
-          0 또는 /나가기 : 이전 화면
+          {LEAVE_HINT}
         </Pick>
       </div>
       <Prompt onSubmit={submit} onBack={() => submit("0")} />

@@ -1,6 +1,7 @@
 // 엔딩 이후 2007년 에필로그: 누리넷 서비스 종료 공지와 마지막 접속.
 // 마지막 접속의 글줄은 서버 이벤트(monologue, chat, system_msg 등)가 state.log로 채운다.
 // 엔딩별 문안은 content가 정하고, 여기서는 틀(공지, 회원 목록)만 그린다. 아무것도 설명하지 않는다.
+import { ANY_KEY } from "../text/frame";
 import { useCallback, useEffect, useState } from "react";
 import { HR } from "./hr";
 import { useGame } from "../game/GameProvider";
@@ -71,7 +72,7 @@ export function Ending() {
       {quiet && (
         <div className="dim">
           <Pick input="" onPick={next}>
-            [ 아무 키나 누르십시오 ]
+            {ANY_KEY}
           </Pick>
         </div>
       )}
