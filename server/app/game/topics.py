@@ -117,7 +117,7 @@ _LOOSE: dict[str, tuple[str, ...]] = {
     "cassette": (r"카세트", r"테이프"),
     "mod222": (r"222\.?mod", r"모드파일", r"샘플"),
     "notebook": (r"수첩", r"공책"),
-    "rule_gap": (r"빈번호", r"[89]번", r"번호.*(비어|없)"),
+    "rule_gap": (r"빈번호", r"(빠진|빈)규칙", r"규칙.*(빠졌|빠져|비어)", r"[89]번", r"번호.*(비어|없)"),
     "old_log": (r"로그(?!인|아웃)", r"백업.*(오류|아니|거짓|진짜)", r"재워", r"97년", r"1997"),
     "logs_1997": (r"로그(?!인|아웃)", r"백업.*(오류|아니|거짓|진짜)", r"97년", r"1997"),
     "room_video": (r"동생방", r"영상", r"비디오", r"캠코더"),
@@ -219,6 +219,101 @@ _LOOSE: dict[str, tuple[str, ...]] = {
     "silent": (r"할말(은|이)?(없|있)", r"왜(말|아무말)(을|이|도)?(안|없)"),
     "earphone": (r"이어폰", r"뭐듣"),
     "seat_23": (r"23번", r"이십삼번", r"빈자리"),
+    # 자주 나올 물음 (막마다 열 갈래). 답은 content/fallback/act1~4.yaml
+    "trace": (
+        r"추적",
+        r"(어디서|누가)(보냈는지|접속했는지)",
+        r"발신",
+    ),
+    "reply_letter": (r"답장(을)?(해도|하면|할까|해야|해볼|했)",),
+    "others_got": (
+        r"편지.*(다른사람|다른분|다들|누구누구|몇명|혼자|나만|저만).*(받|왔)",
+        r"(다들|다른분|다른사람|님도|나만|저만).*(편지|쪽지).*(받|왔)",
+    ),
+    "seven_send": (r"(7|일곱)명(한테|에게|께).*(보내|돌려|돌리|써)",),
+    "deadline": (r"96시간",),
+    "letter_burn": (r"(편지|쪽지)(를|을)?.{0,4}(지우|지웠|지워|삭제|찢|태우|태워|태웠)",),
+    "letter_when": (
+        r"(편지|쪽지).*(언제|몇시).*(왔|받|온)",
+        r"(언제|몇시).*(편지|쪽지).*(왔|받)",
+    ),
+    "block": (
+        r"차단",
+        r"(편지|쪽지|hgxwch).*신고",
+        r"강퇴",
+    ),
+    "letter_says": (r"(편지|쪽지).*(뭐라고|뭐라|무슨내용|내용이)",),
+    "everyday": (r"(맨날|매일|날마다)(여기|이시간|밤|들어|와|오|접속|있)",),
+    "letter_changed": (
+        r"(편지|내용|규칙).*(바뀌|바뀐|달라|추가됐|늘었|늘어)",
+        r"(두번째|2번째|새|또).{0,2}편지",
+        r"편지.*또(왔|받)",
+    ),
+    "rules_clash": (
+        r"(규칙|편지|번).*(안맞|모순|앞뒤|반대|서로다|충돌)",
+        r"규칙.*말이달",
+    ),
+    "uploader": (
+        r"(파일|자료|글|영상|비디오|로그).*누가.*(올렸|올린|올려)",
+        r"누가.*(파일|자료|글|영상|비디오|로그).*(올렸|올린|올려)",
+    ),
+    "photo_when": (r"사진.*(언제|어디서).*(찍|거)",),
+    "post_gone": (r"(게시판|글|공지)(이|은|에|가)?.*(지워졌|없어졌|사라졌|안보)",),
+    "who_first": (
+        r"(누가|누구)(가|부터)?.*(먼저|처음|최초|제일|젤).*(받|왔)",
+        r"(먼저|처음|최초).*받은(사람|분|게)",
+    ),
+    "save_it": (r"(편지|로그|사진|파일)(는|를|을|은)?.*(보관|저장|갈무리|갖고있|버리지)",),
+    "hear_it": (r"(파일|메시지|음성|녹음).*(들어봤|들었|들어도|들어보|틀어)",),
+    "believe_rules": (r"(규칙|편지|이거|이런거|진짜로?|정말)(을|를)?(진짜|정말)?(믿어|믿으|믿는|믿나)",),
+    "tell_all": (r"(다른사람|다들|모두|사람들|회원들)(한테|에게|께)(도)?(말|얘기|알려|알리)",),
+    "star_what": (
+        r"이름.*별",
+        r"별(이|은)?(뭐|무슨|무엇|왜)",
+        r"별표(가|는)?(뭐|무슨)",
+    ),
+    "log_empty": (
+        r"(기록|로그|백업).*(비어|비었|빈|없어|없던|없네|없는|없다|만없)",
+        r"왜.*(기록|로그).*(비|없)",
+    ),
+    "how_many_then": (r"(그날|정모|그때).*(몇명|몇분|몇사람|인원)",),
+    "last_seen": (r"마지막(으로|에)?.{0,8}(본|봤|만난|얘기한|있던)",),
+    "everyone_knew": (r"(다들|전부|모두|다)(이미|진작)?(알고|아셨|알았|아는거)",),
+    "new_rule": (
+        r"(새|새로운|못보던)규칙",
+        r"규칙.*(하나더|또|늘|새로|추가)",
+        r"(번|줄)(이|도)?.{0,3}(새로|또)생",
+    ),
+    "table_mean": (r"(^|그|이|0000님|시삽님|엑셀)표(가|는|를|에|이|는왜)?.*(뭐|뭔|무슨|왜|계산|맞|숫자)",),
+    "stop_online": (r"(접속|통신|모뎀)(을|좀)?.{0,3}(끊|끄|그만|안하|안들어)",),
+    "scared_who": (
+        r"(안|하나도)?무서우?(세요|워요|우세요|우신|웠|우시)\?*",
+        r"(다들|님은|님도).*(무섭|겁)",
+    ),
+    "together": (
+        r"같이(있|가|모여|다니|나가|해)",
+        r"뭉쳐",
+    ),
+    "first_meet": (
+        r"처음(보|뵙|봐|뵈|봬|만나)",
+        r"얼굴.*처음",
+    ),
+    "who_is_who": (
+        r"누가누구",
+        r"(어느분|누가|어떤분)이?(시삽|0000|브릿팝|별사탕|새벽세시|은하수)",
+    ),
+    "you_ok": (
+        r"(님|누나|언니|형|오빠|다들|세시|하수)(은|는|도)?.{0,2}괜찮(아|으|은)",
+        r"^괜찮(아|으)",
+    ),
+    "leave_now": (r"(이제|그만|우리|먼저)(다같이)?(나가|나갈|일어나|일어날)",),
+    "see_album": (r"앨범.*(봐도|볼|보여|좀|뒷장|펴)",),
+    "turn_off": (r"(컴퓨터|모니터|전원|본체|불)(를|을|은)?.{0,3}(끌까|꺼도|끄면|끄자|끕시다|꺼야)",),
+    "until_morning": (r"(아침|첫차|밤새)(까지|에|도|타)?.*(있|갈|가|새)",),
+    "empty_seat": (
+        r"자리.*(비어|비었|빈|비워|안왔|왜비)",
+        r"빈(자리|의자)",
+    ),
 }
 
 
@@ -244,6 +339,16 @@ AUTHOR = "author"  # 규칙을 누가 썼냐고 물었을 때 (ai/written.py aut
 # 잡담 주제 (content/smalltalk.yaml). 말 전체가 그 얘기일 때만 맞게 좁게 잡는다. 앞에 적힌 것이 먼저다
 # 뜻이 뚜렷해서 막별 주제 대사(content/fallback)보다 먼저 보는 것.
 # '편지 안 보내면 어떻게 돼요'에 편지 감상으로, '컴퓨터가 멈췄어요'에 타자 얘기로 답하지 않게
+# 자주 나올 물음의 주제. 지금 막에 써 둔 대사가 없으면 없는 셈 치고 얼버무림(shrug)으로 넘긴다
+_FREQUENT = frozenset(
+    "trace reply_letter others_got seven_send deadline letter_burn letter_when block letter_says "
+    "everyday letter_changed rules_clash uploader photo_when post_gone who_first save_it hear_it "
+    "believe_rules tell_all star_what log_empty how_many_then last_seen everyone_knew new_rule "
+    "table_mean stop_online scared_who together first_meet who_is_who you_ok leave_now see_album "
+    "empty_seat turn_off until_morning".split()
+)
+
+
 POINTED: dict[str, str] = {
     "hurt": r"(죽고싶|죽어버[리릴려]|살기싫|살고싶지않|자살|자해|사라지고싶|없어지고싶|손목을?그|그만살"
     r"|뛰어내리고싶|뛰어내릴(까|래)|약(을|이나)?(다|많이)?(먹고|털어넣고)죽|^(저|나|난|전)?(그냥|확|이제)?죽을(래|까)(요)?$)",
@@ -591,7 +696,9 @@ def own_story(text: str) -> bool:
         or _NOT_CHAT.search(t)
     ):
         return False
-    return not (loose_topics(text) or small_talk(text) or classify(text)) and bool(_OWN_STORY.search(t))
+    return not (loose_topics(text) - _FREQUENT or small_talk(text) or classify(text)) and bool(
+        _OWN_STORY.search(t)
+    )
 
 
 _POINTS_AT = re.compile(
@@ -608,7 +715,7 @@ def idle_question(text: str) -> bool:
         return False
     if _STORY.search(t) or _HEAVY.search(t) or _POINTS_AT.search(t):
         return False
-    return not (loose_topics(text) or small_talk(text) or classify(text))
+    return not (loose_topics(text) - _FREQUENT or small_talk(text) or classify(text))
 
 
 def small_talk(text: str) -> list[str]:

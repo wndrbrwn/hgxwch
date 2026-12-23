@@ -41,6 +41,7 @@ from app.textnorm import is_question, squash
 _LASTING = (
     "work", "y2k", "birthday", "london", "meetup_1997", "pisces",
     "log_habit", "patrol", "counting", "family", "ghostwriting", "pcbang_seen",
+    "trace", "reply_letter", "others_got", "seven_send", "letter_burn", "block", "everyday",
 )  # fmt: skip
 # 플레이어가 1997년 일을 직접 본 뒤에는 모르는 척하는 대사로 넘기지 않는다
 _PAST = {"meetup_1997", "pisces"}
@@ -77,6 +78,22 @@ _AFTER: dict[tuple[int, str], str] = {
     (4, "meetup_1997"): "ev_confront",
     (4, "disk"): "ev_confront_dawn",
     (4, "deleted_words"): "ev_confront_dawn",
+    # 자주 나올 물음
+    (1, "reply_letter"): "c_letter_v1",
+    (1, "others_got"): "c_letter_v1",
+    (1, "seven_send"): "c_letter_v1",
+    (1, "deadline"): "c_letter_v1",
+    (1, "letter_burn"): "c_letter_v1",
+    (1, "letter_when"): "c_letter_v1",
+    (1, "letter_says"): "c_letter_v1",
+    (1, "block"): "c_letter_v1",
+    (1, "trace"): "c_letter_v1",
+    (2, "letter_changed"): "c_letter_v2",
+    (2, "rules_clash"): "c_letter_v2",
+    (3, "new_rule"): "c_letter_v3",
+    (3, "star_what"): "c_letter_v3",
+    (3, "table_mean"): "c_count_table",
+    (3, "how_many_then"): "c_log_meetup_notice",
 }
 # 정체·원인을 물어도 쓸 수 있는 대사. 수를 세거나, 못 읽었다고만 한다
 _NO_ANSWER = {"hgxwch_count", "struck_13"}
