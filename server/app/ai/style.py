@@ -51,6 +51,7 @@ def off_style(text: str, npc_id: str) -> bool:
 _CLOCK_ONLY = re.compile(r"[\d\s:.,~!?※…]|년|월|일|시|분|초")
 _ASKS_TIME = re.compile(r"몇\s*시|시간|시각|언제|며칠")
 _LOWER_LATIN = re.compile(r"(?<![A-Za-z.~])[a-z]{3,}(?![A-Za-z.])")
+_NAME_LATIN = re.compile(r"(?<![A-Za-z])[A-Z][a-z]{3,}")  # 지어낸 영문 이름 ('Thomason')
 _SHORT_OK = re.compile(
     r"^(응|어|네|예|뭐|왜|음|엥|헉|넹|넵|ㅇㅇ|ㅋ+|ㅎ+|글쎄|몰라|그래|아니|잠깐|맞아|확인|허허|알아)"
 )
@@ -103,6 +104,14 @@ def broken(text: str, npc_id: str, player_text: str = "") -> bool:
         return True
     if re.search(r"[을를할갈올볼일]\s?것이다[.]?(\s|$)", t):  # 소설의 지문 ('은하수가 대답할 것이다')
         return True
+    if re.search(
+        r"대사(는|가|를|도)|생략(되|됨|했|합)|대본|각본|니다용|하단 말|나도 (안 )?주무|(때|것|거)였다\.", t
+    ):
+        return True  # 대본 설명, 지문, 어긋난 말끝
+    if re.match(r"별사탕의\s", t) or re.search(
+        r"\d일\s?(자\s?)?게시(글|물)", t
+    ):  # 남처럼 적은 자기, 지어낸 글
+        return True
     if "확임" in t or (
         npc_id == "byeolsatang" and "96시간" in t and not re.search(r"96|하수|게시판|글", player_text)
     ):
@@ -123,7 +132,9 @@ def broken(text: str, npc_id: str, player_text: str = "") -> bool:
         return True
     # 브릿팝만 영어를 섞는다. 플레이어가 먼저 쓴 낱말은 괜찮다
     said = player_text.lower()
-    return npc_id != "britpop" and any(w not in said for w in _LOWER_LATIN.findall(t))
+    return npc_id != "britpop" and any(
+        w.lower() not in said for w in (*_LOWER_LATIN.findall(t), *_NAME_LATIN.findall(t))
+    )
 
 
 _CAME = re.compile(

@@ -277,6 +277,7 @@ def _told_all(content: ContentBundle, s: GameSession, npc: Character, text: str)
     return any(t in mine and topic_ready(s, t) and said & set(mine[t]) for t in asked)
 
 
+_NOTHING_SAID = {"huh", "digits"}  # 뜻이 없는 입력. 되풀이하면 대답도 되풀이한다
 REUSE_AFTER = 6  # 그 사이 다른 말을 이만큼 했으면 같은 대답을 또 해도 사람답다
 
 
@@ -288,7 +289,9 @@ def _said_long_ago(content: ContentBundle, s: GameSession, npc: Character, text:
     before, recent = said[:-REUSE_AFTER], said[-REUSE_AFTER:]
     for topic in small_talk(text):
         for line in _lines_for(content, s, npc, topic):
-            if any(t in line for t in before) and not any(t in line for t in recent):
+            if topic in _NOTHING_SAID or (
+                any(t in line for t in before) and not any(t in line for t in recent)
+            ):
                 return line
     return None
 
