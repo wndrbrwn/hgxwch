@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { signup, type } from "./helpers";
+import { reachMenu, signup, type } from "./helpers";
 
 test("방: 대화하다 일어나서 방을 만지고, 앉으면 치던 글이 그대로 있다", async ({ page }) => {
   // e2e 서버는 밤이 20초 만에 끝난다. 이 테스트는 방만 보므로 밤이 화면을 바꾸지 않게 이벤트를 막는다
@@ -10,7 +10,7 @@ test("방: 대화하다 일어나서 방을 만지고, 앉으면 치던 글이 �
   await page.keyboard.press("Enter");
   await type(page, "김철수");
   await type(page, "철수");
-  await expect(page.locator("[data-screen=main_menu]")).toBeVisible({ timeout: 20_000 });
+  await reachMenu(page);
   await expect(page.locator(".room-canvas")).toBeVisible();
   await type(page, "1");
   await expect(page.locator("[data-screen=club]")).toBeVisible();
@@ -42,7 +42,7 @@ test("방: 휴대폰에서도 일어나고 걷고 다시 앉는다", async ({ br
   const page = await ctx.newPage();
   await page.route("**/events", (r) => r.fulfill({ status: 200, contentType: "text/event-stream", body: ": \n\n" }));
   await signup(page);
-  await expect(page.locator("[data-screen=main_menu]")).toBeVisible({ timeout: 20_000 });
+  await reachMenu(page);
   await page.locator("main").getByText("동호회").tap();
   await expect(page.locator("[data-screen=club]")).toBeVisible();
   await page.getByText("F2 일어나기").tap();

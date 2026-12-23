@@ -1,10 +1,10 @@
 import { expect, test } from "@playwright/test";
-import { goUntil, passNight, signup, towardRoom, type } from "./helpers";
+import { goUntil, passNight, reachMenu, signup, towardRoom, type } from "./helpers";
 
 test("3막 실서버: 넷째 밤 새벽세시가 알려 준 자료실을 0412로 열고 1997년 로그를 본다", async ({ page }) => {
   test.setTimeout(600_000);
   await signup(page);
-  await expect(page.locator("[data-screen=main_menu]")).toBeVisible({ timeout: 20_000 });
+  await reachMenu(page);
   for (let night = 1; night <= 3; night++) await passNight(page);
   // 쪽지함과 대화명은 밤 초반에 본다. 자료실이 열린 뒤에는 밤 끝(VHS)까지 몇 초뿐이다
   await goUntil(page, "chat_room", 60_000);

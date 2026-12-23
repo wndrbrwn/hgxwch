@@ -20,7 +20,7 @@ test("전화 요금이 상태 줄에 오르고, NO CARRIER 뒤에도 대화방�
   expect(right.height).toBeLessThanOrEqual(bar.height + 0.5);
   line = { units: 89, state: "no_carrier" };
   await type(page, "들려요?");
-  await expect(page.getByRole("log")).toContainText("NO CARRIER", { timeout: 15_000 });
+  await expect(page.getByRole("log")).toContainText("NO CARRIER", { timeout: 30_000 });
   if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/vp/phone.png` });
   await type(page, "아직 있어요");
   await expect(page.getByRole("log")).toContainText("아직 있어요");

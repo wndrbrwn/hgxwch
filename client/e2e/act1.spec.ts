@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { signup, towardRoom, type } from "./helpers";
+import { reachMenu, signup, towardRoom, type } from "./helpers";
 
 async function signupAndConnect(page: Page) {
   await signup(page);
@@ -9,7 +9,7 @@ async function signupAndConnect(page: Page) {
 
 test("1막 실서버: 대화방에서 00:00, 02:22 입장을 차례로 보고 밤이 끝나면 방(VHS)으로 간다", async ({ page }) => {
   await signupAndConnect(page);
-  await expect(page.locator("[data-screen=main_menu]")).toBeVisible({ timeout: 20_000 });
+  await reachMenu(page);
   await type(page, "1");
   await expect(page.locator("[data-screen=club]")).toBeVisible();
   await type(page, "3");
@@ -40,7 +40,7 @@ test("1막 실서버: 대화방에서 00:00, 02:22 입장을 차례로 보고 �
 
 test("게시판 실서버: 목록에서 글을 열고 찾기로 거른다", async ({ page }) => {
   await signupAndConnect(page);
-  await expect(page.locator("[data-screen=main_menu]")).toBeVisible({ timeout: 20_000 });
+  await reachMenu(page);
   await type(page, "1");
   await expect(page.locator("[data-screen=club]")).toBeVisible();
   await type(page, "1");

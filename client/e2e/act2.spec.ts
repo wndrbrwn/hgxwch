@@ -1,10 +1,10 @@
 import { expect, test } from "@playwright/test";
-import { passNight, signup, type } from "./helpers";
+import { passNight, reachMenu, signup, type } from "./helpers";
 
 test("2막 실서버: 다음 밤에 별사탕 글을 읽으면 GO HOME ~galaxy로 홈페이지에 가고, 비밀 게시판은 1004로 열린다", async ({ page }) => {
   test.setTimeout(180_000);
   await signup(page);
-  await expect(page.locator("[data-screen=main_menu]")).toBeVisible({ timeout: 20_000 });
+  await reachMenu(page);
   // 1막 밤: 대화방에 들어가야 밤이 시작된다. 엄마 전화로 끊기면 다시 들어간다. 밤이 끝나면 방(VHS)
   await passNight(page);
   // 주소를 모르면 없는 주소

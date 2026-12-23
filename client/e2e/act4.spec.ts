@@ -1,10 +1,10 @@
 import { expect, test } from "@playwright/test";
-import { goUntil, passNight, signup, type } from "./helpers";
+import { goUntil, passNight, reachMenu, signup, type } from "./helpers";
 
 test("4막 실서버: 집에서 PC방으로, 자정 노트북 선택지에서 보내지 않으면 엔딩(서비스 종료 공지)", async ({ page }) => {
   test.setTimeout(600_000);
   await signup(page);
-  await expect(page.locator("[data-screen=main_menu]")).toBeVisible({ timeout: 20_000 });
+  await reachMenu(page);
   for (let night = 1; night <= 4; night++) await passNight(page);
   // 4막: 접속해 있다 보면 20:30에 집을 나서 PC방(오프라인 장면)이 된다
   await goUntil(page, "offline", 120_000);

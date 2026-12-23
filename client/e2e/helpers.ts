@@ -17,6 +17,9 @@ export async function signup(page: Page) {
   await type(page, "철수");
 }
 
+/** 모뎀 화면에서 프롤로그와 테이프 라벨을 다 보고(20초 남짓) 메인 메뉴에 닿는다 */
+export const reachMenu = (page: Page) => expect(page.locator("[data-screen=main_menu]")).toBeVisible({ timeout: 60_000 });
+
 /**
  * 대화방 쪽으로 한 걸음 간다 (끊겨서 메인 메뉴로 돌아온 때 포함). 지금 화면을 돌려준다.
  * 화면을 읽고 치는 사이에 메뉴가 넘어가면 메인 메뉴의 "1"이 동호회 1번(게시판)이 된다. 그러면 되돌아 나온다
@@ -47,5 +50,5 @@ export async function passNight(page: Page) {
     )
     .toBe(true);
   await type(page, end === "cut_off" ? "1" : "0");
-  await expect(page.locator("[data-screen=main_menu]")).toBeVisible({ timeout: 30_000 });
+  await reachMenu(page);
 }

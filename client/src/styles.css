@@ -665,7 +665,7 @@ body,
 }
 .mdm-top > .of-still.shot {
   flex: 1 1 0;
-  height: 210px;
+  height: 190px;
 }
 .of-side:empty {
   display: none;
