@@ -227,6 +227,11 @@ describe("night (다음 밤)", () => {
 describe("2~4막 연출 step (쪽지·끼운 글·스틸·이름 목록·자동 입력·초점)", () => {
   const e = (step: Record<string, unknown>) =>
     ({ type: "sse", event: { type: "event", event_id: "ev", ...step } }) as unknown as Parameters<typeof reduce>[1];
+  it("연출로 온 귓속말도 귓속말로 남는다", () => {
+    const line = { step: "chat", npc: "chulgeun", handle: "출근중", line: "인사가 없구려.", scripted: true };
+    expect(reduce(initialGameState, e({ ...line, channel: "whisper" })).log[0]).toMatchObject({ handle: "출근중", whisper: true });
+    expect(reduce(initialGameState, e({ ...line, channel: "room" })).log[0]).not.toHaveProperty("whisper");
+  });
   it("쪽지와 끼운 글은 줄로, 나머지는 무대 상태로 쌓고 n이 올라간다", () => {
     let s = reduce(initialGameState, e({ step: "note_from", npc: "byeolsatang", handle: "별사탕", text: "이거 또 왔어용ㅠ" }));
     s = reduce(s, e({ step: "text_insert", text: "4번. 남." }));
