@@ -1,7 +1,7 @@
 // 은하수 홈페이지 렌더러. 서버가 준 HTML 조각을 허용 목록으로 걸러 은빛 프레임 안에 그린다.
 // 링크는 번호로도 고를 수 있다. 0 또는 /나가기로 메인 메뉴로 돌아간다.
 import * as T from "../text/homepage";
-import { LOADING, WRONG_PASSWORD } from "../text/lists";
+import { LOADING, NO_SUCH_NUMBER, WRONG_PASSWORD } from "../text/lists";
 import { LINE_NOISY } from "../text/line";
 import { isExit } from "../text/commands";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -38,10 +38,15 @@ export function Homepage() {
   const body = useRef<HTMLDivElement>(null);
   usePageKeys(body);
   const [view, setView] = useState<View>({ kind: "loading" });
+  const [bad, setBad] = useState(false);
+  // 지금 보는 쪽. 비밀번호 답이 늦게 와도 그사이 옮긴 쪽을 덮지 않는다
+  const shown = useRef(page);
+  shown.current = page;
 
   useEffect(() => {
     let live = true;
     setView({ kind: "loading" });
+    setBad(false);
     if (body.current) body.current.scrollTop = 0;
     getHomepage(page)
       .then((p) => live && setView({ kind: "page", html: p.html }))
@@ -104,16 +109,18 @@ export function Homepage() {
           {T.LEAVE}
         </Pick>
       </div>
+      {bad && <div className="sys">{NO_SUCH_NUMBER}</div>}
       <Prompt
         onBack={back}
         onSubmit={(t) => {
           if (isExit(t)) return void move("main_menu");
+          setBad(false);
           if (view.kind === "locked") {
             if (t === T.TO_INDEX) return setPage("hp_index");
             // 판정은 서버가 한다. 맞으면 같은 페이지를 다시 읽는다.
             const locked = view.page;
             void act({ type: "password", target: locked.replace(/^hp_/, "homepage_"), value: t }).then((res) => {
-              if (!res) return;
+              if (!res || shown.current !== locked) return;
               if (res.accepted) setReload((n) => n + 1);
               else setView({ kind: "locked", page: locked, note: WRONG_PASSWORD });
             });
@@ -123,6 +130,7 @@ export function Homepage() {
           const target = rendered?.links[n - 1];
           if (Number.isInteger(n) && target) setPage(target);
           else if (view.kind === "error") setPage("hp_index");
+          else setBad(view.kind === "page");
         }}
       />
     </div>

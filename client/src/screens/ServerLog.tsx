@@ -9,7 +9,7 @@ import { parseBbsInput } from "./Bbs";
 import { Pick } from "./Pick";
 import { Prompt } from "./Prompt";
 
-const MONTH = /^(\d{4})-(\d{2})$/;
+const MONTH = /^(\d{4})-(0[1-9]|1[0-2])$/;
 
 /** "1997-12" → "97/12" (당시 로그 표기) */
 export function monthLabel(m: string): string {
@@ -22,7 +22,7 @@ export function toMonth(input: string, months: string[]): string | null {
   const t = input.trim();
   if (/^\d{1,3}$/.test(t)) return months[Number(t) - 1] ?? null;
   if (MONTH.test(t)) return t;
-  const yy = /^(\d{2})\/(\d{2})$/.exec(t);
+  const yy = /^(\d{2})\/(0[1-9]|1[0-2])$/.exec(t);
   if (yy) return `${Number(yy[1]) >= 50 ? "19" : "20"}${yy[1]}-${yy[2]}`;
   return null;
 }

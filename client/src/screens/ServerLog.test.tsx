@@ -15,6 +15,7 @@ it("달 표기와 입력 해석", () => {
   expect(toMonth("1997-12", months)).toBe("1997-12");
   expect(toMonth("97/12", months)).toBe("1997-12");
   expect(toMonth("99/12", months)).toBe("1999-12");
+  expect(toMonth("97/13", months)).toBeNull();
   expect(toMonth("열어", months)).toBeNull();
 });
 
