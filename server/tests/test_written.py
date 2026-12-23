@@ -1336,3 +1336,18 @@ def test_the_first_night_has_an_answer_for_things_of_later_nights(content, s, te
 )
 def test_later_night_things_stay_with_their_own_topic(text):
     assert not {"post_gone", "photo_talk", "sibling_talk"} & set(small_talk(text))
+
+
+@pytest.mark.parametrize("who", ["sysop", "byeolsatang", "britpop", "chulgeun", "dawn3am"])
+def test_act_2_dodges_that_night(content, s, who):
+    s.clock.set_time(s.clock.night.end)
+    s.clock.next_night()
+    assert s.act == 2
+    line = written_line(content, s, content.characters[who], "그날 무슨 일 있었어요")
+    assert line in content.fallback["act2"].by_npc[who]["that_night"]
+
+
+def test_asking_where_someone_is_does_not_get_my_own_job(content, s):
+    for who in ("sysop", "byeolsatang", "britpop", "dawn3am"):
+        line = written_line(content, s, content.characters[who], "출근중 님 어디 갔어요")
+        assert line in content.smalltalk[who]["where_chulgeun"]
