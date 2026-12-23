@@ -240,3 +240,21 @@ it("파일을 보는 사이에 다른 파일이 올라와도 보던 파일이 �
   await type("0");
   await screen.findByText(/1\. 런던\.wav/);
 });
+
+it("글 파일을 읽는 중에 서버 로그 번호를 쳐도 읽던 글이 그대로다", async () => {
+  const api = new MockApiClient({ delayMs: 0, random: () => 0 });
+  const create = api.createSession.bind(api);
+  vi.spyOn(api, "createSession").mockImplementation(async (req) => {
+    const res = await create(req);
+    return { ...res, state: { ...res.state, act: 3, unlocked_areas: [] } }; // 1. 222.MOD  2. 서버 로그
+  });
+  render(<GameProvider api={api}><Archive /></GameProvider>);
+  fireEvent.click(await screen.findByText(/컵라면_비교\.txt/));
+  const input = screen.getByLabelText("입력");
+  await act(async () => {
+    fireEvent.change(input, { target: { value: "2" } });
+    fireEvent.submit(input.closest("form")!);
+  });
+  expect(screen.getByRole("document")).toBeTruthy();
+  expect(document.body.textContent).toContain("없는 번호입니다.");
+});

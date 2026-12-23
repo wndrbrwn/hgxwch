@@ -3,7 +3,7 @@
 import * as T from "../text/lists";
 import { LINE_NOISY } from "../text/line";
 import { isExit } from "../text/commands";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { BbsSearchResponse, PostView } from "../api/types";
 import { useGame } from "../game/GameProvider";
 import { padCells } from "../text/cells";
@@ -43,18 +43,21 @@ export function Bbs() {
   const { move, act, searchBbs } = useGame();
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
-  // 받은 목록과 그 쪽 번호. 다음 쪽이 오기 전에는 앞쪽 글과 번호를 그대로 둔다 (번호와 글이 어긋나 엉뚱한 글이 열리지 않게)
-  const [got, setGot] = useState<{ list: BbsSearchResponse; page: number } | null>(null);
+  // 받은 목록과 그 찾은 말·쪽 번호. 다음 쪽이나 찾은 결과가 오기 전에는 보이던 제목·글·번호를 그대로 둔다 (번호와 글이 어긋나 엉뚱한 글이 열리지 않게)
+  const [got, setGot] = useState<{ list: BbsSearchResponse; q: string; page: number } | null>(null);
   const list = got?.list ?? null;
+  const shownQ = got?.q ?? q;
   const shownPage = got?.page ?? page;
   const [post, setPost] = useState<PostView | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
+  // 글을 부른 뒤에 다른 목록을 찾았으면, 늦게 온 글로 그 목록을 덮지 않는다
+  const asked = useRef(0);
 
   useEffect(() => {
     let live = true;
     searchBbs(q, page)
-      .then((r) => live && setGot({ list: r, page }))
+      .then((r) => live && setGot({ list: r, q, page }))
       .catch(() => live && setNote(LINE_NOISY));
     return () => {
       live = false;
@@ -79,6 +82,7 @@ export function Bbs() {
     if (!list && c.kind !== "search") return setReload((n) => n + 1); // 목록을 아직 못 받았으면 다시 부른다
     if (c.kind === "search") {
       if (c.q === q) setReload((n) => n + 1); // 못 받은 검색을 다시 치면 다시 찾는다
+      asked.current++;
       setPost(null);
       setQ(c.q);
       setPage(1);
@@ -87,22 +91,26 @@ export function Bbs() {
     if (c.kind === "page") {
       const next = shownPage + c.delta;
       if (next < 1 || next > pages) return setNote(T.NO_MORE_POSTS);
+      asked.current++;
       setPost(null);
+      setQ(shownQ); // 못 받은 찾기가 아니라 보이는 목록의 다음 쪽이다
       setPage(next);
-      if (next === page) setReload((n) => n + 1); // 앞서 받지 못한 쪽이면 다시 받는다
+      if (next === page && shownQ === q) setReload((n) => n + 1); // 앞서 받지 못한 쪽이면 다시 받는다
       return;
     }
     const i = c.index - (shownPage - 1) * PAGE_SIZE - 1;
     const target = list?.posts[i];
     if (!target) return setNote(T.NO_SUCH_NUMBER);
+    const n = asked.current;
     const r = await act({ type: "read_post", post_id: target.id });
+    if (n !== asked.current) return;
     if (r?.accepted && r.post) setPost(r.post);
     else if (r) setNote(T.POST_FAILED);
   };
 
   return (
     <div>
-      <div className="hi">{T.bbsTitle(q)}</div>
+      <div className="hi">{T.bbsTitle(shownQ)}</div>
       {post ? (
         <div>
           <div>{T.postTitle(post.title)}</div>

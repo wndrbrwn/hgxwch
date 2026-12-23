@@ -108,3 +108,30 @@ it("첫 목록을 받지 못했으면 무엇을 쳐도 다시 받는다", async 
   await waitFor(() => expect(search).toHaveBeenCalledTimes(2));
   await waitFor(() => expect(document.querySelectorAll(".pick[data-input='1']").length).toBe(1));
 });
+
+it("찾은 결과가 오기 전에는 제목도 옛 목록 그대로고, 못 받은 찾기 뒤의 다음은 보이는 목록을 넘긴다", async () => {
+  const api = new MockApiClient({ delayMs: 0, random: () => 0 });
+  await api.createSession({ difficulty: "normal", record_input: false });
+  const post = (n: number) => ({ id: `p${n}`, title: `글 ${n}`, handle: "0000", date: "1999-12-27", board: "자유", read: false });
+  let fail!: (e: Error) => void;
+  const search = vi.spyOn(api, "searchBbs").mockImplementation((q) =>
+    q
+      ? new Promise((_, reject) => (fail = reject))
+      : (Promise.resolve({ query: "", total: 12, posts: Array.from({ length: 10 }, (_, i) => post(i + 1)) }) as never),
+  );
+  render(<GameProvider api={api}><Bbs /></GameProvider>);
+  await screen.findByText(/글 10/);
+  const title = document.querySelector(".hi")!.textContent;
+  const type = async (v: string) => {
+    const input = screen.getByLabelText("입력");
+    await act(async () => {
+      fireEvent.change(input, { target: { value: v } });
+      fireEvent.submit(input.closest("form")!);
+    });
+  };
+  await type("찾기 런던");
+  expect(document.querySelector(".hi")!.textContent).toBe(title);
+  await act(async () => fail(new Error("down")));
+  await type("다음");
+  expect(search.mock.calls.at(-1)).toEqual(["", 2]);
+});

@@ -147,9 +147,9 @@ export function Archive() {
       if (sel) return setSel(null);
       return void move("club");
     }
+    if (doc) return setNote(NO_SUCH_NUMBER); // 읽는 중인 글 파일에는 고를 번호가 없다
     if (!sel && t === logNo) return setLogs(true);
     if (!sel && t === dawnNo) return setDawn(true);
-    if (doc) return setNote(NO_SUCH_NUMBER);
     const picked = !sel ? TEXT_FILES[Number(t) - firstText] : undefined;
     if (picked) return setDoc(picked);
     if (!sel) {
@@ -228,7 +228,7 @@ export function Archive() {
           {dl.failed && <div className="sys">NO CARRIER</div>}
         </div>
       )}
-      {f && photo && <Photo key={`${photo.id}-${photo.view}`} id={photo.id} view={photo.view} />}
+      {f?.id === "photo_a3" && photo && <Photo key={`${photo.id}-${photo.view}`} id={photo.id} view={photo.view} />}
       {f?.id === "vhs_room" && video && (
         <div className="ar-video">
           {video === "play" && state.stage.roomTape ? (
