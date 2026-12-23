@@ -427,6 +427,62 @@ const keyboard: P = (c, w, h) => {
       key(x, y, kw * 0.93, row === 0 || k === 0 || k > 12);
     }
 };
+/** 창에 쓴 것: 내가 쓴 자국, 바깥에서 쓴 자국 */
+export interface Written {
+  own: string;
+  other: string;
+}
+/** 창에 서린 김. level(0~1)만큼 덮이고, 손가락이 지나간 데는 뚫려 바깥이 보인다 */
+export const fogPaint = (level: number, { own, other }: Written): P => (c, w, h) => {
+  if (level <= 0) return;
+  const r = rng(907);
+  const spots = Array.from({ length: 70 }, () => [r() * w, r() * h, 0.6 + r() * 0.5] as const);
+  // 가장자리와 아래에서부터 번진다
+  for (let y = 0; y < h; y += 2)
+    for (let x = 0; x < w; x += 2) {
+      if (level < 1) {
+        const edge = Math.min(x / w, 1 - x / w, 1 - y / h) * 2;
+        let near = 1;
+        for (const [sx, sy, k] of spots) near = Math.min(near, Math.hypot(x - sx, y - sy) / (w * 0.13 * k));
+        if (edge * 0.6 + near * 0.4 > level) continue;
+      }
+      // 가로등이 비치는 위쪽이 밝고, 군데군데 얼룩진다
+      const v = Math.round(118 + (1 - y / h) * 58 + Math.sin(x * 0.021 + Math.sin(y * 0.03) * 2) * 9 + r() * 14);
+      c.fillStyle = `rgb(${v},${v},${v - 2})`;
+      c.fillRect(x, y, 2, 2);
+    }
+  c.globalCompositeOperation = "destination-out";
+  finger(c, own, w, h * 0.34, h * 0.36, false);
+  finger(c, other, w, h * 0.74, h * 0.3, true);
+};
+/** 손가락 굵기로 한 자씩 삐뚤게. back이면 바깥에서 쓴 것이라 뒤집혀 보인다 */
+function finger(c: CanvasRenderingContext2D, text: string, w: number, y: number, size: number, back: boolean) {
+  const all = Array.from(text);
+  if (!all.length) return;
+  const step = Math.min(size * 1.05, (w * 0.84) / all.length);
+  const px = Math.min(size, step);
+  const r = rng(back ? 919 : 911);
+  c.save();
+  c.translate(w / 2, y);
+  if (back) c.scale(-1, 1);
+  c.font = FONT(Math.round(px));
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.lineJoin = c.lineCap = "round";
+  c.lineWidth = Math.max(1.5, px * 0.05);
+  all.forEach((ch, i) => {
+    c.save();
+    c.translate((i - (all.length - 1) / 2) * step, (r() - 0.5) * px * 0.16);
+    c.rotate((r() - 0.5) * 0.16);
+    c.fillText(ch, 0, 0);
+    c.strokeText(ch, 0, 0);
+    // 물방울이 흘러내린 줄
+    if (r() < 0.45) c.fillRect((r() - 0.5) * px * 0.5, px * 0.3, 2, px * (0.3 + r() * 0.5));
+    c.restore();
+  });
+  c.restore();
+}
+
 /** 전화기 윗면: 숫자판, 메모 칸 */
 const phone: P = (c, w, h) => {
   plastic([158, 36, 34], 91, 0.1)(c, w, h);
@@ -777,5 +833,6 @@ export function paintRoom(a: Atlas) {
     linen: t(linen),
     fruit: t(plastic([226, 122, 34], 251, 0.2)),
     light: t(lampTube, 8, 8),
+    fog: t(fogPaint(0, { own: "", other: "" }), 512, 266),
   };
 }

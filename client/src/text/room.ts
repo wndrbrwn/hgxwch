@@ -12,6 +12,8 @@ export const DO = {
   calendar: "달력",
   curtainOpen: "커튼 걷기",
   curtainClose: "커튼 치기",
+  write: "손가락으로 쓰기",
+  wipe: "문지르기",
   books: "책꽂이",
   tapeStop: "멈춤",
   tapePlay: "테이프 틀기",
@@ -43,6 +45,7 @@ export const DO = {
 export const SAY = {
   boiler: ["엄마가 11도로 해 놨다."],
   shoes: ["구두다."],
+  wiped: ["문질렀다.", "하나는 안 지워진다."],
   passerby: ["누가 지나간다."],
   knocked: ["아무도 없다.", "신발은 두 켤레다."],
   relocked: ["잠갔는데."],

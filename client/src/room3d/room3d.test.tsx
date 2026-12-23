@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { initialGameState } from "../game/state";
 import type { SessionState } from "../api/types";
-import { boiled, BOIL_MS, chores, label, newNight, settle, STEEP_MS, use, type Ctx } from "./chores";
+import { boiled, BOIL_MS, chores, label, newNight, settle, steamy, STEEP_MS, twice, use, type Ctx } from "./chores";
 import { apply, forward, AO, innerSize, MeshBuilder, NEAR, rayBox, STRIDE, viewProjection, VIS, type V3 } from "./engine";
 import { loft, tube } from "../scenes/people";
 import { bake, Occluders } from "./bake";
@@ -169,7 +169,7 @@ describe("틀어지는 것", () => {
 });
 
 describe("방에서 하는 일", () => {
-  const ctx = (o: Partial<Ctx> = {}): Ctx => ({ night: "n1", connected: true, now: 0, odd: strange("n1", null), ajar: false, clues: [], feetVisible: false, knock: false, sleepy: false, air: "talk", ...o });
+  const ctx = (o: Partial<Ctx> = {}): Ctx => ({ night: "n1", connected: true, now: 0, odd: strange("n1", null), ajar: false, clues: [], feetVisible: false, knock: false, sleepy: false, air: "talk", fogged: false, handle: "철수", ...o });
   it("컵라면: 물을 올리고, 끓으면 붓고, 익으면 먹는다", () => {
     let s = use("ramen", newNight(), ctx()).state;
     expect(boiled(s, BOIL_MS - 1)).toBe(false);
@@ -201,6 +201,29 @@ describe("방에서 하는 일", () => {
     expect(on).toMatchObject({ tape: "play", state: { playing: true } });
     expect(use("cassette", on.state, ctx({ night: "n2" })).tape).toBe("stop");
     expect(newNight(on.state)).toMatchObject({ battery: true, playing: false });
+  });
+  it("물이 끓으면 창에 김이 서리고, 쓴 글씨는 다음 밤에 둘이 된다. 문질러도 하나는 남는다", () => {
+    const boiling = use("ramen", newNight(), ctx()).state;
+    expect([steamy(newNight(), 0), steamy(boiling, 0), steamy(boiling, BOIL_MS)]).toEqual([false, false, true]);
+    // 김이 없거나 대화명이 없으면 창은 커튼일 뿐이다
+    expect(label("window", boiling, ctx())).toBe("커튼 치기");
+    expect(label("window", boiling, ctx({ fogged: true, handle: null }))).toBe("커튼 치기");
+    const c1 = ctx({ fogged: true });
+    expect(label("window", boiling, c1)).toBe("손가락으로 쓰기");
+    const wrote = use("window", boiling, c1).state;
+    expect(wrote.glass).toEqual({ text: "철수", night: 1, own: true });
+    expect(twice(wrote, "n1")).toBe(false);
+    expect(label("window", wrote, c1)).toBe("커튼 치기");
+    const next = newNight(wrote);
+    const c2 = ctx({ night: "n2", fogged: true });
+    expect(twice(next, "n2")).toBe(true);
+    expect(label("window", { ...next, curtain: true }, c2)).toBe("커튼 걷기");
+    expect(label("window", next, c2)).toBe("문지르기");
+    const wiped = use("window", next, c2);
+    expect(wiped.lines).toEqual(["문질렀다.", "하나는 안 지워진다."]);
+    expect(wiped.state.glass?.own).toBe(false);
+    expect(twice(wiped.state, "n2")).toBe(true);
+    expect(label("window", wiped.state, c2)).toBe("커튼 치기");
   });
   it("라디오는 건전지가 있어야 켜지고, 테이프와 같이 틀 수 없다", () => {
     expect(use("radio", newNight(), ctx()).state.radio).toBe(false);

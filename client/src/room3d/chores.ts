@@ -1,5 +1,6 @@
 // 방에서 하는 일: 물건을 만졌을 때의 말과 방 상태. 순수 함수다. 게임 판정과는 상관없고 서버에 알리지 않는다.
 // 말은 주인공의 짧은 혼잣말이다. 감정이나 이상한 일을 설명하지 않는다 (CLAUDE.md 원칙 6).
+import type { Glass } from "../game/glass";
 import * as T from "../text/room";
 import type { Air } from "./radio";
 import type { SpotId } from "./room";
@@ -25,9 +26,16 @@ export interface RoomState {
   playing: boolean;
   /** 라디오가 켜져 있다 */
   radio: boolean;
+  /** 창에 손가락으로 쓴 것과 쓴 밤. 김이 서려야 보이고, 밤이 바뀌어도 남는다. */
+  glass: Glass | null;
 }
+export const nightOf = (night: string): number => Number(night.slice(1)) || 1;
+/** 어느 밤에 쓴 것은 다음 밤부터 두 개다 */
+export const twice = (s: RoomState, night: string): boolean => !!s.glass && s.glass.night < nightOf(night);
+/** 창에 김이 서리는 중이거나 서렸다. 물이 반쯤 끓었을 때부터 그 밤 내내 */
+export const steamy = (s: RoomState, now: number): boolean => s.ramen !== "none" && (s.ramen !== "boiling" || now >= s.ramenAt - BOIL_MS / 2);
 export const newNight = (prev?: RoomState): RoomState => ({
-  light: true, doorOpen: false, locked: false, curtain: prev?.curtain ?? false, boiler: false, ramen: "none", ramenAt: 0, opened: false, battery: prev?.battery ?? false, playing: false, radio: false,
+  light: true, doorOpen: false, locked: false, curtain: prev?.curtain ?? false, boiler: false, ramen: "none", ramenAt: 0, opened: false, battery: prev?.battery ?? false, playing: false, radio: false, glass: prev?.glass ?? null,
 });
 
 export const BOIL_MS = 25_000;
@@ -55,6 +63,9 @@ export interface Ctx {
   sleepy: boolean;
   /** 라디오를 켜면 들리는 것 */
   air: Air;
+  /** 창에 김이 다 서렸다 */
+  fogged: boolean;
+  handle: string | null;
 }
 
 export interface Chore {
@@ -71,6 +82,13 @@ export function chores(s: RoomState, odd: Strange): Chore[] {
   return odd.memoExtra ? [...list, { text: odd.memoExtra, done: s.opened }] : list;
 }
 
+/** 김 서린 창에 할 수 있는 것. 밤마다 한 번이고, 하고 나면 창은 다시 커튼이다 */
+function onGlass(s: RoomState, c: Ctx): "write" | "wipe" | null {
+  if (!c.fogged || s.curtain) return null;
+  if (!s.glass) return c.handle ? "write" : null;
+  return s.glass.own && twice(s, c.night) ? "wipe" : null;
+}
+
 /** 가까이 갔을 때 보이는 이름. null이면 만질 수 없다 */
 export function label(id: SpotId, s: RoomState, c: Ctx): string {
   switch (id) {
@@ -78,7 +96,7 @@ export function label(id: SpotId, s: RoomState, c: Ctx): string {
     case "phone": return T.DO.phone;
     case "memo": return T.DO.memo;
     case "calendar": return T.DO.calendar;
-    case "window": return s.curtain ? T.DO.curtainOpen : T.DO.curtainClose;
+    case "window": return onGlass(s, c) ? T.DO[onGlass(s, c)!] : s.curtain ? T.DO.curtainOpen : T.DO.curtainClose;
     case "books": return T.DO.books;
     case "cassette": return s.playing ? T.DO.tapeStop : s.battery ? T.DO.tapePlay : T.DO.cassette;
     case "radio": return s.radio ? T.DO.radioOff : s.battery ? T.DO.radioOn : T.DO.radio;
@@ -117,7 +135,10 @@ export function use(id: SpotId, s: RoomState, c: Ctx): Use {
     case "light": return { state: { ...s, light: !s.light }, lines: [], sound: "click" };
     case "boiler": return { state: { ...s, boiler: !s.boiler }, lines: s.boiler ? [] : T.SAY.boiler, sound: "click" };
     case "window": {
-      const lines = c.odd.feet === "stand" ? (s.curtain ? [] : T.SAY.shoes) : c.feetVisible && !s.curtain ? T.SAY.passerby : [];
+      const glass = onGlass(s, c);
+      if (glass === "write") return { state: { ...s, glass: { text: c.handle!, night: nightOf(c.night), own: true } }, lines: [] };
+      if (glass === "wipe") return { state: { ...s, glass: { ...s.glass!, own: false } }, lines: T.SAY.wiped };
+      const lines = c.odd.feet === "stand" ? (s.curtain ? [] : T.SAY.shoes) : c.feetVisible && !s.curtain && !c.fogged ? T.SAY.passerby : [];
       return { state: { ...s, curtain: !s.curtain }, lines, sound: "click" };
     }
     case "door":

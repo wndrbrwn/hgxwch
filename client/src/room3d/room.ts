@@ -437,6 +437,10 @@ export function buildFootShadow(t: RoomTiles): MeshBuilder {
   return new MeshBuilder().sheet(4, 26, (s, v) => [(s - 0.5) * 2 * half(v) + Math.sin(v * 9) * 0.003, WIN.y1 + 0.075 - v * (WIN.y1 - WIN.y0 + 0.07), z], t.curtain, { tint: [0.3, 0.2, 0.2], glow: 1 });
 }
 
+/** 창유리에 서린 김. 문틀 바로 뒤, 쇠창살 앞 */
+export const buildFog = (t: RoomTiles) =>
+  new MeshBuilder().quad([WIN.x0, WIN.y1, -Z - 0.13], [WIN.x1, WIN.y1, -Z - 0.13], [WIN.x1, WIN.y0, -Z - 0.13], [WIN.x0, WIN.y0, -Z - 0.13], t.fog, { glow: 0.5, tint: [0.72, 0.7, 0.68] });
+
 /** 창밖에 내리는 눈송이 하나 */
 export const buildFlake = (t: RoomTiles) => new MeshBuilder().quad([-0.007, 0.007, 0], [0.007, 0.007, 0], [0.007, -0.007, 0], [-0.007, -0.007, 0], t.light, { glow: 1, tint: [0.8, 0.7, 0.62] });
 /** t초일 때 n번째 눈송이 자리. 창 바로 밖에서 천천히 비껴 내린다 */
