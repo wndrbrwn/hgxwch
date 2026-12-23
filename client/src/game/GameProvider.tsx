@@ -1,3 +1,4 @@
+import { LINE_CLOSED, LINE_DOWN, LINE_GONE, LINE_RETRY, LINE_UP } from "../text/line";
 import { createContext, useState, useCallback, useContext, useEffect, useMemo, useReducer, useRef, type ReactNode } from "react";
 import { ApiError, isMisconfigured, type ApiClient } from "../api/client";
 import type { ActionResult, ChoiceRequest, GameAction, BbsSearchResponse, HomepagePage, LetterView, Screen, SendMessageRequest, SseEvent } from "../api/types";
@@ -68,15 +69,10 @@ export function useGame(): GameApi {
   return v;
 }
 
-const CONN_ERROR = "*** 통신 상태가 고르지 않습니다. 다시 시도하십시오 ***";
 /** 진행을 봉해 두는 간격(ms) */
 export const SEAL_MS = 60_000;
 /** 게임을 열지 못했을 때 다시 거는 간격(ms) */
 export const START_RETRY_MS = [4000, 8000, 15_000, 30_000] as const;
-export const CLOSED_LINE = "*** 지금은 접속할 수 없습니다. 나중에 다시 접속하십시오 ***";
-export const LINE_DOWN = "*** 통신 상태가 고르지 않습니다. 잠시만 기다리십시오 ***";
-export const LINE_UP = "*** 다시 이어졌습니다 ***";
-export const LINE_GONE = "*** 접속이 끊어졌습니다. 처음부터 다시 접속하십시오 ***";
 
 /** 답이 오기 전에 또 부르면 새로 보내지 않고 앞서 보낸 것의 답을 같이 기다린다 (두 번 누르기) */
 export function onceAtATime<A extends unknown[], R>(fn: (...args: A) => Promise<R>): (...args: A) => Promise<R> {
@@ -139,7 +135,7 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
           return await open();
         } catch (err) {
           console.error(err);
-          if (isMisconfigured(err)) return dispatch({ type: "system", text: CLOSED_LINE });
+          if (isMisconfigured(err)) return dispatch({ type: "system", text: LINE_CLOSED });
           await new Promise((r) => setTimeout(r, START_RETRY_MS[Math.min(tries, START_RETRY_MS.length - 1)]));
         }
       }
@@ -255,7 +251,7 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
         return res;
       } catch (err) {
         console.error(err);
-        dispatch({ type: "system", text: CONN_ERROR });
+        dispatch({ type: "system", text: LINE_RETRY });
         return null;
       }
     },
@@ -281,7 +277,7 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
       } catch (err) {
         if (signal.aborted) return;
         console.error(err);
-        dispatch({ type: "line_down", text: CONN_ERROR });
+        dispatch({ type: "line_down", text: LINE_RETRY });
       }
     },
     [api],
@@ -323,7 +319,7 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
         return true;
       } catch (err) {
         console.error(err);
-        dispatch({ type: "system", text: CONN_ERROR });
+        dispatch({ type: "system", text: LINE_RETRY });
         return false;
       }
     }),
@@ -378,7 +374,7 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
         return "no"; // last_night, game_over: 끊을 수 없다. 아무 말도 하지 않는다
       }
       console.error(err);
-      dispatch({ type: "system", text: CONN_ERROR });
+      dispatch({ type: "system", text: LINE_RETRY });
       return "no";
     }
   }), [api, feed, move, seal, dropReplies]);

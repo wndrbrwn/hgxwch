@@ -1,5 +1,6 @@
 // 신촌 사거리 PC방 (4막). 옛 호프집 자리라 벽 아래가 나무 판이다. 가운데 통로, 양쪽 벽을 보고 앉은 손님들.
 // 걷기 장면과 정지 화면이 같은 방을 카메라만 바꿔 찍는다. 얼굴은 어디에도 만들지 않는다 (뒤통수뿐).
+import { EMPTY_SEAT_TEXT } from "../text/pcbang";
 import { apply, MeshBuilder, multiply, place, rng, rotationX, rotationY, rotationZ, translation, type Atlas, type Camera, type Light, type Tile, type V3 } from "../room3d/engine";
 import { INK_NIGHT } from "../room3d/ink";
 import { aged, fabric, plaster, plastic, wood } from "../room3d/materials";
@@ -17,8 +18,6 @@ const CEIL = 2.45;
 /** 정전 때 다른 모니터들이 남기는 밝기 */
 const DARK_GLOW = 0.05;
 const HALF_PI = Math.PI / 2;
-/** 빈자리 모니터에 스스로 쳐지는 말 (act4 ev_arrive screen_insert) */
-export const EMPTY_SEAT_TEXT = "회사에서 잠깐 들어왔소.";
 
 /** 0000의 노트북 화면: 닫힘 / 트래커 / 대화방 / 정전 뒤 */
 export type LaptopView = "none" | "tracker" | "chat" | "midnight";

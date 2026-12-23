@@ -1,5 +1,6 @@
 // 방 VHS 뷰어. vhs/ 이미지 틀 위에 데크 표시를 얹고, 서버가 돌려준 글줄은 틀 아래에 보여 준다.
 // 재생·거꾸로·확대는 서버에 MediaAction으로 보내고, 돌아온 이벤트의 글줄을 그대로 보여 준다.
+import * as T from "../text/tape";
 import { isExit } from "../text/commands";
 import { isHungUp, presenceOf } from "../text/serverLines";
 import { useEffect, useState } from "react";
@@ -47,7 +48,7 @@ export const DECK_OSD: Record<string, string> = { "1": "▶ PLAY", "2": "◀ REV
  * 잠깐(FOCUS_MS) 초점이 맞아 글자가 읽힌다 (act3 ev_mod_preview: '쌤 곡' 카세트). 흐림 필터 대신 글자를 가린다.
  */
 export const FOCUS_LABELS: Record<string, { blurred: string; sharp: string }> = {
-  cassette_label: { blurred: "‥ ‥", sharp: "쌤 곡" },
+  cassette_label: { blurred: "‥ ‥", sharp: T.CASSETTE_LABEL },
 };
 export const FOCUS_MS = 4000;
 export const CASSETTE_IMG = "/assets/props/cassette.png";
@@ -73,7 +74,7 @@ function Cassette() {
   const [missing, setMissing] = useState(false);
   const text = sharp ? label.sharp : label.blurred;
   return (
-    <div className="rv-cassette" aria-label="카세트">
+    <div className="rv-cassette" aria-label={T.CASSETTE}>
       {missing ? (
         `[▭ ${text}]`
       ) : (
@@ -120,7 +121,7 @@ export function RoomVhs() {
   };
   return (
     <div className="rv-play">
-      <div className="hi">방 영상</div>
+      <div className="hi">{T.TITLE}</div>
       {/* 영상은 위에 고정하고 카세트는 오른쪽에. 아래로 쌓으면 화면을 넘쳐 영상이 위로 밀려난다 */}
       <div className="rv-top">
         {showTape ? <TapeView key={tape.n} tape={tape} /> : <VhsFrame tracking={mode === "2"}>{mode ? DECK_OSD[mode] : "■ STOP"}</VhsFrame>}
@@ -133,10 +134,10 @@ export function RoomVhs() {
       </ScrollPane>
       <div>
         {[
-          ["1", "1 재생"],
-          ["2", "2 거꾸로"],
-          ["3", "3 확대"],
-          ["0", "0 나가기"],
+          ["1", T.KEYS.play],
+          ["2", T.KEYS.reverse],
+          ["3", T.KEYS.zoom],
+          ["0", T.KEYS.leave],
         ].map(([k, label], i) => (
           <span key={k}>
             {i > 0 && "   "}

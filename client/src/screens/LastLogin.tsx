@@ -1,18 +1,13 @@
 // 2007년 서비스 종료일의 마지막 접속. 엔딩마다 content/acts/act4.yaml epilogue_2007에 적힌 일을 화면으로 보여 준다.
 // 무슨 일인지는 말하지 않는다. 소리도 갑작스러운 변화도 없다. 줄은 하나씩만 늘어난다.
+import * as T from "../text/ending";
+import { LAST_LOGIN } from "../text/front";
 import { ANY_KEY } from "../text/frame";
 import { typingLine } from "../text/chatRoom";
 import { useEffect, useMemo, useState } from "react";
 import { HR } from "./hr";
 import { nickClass } from "./ChatRoom";
 import { padCells } from "./Menu";
-
-export const CLOSED = "*** 누리넷 서비스가 종료되었습니다 ***";
-const LEFT = "물고기자리";
-/** 일곱 명. 마지막 한 자리는 내 대화명이다 */
-export const SEVEN = ["0000", "별사탕", "브릿팝", "출근중", "새벽세시", "은하수"] as const;
-export const A_LINE = "왔어? 기다렸는데.";
-export const C_LINES = ["찾았다.", "생각보다 가까이 있었다."] as const;
 
 /** 한 장면의 시간표(초). end가 되면 서비스가 끝난다 */
 export const TIMES: Readonly<Record<string, { end: number }>> = { A: { end: 26 }, B: { end: 30 }, C: { end: 18 }, D: { end: 24 } };
@@ -24,7 +19,7 @@ export const typedAt = (sec: number, from: number): number => Math.max(0, Math.f
 function Room(props: { members: readonly string[]; children?: React.ReactNode }) {
   return (
     <>
-      <div className="hi">{`[대화방 3] 새벽 수다방 (${props.members.length}명)`}</div>
+      <div className="hi">{T.roomTitle(props.members.length)}</div>
       <div className="dim">
         {props.members.map((m, i) => (
           <span key={`${m}-${i}`}>
@@ -40,18 +35,18 @@ function Room(props: { members: readonly string[]; children?: React.ReactNode })
 }
 
 function SceneA({ t, me }: { t: number; me: string }) {
-  const all = [...SEVEN, me];
+  const all = [...T.SEVEN, me];
   const shown = Math.min(all.length, Math.max(0, Math.floor((t - 2) / 1.6)));
   return (
     <Room members={all}>
       {all.slice(0, shown).map((m, i) => (
-        <div key={i} className={i === 6 ? "hi" : undefined}>{`${padCells(m, 14)}접속 2000-01-01 00:00   종료 --:--`}</div>
+        <div key={i} className={i === 6 ? "hi" : undefined}>{T.loginRow(padCells(m, 14))}</div>
       ))}
       {t >= 16 && t < 20 && <div className="dim">{typingLine([me])}</div>}
       {t >= 20 && (
         <>
           <div> </div>
-          <div className="hi">{`[${me}] ${A_LINE}`}</div>
+          <div className="hi">{`[${me}] ${T.A_LINE}`}</div>
         </>
       )}
     </Room>
@@ -64,8 +59,8 @@ function SceneB({ t, me, words }: { t: number; me: string; words: string }) {
     <>
       <Room members={[me]} />
       <div className="ll-gap" />
-      <div className="dim">{t >= 6 ? typingLine([LEFT]) : " "}</div>
-      <div className="ll-input" aria-label="입력창">
+      <div className="dim">{t >= 6 ? typingLine([T.LEFT]) : " "}</div>
+      <div className="ll-input" aria-label={T.TYPING_BOX}>
         {`> ${chars.slice(0, typedAt(t, 11)).join("")}`}
         <span className="cursor">█</span>
       </div>
@@ -76,21 +71,21 @@ function SceneB({ t, me, words }: { t: number; me: string; words: string }) {
 function SceneC({ t }: { t: number }) {
   return (
     <>
-      <div className="hi">게시판</div>
+      <div className="hi">{T.BOARD}</div>
       <div>{HR}</div>
-      {t >= 2 && <div>{"대화명 : 은하수"}</div>}
+      {t >= 2 && <div>{T.BOARD_WRITER}</div>}
       <div> </div>
-      {t >= 5 && <div>{C_LINES[0]}</div>}
-      {t >= 9 && <div>{C_LINES[1]}</div>}
+      {t >= 5 && <div>{T.C_LINES[0]}</div>}
+      {t >= 9 && <div>{T.C_LINES[1]}</div>}
     </>
   );
 }
 
 function SceneD({ t, me }: { t: number; me: string }) {
   return (
-    <Room members={t >= 4 ? [LEFT, me] : [me]}>
-      {t >= 4 && <div>{`*** ${LEFT} 님이 접속해 있습니다 ***`}</div>}
-      {t >= 9 && <div className="dim">{`${padCells(LEFT, 14)}마지막 접속일 : 오늘`}</div>}
+    <Room members={t >= 4 ? [T.LEFT, me] : [me]}>
+      {t >= 4 && <div>{T.online(T.LEFT)}</div>}
+      {t >= 9 && <div className="dim">{T.lastSeenToday(padCells(T.LEFT, 14))}</div>}
     </Room>
   );
 }
@@ -131,7 +126,7 @@ export function LastLogin(props: { ending: string; handle: string; words: string
   }, [ready, onDone]);
   const words = useMemo(() => props.words?.trim() || props.handle, [props.words, props.handle]);
   return (
-    <div className="ep last" data-ending={ending} role="log" aria-label="마지막 접속">
+    <div className="ep last" data-ending={ending} role="log" aria-label={LAST_LOGIN}>
       <div className="ll-clock">{over ? "02:22" : "02:21"}</div>
       {ending === "A" && <SceneA t={t} me={props.handle} />}
       {ending === "B" && <SceneB t={t} me={props.handle} words={words} />}
@@ -140,7 +135,7 @@ export function LastLogin(props: { ending: string; handle: string; words: string
       {over && (
         <>
           <div> </div>
-          <div className="sys">{CLOSED}</div>
+          <div className="sys">{T.CLOSED}</div>
         </>
       )}
       {ready && <div className="dim">{ANY_KEY}</div>}

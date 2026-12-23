@@ -38,3 +38,7 @@ export const ASK_HANDLE = "대화명을 적어 주십시오.";
 export const WRITTEN_ALREADY = "이미 적은 사람입니다.";
 export const recipientsLine = (have: readonly string[], need: number): string => `${have.length}/${need}${have.length ? ` : ${have.join(", ")}` : ""}`;
 export const CHOOSE_PROMPT = "선택 > ";
+/** 빈자리 모니터에 스스로 쳐지는 말 (act4 ev_arrive screen_insert) */
+export const EMPTY_SEAT_TEXT = "회사에서 잠깐 들어왔소.";
+export const AISLE = "PC방 통로";
+export const SKIP = "스페이스 : 건너뛰기";

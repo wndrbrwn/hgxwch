@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { A_LINE, C_LINES, CLOSED, hasLastLogin, LastLogin, TIMES, typedAt } from "./LastLogin";
+import { A_LINE, C_LINES, CLOSED } from "../text/ending";
+import { hasLastLogin, LastLogin, TIMES, typedAt } from "./LastLogin";
 
 afterEach(() => {
   cleanup();

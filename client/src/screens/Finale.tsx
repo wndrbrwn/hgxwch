@@ -1,5 +1,6 @@
 // 자정에 고른 직후의 장면. 서버가 준 줄(ChoiceResponse.scene)을 한 줄씩, 그 줄에 맞는 컷 위에 보여 준다.
 // 읽을 만큼 머문 뒤 저절로 넘어가고, 아무 키나 눌러도 다음 줄로 간다. 다 끝나면 2007년 공지로 이어진다.
+import { BAD_LINES, SCENE } from "../text/ending";
 import { useEffect, useState } from "react";
 import { RoomScene } from "../fx/RoomScene";
 import { Flat, SceneShot } from "./Offline";
@@ -32,12 +33,7 @@ export function finaleLines(events: readonly unknown[]): FinaleLine[] {
  */
 export const BAD_SCENE: readonly FinaleLine[] = [
   { kind: "screen", text: "NO CARRIER" },
-  { kind: "narration", text: "다시 건다. 신호가 가지 않는다." },
-  { kind: "narration", text: "전화선은 꽂혀 있다." },
-  { kind: "narration", text: "눈이 그쳤다. 발자국이 창 앞에서 끝나 있다." },
-  { kind: "narration", text: "엄마가 방문을 연다." },
-  { kind: "narration", text: "불을 켜 보고, 끄고, 닫는다." },
-  { kind: "narration", text: "나는 의자에 앉아 있다." },
+  ...BAD_LINES.map((text) => ({ kind: "narration" as const, text })),
 ];
 
 /** 엔딩별 컷. content/acts/act4.yaml endings.scene의 줄 순서와 맞춘다. "tape"는 동생 방, "dark"는 아무것도 없는 화면 */
@@ -86,7 +82,7 @@ export function Finale(props: { ending: string; lines: readonly FinaleLine[]; fx
     <div className="of-walk finale" data-shot={shot}>
       {fx > 0 && shot === "tape" && <RoomScene camera="toward_door" progress={i / lines.length} doorLight={false} />}
       {fx > 0 && shot !== "tape" && shot !== "dark" && <SceneShot id={shot} fallback={<Flat onMount={() => undefined} />} />}
-      <div className={`finale-line finale-${line.kind}`} role="log" aria-label="장면">
+      <div className={`finale-line finale-${line.kind}`} role="log" aria-label={SCENE}>
         {line.kind === "say" ? `[${line.who}] ${line.text}` : line.text}
       </div>
     </div>
