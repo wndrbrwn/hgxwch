@@ -11,7 +11,7 @@ import { BYTES_PER_SEC, downloadState, FILE_BYTES, listMark, progressLine, start
 import { useGame } from "../game/GameProvider";
 import { TEXT_FILES, type TextFile } from "../game/textFiles";
 import { HR } from "./hr";
-import { padCells } from "./Menu";
+import { padCells } from "../text/cells";
 import { Pick } from "./Pick";
 import { Prompt } from "./Prompt";
 import { openPhoto, Photo, type PhotoView } from "./Photo";

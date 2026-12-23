@@ -8,7 +8,7 @@ import { useGame } from "../game/GameProvider";
 import type { NoteItem } from "../game/state";
 import { Pick } from "./Pick";
 import { Prompt } from "./Prompt";
-import { padCells } from "./Menu";
+import { padCells } from "../text/cells";
 
 export type NoteCmd = { kind: "read"; no: number } | { kind: "delete"; no: number } | { kind: "back" } | null;
 

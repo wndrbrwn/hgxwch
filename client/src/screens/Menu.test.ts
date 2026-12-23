@@ -1,4 +1,5 @@
-import { boxLines, cells, padCells } from "./Menu";
+import { cells, padCells } from "../text/cells";
+import { boxLines } from "./Menu";
 
 describe("박스 메뉴", () => {
   it("한글은 두 칸으로 센다", () => {

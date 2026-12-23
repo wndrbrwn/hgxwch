@@ -6,7 +6,7 @@ import { isExit } from "../text/commands";
 import { useEffect, useState } from "react";
 import type { BbsSearchResponse, PostView } from "../api/types";
 import { useGame } from "../game/GameProvider";
-import { padCells } from "./Menu";
+import { padCells } from "../text/cells";
 import { Pick } from "./Pick";
 import { Prompt } from "./Prompt";
 

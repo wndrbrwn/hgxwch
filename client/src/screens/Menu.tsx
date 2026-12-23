@@ -1,5 +1,6 @@
 // 박스 문자 메뉴와 번호 입력. 메뉴 입력줄에서는 통신식 GO 명령도 받는다 (GO HOME → 주소 → 개인 홈페이지).
 import * as T from "../text/front";
+import { cells } from "../text/cells";
 import { NO_SUCH_NUMBER } from "../text/lists";
 import { useState, type ReactNode } from "react";
 import type { Screen } from "../api/types";
@@ -17,29 +18,6 @@ export interface MenuItem {
 }
 
 const WIDTH = 40;
-
-// 두 칸 글자: 한글·자모, 전각 문장부호, 그리고 글꼴에서 16px로 그려지는 기호(★☆♥※○●◆□■♪①…). 2026-12 글꼴 폭을 재서 정했다
-const WIDE = /[\u1100-\u11ff\u3000-\u303f\u3130-\u318f\uac00-\ud7a3\uff00-\uffef\u203b\u2460-\u24ff\u25a0-\u25ff\u2605\u2606\u2660\u2663\u2665\u2666\u266a]/;
-
-/** 한글과 전각 기호는 두 칸으로 센다 (고정폭 통신 화면 기준) */
-export function cells(s: string): number {
-  let n = 0;
-  for (const ch of s) n += WIDE.test(ch) ? 2 : 1;
-  return n;
-}
-
-/** 칸 수 w에 맞춰 자르거나 공백으로 채운다. 두 칸 글자가 끝에 걸리면 빼고 한 칸을 채운다 */
-export function padCells(s: string, w: number): string {
-  let out = "";
-  let n = 0;
-  for (const ch of s) {
-    const c = WIDE.test(ch) ? 2 : 1;
-    if (n + c > w) break;
-    out += ch;
-    n += c;
-  }
-  return out + " ".repeat(w - n);
-}
 
 const pad = (s: string, w: number) => s + " ".repeat(Math.max(0, w - cells(s)));
 

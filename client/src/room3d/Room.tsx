@@ -2,6 +2,7 @@
 // 통신 화면은 그대로 붙어 있어서(치던 글도 남는다) 일어나 있는 동안에도 대화는 흘러가고, 3D 모니터에 비친다.
 // WebGL을 못 쓰면 방 없이 통신 화면만 보인다.
 import * as T from "../text/room";
+import { cells } from "../text/cells";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { fitScale, SCREEN_H } from "../fx/crt";
 import { audioEngine, playMod, playSfx } from "../fx/sound";
@@ -35,13 +36,13 @@ export interface RoomInfo {
   clues: readonly { id: string; name: string }[];
 }
 
-/** 한글 두 칸, 나머지 한 칸으로 세어 모니터 폭에 맞춰 줄을 나눈다 */
+/** 모니터 폭에 맞춰 줄을 나눈다 */
 export function wrapCols(line: string, cols = SCREEN_COLS): string[] {
   const out: string[] = [];
   let cur = "";
   let n = 0;
   for (const ch of line) {
-    const w = ch.charCodeAt(0) > 0x2000 ? 2 : 1;
+    const w = cells(ch);
     if (n + w > cols - 1) {
       out.push(cur);
       cur = "";

@@ -7,7 +7,7 @@ import { ANY_KEY } from "../text/frame";
 import { typingLine } from "../text/chatRoom";
 import { useEffect, useMemo, useState } from "react";
 import { HR } from "./hr";
-import { padCells } from "./Menu";
+import { padCells } from "../text/cells";
 
 /** 한 장면의 시간표(초). end가 되면 서비스가 끝난다 */
 export const TIMES: Readonly<Record<string, { end: number }>> = { A: { end: 26 }, B: { end: 30 }, C: { end: 18 }, D: { end: 24 } };

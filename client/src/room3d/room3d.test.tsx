@@ -247,6 +247,9 @@ describe("화면 연결", () => {
   });
   it("모니터 폭에 맞춰 줄을 나누고 캠코더 시각을 쓴다", () => {
     expect(wrapCols("가나다라", 5)).toEqual(["가나", "다라"]);
+    // 선 글자는 한 칸, ★은 두 칸 (통신 화면과 같은 폭)
+    expect(wrapCols("────", 5)).toEqual(["────"]);
+    expect(wrapCols("★★★", 5)).toEqual(["★★", "★"]);
     expect(osdClock("1999-12-29T02:22:00")).toBe("1999.12.29  AM  2:22");
     expect(osdClock(null)).toBe("");
   });
