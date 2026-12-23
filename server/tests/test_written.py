@@ -1318,6 +1318,11 @@ def test_a_strange_thing_is_answered_as_that_thing(content, night3):
         ("새벽세시님은 어떤 사람이에요?", "member_like"),
         ("31일에 몇 시에 만나요", "meet_time"),
         ("게시판 글 누가 지웠어요", "post_gone"),
+        ("끝말잇기 할래요? 저부터 사과", "word_game"),
+        ("별빛통신은 언제 망할까요", "club_fate"),
+        ("이사 가야 되는데 짐이 너무 많아요", "house_move"),
+        ("다들 뭐 숨겨요?", "hiding"),
+        ("어제 말하다 만 거 뭐였죠", "last_talk"),
     ],
 )
 def test_the_first_night_has_an_answer_for_things_of_later_nights(content, s, text, topic):
