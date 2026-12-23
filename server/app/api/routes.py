@@ -54,6 +54,7 @@ from app.api.models import (
     SendMessageRequest,
     SessionState,
     SessionStatePatch,
+    SignGuestbookAction,
     SignupAction,
     SseEvent,
     StatePatchEvent,
@@ -62,7 +63,7 @@ from app.api.models import (
     SystemEvent,
     ViewServerLogsAction,
 )
-from app.game import GameError, GameSession, recall, room_tape, tells, usage
+from app.game import GameError, GameSession, guestbook, recall, room_tape, tells, usage
 from app.game.anomalies import PLACEHOLDER as NEIGHBORHOOD
 from app.game.anomalies import AnomalyScheduler
 from app.game.archive import list_logs, open_log
@@ -636,6 +637,8 @@ async def _do_action(request: Request, session_id: SessionId, token: Token, body
             events = _live(request).on_letter_edit(s, body.kind)
             patch = SessionStatePatch(letters=s.visible_letters())
             return ActionResult(accepted=True, events=[StatePatchEvent(patch=patch), *events])
+        elif isinstance(body, SignGuestbookAction):
+            return ActionResult(accepted=guestbook.sign(s, body.text))
         elif isinstance(body, AccuseAction):
             result = _endings(request).accuse(s, body.rule_no, body.accused_handle)
             reaction = _endings(request).accusation_reaction(s, body.accused_handle, result)
