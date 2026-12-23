@@ -1045,3 +1045,36 @@ def test_someone_who_needs_an_answer_gets_one(content, s, pcbang, text, topic):
 
 def test_asking_where_she_lives_is_not_asking_if_she_is_alive():
     assert "alive" not in small_talk("은하수님 어디 살아요")
+
+
+def test_no_topic_is_written_twice_for_one_person():
+    """YAML은 같은 키가 두 번 나오면 말없이 뒤엣것만 남긴다."""
+    import re
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2] / "content"
+    for path in (root / "smalltalk.yaml", *sorted((root / "fallback").glob("*.yaml"))):
+        who, seen = "", set()
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if m := re.match(r"(\w+):\s*$", line):
+                who, seen = m[1], set()
+            elif m := re.match(r"  (\w+):", line):
+                assert m[1] not in seen, f"{path.name} {who}.{m[1]}"
+                seen.add(m[1])
+
+
+@pytest.mark.parametrize(
+    ("text", "topic"),
+    [
+        ("누가 제 화면 보고 있어요", "watching"),
+        ("제가 안 쓴 말이 올라왔어요", "not_my_words"),
+        ("방문이 열려 있어요", "door_open"),
+        ("범인이 누구예요", "who_did"),
+        ("그거 아니에요", "thats_wrong"),
+        ("알겠어요", "got_it"),
+    ],
+)
+def test_more_reactions(content, s, text, topic):
+    assert small_talk(text)[0] == topic
+    for who in ("sysop", "byeolsatang", "britpop", "chulgeun", "dawn3am"):
+        assert written_line(content, s, content.characters[who], text) in content.smalltalk[who][topic]
