@@ -90,3 +90,22 @@ it("달 목록은 한 쪽에 한 해씩. 다음으로 넘기면 번호는 이어
   await type("1997-10");
   await waitFor(() => expect(document.body.textContent).toContain("[97년 1/2쪽]"));
 });
+
+it("목록을 받다가 연결이 끊기면 거절로 보이지 않고, 다시 치면 목록이 온다", async () => {
+  const api = mockAtAct(3);
+  render(
+    <GameProvider api={api} timing={{ modemMs: 0, typeCps: 0, fx: 0 }}>
+      <Archive />
+    </GameProvider>,
+  );
+  await waitFor(() => expect(document.body.textContent).toContain("5. 누리넷 서버 로그"));
+  const spy = vi.spyOn(api, "action").mockRejectedValue(new TypeError("Failed to fetch"));
+  await type("5");
+  await waitFor(() => expect(document.querySelector("[role=status]")).not.toBeNull());
+  expect(document.body.textContent).not.toContain("접근할 수 없습니다.");
+  spy.mockRestore();
+  await type("1");
+  await waitFor(() => expect(document.body.textContent).toContain("97/11  접속 기록 398건"));
+  await type("999");
+  expect(document.body.textContent).toContain("없는 번호입니다.");
+});

@@ -2,7 +2,7 @@
 // 목록은 서버가 준 그대로 그린다. 빠진 달을 채우거나 이유를 붙이지 않는다.
 import * as T from "../text/lists";
 import { isExit } from "../text/commands";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ServerLogView } from "../api/types";
 import { useGame } from "../game/GameProvider";
 import { parseBbsInput } from "./Bbs";
@@ -32,17 +32,21 @@ export function ServerLog({ onExit }: { onExit: () => void }) {
   const [view, setView] = useState<ServerLogView | null>(null);
   const [failed, setFailed] = useState(false);
 
-  useEffect(() => {
-    let live = true;
+  const live = useRef(true);
+  const load = useCallback(() => {
     void act({ type: "view_server_logs" }).then((res) => {
-      if (!live) return;
+      if (!live.current) return;
       if (res?.accepted && res.server_log) setView(res.server_log);
       else if (res) setFailed(true); // 닿지 않은 것은 입력줄 위에 알린다
     });
-    return () => {
-      live = false;
-    };
   }, [act]);
+  useEffect(() => {
+    live.current = true;
+    load();
+    return () => {
+      live.current = false;
+    };
+  }, [load]);
 
   const months = view?.months ?? [];
   const opened = view?.opened ?? null;
@@ -56,6 +60,7 @@ export function ServerLog({ onExit }: { onExit: () => void }) {
   const submit = (t: string) => {
     if (isExit(t)) return onExit();
     setNote(null);
+    if (!view && !failed) return load(); // 목록을 아직 못 받았으면 무엇을 쳐도 다시 부른다
     const c = parseBbsInput(t);
     if (c?.kind === "page") {
       const next = yearIdx + c.delta;

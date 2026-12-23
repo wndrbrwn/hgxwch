@@ -58,6 +58,8 @@ it("대화방에서 /쪽지로 쪽지함을 열어 읽고 지우고, 0으로 대
   };
   await screen.findByText(/쪽지 \/쪽지 \(새 2\)/);
   await type("/쪽지");
+  await type("안녕");
+  expect(document.body.textContent).toContain("명령을 확인하십시오.");
   await screen.findByText("쪽지함 (2통, 새 쪽지 2통)");
   await type("2");
   await screen.findByText(/^보낸 사람 : 별사탕/);

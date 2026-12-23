@@ -33,7 +33,7 @@ export function NoteBox({ onExit }: { onExit: () => void }) {
   const submit = (t: string) => {
     setMsg(null);
     const c = parseNoteInput(t);
-    if (!c) return;
+    if (!c) return setMsg(T.BAD_COMMAND);
     if (c.kind === "back") return open ? setOpen(null) : onExit();
     const note = at(c.no);
     if (!note) return setMsg(T.NO_SUCH_NOTE);

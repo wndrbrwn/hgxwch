@@ -37,7 +37,10 @@ export function Ending() {
   }, [state.log.length, timing.fx, state.finale, staged]);
   useEffect(() => {
     if (!quiet || credits || login || state.finale) return;
-    const go = () => next();
+    // 장면을 넘기며 누르고 있던 키가 공지까지 넘기지 않게 한다
+    const go = (e: KeyboardEvent) => {
+      if (!e.repeat) next();
+    };
     window.addEventListener("keydown", go);
     return () => window.removeEventListener("keydown", go);
   }, [quiet, credits, login, next, state.finale]);
