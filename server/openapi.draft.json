@@ -1058,6 +1058,35 @@
         "title": "MediaAction",
         "type": "object"
       },
+      "MemoItem": {
+        "additionalProperties": false,
+        "description": "주인공이 모니터 옆 종이에 적어 둔 할 일 한 줄. 지금 무엇을 하면 되는지를 주인공의 말로 적는다.",
+        "properties": {
+          "done": {
+            "default": false,
+            "description": "다 한 일. 지우지 않고 줄을 긋는다",
+            "title": "Done",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "text": {
+            "examples": [
+              "은하수 어디 갔는지 물어보기"
+            ],
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "text"
+        ],
+        "title": "MemoItem",
+        "type": "object"
+      },
       "MoveAction": {
         "additionalProperties": false,
         "description": "화면 이동. 규칙 7은 대화방에 있을 때만 판정하므로 서버가 위치를 알아야 한다.",
@@ -1758,6 +1787,15 @@
             ],
             "description": "전화선 상태 (전화 요금, NO CARRIER 표시)"
           },
+          "memo": {
+            "default": [],
+            "description": "모니터 옆 할 일 종이. 이 밤에 적힌 것만, 적힌 순서대로",
+            "items": {
+              "$ref": "#/components/schemas/MemoItem"
+            },
+            "title": "Memo",
+            "type": "array"
+          },
           "night": {
             "examples": [
               "n1"
@@ -1932,6 +1970,20 @@
                 "type": "null"
               }
             ]
+          },
+          "memo": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/MemoItem"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Memo"
           },
           "night": {
             "anyOf": [
