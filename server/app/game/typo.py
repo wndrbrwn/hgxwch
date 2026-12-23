@@ -51,6 +51,7 @@ class Typo:
     right: str
     night: str
     said_at: int  # 말할 때의 대화 기록 길이
+    events: int = 0  # 말할 때까지 일어난 사건 수. 그 뒤 사건이 있었으면 오타 얘기를 할 때가 아니다
     seen_by: set[str] = field(default_factory=set)  # 그때 방에 있던 NPC id
 
 
@@ -64,7 +65,7 @@ def notice(s: GameSession, channel: str, seen_by: list[str], text: str) -> None:
         return
     hit = find(text)
     if hit is not None:
-        s.typo = Typo(*hit, s.night, len(s.chat_log), set(seen_by))
+        s.typo = Typo(*hit, s.night, len(s.chat_log), len(s.events_done), set(seen_by))
 
 
 def ready(s: GameSession, t: ChatterThread) -> bool:
@@ -75,6 +76,7 @@ def ready(s: GameSession, t: ChatterThread) -> bool:
         and typo.night == s.night
         and s.night not in s.typo_nights
         and len(s.chat_log) - typo.said_at <= FRESH_LINES
+        and len(s.events_done) == typo.events
         and set(t.cast) <= typo.seen_by
     )
 

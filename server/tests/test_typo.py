@@ -70,6 +70,15 @@ def test_nobody_brings_it_up_when_they_should_not(content, game):  # noqa: F811
     assert not told(s, content)
 
 
+def test_it_is_forgotten_once_something_happens(content, game):  # noqa: F811
+    """편지가 온 뒤에 한참 전 오타를 꺼내지 않는다."""
+    s, p, clock = game
+    say(content, s, "그래도 되요")
+    s.events_done.add("ev_letter_v1")
+    run(p, s, clock, 60)
+    assert not told(s, content) and not s.typo_nights
+
+
 def test_only_those_who_saw_it_speak(content, game):  # noqa: F811
     s, p, clock = game
     enter(s, ["브릿팝"], "23:40")
