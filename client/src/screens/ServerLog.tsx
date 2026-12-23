@@ -37,7 +37,7 @@ export function ServerLog({ onExit }: { onExit: () => void }) {
     void act({ type: "view_server_logs" }).then((res) => {
       if (!live) return;
       if (res?.accepted && res.server_log) setView(res.server_log);
-      else setFailed(true);
+      else if (res) setFailed(true); // 닿지 않은 것은 입력줄 위에 알린다
     });
     return () => {
       live = false;
@@ -67,7 +67,7 @@ export function ServerLog({ onExit }: { onExit: () => void }) {
       t,
       months.map((m) => m.month),
     );
-    if (!month) return;
+    if (!month) return setNote(T.NO_SUCH_NUMBER);
     const y = years.indexOf(month.slice(0, 4));
     if (y >= 0) setYearIdx(y);
     void act({ type: "view_server_logs", month }).then((res) => {

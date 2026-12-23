@@ -45,6 +45,8 @@ export function Title(props: { onStart(resume: boolean): void }) {
 
   useEffect(() => {
     const onInput = (e: Event) => {
+      // 누르고 있는 키의 반복은 새로 누른 것이 아니다 (첫 엔터가 그대로 접속까지 가지 않게)
+      if (e instanceof KeyboardEvent && e.repeat) return;
       if (!armedRef.current) {
         armedRef.current = true;
         setArmed(true);
