@@ -197,3 +197,32 @@ it("접속 종료를 두 번 눌러도 밤은 한 번만 넘어간다", async ()
   });
   expect(advance).toHaveBeenCalledTimes(1);
 });
+
+it("지난밤에 늦게 오던 답은 다음 밤 화면에 찍히지 않고, 오류로 알리지도 않는다", async () => {
+  const api = new MockApiClient({ delayMs: 0, random: () => 0 });
+  let late!: () => void;
+  vi.spyOn(api, "sendMessage").mockImplementation(async function* () {
+    await new Promise<void>((r) => (late = r));
+    yield { type: "npc_message", handle: "0000", channel: "room", message_id: "m1", chunk: "늦은 답", done: true } as never;
+  });
+  vi.spyOn(api, "advance").mockImplementation(async () => ({ state: { ...(await api.getState()), night: "n2" }, monologue: ["독백"] }) as never);
+  let game!: ReturnType<typeof useGame>;
+  function Grab() {
+    game = useGame();
+    return null;
+  }
+  render(
+    <GameProvider api={api}>
+      <Grab />
+    </GameProvider>,
+  );
+  await waitFor(() => expect(game.state.session).toBeTruthy());
+  await act(async () => void game.say("안녕하세요"));
+  await act(async () => void (await game.advance()));
+  await act(async () => late());
+  expect(game.state.log.map((l) => ("text" in l ? l.text : ""))).toEqual(["독백"]);
+  // 새 밤의 답은 그대로 온다
+  await act(async () => void game.say("저 왔어요"));
+  await act(async () => late());
+  expect(game.state.log.at(-1)).toMatchObject({ kind: "npc", text: "늦은 답" });
+});

@@ -1,6 +1,6 @@
 import { createContext, useState, useCallback, useContext, useEffect, useMemo, useReducer, useRef, type ReactNode } from "react";
 import { ApiError, isMisconfigured, type ApiClient } from "../api/client";
-import type { ActionResult, ChoiceRequest, GameAction, BbsSearchResponse, HomepagePage, LetterView, Screen, SseEvent } from "../api/types";
+import type { ActionResult, ChoiceRequest, GameAction, BbsSearchResponse, HomepagePage, LetterView, Screen, SendMessageRequest, SseEvent } from "../api/types";
 import { loadSettings, saveSettings, fxIntensity, type Settings } from "./settings";
 import { finaleLines } from "../screens/Finale";
 import { clearSave, loadSave, loadView, writeSave, writeSealed, writeView } from "./save";
@@ -264,19 +264,35 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
 
   const move = useCallback(async (screen: Screen) => (await act({ type: "move", screen }))?.accepted ?? false, [act]);
 
-  const say = useCallback(
-    async (text: string, channel: "room" | "offline" = "room") => {
-      dispatch({ type: "me", text });
+  // 기다리는 답들. 밤이 바뀌거나 자정에 고르면 끊는다. 지난밤의 늦은 답이 새 화면에 찍히지 않게
+  const replies = useRef(new AbortController());
+  const dropReplies = useCallback(() => {
+    replies.current.abort();
+    replies.current = new AbortController();
+  }, []);
+  const listen = useCallback(
+    async (req: Omit<SendMessageRequest, "client_msg_id">) => {
+      const { signal } = replies.current;
       try {
-        for await (const e of api.sendMessage({ channel, text, client_msg_id: newMsgId() })) {
+        for await (const e of api.sendMessage({ ...req, client_msg_id: newMsgId() }, signal)) {
+          if (signal.aborted) return;
           dispatch({ type: "sse", event: e });
         }
       } catch (err) {
+        if (signal.aborted) return;
         console.error(err);
         dispatch({ type: "line_down", text: CONN_ERROR });
       }
     },
     [api],
+  );
+
+  const say = useCallback(
+    async (text: string, channel: "room" | "offline" = "room") => {
+      dispatch({ type: "me", text });
+      await listen({ channel, text });
+    },
+    [listen],
   );
 
   const refresh = useCallback(async () => {
@@ -290,16 +306,9 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
   const whisper = useCallback(
     async (to: string, text: string) => {
       dispatch({ type: "me", text, to });
-      try {
-        for await (const e of api.sendMessage({ channel: "whisper", to, text, client_msg_id: newMsgId() })) {
-          dispatch({ type: "sse", event: e });
-        }
-      } catch (err) {
-        console.error(err);
-        dispatch({ type: "line_down", text: CONN_ERROR });
-      }
+      await listen({ channel: "whisper", to, text });
     },
-    [api],
+    [listen],
   );
 
   const getLetter = useCallback((version: string) => api.getLetter(version), [api]);
@@ -308,6 +317,7 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
       try {
         const res = await api.choose(req);
         chosen.current = true;
+        dropReplies();
         dispatch({ type: "chose", session: res.state, scene: finaleLines(res.scene ?? []) });
         feed(res.epilogue ?? []);
         return true;
@@ -317,7 +327,7 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
         return false;
       }
     }),
-    [api, feed],
+    [api, feed, dropReplies],
   );
 
   const trace = useCallback(
@@ -343,6 +353,7 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
   const advance = useMemo(() => onceAtATime(async (): Promise<"next" | "held" | "no"> => {
     try {
       const res = await api.advance();
+      dropReplies();
       dispatch({ type: "night", session: res.state, monologue: res.monologue });
       void seal();
       return "next";
@@ -370,7 +381,7 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
       dispatch({ type: "system", text: CONN_ERROR });
       return "no";
     }
-  }), [api, feed, move, seal]);
+  }), [api, feed, move, seal, dropReplies]);
 
   const value = useMemo(
     () => ({ state, timing, settings, setSettings, move, choose, act, say, whisper, refresh, closeOutside, trace, getLetter, getHomepage, searchBbs, clearSfx, markActSeen, readNote, deleteNote, showStill, endFinale, advance }),
