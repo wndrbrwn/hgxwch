@@ -25,6 +25,7 @@ from app.api.models import (
 from app.content import ContentBundle
 from app.game.clock import GameClock, NightSpan, parse_minute
 from app.game.memory import NpcMemory
+from app.game.recall import Awaited, Told, Waited
 from app.game.traces import PlayerTraces
 
 if TYPE_CHECKING:
@@ -105,6 +106,8 @@ class LiveState:
     scheduled: set[str] = field(default_factory=set)  # presence 일정으로 들어온 대화명
     room: set[str] = field(default_factory=set)  # 지금 대화방에 있는 대화명 (스크립트 입장 포함)
     greet_due: dict[str, float] = field(default_factory=dict)  # 대화명 → 인사 마감 (실제 시각, monotonic)
+    entity_since: float | None = None  # 02:22의 아이디가 들어온 실제 시각. 첫마디를 하면 지운다
+    entity_erased: bool = False  # 그동안 쳤다가 지웠다
     room_sent: RoomView | None = None  # 마지막으로 state_patch로 보낸 대화방 인원 (바뀔 때만 다시 보낸다)
 
 
@@ -200,6 +203,10 @@ class GameSession:
     pending_hint: tuple[str, str] | None = None  # (NPC id, 먼저 꺼낼 화제). 그 NPC가 한 번 말하면 지운다
     director_log: list[Any] = field(default_factory=list)
     chatter: ChatterState = field(default_factory=lambda: _new_chatter())  # 회원들끼리의 수다 진행
+    told: dict[str, Told] = field(default_factory=dict)  # 흘린 얘기 주제 → 누가 들었나 (원문은 없다)
+    recalled: dict[str, str] = field(default_factory=dict)  # 회원이 다시 꺼낸 얘기 → 꺼낸 밤
+    waited: dict[str, Waited] = field(default_factory=dict)  # 밤 → 02:22에 망설인 시간
+    awaited: Awaited | None = None  # 안부를 묻고 대답을 기다리는 사람
     last_said: float | None = None  # 플레이어가 마지막으로 말한 실제 시각 (monotonic). 수다가 잠깐 멈춘다
     show_sec: float | None = (
         None  # 연출 시계 (실제 초). 서버가 돌 때만 흐르고, 없으면 연출도 게임 시계로 센다
@@ -362,6 +369,7 @@ class GameSession:
         self.outbox.clear()
         self.events_running.clear()
         self.live = LiveState()
+        self.awaited = None
         self.rule_state.start_night()
         self.screen = "modem"
 

@@ -1,0 +1,45 @@
+# 전날 02:22에 은하수 아이디 앞에서 첫마디를 하기까지 걸린 시간을 0000이 통계로 꺼낸다 (server/app/game/recall.py).
+# fast 10초 안, slow 20초 넘게, erased 쳤다가 지우고 말하지 않음, silent 아무것도 안 침. 그 사이면 아무 말도 없다.
+# 0000은 숫자만 말한다. 누가 왜 들어왔는지는 꺼내지 않는다. ai_tell: 에이전트가 씀
+threads:
+  - id: ch_waited_fast
+    night: [n2, n3]
+    waited: fast
+    when: { time_gte: "23:46" }
+    until: "02:05"
+    cast: [sysop, byeolsatang]
+    lines:
+      - { npc: sysop, text: "어제 02:22 이후 첫 응답까지 {wait}초. {handle}.", gap: 6 }
+      - { npc: byeolsatang, text: "타자 빠르당 부럽", gap: 4 }
+      - { npc: sysop, text: "최단 기록임. 앞 기록은 조회 안 됨.", gap: 7 }
+  - id: ch_waited_slow
+    night: [n2, n3]
+    waited: slow
+    when: { time_gte: "23:46" }
+    until: "02:05"
+    cast: [sysop, byeolsatang]
+    lines:
+      - { npc: sysop, text: "어제 02:22 이후 최장 입력 대기 {wait}초. {handle}.", gap: 6 }
+      - { npc: sysop, text: "통화료로 {won}원임 ※", gap: 4 }
+      - { npc: byeolsatang, text: "그런 것두 나와용??", gap: 4 }
+      - { npc: sysop, text: "나옴.", gap: 7 }
+  - id: ch_waited_erased
+    night: [n2, n3]
+    waited: erased
+    when: { time_gte: "23:46" }
+    until: "02:05"
+    cast: [sysop, byeolsatang]
+    lines:
+      - { npc: sysop, text: "어제 02:22부터 {wait}초간 전송 0건. {handle}.", gap: 6 }
+      - { npc: byeolsatang, text: "졸았나부당ㅋㅋ", gap: 4 }
+      - { npc: sysop, text: "입력은 있었음.", gap: 8 }
+  - id: ch_waited_silent
+    night: [n2, n3]
+    waited: silent
+    when: { time_gte: "23:46" }
+    until: "02:05"
+    cast: [sysop, byeolsatang]
+    lines:
+      - { npc: sysop, text: "어제 02:22부터 {wait}초간 입력 0건. {handle}.", gap: 6 }
+      - { npc: byeolsatang, text: "졸았나부당ㅋㅋ", gap: 4 }
+      - { npc: sysop, text: "접속은 유지됐음. 보고 있었던 걸로 처리함.", gap: 8 }

@@ -1,0 +1,240 @@
+# 플레이어가 전날까지 흘린 얘기를 회원들이 먼저 꺼낸다. 무엇을 흘린 말로 듣는지는 server/app/game/recall.py TOPICS.
+# 꺼내는 사람은 그 말을 직접 들은 사람이어야 하고, 귓속말로 들은 얘기는 귓속말로만 꺼낸다. 하룻밤에 하나.
+# answer는 플레이어가 대답하면 받는 말. 나았다고 해도 아직이라고 해도 맞아야 한다.
+# again은 이미 누가 물은 얘기여도 꺼내는 것 (사람마다 한 판에 한 번). absent는 접속해 있지 않은 사람에게서 온다.
+# 다들 대충 기억한다. 틀리게 기억하는 사람도 있다. ai_tell: 에이전트가 씀. 사람이 인물 말투로 다듬을 것
+threads:
+  # --- 넷째 밤. 접속하지 않은 사람과 날짜가 멈춘 사람 ---
+  - id: ch_recall_gone_cold
+    night: n4
+    when: { time_gte: "00:58" }
+    until: "02:10"
+    cast: [chulgeun]
+    recalls: cold
+    whisper: true
+    absent: true
+    again: true
+    lines: [ { npc: chulgeun, text: "어젯밤에는 기침을 덜 하더구려.", gap: 6 } ]
+  - id: ch_recall_gone_cat
+    night: n4
+    when: { time_gte: "00:58" }
+    until: "02:10"
+    cast: [chulgeun]
+    recalls: cat
+    whisper: true
+    absent: true
+    again: true
+    lines: [ { npc: chulgeun, text: "짐승이 나를 보고는 울지 않는구려.", gap: 6 } ]
+  - id: ch_recall_gone_ramen
+    night: n4
+    when: { time_gte: "00:58" }
+    until: "02:10"
+    cast: [chulgeun]
+    recalls: ramen
+    whisper: true
+    absent: true
+    again: true
+    lines: [ { npc: chulgeun, text: "또 라면이구려. 냄새가 좋소.", gap: 6 } ]
+  - id: ch_recall_gone_sleepless
+    night: n4
+    when: { time_gte: "00:58" }
+    until: "02:10"
+    cast: [chulgeun]
+    recalls: sleepless
+    whisper: true
+    absent: true
+    again: true
+    lines: [ { npc: chulgeun, text: "오늘은 필히 주무시오. 불이 늦게까지 켜져 있더구려.", gap: 6 } ]
+  - id: ch_recall_gone_coldroom
+    night: n4
+    when: { time_gte: "00:58" }
+    until: "02:10"
+    cast: [chulgeun]
+    recalls: coldroom
+    whisper: true
+    absent: true
+    again: true
+    lines: [ { npc: chulgeun, text: "창이 덜 닫혔소. 그래서 찬 것이오.", gap: 6 } ]
+  - id: ch_recall_dawn_exam
+    night: n4
+    when: { all: [ { event_done: ev_dawn_disk }, { time_gte: "01:10" } ] }
+    until: "02:10"
+    cast: [dawn3am]
+    recalls: exam
+    again: true
+    lines:
+      - { npc: dawn3am, text: "...{handle}님은 이제 좀 주무세요", gap: 7 }
+      - { npc: dawn3am, text: "...수능도 끝났잖아요", gap: 9 }
+  - id: ch_recall_dawn_cold
+    night: n4
+    when: { all: [ { event_done: ev_dawn_disk }, { time_gte: "01:10" } ] }
+    until: "02:10"
+    cast: [dawn3am]
+    recalls: cold
+    again: true
+    lines: [ { npc: dawn3am, text: "...{handle}님 목소리가 아직 잠기셨네요", gap: 8 } ]
+
+  # --- 감기 ---
+  - id: ch_recall_cold
+    night: [n2, n3, n4]
+    when: { time_gte: "23:12" }
+    cast: [byeolsatang, sysop]
+    recalls: cold
+    lines:
+      - { npc: byeolsatang, text: "{handle}님 배탈은 나았어용?", gap: 4 }
+      - { npc: sysop, text: "배탈 아님. 감기임.", gap: 4 }
+      - { npc: byeolsatang, text: "앗 맞당 감기^^;; 나았어용?", gap: 3 }
+    answer: "귤 먹어용 귤! 두 개씩이용"
+  - id: ch_recall_cold_w
+    night: [n2, n3, n4]
+    when: { time_gte: "23:12" }
+    cast: [byeolsatang]
+    recalls: cold
+    whisper: true
+    lines: [ { npc: byeolsatang, text: "감기는 좀 어때용? 어제 걱정했당ㅠ", gap: 5 } ]
+    answer: "이불 꼭 덮구 해용. 발까지용"
+  - id: ch_recall_cold_ch
+    night: n2
+    when: { time_gte: "23:08" }
+    cast: [chulgeun]
+    recalls: cold
+    lines: [ { npc: chulgeun, text: "{handle}님, 몸은 좀 어떻소.", gap: 6 } ]
+    answer: "여하튼 따뜻한 물을 자주 드시오. 몸이 밑천이오."
+
+  # --- 시험 ---
+  - id: ch_recall_exam
+    night: [n2, n3, n4]
+    when: { time_gte: "23:12" }
+    cast: [sysop, byeolsatang]
+    recalls: exam
+    lines:
+      - { npc: sysop, text: "{handle} 시험 건. 결과 미보고 상태임 ※", gap: 5 }
+      - { npc: byeolsatang, text: "그런거 막 물어보면 안되용ㅋㅋ", gap: 4 }
+      - { npc: sysop, text: "그럼 난이도만.", gap: 5 }
+    answer: "접수함. 평균은 안 내겠음."
+  - id: ch_recall_exam_br
+    night: [n3, n4]
+    when: { time_gte: "23:12" }
+    cast: [britpop]
+    recalls: exam
+    lines: [ { npc: britpop, text: "야 {handle} 시험 어떻게 됐냐. 망했으면 yes라고만 해", gap: 5 } ]
+    answer: "OK. 술은 네가 사는 걸로"
+  - id: ch_recall_exam_w
+    night: [n2, n3, n4]
+    when: { time_gte: "23:12" }
+    cast: [britpop]
+    recalls: exam
+    whisper: true
+    lines: [ { npc: britpop, text: "시험은. 방에서 물으면 쪽팔릴까봐 귓말로 함", gap: 6 } ]
+    answer: "비밀로 해 줌. 이건 공짜"
+
+  # --- 라면 ---
+  - id: ch_recall_ramen
+    night: [n2, n3, n4]
+    when: { time_gte: "23:12" }
+    cast: [byeolsatang, sysop]
+    recalls: ramen
+    lines:
+      - { npc: byeolsatang, text: "{handle}님 오늘은 밥 먹었어용? 라면 말구용", gap: 4 }
+      - { npc: sysop, text: "라면도 밥임. 527kcal.", gap: 5 }
+      - { npc: byeolsatang, text: "오빠한테 안 물어봤어용", gap: 4 }
+    answer: "내일은 계란이라두 넣어용ㅠ"
+  - id: ch_recall_ramen_ch
+    night: n2
+    when: { time_gte: "23:08" }
+    cast: [chulgeun]
+    recalls: ramen
+    lines: [ { npc: chulgeun, text: "{handle}님은 저녁을 드셨소? 어제는 라면이라 하지 않았소.", gap: 6 } ]
+    answer: "밥은 필히 드시오. 나도 오늘은 국밥이었소."
+
+  # --- 집에서 다툼 ---
+  - id: ch_recall_fight_ch
+    night: n2
+    when: { time_gte: "23:08" }
+    cast: [chulgeun]
+    recalls: fight
+    lines:
+      - { npc: chulgeun, text: "{handle}님, 집에는 별일 없소?", gap: 7 }
+      - { npc: chulgeun, text: "어제 다퉜다 하기에.", gap: 5 }
+    answer: "허허. 부모는 아침이면 다 잊소."
+  - id: ch_recall_fight_w
+    night: [n2, n3, n4]
+    when: { time_gte: "23:12" }
+    cast: [byeolsatang]
+    recalls: fight
+    whisper: true
+    lines: [ { npc: byeolsatang, text: "집에서 혼난거 풀렸어용...? 다들 있는데서 묻기 그래서용", gap: 5 } ]
+    answer: "저는 이모한테 귤 까서 내밀어용. 그럼 끝나용^^"
+
+  # --- 못 잔 것 ---
+  - id: ch_recall_sleepless_dawn
+    night: [n2, n3]
+    when: { time_gte: "00:36" }
+    cast: [dawn3am]
+    recalls: sleepless
+    lines: [ { npc: dawn3am, text: "...{handle}님, 낮에 좀 주무셨어요?", gap: 7 } ]
+    answer: "...저는 11시 40분에 깼어요. 트럭이 지나가서요"
+  - id: ch_recall_sleepless
+    night: [n2, n3, n4]
+    when: { time_gte: "23:30" }
+    cast: [sysop]
+    recalls: sleepless
+    lines: [ { npc: sysop, text: "{handle} 어제 수면 시간 신고 바람 ※", gap: 6 } ]
+    answer: "기록함. 평균 미달임. 내가 더 미달임."
+
+  # --- 추운 방 ---
+  - id: ch_recall_coldroom
+    night: [n2, n3, n4]
+    when: { time_gte: "23:12" }
+    cast: [byeolsatang, sysop]
+    recalls: coldroom
+    lines:
+      - { npc: byeolsatang, text: "{handle}님 방은 이제 따뜻해용?", gap: 4 }
+      - { npc: sysop, text: "모니터 앞은 평균 2도 높음.", gap: 5 }
+      - { npc: byeolsatang, text: "그래서 다들 여기 있나봐용ㅋㅋ", gap: 4 }
+    answer: "수면양말 두 개 신어용! 저 지금 그래용"
+
+  # --- 아르바이트 ---
+  - id: ch_recall_work
+    night: [n2, n3, n4]
+    when: { time_gte: "23:12" }
+    cast: [byeolsatang]
+    recalls: work
+    lines: [ { npc: byeolsatang, text: "{handle}님두 오늘 알바했어용? 저는 다리가 퉁퉁", gap: 5 } ]
+    answer: "사장님들은 연말에 왜 더 부려먹는지 모르겠어용ㅠ"
+  - id: ch_recall_work_ch
+    night: n2
+    when: { time_gte: "23:08" }
+    cast: [chulgeun]
+    recalls: work
+    lines: [ { npc: chulgeun, text: "{handle}님, 일은 할 만하오?", gap: 6 } ]
+    answer: "나갈 데가 있다는 것이 좋은 것이오."
+
+  # --- 짐승 ---
+  - id: ch_recall_cat
+    night: [n2, n3, n4]
+    when: { time_gte: "23:12" }
+    cast: [byeolsatang, sysop]
+    recalls: cat
+    lines:
+      - { npc: byeolsatang, text: "{handle}님네 토끼 잘 있어용?", gap: 4 }
+      - { npc: sysop, text: "토끼라고 한 적 없음.", gap: 5 }
+      - { npc: byeolsatang, text: "털 있는 건 맞잖아용ㅋㅋ", gap: 4 }
+    answer: "언제 부스에 데려와용! 한 장 공짜루 찍어줄게용"
+
+  # --- 돈 ---
+  - id: ch_recall_broke
+    night: [n2, n3, n4]
+    when: { time_gte: "00:22" }
+    cast: [britpop]
+    recalls: broke
+    lines: [ { npc: britpop, text: "{handle} 번개 회비 있어? 어제 거지라며", gap: 5 } ]
+    answer: "whatever. 없으면 내 옆에 앉아. 안주는 같이 먹어도 안 걸림"
+  - id: ch_recall_broke_w
+    night: [n2, n3, n4]
+    when: { time_gte: "23:12" }
+    cast: [byeolsatang]
+    recalls: broke
+    whisper: true
+    lines: [ { npc: byeolsatang, text: "31일에 회비 모자라면 말해용. 저 월급 나왔당^^", gap: 5 } ]
+    answer: "진짜루 말해용. 갚는건 귤로 받아용"

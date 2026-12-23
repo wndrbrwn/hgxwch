@@ -35,6 +35,12 @@ def list_logs(content: ContentBundle, s: GameSession) -> list[str] | None:
     return sorted(ids, key=_date_key)
 
 
+def _opened(s: GameSession, log_id: str) -> None:
+    """연 파일을 적고, 서로 다른 파일 수를 센다 (chatter/c_watched.yaml logs_opened)."""
+    tells.see_log(s, log_id)
+    s.counters["logs_opened"] = sum(x.startswith("log:") for x in s.seen)
+
+
 def open_log(
     content: ContentBundle, s: GameSession, log_id: str
 ) -> tuple[LogView | None, list[StoryClueStep]]:
@@ -45,11 +51,11 @@ def open_log(
         None,
     )
     if file is None and log_id.startswith(FILLER_PREFIX) and log_id in content.logs:
-        tells.see_log(s, log_id)  # 일상 로그: 단서 없음
+        _opened(s, log_id)  # 일상 로그: 단서 없음
         return LogView(id=log_id, lines=list(content.logs[log_id])), []
     if file is None or file.count is not None:  # 묶음 자리(log_filler)는 열 수 있는 파일이 아니다
         return None, []
-    tells.see_log(s, log_id)
+    _opened(s, log_id)
     steps: list[StoryClueStep] = []
     if file.clue and file.clue not in s.clues:
         s.clues.add(file.clue)

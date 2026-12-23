@@ -1,0 +1,64 @@
+# 플레이어가 뭘 들춰 봤는지에 따라 나오는 수다. 글을 읽으면 조회수가 오르고, 파일을 열면 기록이 남는다.
+# 누가 봤는지 안다고는 하지 않는다. 0000만 숫자로 안다. 진상이나 규칙 작성자는 꺼내지 않는다.
+# logs_opened는 자료실에서 연 파일 수 (server/app/game/archive.py). 형식은 act1.yaml과 같다. ai_tell: 에이전트가 씀
+threads:
+  - id: ch_watched_gap
+    night: [n3, n4]
+    when: { clue: c_log_gap }
+    until: "02:15"
+    cast: [sysop, byeolsatang]
+    lines:
+      - { npc: sysop, text: "서버 로그 조회 1건 잡힘. 97년 12월.", gap: 9 }
+      - { npc: sysop, text: "볼 것 없는 달임.", gap: 5 }
+      - { npc: byeolsatang, text: "왜용?", gap: 4 }
+      - { npc: sysop, text: "1년 지나면 자동으로 지워짐 ※", gap: 6 }
+      - { npc: byeolsatang, text: "11월은 있던뎅?", gap: 5 }
+      - { npc: sysop, text: "...그건 덜 지워진 것임.", gap: 16 }
+  - id: ch_watched_logs
+    night: [n3, n4]
+    when: { counter_gte: { logs_opened: 5 } }
+    until: "02:15"
+    cast: [dawn3am]
+    whisper: true
+    lines:
+      - { npc: dawn3am, text: "...제 자료실에서 파일을 다섯 개 여셨네요", gap: 12 }
+      - { npc: dawn3am, text: "...다 보시면 꼭 닫아 주세요. 열어 두면 디스켓이 계속 돌아요", gap: 10 }
+  - id: ch_watched_video
+    night: [n2, n3, n4]
+    when: { counter_gte: { room_video_views: 2 } }
+    until: "02:15"
+    cast: [byeolsatang, britpop]
+    lines:
+      - { npc: byeolsatang, text: "하수 홈피 카운터 고장났나봐용. 저 오늘 세번 갔는데 412 그대로에용", gap: 8 }
+      - { npc: britpop, text: "너는 사람으로 안 치나 보지ㅋ", gap: 5 }
+      - { npc: byeolsatang, text: "너무행ㅠ", gap: 3 }
+      - { npc: byeolsatang, text: "근데 진짜 처음 갔을때두 412였어용", gap: 11 }
+  - id: ch_watched_home_alone
+    night: [n1, n2]
+    when: { all: [ { read_post: bbs_a1_f_byeol_home_alone }, { time_gte: "23:32" } ] }
+    until: "02:15"
+    cast: [byeolsatang, sysop]
+    lines:
+      - { npc: byeolsatang, text: "저번에 쓴 글 조회수가 하나 올랐당", gap: 7 }
+      - { npc: byeolsatang, text: "집에 혼자 있다구 쓴거용. 누가 읽어줬넹^^", gap: 5 }
+      - { npc: sysop, text: "그런 글은 안 올리는 게 안전함.", gap: 5 }
+      - { npc: byeolsatang, text: "그럼 아무도 모르잖아용", gap: 7 }
+  - id: ch_watched_tree
+    night: [n1, n2]
+    when: { all: [ { read_post: bbs_a1_f_dawn_lobby_tree }, { time_gte: "00:50" } ] }
+    until: "02:15"
+    cast: [dawn3am, byeolsatang]
+    lines:
+      - { npc: dawn3am, text: "...트리 글 읽어 주신 분 계시네요. 조회수가 늘었어요", gap: 10 }
+      - { npc: byeolsatang, text: "안켜지던 전구는용?", gap: 5 }
+      - { npc: dawn3am, text: "...그것만 켜져 있어요. 지금은요", gap: 14 }
+  - id: ch_watched_card
+    night: [n2, n3]
+    when: { all: [ { read_post: bbs_a2_f_britpop_card }, { time_gte: "00:32" } ] }
+    until: "02:00"
+    cast: [britpop, sysop]
+    lines:
+      - { npc: britpop, text: "내 카드 글 조회수 뭐냐. 다들 남의 연애에 관심 많네", gap: 7 }
+      - { npc: sysop, text: "소인 날짜 확인하려는 것 아님?", gap: 6 }
+      - { npc: britpop, text: "...그걸 왜 봐", gap: 9 }
+      - { npc: sysop, text: "나는 봄.", gap: 4 }

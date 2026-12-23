@@ -623,6 +623,16 @@ class ChatterThread(Strict):
     until: HHMM | None = None
     cast: list[str] = Field(min_length=1)
     lines: list[ChatterLine] = Field(min_length=1)
+    # 플레이어가 전날까지 흘린 얘기를 꺼내는 줄기 (주제 이름은 game/recall.py TOPICS)
+    recalls: str | None = None
+    # 전날 02:22에 망설인 만큼에 따라 나오는 줄기. {wait}(초)와 {won}(통화료)을 쓸 수 있다
+    waited: Literal["fast", "slow", "erased", "silent"] | None = None
+    whisper: bool = Field(default=False, description="귓속말로 한다. 한 사람만")
+    absent: bool = Field(default=False, description="접속해 있지 않은 사람에게서 온다")
+    again: bool = Field(default=False, description="이미 누가 물은 얘기여도 꺼낸다")
+    answer: str | None = Field(
+        default=None, max_length=120, description="플레이어가 대답하면 마지막에 말한 사람이 받는 말"
+    )
 
     @property
     def nights(self) -> list[str]:
@@ -633,6 +643,14 @@ class ChatterThread(Strict):
         extra = {ln.npc for ln in self.lines} - set(self.cast)
         if extra:
             raise ValueError(f"{self.id}: cast에 없는 사람이 말한다: {sorted(extra)}")
+        if self.whisper and len(self.cast) != 1:
+            raise ValueError(f"{self.id}: 귓속말은 한 사람만 한다")
+        if self.absent and not self.whisper:
+            raise ValueError(f"{self.id}: 없는 사람은 귓속말로만 온다")
+        if self.waited is None and any("{wait}" in ln.text or "{won}" in ln.text for ln in self.lines):
+            raise ValueError(f"{self.id}: {{wait}}·{{won}}은 waited 줄기에서만 쓴다")
+        if self.recalls is None and (self.again or self.answer):
+            raise ValueError(f"{self.id}: again·answer는 recalls와 함께 쓴다")
         return self
 
 

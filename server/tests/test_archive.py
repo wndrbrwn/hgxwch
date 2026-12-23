@@ -163,3 +163,18 @@ def test_filler_logs_keep_tells_with_their_owners(content):
             if "필히" in line:
                 assert "] 출근중:" in line, (log_id, line)
             assert "02:22" not in line and "02시 22분" not in line, (log_id, line)
+
+
+def test_opening_the_same_file_twice_counts_once():
+    from app.content import load_content
+    from app.content.loader import default_content_dir
+    from app.game import SessionStore
+    from app.game.archive import ARCHIVE_OPEN, open_log
+
+    content = load_content(default_content_dir())
+    s = SessionStore(content).create()
+    s.flags.add(ARCHIVE_OPEN)
+    first, second = [i for i in content.logs if i.startswith("log_f_")][:2]
+    for log_id in (first, first, second):
+        open_log(content, s, log_id)
+    assert s.counters["logs_opened"] == 2

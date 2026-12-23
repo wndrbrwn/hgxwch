@@ -324,6 +324,9 @@ state_patch     {partial_state}
 - `client/src/room3d/Room.tsx`: 통신 화면을 둘러싼 주인공 방. 방 상태는 클라이언트에만 있고 서버 판정과 상관없다. 이부자리에 누우면 `POST /advance`를 부른다.
 - `client/src/scenes/`: 골목(타이틀·엔딩), PC방(4막), 동생 방, 회원 모델(`people.ts`).
 - `content/chatter/*.yaml` + `server/app/game/chatter.py`: 회원들끼리의 수다 대본. LLM을 쓰지 않고, 사건 연출 중과 02:22에는 멈춘다. 플레이어가 말하면 대답을 먼저 보낸다.
+- `content/chatter/b_recall.yaml` + `server/app/game/recall.py`: 플레이어가 대화방이나 귓속말에서 흘린 자기 얘기(감기, 시험, 라면 등 9가지)를 들은 회원이 다음 밤부터 먼저 꺼낸다. 하룻밤에 하나, 귓속말로 들은 얘기는 귓속말로만. 원문은 저장하지 않고 주제 이름과 들은 사람만 둔다. 입력 기록을 끄면 듣지 않는다. 넷째 밤에는 접속하지 않은 출근중과 날짜가 멈춘 새벽세시가 한 번씩 꺼낸다(`absent`, `again`).
+- `content/chatter/a_waited.yaml`: 02:22의 아이디 앞에서 첫마디까지 걸린 시간을 서버가 재 두었다가(`GameSession.waited`) 다음 밤 0000이 접속 통계로 꺼낸다. 쳤다가 지운 것과 아무것도 안 친 것을 구분한다. 입력 기록을 끄면 재지 않는다.
+- `content/chatter/c_watched.yaml`: 플레이어가 읽은 글, 연 자료실 파일 수(`logs_opened`), 본 영상, 들춘 서버 로그에 따라 나오는 수다. 조건은 기존 문법(`read_post`, `clue`, `counter_gte`)만 쓴다.
 - 밤 시계는 이벤트 스트림을 읽는 창이 없으면 60초 뒤 멈춘다.
 - 마지막 밤(n5)은 시간이나 규칙 위반으로 접속이 끊기지 않는다. 배드 엔딩이거나 엔딩을 골라야 끝난다. 집에서 세 번 어기면 끊는 대신 `ev_leave_home`으로 이어진다. `/events`를 다시 열면 고르지 않은 `choice` step을 맨 먼저 다시 보낸다. 엔딩이 정해지면 스트림은 스스로 닫힌다.
 - 고백(`confession`)은 PC방에서 `offline`으로 한 말만 센다. 접속해 있지 않은 사람에게 한 귓속말은 주제(`topic_asked`)로 기록하지 않는다.

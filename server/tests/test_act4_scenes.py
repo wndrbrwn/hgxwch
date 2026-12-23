@@ -187,3 +187,34 @@ def test_monitors_show_what_the_player_erased(content, s):
 
 def test_monitors_stay_dark_when_nothing_was_erased(content, s):
     assert _screens(content, s) == []
+
+
+# ------------------------------------------------------------------ 흘린 말을 들은 사람이 챙겨 온다
+
+
+def _brought(content, s, *told, whisper=False):
+    from app.game.recall import Told
+
+    for topic, npcs in told:
+        s.told[topic] = Told("n1", **{"whisper" if whisper else "room": set(npcs)})
+    runner, out = EventRunner(content), []
+    while s.clock.now < s.clock.night.start.replace(hour=21, minute=29):
+        s.clock.set_time(s.clock.now + timedelta(minutes=1))
+        out += runner.poll(s)
+    return " ".join(str(getattr(e, "line", None) or getattr(e, "text", "")) for e in out)
+
+
+def test_someone_brings_one_thing_for_what_the_player_let_slip(content, s):
+    text = _brought(content, s, ("cold", ["byeolsatang", "chulgeun"]), ("ramen", ["byeolsatang"]))
+    assert "귤 두 개" in text and "약국 봉투" in text and "필히 챙겨 드시오." in text
+    assert "김밥" not in text and "식권" not in text
+
+
+def test_nobody_brings_anything_when_nothing_was_said(content, s):
+    text = _brought(content, s)
+    assert "귤" not in text and "빈자리 책상" not in text
+
+
+def test_a_whispered_word_is_not_brought_up_at_the_table(content, s):
+    text = _brought(content, s, ("cold", ["byeolsatang", "chulgeun"]), whisper=True)
+    assert "귤" not in text and "빈자리 책상" not in text

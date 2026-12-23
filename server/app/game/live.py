@@ -23,6 +23,7 @@ from app.api.models import (
     StorySystemMsgStep,
 )
 from app.content import ContentBundle
+from app.game import recall
 from app.game.endings import EndingJudge
 from app.game.events import EventRunner
 from app.game.letters import returned_letters
@@ -60,6 +61,7 @@ class LiveRules:
         self._runner = runner
         self._engine = RuleEngine(content)
         self._endings = endings or EndingJudge(content, self._engine)
+        self._entity = content.characters["entity_222"].handle
         self._v3_at = next(
             (v.received.at for v in content.rules.versions if v.id == "v3" and v.received.at), None
         )
@@ -69,6 +71,7 @@ class LiveRules:
     def on_message(self, s: GameSession, channel: str, text: str, to: str | None) -> list[SseEvent]:
         if channel not in ("room", "whisper"):
             return []
+        recall.first_word(s, time.monotonic())
         return self._observe(s, PlayerMessage(channel, text, to))  # type: ignore[arg-type]
 
     def on_letter_edit(self, s: GameSession, kind: str) -> list[SseEvent]:
@@ -137,6 +140,8 @@ class LiveRules:
             return []
         s.live.room.add(handle)
         in_room = s.screen == "chat_room"
+        if in_room and handle == self._entity:
+            recall.entity_came(s, time.monotonic())
         if in_room:
             s.live.greet_due[handle] = time.monotonic() + self._window(s)
         out: list[SseEvent] = [NpcJoinEvent(handle=handle)] if announce else []
@@ -147,6 +152,8 @@ class LiveRules:
             return []
         s.live.room.discard(handle)
         s.live.greet_due.pop(handle, None)
+        if handle == self._entity:
+            recall.first_word(s, time.monotonic(), said=False)
         out: list[SseEvent] = [NpcLeaveEvent(handle=handle)] if announce else []
         return out + self._observe(s, UserLeft(handle))
 

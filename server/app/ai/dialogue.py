@@ -48,7 +48,7 @@ from app.content.schemas import Character
 from app.game.confession import LISTENER, confession_answer
 from app.game.memory import classify
 from app.game.session import CHAT_LOG_KEEP, ChatLine, GameSession, OwedReply
-from app.game.topics import EMERGENCY, HURT, loose_topics, small_talk
+from app.game.topics import EMERGENCY, HURT, about_case, loose_topics, small_talk
 from app.llm import ChatMessage, GenerationParams, LLMError, LLMGateway, LLMProvider, complete
 from app.llm.gateway import LLMBudgetExceeded, cache_key
 from app.llm.quota import CallQuota
@@ -178,6 +178,7 @@ def _echoed_term(reply: str, player_text: str, vctx: ValidationContext) -> str |
     return None
 
 
+ANSWER_WITHIN = 2  # 안부를 물은 뒤 다른 사람 말이 이만큼 끼어도 그 물음에 하는 대답으로 본다
 REPEAT_LINES = 8  # 같은 말을 되풀이하는지 볼 때 돌아보는, 그 사람의 최근 줄 수
 _REPEAT_MIN = 6  # '허허.' '그렇구려' 같은 입버릇은 되풀이해도 된다 (공백·기호 뺀 글자 수)
 
@@ -425,6 +426,30 @@ class NpcDialogue:
         while lines and lines[-1].speaker == speaker and lines[-1].text in text:
             lines.pop()  # 지금 대답할 말은 따로 붙는다
         return lines
+
+    def _awaited_answer(
+        self, session: GameSession, channel: Channel, to: str | None, text: str
+    ) -> tuple[Character, str] | None:
+        """먼저 안부를 물은 회원에게 하는 대답인가. 딴 얘기나 되묻는 말이면 평소대로 고른다."""
+        asked = session.awaited
+        if asked is None:
+            return None
+        session.awaited = None  # 바로 다음 말만 대답으로 본다
+        npc = self._content.characters[asked.npc]
+        if channel != asked.channel or (channel == "whisper" and to != npc.handle):
+            return None
+        if len(session.chat_log) - 1 - asked.said_at > ANSWER_WITHIN or npc not in self.present_npcs(
+            session, lurkers=True
+        ):
+            return None
+        others = [n for n in self.present_npcs(session, lurkers=True) if n is not npc]
+        if any(n.called_in(text) for n in others):
+            return None
+        if is_question(text) or about_case(text) or loose_topics(text) or is_meta(text) or modern_word(text):
+            return None
+        if {HURT, EMERGENCY, "grief", "greeting", "bye"} & set(small_talk(text)):
+            return None
+        return npc, asked.line
 
     # ------------------------------------------------------------------ 응답
 
@@ -764,6 +789,11 @@ class NpcDialogue:
         if confessed:  # 고백에는 은하수가 정해진 말로만 답한다. 다른 사람은 끼어들지 않는다
             listener = self._content.characters[LISTENER]
             async for ev in self._emit(session, listener, channel, to, confessed, human=True):
+                yield ev
+            return
+        thanks = self._awaited_answer(session, channel, to, text)
+        if thanks is not None:  # 안부를 물은 사람이 대답을 받는다
+            async for ev in self._emit(session, thanks[0], channel, to, [thanks[1]], human=True):
                 yield ev
             return
         npc = self.choose_responder(session, channel, to, text)

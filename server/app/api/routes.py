@@ -62,7 +62,7 @@ from app.api.models import (
     SystemEvent,
     ViewServerLogsAction,
 )
-from app.game import GameError, GameSession, room_tape, tells
+from app.game import GameError, GameSession, recall, room_tape, tells
 from app.game.anomalies import PLACEHOLDER as NEIGHBORHOOD
 from app.game.anomalies import AnomalyScheduler
 from app.game.archive import list_logs, open_log
@@ -673,6 +673,8 @@ async def _do_action(request: Request, session_id: SessionId, token: Token, body
                 return ActionResult(accepted=False)
             return ActionResult(accepted=True, server_log=server_log, events=list(clue_steps))
         elif isinstance(body, InputTraceAction):
+            if body.deleted_text:
+                recall.erased_something(s)
             stored = s.traces.record(
                 s.night, s.act, body.deleted_text, body.hesitation_ms, body.chars_per_sec
             )
