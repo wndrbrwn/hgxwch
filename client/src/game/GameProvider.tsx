@@ -30,6 +30,8 @@ interface GameApi {
   say(text: string, channel?: "room" | "offline"): Promise<void>;
   /** 서버 상태를 다시 읽는다 (단서 목록처럼 patch로 오지 않는 것). 실패하면 그대로 둔다 */
   refresh(): Promise<void>;
+  /** 게임 밖 안내를 닫는다 */
+  closeOutside(): void;
   /** 귓속말 (/w 대화명 말). 규칙 판정은 서버가 한다 */
   whisper(to: string, text: string): Promise<void>;
   /** 입력창 흔적을 보낸다. 화면에 아무것도 남기지 않고, 실패해도 조용히 넘어간다. */
@@ -263,6 +265,7 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
   const getHomepage = useCallback((page: string) => api.getHomepage(page), [api]);
   const searchBbs = useCallback((q: string, page: number) => api.searchBbs(q, page), [api]);
 
+  const closeOutside = useCallback(() => dispatch({ type: "outside_close" }), []);
   const clearSfx = useCallback(() => dispatch({ type: "sfx_clear" }), []);
   const markActSeen = useCallback((n: number) => dispatch({ type: "act_seen", act: n }), []);
   const readNote = useCallback((n: number) => dispatch({ type: "note_read", n }), []);
@@ -302,8 +305,8 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
   }, [api, feed, move]);
 
   const value = useMemo(
-    () => ({ state, timing, settings, setSettings, move, choose, act, say, whisper, refresh, trace, getLetter, getHomepage, searchBbs, clearSfx, markActSeen, readNote, deleteNote, showStill, endFinale, advance }),
-    [state, timing, settings, setSettings, move, choose, act, say, whisper, refresh, trace, getLetter, getHomepage, searchBbs, clearSfx, markActSeen, readNote, deleteNote, showStill, endFinale, advance],
+    () => ({ state, timing, settings, setSettings, move, choose, act, say, whisper, refresh, closeOutside, trace, getLetter, getHomepage, searchBbs, clearSfx, markActSeen, readNote, deleteNote, showStill, endFinale, advance }),
+    [state, timing, settings, setSettings, move, choose, act, say, whisper, refresh, closeOutside, trace, getLetter, getHomepage, searchBbs, clearSfx, markActSeen, readNote, deleteNote, showStill, endFinale, advance],
   );
   return <Ctx.Provider value={value}>{props.children}</Ctx.Provider>;
 }

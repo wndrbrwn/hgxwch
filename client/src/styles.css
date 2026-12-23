@@ -612,6 +612,30 @@ body,
   color: #a8a8a8;
 }
 
+/* 게임 밖 안내 (실제 상담 전화). 다른 줄과 헷갈리지 않게 흰 바탕에 검은 글씨, 닫을 때까지 맨 위에 */
+.outside {
+  position: absolute;
+  z-index: 5;
+  top: 20px;
+  left: 0;
+  right: 0;
+  padding: 10px 12px;
+  background: #fff;
+  color: #000;
+  border-bottom: 2px solid #000;
+  word-break: keep-all;
+}
+.outside button {
+  display: block;
+  margin: 8px 0 0 auto;
+  padding: 2px 16px;
+  background: #c0c0c0;
+  color: #000;
+  border: 2px outset #e0e0e0;
+  font: inherit;
+  cursor: pointer;
+}
+
 /* 쪽지와 끼워 넣은 글 (note_from, text_insert) */
 .note {
   color: #ffff80;

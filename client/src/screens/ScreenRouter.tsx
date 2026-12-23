@@ -15,6 +15,7 @@ import { MemberCheck } from "./MemberCheck";
 import { Modem } from "./Modem";
 import { Ending } from "./Ending";
 import { Offline } from "./Offline";
+import { OutsideNotice } from "./OutsideNotice";
 import { RoomVhs } from "./RoomVhs";
 import { RuleNote } from "./RuleNote";
 
@@ -53,8 +54,11 @@ export function ScreenRouter() {
   const View = cut ? CutOff : SCREEN_VIEWS[s.screen];
   // key로 화면이 바뀔 때 입력 상태를 새로 시작한다 (즉시 다시 그리기)
   return (
-    <div data-screen={cut ? "cut_off" : s.screen} key={cut ? "cut_off" : s.screen}>
-      <View />
-    </div>
+    <>
+      <OutsideNotice />
+      <div data-screen={cut ? "cut_off" : s.screen} key={cut ? "cut_off" : s.screen}>
+        <View />
+      </div>
+    </>
   );
 }

@@ -80,6 +80,8 @@ export interface GameState {
   clues: string[];
   /** 막 전환 테이프 라벨을 이미 보여 준 막 (모뎀 화면이 새 막에서 한 번만 보인다) */
   actSeen: number | null;
+  /** 게임 밖 안내 (실제 상담 전화). 플레이어가 닫을 때까지 화면 위에 둔다 */
+  outside: string | null;
   /** 쪽지함: 이 세션에 받은 쪽지 (note_from). 읽음·지우기는 화면 정리일 뿐 서버에 알리지 않는다 */
   notes: NoteItem[];
   /** 마지막으로 매긴 쪽지 번호 */
@@ -152,6 +154,7 @@ export type GameMsg =
   | { type: "sse"; event: SseEvent }
   | { type: "me"; text: string; to?: string }
   | { type: "system"; text: string }
+  | { type: "outside_close" }
   /** 재생기가 효과음 큐를 가져간 뒤 비운다 */
   | { type: "sfx_clear" }
   /** 다음 밤으로 넘어갔다. 지난 밤의 대화·연출을 걷고 밤 끝 독백만 남긴다. */
@@ -179,6 +182,7 @@ export const initialGameState: GameState = {
   stage: initialStage,
   clues: [],
   actSeen: null,
+  outside: null,
   notes: [],
   noteSeq: 0,
   storySeq: 0,
@@ -221,6 +225,8 @@ export function applyPatch(s: SessionState, patch: SessionStatePatch): SessionSt
   return next;
 }
 
+/** 서버가 보내는 게임 밖 안내의 머리말 (server/app/ai/written.py OUTSIDE) */
+export const OUTSIDE = "[게임 밖 안내]";
 const LOG_MAX = 500;
 const pushLog = (log: LogLine[], line: LogLine) =>
   (log.length >= LOG_MAX ? log.slice(log.length - LOG_MAX + 1) : log).concat(line);
@@ -261,6 +267,8 @@ export function reduce(state: GameState, msg: GameMsg): GameState {
       const line: LogLine = msg.to ? { kind: "me", handle, text: msg.text, to: msg.to } : { kind: "me", handle, text: msg.text };
       return { ...state, log: pushLog(state.log, line) };
     }
+    case "outside_close":
+      return { ...state, outside: null };
     case "system":
       return { ...state, log: pushLog(state.log, { kind: "system", text: msg.text }) };
     case "chose":
@@ -295,7 +303,7 @@ function reduceEvent(state: GameState, e: SseEvent): GameState {
       return { ...state, session, ...(leftRoom || leftModem ? { log: [], typing: [] } : {}) };
     }
     case "system":
-      return { ...state, log: pushLog(state.log, { kind: "system", text: e.text }) };
+      return { ...state, log: pushLog(state.log, { kind: "system", text: e.text }), outside: e.text.startsWith(OUTSIDE) ? e.text : state.outside };
     case "npc_typing": {
       const others = state.typing.filter((h) => h !== e.handle);
       return { ...state, typing: e.typing ? [...others, e.handle] : others };
