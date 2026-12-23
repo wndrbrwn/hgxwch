@@ -120,7 +120,8 @@ function useWholeLines(ref: React.RefObject<HTMLElement | null>) {
     };
     fit();
     const ro = new ResizeObserver(fit);
-    ro.observe(el);
+    // 여백을 바꾸면 안쪽 크기가 변해 다시 불린다. 여백과 상관없는 바깥 크기만 본다
+    ro.observe(el, { box: "border-box" });
     return () => ro.disconnect();
   }, [ref]);
 }
