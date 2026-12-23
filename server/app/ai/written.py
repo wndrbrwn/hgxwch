@@ -43,6 +43,8 @@ _LASTING = (
     "work", "y2k", "birthday", "london", "meetup_1997", "pisces",
     "log_habit", "patrol", "counting", "family", "ghostwriting", "pcbang_seen",
 )  # fmt: skip
+# 3막에 새로 쓴 대사가 없으면 2막 것을 이어 쓰는 주제
+_STILL = ("homepage", "room_video", "elevator_5", "rule_gap")
 # 플레이어가 1997년 일을 직접 본 뒤에는 모르는 척하는 대사로 넘기지 않는다
 _PAST = {"meetup_1997", "pisces"}
 _PAST_SEEN = {"c_old_log_1", "c_log_meetup_notice", "c_log_plea"}
@@ -292,6 +294,9 @@ def written_line(content: ContentBundle, s: GameSession, npc: Character, text: s
     ):
         if not topic_ready(s, "photo"):  # 앨범 사진이 나오기 전에 사진을 물으면 아직 2막의 부스 사진 얘기다
             pools.append(content.fallback["act2"].by_npc.get(npc.id, {}).get("photo", []))
+    if not odd and s.act == 3 and "act2" in content.fallback:
+        second = content.fallback["act2"].by_npc.get(npc.id, {})
+        pools += [second[t] for t in _STILL if t in second and t in asked and t not in by_topic]
     if not odd and s.act in (2, 3) and "act1" in content.fallback:
         first = content.fallback["act1"].by_npc.get(npc.id, {})
         skip = _PAST if s.clues & _PAST_SEEN else set()
