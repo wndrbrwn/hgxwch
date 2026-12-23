@@ -276,6 +276,7 @@ state_patch     {partial_state}
 > shared/ 변경 기록: 2026-12-22 `LetterEditAction`(`type: letter_edit`, `version`, `kind`: delete_letter·delete_line, `line_no`) 추가. 위반 판정과 편지가 남는지는 서버가 정하고 바뀌면 `state_patch(letters)`. 근거: `rules.yaml` r2 detection("편지 삭제, 본문 줄 삭제"), 서버 `rules.py` `LetterEdit`. 서버 처리는 아직 없음 (에이전트 B).
 > shared/ 변경 기록: 2026-12-23 `LineView`(`units`, `units_max`, `state`: open·no_carrier)와 `SessionState.line`·`SessionStatePatch.line`, `POST /sessions/{id}/save`(`SaveSessionResponse`), `POST /sessions/restore`(`RestoreSessionRequest`) 추가. 근거: 0원 배포(9장). 무료 서버가 쉬면 메모리 세션이 사라지므로 암호화한 진행을 브라우저가 맡는다.
 > shared/ 변경 기록: 2026-12-23 `MemoItem`(`id`, `text`, `done`)과 `SessionState.memo`·`SessionStatePatch.memo` 추가. 모니터 옆 할 일 종이(지금 할 일을 주인공의 말로). 근거: `content/config/memo.yaml`. 판정은 코드 조건뿐이다.
+> shared/ 변경 기록: 2026-12-23 `ChoiceResponse.outside_help` 추가. 엔딩 D의 답장이 정말로 힘들다는 말일 때 상담 안내를 먼저 띄운다.
 
 ## 7. 관측
 

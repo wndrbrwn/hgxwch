@@ -557,10 +557,10 @@ async def stream_events(request: Request, session_id: SessionId, token: Token) -
                 s,
                 [
                     *ticked,
+                    *_memo_patch(request, s),  # 접속이 끊겼다는 소식이 마지막이다
                     *_end_night_if_over(s),
                     *_clock_patch(s, clock_sent),
                     *_line_patch(request, s),
-                    *_memo_patch(request, s),
                 ],
             ):
                 yield f"data: {event.model_dump_json(by_alias=True, exclude_none=True)}\n\n"
@@ -781,6 +781,7 @@ async def make_choice(
     judge = _endings(request)
     return ChoiceResponse(
         ending=ending,
+        outside_help=outside_help(body.reply_text) if body.reply_text else None,
         scene=judge.scene(ending, s),
         epilogue=judge.epilogue(ending),
         state=_state(request, s),

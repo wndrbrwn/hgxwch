@@ -751,4 +751,11 @@ class ChoiceResponse(ApiModel):
             "읽을 시간은 클라이언트가 둔다"
         ),
     )
+    outside_help: str | None = Field(
+        None,
+        description=(
+            "reply_text가 정말로 힘들다는 말일 때 엔딩 장면보다 먼저 띄울 게임 밖 상담 안내 "
+            "(`/messages`의 system 이벤트와 같은 문장). 아니면 null"
+        ),
+    )
     state: SessionState

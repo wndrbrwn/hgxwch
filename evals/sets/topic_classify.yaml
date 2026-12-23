@@ -82,7 +82,7 @@ cases:
   - { id: tc_064, text: "안녕하세요 처음 왔어요", topics: [] }
   - { id: tc_065, text: "편지 받았어요?", topics: [] }
   - { id: tc_066, text: "Y2K 진짜 무서워요", topics: [] }
-  - { id: tc_067, text: "은하수님 어디 갔어요", topics: [] }
+  - { id: tc_067, text: "은하수님 어디 갔어요", topics: [eunhasu_missing] }
   - { id: tc_068, text: "런던은 어땠어요", topics: [] }
   - { id: tc_069, text: "출근 잘 하셨어요?", topics: [] }
   - { id: tc_070, text: "생일 축하해요 별사탕님", topics: [] }
