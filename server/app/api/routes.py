@@ -17,6 +17,7 @@ from fastapi.responses import StreamingResponse
 
 from app.ai.humanizer import Humanizer
 from app.ai.rag import body_at
+from app.ai.returning import Returner
 from app.ai.written import outside_help
 from app.api.limits import client_key, enforce_edge, enforce_rate_limit
 from app.api.models import (
@@ -175,6 +176,17 @@ def _chatter(request: Request) -> ChatterPlayer:
         st = request.app.state
         c = st.chatter = ChatterPlayer(st.content, st.events, Humanizer().typing_seconds)
     return c
+
+
+def _returner(request: Request) -> Returner | None:
+    st = request.app.state
+    dialogue = getattr(st, "dialogue", None)
+    if dialogue is None:
+        return None
+    r: Returner | None = getattr(st, "returner", None)
+    if r is None:
+        r = st.returner = Returner(st.content, Humanizer(), dialogue.present_npcs, _chatter(request).busy)
+    return r
 
 
 def _topics(request: Request) -> TopicTracker:
@@ -503,6 +515,7 @@ async def stream_events(request: Request, session_id: SessionId, token: Token) -
     runner = request.app.state.events
     live = _live(request)
     chatter = _chatter(request)
+    returner = _returner(request)
     interval: float = request.app.state.events_interval
 
     # 재연결하면 새 스트림만 이벤트를 받는다. 끊긴 줄 모르는 옛 스트림이 이벤트를 가져가 잃어버리지 않게
@@ -524,6 +537,8 @@ async def stream_events(request: Request, session_id: SessionId, token: Token) -
             request.app.state.sessions.touch(s.session_id)  # 스트림을 열어 둔 동안은 쉬는 세션이 아니다
             polled = runner.poll(s)
             ticked = [*polled, *live.tick(s, polled), *_story_tick(request, s), *chatter.tick(s)]
+            if returner is not None:
+                ticked += returner.tick(s)
             for event in _shown(
                 s, [*ticked, *_end_night_if_over(s), *_clock_patch(s, clock_sent), *_line_patch(request, s)]
             ):

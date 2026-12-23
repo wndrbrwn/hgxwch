@@ -31,6 +31,7 @@ class Persona:
     whisper_p: float = 0.92
     meta: tuple[str, ...] = ("뭔 소리임ㅋㅋ", "통신 처음 하심?")
     away: tuple[str | None, ...] = ("잠깐만", None)  # 자리를 비우며 남기는 말. None은 말없이 잠수
+    back: str = "왔어"  # 돌아와서 밀린 물음에 대답하기 전에 하는 말
 
 
 # 은하수는 오타가 없다. 규칙 작성자의 버릇 단서(필히, 아니였다면 등)와 겹치는 표기는 쓰지 않는다
@@ -48,6 +49,7 @@ PERSONAS: dict[str, Persona] = {
             "그거 무슨 만화예용?",
         ),
         away=("앗 전화왔당 잠깐만용", "라면 물 올리고 올게용^^", "잠깐만용!!", None),
+        back="저 왔어용^^",
     ),
     "britpop": Persona(
         cps=5.0,
@@ -55,6 +57,7 @@ PERSONAS: dict[str, Persona] = {
         room_p=0.6,
         meta=("? 갑자기 뭔 소리야", "ㅋㅋ 피곤하냐", "Sorry 못 알아들음", "술 마심?", "공상과학 소설 쓰냐ㅋ"),
         away=("담배 한 대 피우고 옴", "잠깐 전화 옴", "잠깐만", None, None),
+        back="왔다.",
     ),
     "chulgeun": Persona(
         cps=2.8,
@@ -67,6 +70,7 @@ PERSONAS: dict[str, Persona] = {
             "나한테 하는 말이오?",
         ),
         away=("잠깐 전화 좀 받고 오겠소.", "물 좀 마시고 오겠소.", None),
+        back="다녀왔소.",
     ),
     "sysop": Persona(
         cps=4.0,
@@ -81,6 +85,7 @@ PERSONAS: dict[str, Persona] = {
             "다시 말하기 바람",
         ),
         away=("전화 옴. 3분 이탈 ※", "잠깐 자리 비움", None),
+        back="복귀함 ※",
     ),
     "dawn3am": Persona(
         cps=1.6,
@@ -89,6 +94,7 @@ PERSONAS: dict[str, Persona] = {
         whisper_p=0.8,
         meta=("...", "네?", "...저요?", "졸려서 잘못 봤나..."),
         away=("순찰이요...", "잠깐 순찰 돌고 올게요", None, None),
+        back="...다녀왔어요",
     ),
     "eunhasu": Persona(cps=5.0, room_p=0.55, meta=("무슨 소리야.", "문장이 이상해.", "그런 걸 왜 물어.")),
 }
