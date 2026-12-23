@@ -113,6 +113,17 @@ function NpcLine({ line }: { line: Extract<LogLine, { kind: "npc" }> }) {
   );
 }
 
+/** 한 글자씩 아주 천천히, 소리 없이 찍힌다. 입력도 대화도 막지 않는다 */
+const CARRIER_CPS = 2;
+function CarrierLine({ id }: { id: string }) {
+  const { timing } = useGame();
+  const body = useTypewriter("NO CARRIER", timing.typeCps > 0 ? CARRIER_CPS : 0, typedSoFar.get(id) ?? 0);
+  useEffect(() => {
+    typedSoFar.set(id, body.length);
+  }, [id, body.length]);
+  return <div>{body}</div>;
+}
+
 export function Line({ line }: { line: LogLine }) {
   switch (line.kind) {
     case "system":
@@ -129,6 +140,8 @@ export function Line({ line }: { line: LogLine }) {
       ) : (
         <div className="hi">{`[${line.handle}] ${line.text}`}</div>
       );
+    case "carrier":
+      return <CarrierLine id={line.id} />;
     case "npc":
       return <NpcLine line={line} />;
   }

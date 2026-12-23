@@ -2,6 +2,7 @@
 // 화면에 찍힌 줄(log)만 클라이언트가 따로 갖는다.
 import type { Screen, SessionState, SessionStatePatch, SseEvent } from "../api/types";
 import { BAD_SCENE, type FinaleLine } from "../screens/Finale";
+import { lostCarrier } from "./phone";
 import type { View } from "./save";
 import { HALLWAY, WALK_STILL, LAST_LOG_STILL, SCREEN_STILLS, showStill, speakerStill, STILL_ZOOM, TURN_STILL } from "./stills";
 
@@ -14,7 +15,9 @@ export type LogLine =
   /** 쪽지 본문 (note_from). 보낸 사람 대화명은 서버가 채운다 */
   | { kind: "note"; handle: string; text: string }
   /** 화면에 끼워 넣는 글 (text_insert, 예: 수첩 한 줄) */
-  | { kind: "insert"; text: string };
+  | { kind: "insert"; text: string }
+  /** 전화선이 끊긴 표시. 접속과 대화는 그대로 이어진다 */
+  | { kind: "carrier"; id: string };
 
 export interface Stage {
   /** 형광등이 하나씩(또는 한꺼번에) 꺼진다. n은 새 이벤트마다 올라 같은 연출도 다시 시작한다. */
@@ -232,6 +235,14 @@ const pushLog = (log: LogLine[], line: LogLine) =>
   (log.length >= LOG_MAX ? log.slice(log.length - LOG_MAX + 1) : log).concat(line);
 
 export function reduce(state: GameState, msg: GameMsg): GameState {
+  const next = reduceMsg(state, msg);
+  // 선이 끊긴 표시는 대화방에서만 한 줄 찍는다. 다른 화면에는 대화 줄이 없다
+  if ((msg.type !== "sse" && msg.type !== "session") || next.session === state.session) return next;
+  if (next.session?.screen !== "chat_room" || !lostCarrier(state.session, next.session)) return next;
+  return { ...next, log: pushLog(next.log, { kind: "carrier", id: `carrier-${next.session.night}-${next.session.game_clock}` }) };
+}
+
+function reduceMsg(state: GameState, msg: GameMsg): GameState {
   switch (msg.type) {
     case "session": {
       const here = state.session?.screen;

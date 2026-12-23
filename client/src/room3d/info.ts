@@ -19,6 +19,8 @@ export function screenLine(l: LogLine): string {
       return `${l.handle} : ${l.text}`;
     case "note":
       return `[쪽지] ${l.handle} : ${l.text}`;
+    case "carrier":
+      return "NO CARRIER";
     default:
       return l.text;
   }

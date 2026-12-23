@@ -4,6 +4,7 @@ import { GameProvider, useGame, type Timing } from "./game/GameProvider";
 import { Monitor } from "./fx/Monitor";
 import { AMBIENCE, MOD_ASSETS, QUIET_GAIN, armAudioUnlock, audioEngine, onAudioReady, othersClick, playLoop, playModCue, playSfx } from "./fx/sound";
 import { CREEP_FADE_SEC, CREEP_NIGHT, FX_BOOST, ramp } from "./fx/crt";
+import { lineOf, phoneBill } from "./game/phone";
 import { soundGain } from "./game/settings";
 import { roomInfo } from "./room3d/info";
 import { prepareRoom, Room } from "./room3d/Room";
@@ -37,7 +38,7 @@ function GameMonitor(props: { children: ReactNode }) {
   const s = state.session;
   return (
     <Room info={roomInfo(state)} onSleep={async () => (await advance()) === "next"}>
-      <Monitor screen={s ? s.screen : undefined} clock={s?.game_clock} intensity={timing.fx > 0 ? Math.min(1, timing.fx + FX_BOOST.vhs_light! * level) : 0}
+      <Monitor screen={s ? s.screen : undefined} clock={s?.game_clock} bill={phoneBill(lineOf(s))} intensity={timing.fx > 0 ? Math.min(1, timing.fx + FX_BOOST.vhs_light! * level) : 0}
         creep={level * (CREEP_NIGHT[s?.night ?? ""] ?? 0.45)}
       >
         {props.children}

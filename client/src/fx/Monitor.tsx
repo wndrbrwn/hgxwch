@@ -160,7 +160,7 @@ export function ScrollPane(props: { className?: string; label?: string; role?: s
   );
 }
 
-export function Monitor(props: { screen?: Screen | null; clock?: string | null; intensity: number; creep?: number; children: ReactNode }) {
+export function Monitor(props: { screen?: Screen | null; clock?: string | null; bill?: string; intensity: number; creep?: number; children: ReactNode }) {
   const scale = useViewportScale();
   const lifted = useKeyboardFrame(scale);
   const p = monitorParams(props.intensity, scale);
@@ -181,6 +181,7 @@ export function Monitor(props: { screen?: Screen | null; clock?: string | null; 
               <span aria-hidden="true">{`누리넷 │ ${title}`}</span>
               <span className="bar-right">
                 <BackButton />
+                {props.bill && <span>{props.bill}</span>}
                 {barCountdown(props.clock) && <span aria-hidden="true">{barCountdown(props.clock)}</span>}
                 <span aria-hidden="true">{barClock(props.clock)}</span>
               </span>
