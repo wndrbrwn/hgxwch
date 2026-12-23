@@ -61,7 +61,8 @@ class LiveRules:
         self._runner = runner
         self._engine = RuleEngine(content)
         self._endings = endings or EndingJudge(content, self._engine)
-        self._entity = content.characters["entity_222"].handle
+        # 02:22의 대화명. 그 존재가 없는 작은 콘텐츠(테스트)에서는 비어 있다
+        self._entity = {c.handle for c in content.characters.values() if c.id == "entity_222"}
         self._v3_at = next(
             (v.received.at for v in content.rules.versions if v.id == "v3" and v.received.at), None
         )
@@ -140,7 +141,7 @@ class LiveRules:
             return []
         s.live.room.add(handle)
         in_room = s.screen == "chat_room"
-        if in_room and handle == self._entity:
+        if in_room and handle in self._entity:
             recall.entity_came(s, time.monotonic())
         if in_room:
             s.live.greet_due[handle] = time.monotonic() + self._window(s)
@@ -152,7 +153,7 @@ class LiveRules:
             return []
         s.live.room.discard(handle)
         s.live.greet_due.pop(handle, None)
-        if handle == self._entity:
+        if handle in self._entity:
             recall.first_word(s, time.monotonic(), said=False)
         out: list[SseEvent] = [NpcLeaveEvent(handle=handle)] if announce else []
         return out + self._observe(s, UserLeft(handle))
