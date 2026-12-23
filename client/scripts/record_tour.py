@@ -108,6 +108,8 @@ async def flow(http: httpx.AsyncClient, out: dict) -> Player:
             except (StopAsyncIteration, TimeoutError):
                 break
             night["events"].append([t, e])
+            # 들어온 사람에게 인사한 셈 친다. 안 그러면 규칙 7을 거듭 어겨 밤이 중간에 끊긴다 (진짜로 인사하면 답이 녹화에 섞인다)
+            p.raw.live.greet_due.clear()
             if e.get("step") == "list_reveal":
                 # 네 갈래를 다 볼 수 있게, 숨은 선택지의 조건까지 채워 둔다
                 p.raw.flags |= {"player_confessed", "confessed_all"}
@@ -115,6 +117,7 @@ async def flow(http: httpx.AsyncClient, out: dict) -> Player:
                 notes(p)
             if e.get("step") == "choice":
                 until = time.monotonic() + AFTER_CHOICE_SEC
+        assert n == "n5" or p.raw.clock.iso().endswith("T04:00:00"), (n, p.raw.clock.iso())
         print(n, "이벤트", len(night["events"]), p.raw.clock.iso(), "ending", p.raw.ending, flush=True)
         if n != "n5":
             adv = await p.post("/advance")
