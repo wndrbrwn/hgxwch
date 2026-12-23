@@ -932,6 +932,13 @@ def test_a_reply_that_repeats_what_the_player_said_earlier_is_retried(content, s
         ("96시간, 기억에 남는 건 없어용...", "왜 숨겨요?"),
         ("0000 씨, 글이 또 떴어용^^;;", "고마워요"),
         ("별사탕은 안된다고 했다. 이상하군용;;", "편지 누가 쓴 거예요?"),
+        ("별사탕의 대사는 생략되어 있습니다.", "물고기자리 아세요?"),
+        ("별사탕의 손을 잡았습니다용.", "1997년에 무슨 일 있었어요?"),
+        ("Thomason 회사가 어제 최고", "저 오늘 알바 잘렸어요 ㅠㅠ"),
+        ("22일 게시글이 거짓말이었나?", "브릿팝님 기타 쳐요?"),
+        ("물고기자리가 마지막 편지를 보냈을 때였다.", "여기 한 명 더 있는 것 같은데"),
+        ("나도 안 주무겠어.", "그럼 이만 잘게요"),
+        ("기억하단 말이죠?", "1997년에 무슨 일 있었어요?"),
     ],
 )
 def test_replies_agent_a_found_odd_are_caught(reply, heard):
@@ -952,3 +959,17 @@ def test_a_small_talk_answer_comes_back_after_a_while(content, s):
     for i in range(6):
         s.chat_log.append(ChatLine(npc.handle, f"붕어빵 {i}개째 먹는 중이에용"))
     assert chat_line(content, s, npc, "몇 살이에요?") in ages
+
+
+def test_a_bare_question_mark_or_number_never_reaches_the_model(content, s, pcbang):
+    for text in ("?", "??", "3", "8 지목 0000"):
+        assert written_line(content, s, content.characters["britpop"], text), text
+        assert written_line(content, pcbang, content.characters["eunhasu"], text), text
+
+
+def test_repeated_question_marks_get_the_same_answer_again(content, s):
+    npc = content.characters["britpop"]
+    line = content.smalltalk["britpop"]["huh"][0]
+    s.chat_log.append(ChatLine(npc.handle, line))
+    assert written_line(content, s, npc, "?") is None
+    assert chat_line(content, s, npc, "?") == line
