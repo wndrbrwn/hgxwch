@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any
 
 from app.api.models import (
     Difficulty,
+    LineView,
     RoomView,
     RuleNoteEntry,
     Screen,
@@ -167,6 +168,9 @@ class GameSession:
     areas: set[str] = field(default_factory=set)  # 열린 영역 (홈페이지, 비밀 게시판 등)
     wrong_passwords: dict[str, int] = field(default_factory=dict)  # 대상별 틀린 횟수
     messages_sent: int = 0
+    calls_by_act: dict[int, int] = field(default_factory=dict)  # 막 → 대사를 만들려고 부른 횟수 (재시도 포함)
+    source: str | None = None  # 요청을 보낸 곳 (하루 상한용). 어디에도 저장하지 않는다
+    line_sent: LineView | None = None  # 화면에 마지막으로 알린 전화선 상태
     # 최근에 받은 메시지 (client_msg_id → 낸 이벤트).
     # 같은 메시지가 다시 오면(재전송) 판정·대답을 되풀이하지 않는다
     sent_msgs: OrderedDict[str, SentMessage] = field(default_factory=OrderedDict)
@@ -448,6 +452,20 @@ class SessionStore:
             raise GameError("session_not_found")
         self._touch(session_id)
         return s
+
+    def adopt(self, s: GameSession) -> GameSession:
+        """브라우저가 맡아 둔 판을 다시 앉힌다. 서버에 아직 살아 있으면 그쪽이 더 새것이다."""
+        live = self._sessions.get(s.session_id)
+        if live is not None:
+            self._touch(s.session_id)
+            return live
+        self._evict()
+        self._sessions[s.session_id] = s
+        self._touch(s.session_id)
+        return s
+
+    def new_clock(self) -> GameClock:
+        return self._clock_factory()
 
     def save_all(self) -> None:
         """메모리에 있는 세션을 파일에 옮긴다. 엔딩을 본 것과 오래된 것은 지운다."""

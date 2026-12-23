@@ -1351,3 +1351,49 @@ def test_asking_where_someone_is_does_not_get_my_own_job(content, s):
     for who in ("sysop", "byeolsatang", "britpop", "dawn3am"):
         line = written_line(content, s, content.characters[who], "출근중 님 어디 갔어요")
         assert line in content.smalltalk[who]["where_chulgeun"]
+
+
+@pytest.mark.parametrize(
+    ("text", "topic"),
+    [
+        ("저 창가 자리 누구 자리예요", "whose_seat"),
+        ("다들 생각보다 어리네요", "face_first"),
+        ("누가 먼저 말할래요", "talk_first"),
+        ("전화 왔어요", "phone_rang"),
+        ("왜 오셨어요", "why_came"),
+    ],
+)
+def test_sitting_together_in_act_4_has_answers(content, s, text, topic):
+    while s.act < 4:
+        s.clock.set_time(s.clock.night.end)
+        s.clock.next_night()
+    for who in ("sysop", "byeolsatang", "britpop", "dawn3am", "eunhasu"):
+        line = written_line(content, s, content.characters[who], text)
+        assert line in content.fallback["act4"].by_npc[who][topic], (who, line)
+
+
+@pytest.mark.parametrize(
+    ("act", "text", "clue"),
+    [
+        (1, "편지 다른 사람도 받았어요?", "c_letter_v1"),
+        (1, "답장해도 돼요?", "c_letter_v1"),
+        (2, "규칙끼리 말이 안 맞아요", "c_letter_v2"),
+        (2, "그 파일 누가 올렸어요?", None),
+        (2, "추적 못 해요?", "c_letter_v1"),
+        (3, "새 규칙 하나 더 생겼어요", "c_letter_v3"),
+        (3, "그날 몇 명이었어요?", "c_log_meetup_notice"),
+        (4, "다들 처음 보네요", None),
+        (4, "컴퓨터 끌까요?", None),
+    ],
+)
+def test_frequent_questions_are_answered_without_the_model(content, s, act, text, clue):
+    while s.act < act:
+        s.clock.set_time(s.clock.night.end)
+        s.clock.next_night()
+    room = ["byeolsatang", "britpop", "sysop", "dawn3am"] + (["eunhasu"] if act == 4 else [])
+    if clue in {"c_letter_v2", "c_letter_v3", "c_log_meetup_notice"}:  # 아직 모를 때
+        assert written_line(content, s, content.characters["britpop"], text) is None
+    if clue:
+        s.clues.add(clue)
+    for npc in room:
+        assert written_line(content, s, content.characters[npc], text), npc

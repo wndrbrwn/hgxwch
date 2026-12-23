@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from app.llm.base import LLMProvider
+from app.llm.base import LLMProvider, LLMUnavailable
 from app.llm.fake import FakeProvider
 from app.llm.gateway import GatewayConfig, LLMGateway, utc_today
 from app.llm.openai_compat import OpenAICompatProvider
@@ -30,6 +30,7 @@ def create_gateway(settings: LLMSettings | None = None, call_log: CallLog | None
                         "base_url": settings.fallback_base_url,
                         "model": settings.fallback_model,
                         "api_key": settings.fallback_api_key,
+                        "extra_body": {},
                     }
                 )
             )
@@ -51,6 +52,8 @@ def create_provider(settings: LLMSettings | None = None) -> LLMProvider:
     match settings.provider:
         case "fake":
             return FakeProvider()
+        case "none":
+            return FakeProvider([LLMUnavailable("꺼 둠")], name="none", default_model="none")
         case "ollama" | "openai_compatible":
             return OpenAICompatProvider(
                 name=settings.provider,
@@ -58,4 +61,5 @@ def create_provider(settings: LLMSettings | None = None) -> LLMProvider:
                 default_model=settings.resolved_model,
                 api_key=settings.api_key.get_secret_value() if settings.api_key else None,
                 timeout_sec=settings.timeout_sec,
+                extra_body=settings.extra_body,
             )

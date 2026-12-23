@@ -106,6 +106,14 @@ class AnomalyView(ApiModel):
     chulgeun_greetings: list[ChulgeunGreetingView] = Field([], description="오늘 올라온 출근중의 인사")
 
 
+class LineView(ApiModel):
+    """전화선 상태. 도수가 오르면 전화 요금이 오른다 (1도수 45원). no_carrier여도 접속과 대화는 이어진다."""
+
+    units: int = Field(ge=0, description="이번 판의 통화 도수")
+    units_max: int | None = Field(None, description="이번 판의 도수 한도. 한도가 없으면 null")
+    state: Literal["open", "no_carrier"] = "open"
+
+
 class SessionState(ApiModel):
     """클라이언트에 보여도 되는 게임 상태 전부."""
 
@@ -126,6 +134,7 @@ class SessionState(ApiModel):
     unlocked_areas: list[str] = []
     ending: str | None = None
     anomalies: AnomalyView | None = None
+    line: LineView | None = Field(None, description="전화선 상태 (전화 요금, NO CARRIER 표시)")
 
 
 class SessionStatePatch(ApiModel):
@@ -144,6 +153,7 @@ class SessionStatePatch(ApiModel):
     rule_notes: list[RuleNoteEntry] | None = None
     unlocked_areas: list[str] | None = None
     ending: str | None = None
+    line: LineView | None = None
 
 
 # ----------------------------------------------------------------------------- 세션
@@ -161,6 +171,16 @@ class CreateSessionResponse(ApiModel):
 
 
 # ----------------------------------------------------------------------------- 메시지
+
+
+class SaveSessionResponse(ApiModel):
+    blob: str | None = Field(
+        description="암호화한 진행 상황. 브라우저에 두었다가 restore로 돌려보낸다. 맡길 것이 없으면 null"
+    )
+
+
+class RestoreSessionRequest(ApiModel):
+    blob: str = Field(min_length=1, max_length=524288)
 
 
 class SendMessageRequest(ApiModel):

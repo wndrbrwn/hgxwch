@@ -217,3 +217,25 @@ def test_forged_loopback_forwarded_for_is_still_limited(content) -> None:  # typ
     h = {"X-Session-Token": "t", "X-Forwarded-For": "127.0.0.1"}
     codes = [c.get("/api/sessions/x/state", headers=h).status_code for _ in range(2)]
     assert codes == [404, 429]
+
+
+def test_only_the_edge_may_say_who_is_calling(content) -> None:  # type: ignore[no-untyped-def]
+    app = create_app()
+    app.state.sessions = SessionStore(content)
+    app.state.limits = RateLimiter(limits={"request": (1, 60.0)})
+    app.state.edge_secret = "s" * 32
+    c = TestClient(app)
+    path = "/api/sessions/x/state"
+    base = {"X-Session-Token": "t"}
+    assert c.get(path, headers={**base, "X-Client-IP": "203.0.113.1"}).status_code == 403
+    assert c.get(path, headers={**base, "X-Edge-Secret": "wrong"}).status_code == 403
+    assert c.get("/healthz").status_code == 200
+    edge = {**base, "X-Edge-Secret": "s" * 32}
+
+    def code(ip: str) -> int:
+        # 플레이어가 꾸민 X-Forwarded-For는 보지 않는다
+        return c.get(path, headers={**edge, "X-Client-IP": ip, "X-Forwarded-For": "127.0.0.1"}).status_code
+
+    assert [code("203.0.113.1"), code("203.0.113.1"), code("203.0.113.2")] == [404, 429, 404]
+    # IPv6은 /64가 한 집이다
+    assert [code("2001:db8:1:1::1"), code("2001:db8:1:1::2"), code("2001:db8:1:2::1")] == [404, 429, 404]

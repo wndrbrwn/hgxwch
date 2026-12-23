@@ -31,7 +31,11 @@ def create_app() -> FastAPI:
     app.include_router(router)
     # 요청 본문 상한 (바이트). 가장 긴 입력(쪽지 400자)도 수 KB면 충분하다.
     # CORS보다 안쪽이라 413에도 CORS 헤더가 붙는다
-    app.add_middleware(BodySizeLimit, max_bytes=int(os.environ.get("MAX_BODY_BYTES", "16384")))
+    app.add_middleware(
+        BodySizeLimit,
+        max_bytes=int(os.environ.get("MAX_BODY_BYTES", "16384")),
+        by_path={"/api/sessions/restore": 600_000},  # 브라우저가 맡아 둔 진행 상황 (seal.MAX_BLOB)
+    )
 
     # 클라이언트(itch.io 정적 업로드)는 다른 출처에서 부른다. 허용 출처는 환경변수로만 연다 (쉼표 구분)
     origins = [o.strip() for o in os.environ.get("CORS_ORIGINS", "").split(",") if o.strip()]
@@ -62,6 +66,8 @@ def create_app() -> FastAPI:
     app.state.events_interval = 1.0
     # IP별 요청 제한 (architecture 8). 환경변수 값 0이면 그 제한을 끈다
     app.state.limits = RateLimiter.from_env()
+    # 앞단(deploy/edge)만 아는 값. 있으면 앞단을 거치지 않은 요청은 받지 않는다
+    app.state.edge_secret = os.environ.get("EDGE_SECRET", "").strip() or None
     app.openapi = lambda: build_openapi(app)  # type: ignore[method-assign]
     return app
 
@@ -141,13 +147,17 @@ def _wire_game(app: FastAPI) -> None:
     from app.game.tells import TellUnlocker
     from app.llm import LLMSettings, create_gateway
     from app.llm.calllog import CallLog
+    from app.llm.quota import CallQuota, QuotaLimits
 
     content = load_content()
     settings = LLMSettings.from_env()
     for warning in settings.deploy_warnings():
         log.warning("설정 확인: %s", warning)
-    if settings.provider != "ollama" and not os.environ.get("CORS_ORIGINS", "").strip():
-        log.warning("설정 확인: CORS_ORIGINS가 비어 있다 (다른 출처의 클라이언트가 부를 수 없다)")
+    remote = settings.provider in ("openai_compatible", "none")
+    if remote and not app.state.edge_secret and not os.environ.get("CORS_ORIGINS", "").strip():
+        log.warning("설정 확인: CORS_ORIGINS와 EDGE_SECRET이 비어 있다 (다른 출처에서 부를 수 없다)")
+    if remote and not os.environ.get("SESSION_SEAL_KEY", "").strip():
+        log.warning("설정 확인: SESSION_SEAL_KEY가 비어 있다 (서버가 쉬면 진행 상황이 사라진다)")
     call_log = CallLog.from_env()  # DATABASE_URL(sqlite)이 있을 때만 llm_calls·npc_replies 기록
     gateway = create_gateway(settings, call_log=call_log)
     # 로컬 모델은 앞부분을 미리 읽혀 둔다 (LLM_WARMUP=0이면 끈다). 유료 API에는 비용만 들어 켜지 않는다.
@@ -172,8 +182,10 @@ def _wire_game(app: FastAPI) -> None:
         bbs_index=app.state.bbs,
         outcome_sink=call_log.reply if call_log else None,
         warmer=PromptWarmer(gateway.warm, load=gateway.load) if warm else None,
-        # 로컬 소형 모델은 잡담에 엉뚱한 답을 한다. 좋은 모델을 쓰면 CHAT_LINES=0으로 끈다
-        chat_first=os.environ.get("CHAT_LINES", "1" if settings.provider == "ollama" else "0") != "0",
+        # 써 둔 잡담을 먼저 쓴다: 소형 모델은 엉뚱한 답을 하고, 배포에서는 무료 한도를 아낀다
+        chat_first=os.environ.get("CHAT_LINES", "1") != "0",
+        quota=CallQuota(QuotaLimits.from_env(limited=remote), off=settings.provider == "none"),
+        max_retries=int(os.environ.get("LLM_MAX_RETRIES", "").strip() or ("1" if remote else "2")),
     )
 
 

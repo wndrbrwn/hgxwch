@@ -9,10 +9,12 @@
 
 ```
 [웹 클라이언트]  ──REST + SSE──>  [게임 서버 FastAPI]  ──OpenAI 호환 API──>  [LLM]
- itch.io (HTML5)                   Docker, SQLite                          개발: Ollama (로컬)
- React + TS + Vite                 세션·상태·검증·평가                       배포: 빠른 무료/저가 API
- CRT/VHS WebGL 셰이더                                                       (설정으로 교체)
+ React + TS + Vite                 Docker, SQLite                          개발: Ollama (로컬)
+ CRT/VHS WebGL 셰이더               세션·상태·검증·평가                       배포: Workers AI 무료 또는 없음
 ```
+
+배포 때는 Cloudflare Worker(`deploy/edge`)가 화면을 내주고 같은 주소의 `/api`만 Render 서버로 넘긴다.
+NPC의 대답은 써 둔 대사(`content/smalltalk.yaml`, `content/fallback`) → 모델 → 대체 대사 순서다. 모델이 없어도 엔딩까지 간다.
 
 ## 2. 기술 스택
 
@@ -27,7 +29,7 @@
 | LLM 연결 | OpenAI 호환 클라이언트 + Provider 추상화 | Ollama ↔ API를 설정만으로 교체 |
 | 임베딩 검색 | 로컬 임베딩 모델 + SQLite 벡터 저장 (또는 sqlite-vec) | 게시판 RAG, 비용 0원 |
 | 테스트 | Pytest, Vitest, Playwright | |
-| 배포 | 클라이언트: itch.io / 서버: Docker → Render 무료 또는 Oracle 무료 VM | 0원 |
+| 배포 | 화면·앞단: Cloudflare Worker 무료 / 서버: Docker → Render 무료 | 0원 |
 
 ## 3. 폴더 구조
 
@@ -164,6 +166,9 @@ Session
 - 전체 일일 비용 상한 → 초과 시 fallback 모드
 - 동일 질문 캐싱 (세션 + NPC + 상태 해시 + 질문 정규화). 대답에 플레이어 대화명·최근 대화가 섞이므로 세션끼리 나누지 않는다
 - Provider 장애 시: 대체 Provider → fallback 대사
+- 무료 한도 (`server/app/llm/quota.py`): 재시도를 포함해 막마다 8번, 한 판 30번, IP별 하루 90번 (`AI_CALLS_*`, 로컬은 제한 없음). 이어서 3번 실패하면 10분, 하루 몫을 다 쓰면 00:00 UTC까지 부르지 않는다
+- 플레이어에게는 `line`(통화 도수, `open`/`no_carrier`)으로만 보인다. 한 번의 오류는 알리지 않는다. `no_carrier`여도 대화와 진행은 이어진다
+- `LLM_PROVIDER=none`이면 아예 부르지 않는다. 고장이 아니므로 `line`은 `open`이다
 
 ### 5.9 플레이어 흔적 시스템
 - 클라이언트가 입력창의 변화를 서버로 보낸다: 지운 문장(전송 없이 비워진 2자 이상 문자열의 최장값), 망설인 시간, 타자 속도.
@@ -211,6 +216,8 @@ NPC 대사가 "AI 게임" 티를 내지 않도록 생성 앞뒤에 붙는 층. �
 | GET | `/api/sessions/{id}/homepage/{page}` | 홈페이지 페이지 |
 | POST | `/api/sessions/{id}/advance` | 접속 종료, 다음 밤으로 |
 | POST | `/api/sessions/{id}/choices` | 막 결정·엔딩 선택 |
+| POST | `/api/sessions/{id}/save` | 진행 상황을 암호화한 덩어리 `blob` (가입 전·엔딩 뒤·기능이 꺼졌으면 null) |
+| POST | `/api/sessions/restore` | `blob`으로 같은 판을 되살린다. 못 열면 422 `save_invalid` |
 
 - 접속해 있지 않은 사람에게 귓속말하면 `/messages` 스트림에 `system_msg`(event_id `whisper_absent`)가 온다.
 - `/advance`가 409 `quit_interrupted`면 연출이 시작된 것이다. 첫 단계부터 `/events` 스트림으로 온다. 마지막 밤에도 집에서 끊으면 PC방으로 가는 장면이 시작된다.
@@ -266,6 +273,7 @@ state_patch     {partial_state}
 > shared/ 변경 기록: 2026-12-22 `ListLogsAction`(`type: list_logs`), `ActionResult.log_ids`(날짜순 자료실 파일 id, 닫혀 있으면 accepted=false) 추가. 근거: `act3.yaml` dawn_archive.files(log_filler count 14 포함). 일상 로그는 `content/logs/**/log_f_YYMMDD.log`.
 > shared/ 변경 기록: 2026-12-22 `StoryEvent`에 `room_vhs_play` step 추가 (`duration_sec`, `camera`: center·toward_door·at_door, `door_light`). 영상 길이·카메라 위치는 서버가 `room_video_views`와 막으로 정한다. 근거: `act2.yaml` ev_room_video_1 note, `act3.yaml` ev_room_video_door.
 > shared/ 변경 기록: 2026-12-22 `LetterEditAction`(`type: letter_edit`, `version`, `kind`: delete_letter·delete_line, `line_no`) 추가. 위반 판정과 편지가 남는지는 서버가 정하고 바뀌면 `state_patch(letters)`. 근거: `rules.yaml` r2 detection("편지 삭제, 본문 줄 삭제"), 서버 `rules.py` `LetterEdit`. 서버 처리는 아직 없음 (에이전트 B).
+> shared/ 변경 기록: 2026-12-23 `LineView`(`units`, `units_max`, `state`: open·no_carrier)와 `SessionState.line`·`SessionStatePatch.line`, `POST /sessions/{id}/save`(`SaveSessionResponse`), `POST /sessions/restore`(`RestoreSessionRequest`) 추가. 근거: 0원 배포(9장). 무료 서버가 쉬면 메모리 세션이 사라지므로 암호화한 진행을 브라우저가 맡는다.
 
 ## 7. 관측
 
@@ -285,15 +293,18 @@ state_patch     {partial_state}
 - 메모리 세션 상한: `SESSION_IDLE_HOURS`(24) 동안 안 쓴 세션은 버린다 → 404 `session_not_found`. `SESSION_MAX`(500)개가 차면 `SESSION_PRESSURE_IDLE_MIN`(30) 넘게 쉰 세션만 버리고, 그래도 차 있으면 새 세션을 429 `server_full`로 거절한다. 이벤트 스트림을 열어 둔 세션은 쉬는 세션이 아니다
 - 플레이어 입력 길이 제한 (필드별 max_length + 요청 본문 상한 `MAX_BODY_BYTES` 16KB, 넘치면 413 `body_too_large`), 프롬프트 인젝션 방어 (시스템 지시 분리, 입력은 데이터로 취급, 검증기 통과 필수)
 - 플레이어 대화 로그는 익명 세션 단위로만 저장, 개인정보 수집 안 함
+- 진행 상황 보관: 서버에 남기지 않고 AES-GCM으로 잠가 브라우저에 맡긴다 (`server/app/game/seal.py`, `SESSION_SEAL_KEY`, 30일). 브라우저는 읽거나 고칠 수 없고, 접속 주소는 넣지 않는다
+- 앞단: `EDGE_SECRET`이 있으면 Worker를 거치지 않은 `/api` 요청은 403 `edge_only`. 접속 주소는 Worker가 적는 `X-Client-IP`만 믿는다
 
 ## 9. 배포 (비용 0원 목표)
 
 | 대상 | 방법 |
 |---|---|
-| 클라이언트 | Vite 빌드 → itch.io HTML5 업로드 |
-| 서버 | Docker 이미지 → Render 무료 플랜 또는 Oracle 무료 VM (순서·환경변수: `docs/deploy.md`) |
+| 화면, `/api` 앞단 | Vite 빌드 + `deploy/edge` → Cloudflare Worker 무료 |
+| 서버 | Docker 이미지 → Render 무료 (순서·환경변수: `docs/deploy.md`) |
 | 콜드 스타트 | Render 슬립 대응: 첫 접속을 "모뎀 접속 중" 연출로 가림 |
-| LLM | 개발: Ollama / 배포: 무료 한도 있는 빠른 API, 상한 초과 시 fallback |
+| 진행 상황 | 암호화해 브라우저에 보관, 서버가 깨어나면 되돌림 |
+| LLM | 개발: Ollama / 배포: 처음에는 없음(`none`), 모델을 비교한 뒤 Workers AI 무료. 상한을 넘으면 써 둔 대사 |
 
 ## 3D 장면과 이어하기 (2026-12-22)
 
