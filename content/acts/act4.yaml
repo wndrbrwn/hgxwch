@@ -132,6 +132,7 @@ events:
     scene: sc_pcbang
     when: { all: [ { event_done: ev_brought }, { time_gte: "21:25" }, { any: [ { told: { npc: chulgeun, topic: cold } }, { told: { npc: chulgeun, topic: ramen } } ] } ] }
     sequence:
+      - vhs_still: chulgeun_seat
       - if: { told: { npc: chulgeun, topic: cold } }
         then:
           - narration: "빈자리 책상에 약국 봉투가 놓여 있다. 겉에 볼펜으로 '감기, 식후'라고 적혀 있다."
