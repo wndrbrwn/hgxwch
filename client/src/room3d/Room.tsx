@@ -8,10 +8,11 @@ import { fitScale, SCREEN_H } from "../fx/crt";
 import { audioEngine, playMod, playSfx } from "../fx/sound";
 import { bake, bakeAll, Occluders } from "./bake";
 import { Atlas, createEngine, place, translation, type Camera, type Light, type Mesh, type MeshBuilder, type V3 } from "./engine";
+import { EMPTY_SHEET, loadSheet, saveSheet } from "../game/answerSheet";
 import { loadGlass, saveGlass } from "../game/glass";
-import { chores, label, newNight, settle, steamy, TAPE_SEC, twice, use, type Ctx, type RoomState } from "./chores";
+import { answers, chores, label, newNight, settle, steamy, TAPE_SEC, twice, use, type Ctx, type RoomState } from "./chores";
 import {
-  BAKE_LIGHTS, LAMPS, buildChair, buildCurtain, buildDoor, buildFlake, buildFog, buildFoot, buildFootShadow, buildFurniture, buildLamp, buildRamen, buildShell, buildSlips, buildStars, CHAIR_IN, CHAIR_OUT,
+  BAKE_LIGHTS, LAMPS, buildChair, buildCurtain, buildDoor, buildFlake, buildFog, buildFoot, buildFootShadow, buildFurniture, buildLamp, buildRamen, buildShell, buildSlips, buildStars, CHAIR_IN, CHAIR_OUT, CARD_AT,
   deskCamera, doorModel, FLAKES, flakeAt, GROUND_Y, LIE, STAND, type SpotId,
 } from "./room";
 import { useGlRestore } from "./glRestore";
@@ -19,8 +20,8 @@ import { airNow, hissAt, nextOnAir, RADIO_GAP_MS, type Heard, type Hiss } from "
 import { beep, footstep, murmur, mySteps, radioHiss, roomSound, type HissNode } from "./roomSound";
 import { INK_RISE_SEC } from "./ink";
 import { canSleep, inkOf, knocking, strange } from "./strange";
-import { boilerPaint, calendarPaint, fogPaint, memoPaint, moldPaint, paintRoom, radioPaint, SCREEN_COLS, screenPaint, wallpaperPaint, type RoomTiles } from "./textures";
-import { bobbed, facing, feetAt, inWindow, look, mix, pick, stepCamera } from "./walk";
+import { boilerPaint, calendarPaint, fogPaint, memoPaint, moldPaint, paintRoom, radioPaint, sheetPaint, SCREEN_COLS, screenPaint, wallpaperPaint, type RoomTiles } from "./textures";
+import { bobbed, crouched, facing, feetAt, inWindow, look, mix, pick, stepCamera } from "./walk";
 
 export interface RoomInfo {
   night: string;
@@ -106,6 +107,9 @@ const FOG_STEPS = 24;
 const WRITE_MS = 420;
 /** 창 쪽으로 시선이 가는 시간 */
 const AIM_MS = 1400;
+/** 쪼그려 앉았다가 걸으면 일어나는 빠르기 (m/초) */
+const RISE_MPS = 1.6;
+const toward = (v: number, to: number, step: number): number => v + Math.max(-step, Math.min(step, to - v));
 /** 앞 노크 뒤 다음 노크까지 (초) */
 const KNOCK_GAPS = [0, 9, 21] as const;
 const KEYMAP: Readonly<Record<string, readonly ["forward" | "side" | "turn", number]>> = {
@@ -179,6 +183,8 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
       // 쓰거나 문지르는 동안 천천히 창을 본다. 걷거나 둘러보면 그만둔다
       w.aim = { from: w.cam, to: facing(w.cam, "window"), t0: now };
     }
+    if (w.spot === "sheet") w.aim = { from: w.cam, to: crouched(w.cam, CARD_AT), t0: now };
+    if (u.state.sheet !== w.room.sheet && info.current.session) saveSheet(info.current.session, u.state.sheet);
     w.room = u.state;
     if (u.sound) roomSound(u.sound);
     if (u.tape === "play") {
@@ -217,7 +223,7 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
   const { session } = props.info;
   useEffect(() => {
     const w = world.current;
-    w.room = { ...w.room, glass: session ? loadGlass(session) : null };
+    w.room = { ...w.room, glass: session ? loadGlass(session) : null, sheet: session ? loadSheet(session) : EMPTY_SHEET };
   }, [session]);
 
   // 일어날 수 없는 화면으로 넘어가면 자리로 돌아온다
@@ -357,7 +363,7 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
             stepAt = w.walked;
             mySteps();
           }
-          w.cam = { ...next, pos: [next.pos[0], moved > 0 ? bobbed(w.walked) : w.cam.pos[1], next.pos[2]] };
+          w.cam = { ...next, pos: [next.pos[0], moved > 0 ? toward(w.cam.pos[1], bobbed(w.walked), RISE_MPS * dt) : w.cam.pos[1], next.pos[2]] };
         } else if (w.mode === "lie") {
           w.cam = mix(w.from, LIE, Math.min(1, (now - w.t0) / LIE_MS));
           if (!w.asked && now - w.t0 > LIE_MS + LIE_HOLD_MS) {
@@ -445,6 +451,8 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
         w.doorAngle += Math.max(-speed, Math.min(speed, wantDoor - w.doorAngle));
         const list = chores(w.room, odd);
         repaint("memo", JSON.stringify(list), () => atlas.repaint(tiles.memo, memoPaint(list)));
+        const filled = answers(w.room, odd);
+        repaint("sheet", filled.join(), () => atlas.repaint(tiles.sheet, sheetPaint(filled)));
         repaint("radio", String(w.room.radio), () => atlas.repaint(tiles.radio, radioPaint(w.room.radio)));
         // 김은 천천히 서리고, 글씨는 한 자씩 써진다
         w.fog = steamy(w.room, now) ? Math.min(1, w.fog + real / FOG_SEC) : 0;

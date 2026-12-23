@@ -2,6 +2,7 @@
 // 탭이 살아 있는 동안만(sessionStorage) 남긴다. 플레이어가 친 말이 들어 있어서 창을 닫으면 사라져야 한다.
 import { saveLine } from "../text/front";
 import { FORTUNE_KEY } from "./fortune";
+import { SHEET_KEY } from "./answerSheet";
 import { GLASS_KEY } from "./glass";
 import { OMOK_KEY } from "./omokGame";
 import { TYPING_KEY } from "./typing";
@@ -104,6 +105,7 @@ export function clearSave(): void {
     localStorage.removeItem(TYPING_KEY);
     localStorage.removeItem(FORTUNE_KEY);
     localStorage.removeItem(GLASS_KEY);
+    localStorage.removeItem(SHEET_KEY);
     localStorage.removeItem(USAGE_KEY);
     sessionStorage.removeItem(SNAP);
   } catch {

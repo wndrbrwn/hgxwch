@@ -2,15 +2,15 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { initialGameState } from "../game/state";
 import type { SessionState } from "../api/types";
-import { boiled, BOIL_MS, chores, label, newNight, settle, steamy, STEEP_MS, twice, use, type Ctx } from "./chores";
+import { answers, boiled, BOIL_MS, chores, label, newNight, settle, steamy, STEEP_MS, twice, use, type Ctx } from "./chores";
 import { apply, forward, AO, innerSize, MeshBuilder, NEAR, rayBox, STRIDE, viewProjection, VIS, type V3 } from "./engine";
 import { loft, tube } from "../scenes/people";
 import { bake, Occluders } from "./bake";
 import { roomInfo } from "./info";
 import { osdClock, Room, wrapCols } from "./Room";
-import { BOUNDS, deskCamera, DOOR, doorModel, SCREEN, SOLIDS, SPOTS, STAND } from "./room";
+import { BOUNDS, deskCamera, DOOR, doorModel, EYE, CARD_AT, SCREEN, SOLIDS, SPOTS, STAND } from "./room";
 import { canSleep, inkOf, knocking, strange } from "./strange";
-import { facing, FEET_EVERY, feetAt, mix, pick, stepCamera, STOP_X } from "./walk";
+import { crouched, facing, FEET_EVERY, feetAt, mix, pick, stepCamera, STOP_X } from "./walk";
 
 afterEach(cleanup);
 const tile = { layer: 0, u: 0, v: 0, w: 1, h: 1 };
@@ -231,6 +231,31 @@ describe("방에서 하는 일", () => {
     const dark = use("light", newNight(), ctx()).state;
     expect(use("ceiling", newNight(), ctx({ odd: strange("n3", null) })).lines).toEqual(["야광별이다.", "일곱 개 붙였다."]);
     expect(["n1", "n2", "n3", "n4", "n5"].map((n) => use("ceiling", dark, ctx({ odd: strange(n, null) })).lines[0])).toEqual(["일곱 개다.", "일곱 개다.", "여덟 개다.", "여덟 개다.", "여덟 개다."]);
+  });
+  it("답안지: 하룻밤에 세 문제. 셋째 밤에는 나머지가, 넷째 밤에는 전부 4번이다", () => {
+    const n1 = ctx();
+    let s = newNight();
+    expect(label("sheet", s, n1)).toBe("한 문제 풀기");
+    expect(use("sheet", s, n1).lines).toEqual(["시험은 지난달에 끝났다.", "풀다 만 모의고사다.", "1번 문제, 답 3번."]);
+    for (let i = 0; i < 5; i++) s = use("sheet", s, n1).state;
+    expect(s.sheet).toEqual({ done: 3, night: 1, tonight: 3 });
+    expect(label("sheet", s, n1)).toBe("답안지");
+    s = use("sheet", newNight(s), ctx({ night: "n2" })).state;
+    const mine = answers(s, strange("n2", null));
+    expect(mine.filter(Boolean)).toHaveLength(4);
+    expect(mine).not.toContain(4);
+    const n3 = ctx({ night: "n3", odd: strange("n3", null) });
+    expect(use("sheet", s, n3)).toEqual({ state: s, lines: ["스무 문제가 다 칠해져 있다.", "나는 4번까지 풀었다."] });
+    expect(answers(s, n3.odd)).toEqual([...mine.slice(0, 4), ...Array(16).fill(4)]);
+    expect(new Set(answers(s, strange("n4", null)))).toEqual(new Set([4]));
+  });
+  it("답안지를 볼 때는 다가가 쪼그려 앉아 답안지를 본다", () => {
+    for (const pos of [[1, EYE, 0.8], [-0.2, EYE, 0.25], [-0.6, EYE, -0.6]] as const) {
+      const low = crouched({ ...STAND, pos: [...pos] }, CARD_AT);
+      expect(low.pos[1]).toBeLessThan(1);
+      expect(SOLIDS.some((q) => low.pos[0] > q.x0 && low.pos[0] < q.x1 && low.pos[2] > q.z0 && low.pos[2] < q.z1)).toBe(false);
+      expect(pick(low)).toBe("sheet");
+    }
   });
   it("창에 쓸 때는 창 한가운데를 본다", () => {
     const cam = facing({ ...STAND, yaw: 2 }, "window");

@@ -40,6 +40,8 @@ export const DO = {
   wall: "벽",
   poster: "포스터",
   ceiling: "천장",
+  mark: "한 문제 풀기",
+  sheet: "답안지",
 } as const;
 
 /** 만졌을 때의 혼잣말 */
@@ -73,11 +75,19 @@ export const SAY = {
   poster: ["천문대에서 받은 거다.", "간 적은 없다. 별사탕이 우편으로 보냈다."],
   starsLit: ["야광별이다.", "일곱 개 붙였다."],
   starsDark: { 7: ["일곱 개다."], 8: ["여덟 개다."] },
+  examOver: ["시험은 지난달에 끝났다.", "풀다 만 모의고사다."],
+  enough: ["오늘은 그만 푼다."],
+  allFour: ["전부 4번이다.", "사인펜은 안 지워진다."],
   wallpaper: ["벽지가 들떴다."],
   notYet: ["아직 안 끓는다."],
   steeping: ["젓가락으로 눌러 놨다."],
   tomorrow: ["내일 치운다."],
 } as const;
+/** 모의고사 답안지에 한 문제를 칠했을 때 */
+export const marked = (question: number, answer: number): string => `${question}번 문제, 답 ${answer}번.`;
+/** 다 칠해져 있는 답안지를 보았을 때 */
+export const filledSheet = (mine: number): readonly string[] =>
+  mine ? ["스무 문제가 다 칠해져 있다.", `나는 ${mine}번까지 풀었다.`] : ["스무 문제가 다 칠해져 있다.", "나는 안 풀었다."];
 /** 할 일 종이 */
 export const MY_HANDWRITING = "내 글씨다.";
 export const ALL_DONE = "다 했다.";

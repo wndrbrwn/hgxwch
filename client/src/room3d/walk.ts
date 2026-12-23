@@ -39,6 +39,15 @@ export function facing(cam: Camera, id: SpotId): Camera {
   return { ...cam, yaw: Math.atan2(-x, -z), pitch: Math.max(-PITCH_MAX, Math.min(PITCH_MAX, Math.atan2(y, Math.hypot(x, z)))) };
 }
 
+/** 바닥에 있는 것을 볼 때: 그쪽으로 다가가 쪼그려 앉는다 */
+export function crouched(cam: Camera, [x, z]: readonly [number, number]): Camera {
+  const [dx, dz] = [cam.pos[0] - x, cam.pos[2] - z];
+  const m = Math.hypot(dx, dz);
+  const [ux, uz] = m > 0.05 ? [dx / m, dz / m] : [Math.sin(cam.yaw), Math.cos(cam.yaw)];
+  return { ...cam, pos: [x + ux * CROUCH.away, CROUCH.eye, z + uz * CROUCH.away], yaw: Math.atan2(ux, uz), pitch: -Math.atan2(CROUCH.eye, CROUCH.away) };
+}
+const CROUCH = { eye: 0.42, away: 0.25 } as const;
+
 /** 지금 보고 있는 물건. 가운데에 걸린 것이 먼저, 없으면 시선에서 가까운 것 (키보드만으로도 고를 수 있게) */
 export function pick(cam: Camera): SpotId | null {
   const d: V3 = forward(cam.yaw, cam.pitch);

@@ -1,5 +1,6 @@
 // 방에서 하는 일: 물건을 만졌을 때의 말과 방 상태. 순수 함수다. 게임 판정과는 상관없고 서버에 알리지 않는다.
 // 말은 주인공의 짧은 혼잣말이다. 감정이나 이상한 일을 설명하지 않는다 (CLAUDE.md 원칙 6).
+import { EMPTY_SHEET, type AnswerSheet } from "../game/answerSheet";
 import type { Glass } from "../game/glass";
 import * as T from "../text/room";
 import type { Air } from "./radio";
@@ -28,6 +29,8 @@ export interface RoomState {
   radio: boolean;
   /** 창에 손가락으로 쓴 것과 쓴 밤. 김이 서려야 보이고, 밤이 바뀌어도 남는다. */
   glass: Glass | null;
+  /** 모의고사 답안지. 밤이 바뀌어도 남는다 */
+  sheet: AnswerSheet;
 }
 export const nightOf = (night: string): number => Number(night.slice(1)) || 1;
 /** 어느 밤에 쓴 것은 다음 밤부터 두 개다 */
@@ -35,7 +38,7 @@ export const twice = (s: RoomState, night: string): boolean => !!s.glass && s.gl
 /** 창에 김이 서리는 중이거나 서렸다. 물이 반쯤 끓었을 때부터 그 밤 내내 */
 export const steamy = (s: RoomState, now: number): boolean => s.ramen !== "none" && (s.ramen !== "boiling" || now >= s.ramenAt - BOIL_MS / 2);
 export const newNight = (prev?: RoomState): RoomState => ({
-  light: true, doorOpen: false, locked: false, curtain: prev?.curtain ?? false, boiler: false, ramen: "none", ramenAt: 0, opened: false, battery: prev?.battery ?? false, playing: false, radio: false, glass: prev?.glass ?? null,
+  light: true, doorOpen: false, locked: false, curtain: prev?.curtain ?? false, boiler: false, ramen: "none", ramenAt: 0, opened: false, battery: prev?.battery ?? false, playing: false, radio: false, glass: prev?.glass ?? null, sheet: prev?.sheet ?? EMPTY_SHEET,
 });
 
 export const BOIL_MS = 25_000;
@@ -89,6 +92,18 @@ function onGlass(s: RoomState, c: Ctx): "write" | "wipe" | null {
   return s.glass.own && twice(s, c.night) ? "wipe" : null;
 }
 
+/** 답안지의 문제 수와 하룻밤에 푸는 수 */
+export const QUESTIONS = 20;
+export const PER_NIGHT = 3;
+/** 내가 고르는 답. 4번은 없다 */
+const MY_ANSWERS = [3, 1, 5, 2, 2, 3, 1, 5, 3, 2, 5, 1] as const;
+const myAnswer = (i: number): number => MY_ANSWERS[i % MY_ANSWERS.length]!;
+/** 답안지에 칠해져 있는 답 (1~5). 빈칸은 0 */
+export const answers = (s: RoomState, odd: Strange): number[] =>
+  Array.from({ length: QUESTIONS }, (_, i) => (odd.sheet === "all" ? 4 : i < s.sheet.done ? myAnswer(i) : odd.sheet === "rest" ? 4 : 0));
+const solvedTonight = (s: RoomState, night: string): number => (s.sheet.night === nightOf(night) ? s.sheet.tonight : 0);
+const canSolve = (s: RoomState, c: Ctx): boolean => c.odd.sheet === "mine" && s.sheet.done < QUESTIONS && solvedTonight(s, c.night) < PER_NIGHT;
+
 /** 가까이 갔을 때 보이는 이름. null이면 만질 수 없다 */
 export function label(id: SpotId, s: RoomState, c: Ctx): string {
   switch (id) {
@@ -110,6 +125,7 @@ export function label(id: SpotId, s: RoomState, c: Ctx): string {
     case "slips": return T.DO.wall;
     case "poster": return T.DO.poster;
     case "ceiling": return T.DO.ceiling;
+    case "sheet": return canSolve(s, c) ? T.DO.mark : T.DO.sheet;
   }
 }
 
@@ -177,6 +193,13 @@ export function use(id: SpotId, s: RoomState, c: Ctx): Use {
     case "wardrobe": return c.night === "n3" || c.night === "n4" ? say(T.SAY.zipper) : say(T.SAY.jacket);
     case "poster": return say(T.SAY.poster);
     case "ceiling": return say(s.light ? T.SAY.starsLit : T.SAY.starsDark[c.odd.stars]);
+    case "sheet": {
+      if (c.odd.sheet !== "mine") return say(c.odd.sheet === "all" ? T.SAY.allFour : T.filledSheet(s.sheet.done));
+      if (!canSolve(s, c)) return say(T.SAY.enough);
+      const { done } = s.sheet;
+      const sheet = { done: done + 1, night: nightOf(c.night), tonight: solvedTonight(s, c.night) + 1 };
+      return { state: { ...s, sheet }, lines: [...(done ? [] : T.SAY.examOver), T.marked(done + 1, myAnswer(done))] };
+    }
     case "slips": {
       const last = c.clues.slice(-3).map((x) => x.name);
       return last.length ? say([T.slipCount(c.clues.length), last.join(" / ")]) : say(T.SAY.wallpaper);

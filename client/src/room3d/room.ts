@@ -28,7 +28,7 @@ export const SOLIDS: readonly Rect[] = [
 ];
 
 export type SpotId =
-  | "computer" | "phone" | "memo" | "calendar" | "window" | "books" | "cassette" | "radio" | "door" | "boiler" | "light" | "ramen" | "bed" | "wardrobe" | "slips" | "poster" | "ceiling";
+  | "computer" | "phone" | "memo" | "calendar" | "window" | "books" | "cassette" | "radio" | "door" | "boiler" | "light" | "ramen" | "bed" | "wardrobe" | "slips" | "poster" | "ceiling" | "sheet";
 export interface Spot {
   id: SpotId;
   box: Aabb;
@@ -52,8 +52,13 @@ export const SPOTS: readonly Spot[] = [
   spot("bed", [-1.8, 0, -0.75], [-0.85, 0.3, 1.25]),
   spot("wardrobe", [-1.8, 0, 1.4], [-0.9, 1.7, 2]),
   spot("slips", [-1.8, 0.9, -0.7], [-1.74, 1.75, 1.2]),
+  spot("sheet", [-0.44, 0, 0.06], [0.06, 0.05, 0.44]),
   spot("ceiling", [-0.95, H - 0.03, -1.85], [1.25, H, -0.4]),
 ];
+/** 바닥에 펴 둔 모의고사와 답안지의 한가운데. 책상에서 걸어오면 바로 읽히는 쪽이다 */
+export const SHEET_AT: readonly [number, number] = [-0.2, 0.25];
+/** 들여다볼 때 보는 곳: 답안지 쪽 */
+export const CARD_AT: readonly [number, number] = [-0.31, 0.25];
 /** 손이 닿는 거리 (눈에서). 창은 조금 멀어도 내다본다 */
 export const REACH = 1.95;
 
@@ -295,6 +300,12 @@ export function buildFurniture(t: RoomTiles): MeshBuilder {
   b.cord([[0.52, 0.262, 0.27], [0.5, 0.254, 0.36], [0.46, 0.2, 0.44], [0.44, 0.006, 0.52], [0.2, 0.006, 0.9], [-0.1, 0.006, 1.4], [-0.2, 0.02, 1.96]], 0.004, t.chair);
   for (const [x, z, r] of [[0.66, 0.34, 0.03], [0.72, 0.36, 0.028], [0.69, 0.31, 0.029]] as const) ball(b, x, 0.25 + r * 0.9, z, r, 0.86, t.fruit);
   b.sheet(6, 6, (s, v) => [0.8 + (s - 0.5) * 0.09, 0.254 + ((s - 0.5) ** 2 + (v - 0.5) ** 2) * 0.07, 0.36 + (v - 0.5) * 0.08], t.fruit, { tint: [1.1, 0.95, 0.8] });
+  // 바닥에 펴 둔 모의고사와 답안지, 사인펜
+  b.at(place(SHEET_AT[0], 0, SHEET_AT[1], Math.PI + 0.09), () => {
+    for (const side of [-1, 1]) b.sheet(8, 4, (s, v) => [-0.075 + side * 0.075 + (s - 0.5) * 0.15, 0.007 + Math.sin((side < 0 ? 1 - s : s) * Math.PI) * 0.011, -0.1 + v * 0.2], side < 0 ? t.examLeft : t.examRight, { gloss: 0.05 });
+    b.sheet(3, 8, (s, v) => [0.165 + (s - 0.5) * 0.13, 0.004 + (1 - v) ** 4 * 0.008, -0.13 + v * 0.26], t.sheet, { gloss: 0.12 });
+    b.limb([0.09, 0.012, 0.145], [-0.035, 0.012, 0.165], 0.0055, 0.0045, t.chair, { gloss: 0.6 }, 8);
+  });
   // 벽에 붙은 것: 할 일, 포스터, 달력. 종이 아래쪽이 들떴다
   const paper = (x: number, y: number, wd: number, ht: number, tile: Tile, tilt: number, lift: number) =>
     b.sheet(8, 8, (s, v) => [x + s * wd + v * tilt * ht, y - v * ht + s * tilt * wd, -Z + 0.006 + lift * v ** 3 * (0.4 + s * 0.6)], tile, { gloss: 0.05 });

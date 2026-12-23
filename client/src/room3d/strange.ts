@@ -19,6 +19,8 @@ export interface Strange {
   memoExtra: string | null;
   /** 천장의 야광별 수 */
   stars: 7 | 8;
+  /** 답안지: 내가 칠한 데까지 / 나머지가 전부 4번 / 내가 칠한 것까지 전부 4번 */
+  sheet: "mine" | "rest" | "all";
   /** 수화기에서 아무 소리도 나지 않는다 */
   deadLine: boolean;
 }
@@ -48,18 +50,18 @@ export function inkOf(night: string, clock: string | null | undefined, dim: bool
 export function strange(night: string, clock: string | null | undefined): Strange {
   const now = nightMinutes(clock);
   const late = now >= T222;
-  const base: Strange = { feet: "pass", shoes: "sneakers", ajar: 0, calendar: 1999, memoExtra: null, stars: 7, deadLine: false };
+  const base: Strange = { feet: "pass", shoes: "sneakers", ajar: 0, calendar: 1999, memoExtra: null, stars: 7, sheet: "mine", deadLine: false };
   switch (night) {
     case "n1":
       return { ...base, feet: late ? "none" : "pass" };
     case "n2":
       return { ...base, feet: late ? "none" : now >= 25 * 60 ? "stop" : "pass", ajar: late ? 0.05 : 0 };
     case "n3":
-      return { ...base, feet: late ? "none" : "stop", ajar: late ? 0.12 : 0, memoExtra: CHORE.extra, stars: 8, deadLine: late };
+      return { ...base, feet: late ? "none" : "stop", ajar: late ? 0.12 : 0, memoExtra: CHORE.extra, stars: 8, sheet: "rest", deadLine: late };
     case "n4":
       // 출근중의 접속 위치가 '반지하'로 찍히는 밤
-      return { ...base, feet: "stand", shoes: "dress", ajar: late ? 0.22 : 0.05, calendar: late ? 1997 : 1999, memoExtra: CHORE.extra, stars: 8, deadLine: late };
+      return { ...base, feet: "stand", shoes: "dress", ajar: late ? 0.22 : 0.05, calendar: late ? 1997 : 1999, memoExtra: CHORE.extra, stars: 8, sheet: "all", deadLine: late };
     default:
-      return { ...base, feet: "none", calendar: 1997, ajar: 0.22, memoExtra: CHORE.extra, stars: 8 };
+      return { ...base, feet: "none", calendar: 1997, ajar: 0.22, memoExtra: CHORE.extra, stars: 8, sheet: "all" };
   }
 }
