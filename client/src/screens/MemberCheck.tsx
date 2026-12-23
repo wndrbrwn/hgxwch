@@ -47,7 +47,7 @@ export function MemberCheck() {
               setStep("real_name");
             }}
             onSubmit={(t) => {
-              // 같은 대화명으로 가입하면 대화방에서 누가 말했는지 섞인다. 서버가 따로 막기 전까지 여기서 막는다
+              // 서버도 막지만(409 handle_taken) 여기서 먼저 알려 준다
               if (handleTaken(t)) return setNote(T.HANDLE_TAKEN);
               if (sending.current) return;
               sending.current = true;

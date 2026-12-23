@@ -8,8 +8,8 @@ import { MemberCheck } from "./MemberCheck";
 afterEach(cleanup);
 
 describe("handleTaken", () => {
-  it("동호회 회원 대화명은 막고, 영문 대소문자·★·앞뒤 공백은 가리지 않는다", () => {
-    for (const h of ["은하수", "hgxwch", " 0000 ", "별사탕★", "PC방 사장"]) expect(handleTaken(h)).toBe(true);
+  it("동호회 회원 대화명은 막고, 서버처럼 대소문자·★·공백·전각은 가리지 않는다", () => {
+    for (const h of ["은하수", "hgxwch", " 0000 ", "별사탕★", "PC방 사장", "별 사탕", "ＨＧＸＷＣＨ", "０００0", "은\u200b하수"]) expect(handleTaken(h)).toBe(true);
     for (const h of ["철수", "은하수2", "별"]) expect(handleTaken(h)).toBe(false);
   });
 });

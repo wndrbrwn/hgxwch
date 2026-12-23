@@ -24,6 +24,8 @@ export const nickClass = (handle: string): string | undefined => {
   return n === undefined ? undefined : `nick-${n}`;
 };
 
-/** 이미 누가 쓰는 대화명인가. 영문은 대소문자를 가리지 않는다 */
-const TAKEN: ReadonlySet<string> = new Set(Object.values(HANDLE).map((h) => h.toLowerCase()));
-export const handleTaken = (h: string): boolean => TAKEN.has(h.trim().replace(/★/g, "").toLowerCase());
+/** 대화명 비교용. 전각·공백·안 보이는 글자·대소문자와 ★을 무시한다 (server/app/api/routes.py _handle_key와 같다) */
+const key = (h: string): string => h.normalize("NFKC").replace(/[\s★\u200b-\u200d\u2060\ufeff]/g, "").toLowerCase();
+/** 이미 누가 쓰는 대화명인가 */
+const TAKEN: ReadonlySet<string> = new Set(Object.values(HANDLE).map(key));
+export const handleTaken = (h: string): boolean => TAKEN.has(key(h));
