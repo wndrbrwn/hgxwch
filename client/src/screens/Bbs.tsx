@@ -76,7 +76,9 @@ export function Bbs() {
       }
       return void move("club");
     }
+    if (!list && c.kind !== "search") return setReload((n) => n + 1); // 목록을 아직 못 받았으면 다시 부른다
     if (c.kind === "search") {
+      if (c.q === q) setReload((n) => n + 1); // 못 받은 검색을 다시 치면 다시 찾는다
       setPost(null);
       setQ(c.q);
       setPage(1);

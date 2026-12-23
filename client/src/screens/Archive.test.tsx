@@ -210,3 +210,33 @@ it("222.MOD 미리듣기는 누를 때마다 들린다. 서버가 틀어 주면 
   fireEvent.click(await screen.findByText("1. 미리듣기"));
   await waitFor(() => expect(cue).toHaveBeenCalledWith({ sec: sound.MOD_PREVIEW_SEC }));
 });
+
+it("파일을 보는 사이에 다른 파일이 올라와도 보던 파일이 그대로다", async () => {
+  const api = new MockApiClient({ delayMs: 0, random: () => 0 });
+  const create = api.createSession.bind(api);
+  vi.spyOn(api, "createSession").mockImplementation(async (req) => {
+    const res = await create(req);
+    return { ...res, state: { ...res.state, act: 3, connected: true, unlocked_areas: ["homepage_galaxy"] } };
+  });
+  let post!: () => void;
+  const posted = new Promise<void>((ok) => (post = ok));
+  vi.spyOn(api, "events").mockImplementation(async function* () {
+    await posted;
+    yield { type: "state_patch", patch: { unlocked_areas: ["homepage_galaxy", "wav_london"] } } as never;
+    await new Promise(() => undefined);
+  });
+  render(<GameProvider api={api} timing={{ modemMs: 0, typeCps: 0, fx: 0 }}><Archive /></GameProvider>);
+  const type = async (v: string) => {
+    const input = screen.getByLabelText("입력");
+    await act(async () => {
+      fireEvent.change(input, { target: { value: v } });
+      fireEvent.submit(input.closest("form")!);
+    });
+  };
+  await screen.findByText(/1\. 동생방\.avi/);
+  await type("1");
+  await act(async () => post());
+  expect(screen.getByText("동생방.avi")).toBeTruthy();
+  await type("0");
+  await screen.findByText(/1\. 런던\.wav/);
+});

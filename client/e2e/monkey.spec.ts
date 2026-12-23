@@ -137,6 +137,19 @@ for (let run = 0; run < RUNS; run++)
           const w = pick(WORDS);
           trail.push(`${at}:${w.slice(0, 16)}`);
           await type(page, w);
+        } else if (r < 0.97) {
+          // 일어나 방을 돌아다니다 앉는다. 다시 앉으면 입력줄이 풀려 있어야 한다
+          trail.push(`${at}:F2`);
+          await page.keyboard.press("F2");
+          await page.waitForTimeout(1500);
+          for (let i = 0; i < 6 && (await page.locator("[data-away]").count()); i++) {
+            const key = pick(["KeyW", "KeyA", "KeyD", "ArrowLeft", "ArrowRight", "KeyE", "KeyE"]);
+            await page.keyboard.down(key);
+            await page.waitForTimeout(200 + rnd() * 900);
+            await page.keyboard.up(key);
+          }
+          await page.keyboard.press("Escape");
+          await expect(page.locator("[data-away]")).toHaveCount(0, { timeout: 20_000 }).catch(() => note(`앉지 못함: ${at}`));
         } else {
           trail.push(`${at}:Esc`);
           await page.keyboard.press("Escape");

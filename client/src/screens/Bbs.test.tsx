@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MockApiClient } from "../api/mock/server";
 import { GameProvider } from "../game/GameProvider";
 import { Bbs, listNo, parseBbsInput } from "./Bbs";
@@ -92,4 +92,19 @@ it("다음 쪽이 오기 전에는 앞쪽 번호와 글이 그대로 맞고, 받
   await type("다음");
   expect(search.mock.calls.length).toBe(n + 1);
   expect(search.mock.calls.at(-1)).toEqual(["", 2]);
+});
+
+it("첫 목록을 받지 못했으면 무엇을 쳐도 다시 받는다", async () => {
+  const api = new MockApiClient({ delayMs: 0, random: () => 0 });
+  await api.createSession({ difficulty: "normal", record_input: false });
+  const search = vi.spyOn(api, "searchBbs").mockRejectedValueOnce(new Error("down"));
+  render(<GameProvider api={api}><Bbs /></GameProvider>);
+  await waitFor(() => expect(search).toHaveBeenCalledTimes(1));
+  const input = screen.getByLabelText("입력");
+  await act(async () => {
+    fireEvent.change(input, { target: { value: "1" } });
+    fireEvent.submit(input.closest("form")!);
+  });
+  await waitFor(() => expect(search).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(document.querySelectorAll(".pick[data-input='1']").length).toBe(1));
 });

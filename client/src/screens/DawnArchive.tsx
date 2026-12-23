@@ -35,18 +35,19 @@ export function DawnArchive({ onExit }: { onExit: () => void }) {
   const [log, setLog] = useState<LogView | null>(null);
 
   // 열린 뒤 파일 목록은 서버에 묻는다 (닫혀 있으면 accepted=false)
+  const [reload, setReload] = useState(0);
   useEffect(() => {
     if (!open) return;
     let live = true;
     void act({ type: "list_logs" }).then((res) => {
       if (!live) return;
       if (res?.accepted && res.log_ids) setIds(res.log_ids);
-      else setNote(T.DAWN_FAILED);
+      else if (res) setNote(T.DAWN_FAILED); // 닿지 않은 것은 입력줄 위에 알린다
     });
     return () => {
       live = false;
     };
-  }, [open, act]);
+  }, [open, act, reload]);
 
   const pages = Math.max(1, Math.ceil((ids?.length ?? 0) / PAGE_SIZE));
 
@@ -62,7 +63,8 @@ export function DawnArchive({ onExit }: { onExit: () => void }) {
       });
       return;
     }
-    if (log) return;
+    if (log) return setNote(T.BAD_COMMAND);
+    if (!ids) return setReload((n) => n + 1); // 목록을 아직 못 받았으면 무엇을 쳐도 다시 부른다
     const c = parseBbsInput(t);
     if (c?.kind === "page") {
       const next = page + c.delta;
@@ -70,9 +72,9 @@ export function DawnArchive({ onExit }: { onExit: () => void }) {
       else setPage(next);
       return;
     }
-    if (c?.kind !== "read") return;
+    if (c?.kind !== "read") return setNote(T.BAD_COMMAND);
     const id = ids?.[c.index - 1];
-    if (!id) return;
+    if (!id) return setNote(T.NO_SUCH_NUMBER);
     void act({ type: "open_log", log_id: id }).then((res) => {
       if (res?.accepted && res.log) setLog(res.log);
       else if (res) setNote(T.FILE_FAILED);

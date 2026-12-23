@@ -91,6 +91,7 @@ export function toMedia(files: typeof FILES, fileNo: string, cmd: string): GameA
 
 export function Archive() {
   const { state, act, move, timing } = useGame();
+  // 연 파일의 id. 번호로 기억하면 그사이 다른 파일이 올라올 때 보던 파일이 바뀐다
   const [sel, setSel] = useState<string | null>(null);
   const [tape, setTape] = useState<{ mode: "play" | "reverse_play"; run: number } | null>(null);
   // 지금 울리는 사서함 메시지. 다시 누르거나 나가면 천천히 끈다
@@ -115,7 +116,8 @@ export function Archive() {
   // 글 파일은 그 뒤 번호. 서버에 묻지 않는다
   const firstText = files.length + (logNo ? 1 : 0) + (dawnNo ? 1 : 0) + 1;
   const [doc, setDoc] = useState<TextFile | null>(null);
-  const f = sel ? files[Number(sel) - 1] : null;
+  const at = files.findIndex((x) => x.id === sel);
+  const f = files[at] ?? null;
   // 파일을 연 뒤에 들어온 줄만 보여 준다. 그 전 로그와 대화방 소식(입장·퇴장, 방 대사)은 이 화면 것이 아니다
   const [before, setBefore] = useState<ReadonlySet<object>>(() => new Set());
   const fileLines = state.log.filter((l) => !before.has(l) && isFileLine(l)).slice(-6);
@@ -147,22 +149,23 @@ export function Archive() {
     }
     if (!sel && t === logNo) return setLogs(true);
     if (!sel && t === dawnNo) return setDawn(true);
-    if (doc) return;
+    if (doc) return setNote(NO_SUCH_NUMBER);
     const picked = !sel ? TEXT_FILES[Number(t) - firstText] : undefined;
     if (picked) return setDoc(picked);
     if (!sel) {
-      if (!files[Number(t) - 1]) return setNote(NO_SUCH_NUMBER);
+      const file = files[Number(t) - 1];
+      if (!file) return setNote(NO_SUCH_NUMBER);
       setBefore(new Set(state.log));
-      return setSel(t);
+      return setSel(file.id);
     }
-    const verb = files[Number(sel) - 1]?.verbs[t]?.action;
+    const verb = f?.verbs[t]?.action;
     if (verb === "download" && f) {
       const d = downloadState(f.id);
       if (d && !d.done && !d.failed) return;
       startDownload(f.id);
       return setTick((n) => n + 1);
     }
-    const a = toMedia(files, sel, t);
+    const a = toMedia(files, String(at + 1), t);
     if (!a) return setNote(NO_SUCH_NUMBER);
     if (f?.voicemail && (verb === "play" || verb === "reverse_play")) {
       setTape((p) => ({ mode: verb, run: (p?.run ?? 0) + 1 }));
