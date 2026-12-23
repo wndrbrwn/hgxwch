@@ -1414,6 +1414,10 @@ def test_frequent_questions_are_answered_without_the_model(content, s, act, text
         ("왜 98%에서 끊겨요", "stuck_98"),
         ("번개 공지 아무도 안 올렸어요?", "party_notice"),
         ("은하수님 무슨 일 하세요?", "about_her"),
+        ("아직 저녁 안먹었어요", "no_dinner"),
+        ("괜찮아 화 안났어", "not_angry"),
+        ("저한테 하신 말이에요?", "to_me"),
+        ("7의 제곱이네요 49", "seven_square"),
     ],
 )
 def test_plain_questions_are_heard(said, topic):
