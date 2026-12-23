@@ -260,6 +260,11 @@ body,
   cursor: ew-resize;
   touch-action: none;
 }
+/* 이름과 날짜는 꺾지 않는다. 긴 글은 마지막 칸에서만 줄을 바꾼다 */
+.hp-body th,
+.hp-body td:not(:last-child) {
+  white-space: nowrap;
+}
 .hp-body table {
   border-collapse: collapse;
   border-color: #808080;
