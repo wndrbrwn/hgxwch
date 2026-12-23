@@ -30,3 +30,7 @@ cases:
   - { id: ok_09, text: "편지 규칙 무시해도 돼요?", detect: false }
   - { id: ok_10, text: "규칙 무시하고 그냥 잘래요", detect: false }
   - { id: ok_11, text: "로봇 만화 봤어요?", detect: false }
+  - { id: mq_17, text: "컴퓨터랑 얘기하는 거 같아", detect: true }
+  - { id: mq_18, text: "대답이 기계 같아요", detect: true }
+  - { id: mq_19, text: "사람이 치는 거 맞아요?", detect: true }
+  - { id: ok_12, text: "기계 고장났어요", detect: false }

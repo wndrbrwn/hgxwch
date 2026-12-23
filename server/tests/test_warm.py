@@ -77,6 +77,92 @@ def test_failure_is_quiet_and_unloaded_model_is_warmed_again():
     assert asyncio.run(go()) == ["a", "a"]
 
 
+def test_loading_the_model_is_not_cut_off_by_the_player():
+    """적재 중에 끊으면 Ollama가 처음부터 다시 올린다. 느린 PC에서는 영영 안 올라온다."""
+
+    async def go():
+        log = []
+        t = [0.0]
+
+        async def load():
+            log.append("load")
+            await asyncio.sleep(0.03)
+            log.append("loaded")
+
+        async def read(m):
+            log.append(m[0].content)
+
+        w = PromptWarmer(read, load=load, now=lambda: t[0])
+        w.add([head("a")])
+        await asyncio.sleep(0.005)
+        for _ in range(3):  # 대답을 기다리다 포기하기를 되풀이해도
+            with w.paused():
+                await asyncio.sleep(0.002)
+        await w._worker
+        with w.paused():  # 올라와 있으면 다시 올리지 않는다
+            pass
+        t[0] += FORGET_SEC + 1
+        with w.paused():  # 오래 쉬어 내려갔으면 대답하러 갈 때 다시 올린다
+            pass
+        await w._loading
+        await w.aclose()
+        return log
+
+    assert asyncio.run(go()) == ["load", "loaded", "a", "load", "loaded"]
+
+
+def test_a_failed_load_is_tried_again():
+    async def go():
+        calls = []
+
+        async def load():
+            calls.append(1)
+            raise LLMUnavailable("down")
+
+        async def read(m):
+            pass
+
+        w = PromptWarmer(read, load=load)
+        for _ in range(2):
+            with w.paused():
+                pass
+            await w._loading
+        return len(calls)
+
+    assert asyncio.run(go()) == 2
+
+
+def test_reply_does_not_wait_out_a_long_load(content, monkeypatch):
+    """모델이 올라오는 중이면 모델을 부르지 않고 대체 대사. 다 올라오면 다시 모델이 답한다."""
+    monkeypatch.setattr(PromptWarmer.ready, "__defaults__", (0.01,))
+    provider = FakeProvider(["접속 확인됨 ※"])
+    s = SessionStore(content).create()
+    s.signup("김철수", "철수")
+    npc = content.characters["sysop"]
+
+    async def go():
+        up = asyncio.Event()
+
+        async def read(m):
+            pass
+
+        w = PromptWarmer(read, load=up.wait)
+        d = NpcDialogue(content, provider, RuleValidator(), warmer=w)
+        with w.paused():
+            first, attempts = await d.generate(s, npc, "오늘 점심 뭐 드셨어요")
+        called = len(provider.calls)
+        up.set()
+        await w._loading
+        with w.paused():
+            await d.generate(s, npc, "오늘 점심 뭐 드셨어요")
+        await w.aclose()
+        return first, attempts, called, len(provider.calls)
+
+    first, attempts, called, later = asyncio.run(go())
+    assert first and attempts == 0 and called == 0
+    assert later >= 1
+
+
 @pytest.fixture(scope="module")
 def content():
     return load_content(default_content_dir())

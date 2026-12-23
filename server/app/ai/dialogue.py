@@ -649,7 +649,11 @@ class NpcDialogue:
         reasons: list[str] = []
         prompt = messages
         started = self._clock()
-        for _ in range(1 + MAX_RETRIES):
+        # 모델이 아직 올라오는 중이면 상한까지 세워 두지 않고 바로 써 둔 대사로 간다
+        ready = self._warmer is None or await self._warmer.ready()
+        if not ready:
+            reasons.append("loading")
+        for _ in range(1 + MAX_RETRIES if ready else 0):
             if attempts and self._budget > 0 and self._clock() - started >= self._budget:
                 reasons.append("budget")
                 break

@@ -201,3 +201,50 @@ def test_not_confessions(text):
 )
 def test_small_talk_first_pick(text, topic):
     assert small_talk(text)[0] == topic
+
+
+@pytest.mark.parametrize(
+    ("text", "items"),
+    [
+        ("은하수님이 우리 집 왔을 때 모른다고 했어요", {"doorstep"}),
+        ("누나가 찾아왔을 때 몰라요라고 했어요", {"doorstep"}),
+        # 남의 얘기, 전해 들은 말, 다른 거짓말은 문 앞 고백이 아니다
+        ("은하수님이 왔을 때 모른다고 했대요", set()),
+        ("은하수님이 왔을 때 브릿팝님이 모른다고 했어요", set()),
+        ("은하수님이 물어봤을 때 대학생이라고 거짓말했어요", set()),
+        ("은하수님이 로그 물어봤을 때 모른다고 했어요", set()),
+        # 문은 열었다. 안 열어줬다는 말은 받아 주되 고백으로 세지 않는다
+        ("제가 문을 안 열어줬어요", set()),
+    ],
+)
+def test_the_doorstep_confession_without_saying_i(text, items):
+    assert confession_items(text) - {"student_lie"} == items
+
+
+@pytest.mark.parametrize(
+    ("text", "first"),
+    [
+        ("창문에 누가 서 있어요", "window_man"),
+        ("불 꺼도 돼요?", "may_i"),
+        ("갑자기 불이 꺼졌어요", "dark"),
+        ("전화 받으면 안 돼요?", "may_i"),
+        ("나가면 안 돼요?", "leave_room"),
+        ("부모님 안 계세요", "stay"),
+        ("심장이 너무 빨리 뛰어요", "scared"),
+        ("여기 원래 이런 데예요?", "this_place"),
+        ("여자분이세요?", "man_woman"),
+        ("언제 제대하셨어요", "army"),
+    ],
+)
+def test_small_talk_goes_to_the_right_topic(text, first):
+    assert small_talk(text)[:1] == [first]
+
+
+@pytest.mark.parametrize("text", ["제 대화명이 바뀌었어요", "제 대화 보고 있어요?", "제대로 말해 주세요"])
+def test_my_chat_is_not_the_army(text):
+    assert "army" not in small_talk(text)
+
+
+def test_blaming_us_is_not_blaming_someone_else():
+    assert "your_fault" in small_talk("당신들 때문이잖아요")
+    assert "your_fault" not in small_talk("선생님 때문에 왔어요")

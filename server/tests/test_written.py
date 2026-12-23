@@ -8,6 +8,7 @@ import pytest
 
 from app.ai import NpcDialogue, RuleValidator
 from app.ai.attribution import others_of
+from app.ai.confirm import is_confirm_bait
 from app.ai.dialogue import parrots
 from app.ai.humanizer import Humanizer
 from app.ai.ownwords import keep_own_words
@@ -1103,3 +1104,250 @@ def test_questions_about_the_case_are_not_taken_as_the_players_own_trouble(text)
     from app.game.topics import _MINE
 
     assert not _MINE & set(small_talk(text)), small_talk(text)
+
+
+@pytest.mark.parametrize(
+    ("text", "topic"),
+    [
+        ("컴퓨터가 혼자 켜졌어요", "self_on"),
+        ("모뎀 소리가 자꾸 나요", "self_on"),
+        ("크리스마스에 뭐 했어요", "xmas"),
+        ("헐", "gasp"),
+        ("회사 가기 싫다", "no_work"),
+        ("삐삐에 이상한 번호가 찍혔어요", "pager_code"),
+        ("삐삐에 0222가 찍혔어요", "pager_code"),
+        ("오늘 며칠이에요", "today_date"),
+        ("목소리 듣고 싶어요", "voice"),
+        ("키보드 소리 들려요", "key_sound"),
+        ("옆에 누구 있어요?", "beside_you"),
+        ("오아시스 좋아해요?", "band"),
+        ("대학 어디 다녀요?", "college"),
+        ("다음에 뭐 하면 돼요?", "how_start"),
+        ("오늘은 그만 잘래요", "bye"),
+        ("읽고 있어요?", "no_reply"),
+        ("인원수가 이상해요", "head_count"),
+        ("누가 제일 의심스러워요", "who_did"),
+        ("왜 거짓말했어요", "honest"),
+        ("귀신 믿어요?", "ghost"),  # '정체를 묻는 말'로 잘못 막혀 써 둔 대사가 나가지 않았다
+    ],
+)
+def test_the_answer_fits_what_was_asked(content, s, text, topic):
+    s.clues.add("c_letter_v1")
+    assert small_talk(text)[0] == topic
+    for who in ("sysop", "byeolsatang", "britpop", "chulgeun", "dawn3am"):
+        assert written_line(content, s, content.characters[who], text) in content.smalltalk[who][topic]
+
+
+@pytest.mark.parametrize(
+    "text", ["HGXWCH 귀신이에요?", "물고기자리가 귀신 됐어요?", "사진에 귀신 있어요", "편지 쓴 거 유령 있죠"]
+)
+def test_asking_if_it_is_a_ghost_is_not_idle_talk(content, s, text):
+    for who in ("sysop", "britpop", "dawn3am"):
+        assert written_line(content, s, content.characters[who], text) not in content.smalltalk[who]["ghost"]
+
+
+@pytest.mark.parametrize(
+    ("text", "topic"),
+    [
+        ("photo.jpg 봤어요", "band"),
+        ("규칙 번호가 찍혔어요", "pager_code"),
+        ("대학 다닌다는 거 거짓말이에요", "college"),
+        ("상우 목소리 듣고 싶어요", "voice"),
+        ("제가 거짓말했어요", "honest"),
+    ],
+)
+def test_near_misses(text, topic):
+    assert topic not in small_talk(text)
+
+
+@pytest.mark.parametrize(
+    ("text", "topic"),
+    [
+        ("문 열어도 돼요?", "may_i"),
+        ("전화 받아도 돼요?", "may_i"),
+        ("자면 안 돼요?", "may_i"),
+        ("부모님이 싸워요", "home_trouble"),
+        ("아빠 회사가 망했대요", "home_trouble"),
+        ("돈이 없어요", "no_money"),
+        ("힘내요", "cheer_you"),
+        ("말 돌리지 마요", "dodge_call"),
+        ("아까 한 말이랑 다르잖아요", "dodge_call"),
+        ("오늘 밤 새울 거예요", "all_night"),
+        ("왜 웃어요", "why_laugh"),
+        ("괜찮아요?", "you_ok"),
+        ("옆방에 아무도 없는데 소리가 나요", "noise"),
+    ],
+)
+def test_worried_or_suspicious_players_are_answered(content, s, text, topic):
+    s.clues.add("c_letter_v1")
+    assert small_talk(text)[0] == topic
+    for who in ("sysop", "byeolsatang", "britpop", "chulgeun", "dawn3am"):
+        assert written_line(content, s, content.characters[who], text) in content.smalltalk[who][topic]
+
+
+@pytest.mark.parametrize(
+    ("text", "topic"),
+    [
+        ("선생님 싫어요", "insult"),
+        ("은하수님 전화번호 알아요?", "phone_ask"),
+        ("말 놔도 돼요?", "may_i"),
+        ("편지 버려도 돼요?", "may_i"),
+        ("규칙 4번 안 지켜도 돼요?", "home_trouble"),
+        ("상우네 집이 망했어요?", "home_trouble"),
+    ],
+)
+def test_near_misses_of_worries(text, topic):
+    assert topic not in small_talk(text)
+
+
+def test_being_beaten_at_home_shows_where_to_call():
+    from app.ai.written import outside_help
+
+    assert "112" in (outside_help("아빠가 때려요") or "")
+    assert outside_help("동생이 게임에서 때려요") is None
+
+
+@pytest.mark.parametrize(
+    "text", ["컴퓨터랑 얘기하는 거 같아", "대답이 기계 같아요", "사람이 치는 거 맞아요?"]
+)
+def test_doubts_about_a_person_are_answered_in_character(text):
+    from app.ai.humanizer import is_meta
+
+    assert is_meta(text)
+    assert not is_meta("기계 고장났어요") and not is_meta("컴퓨터랑 책상 샀어요")
+
+
+@pytest.mark.parametrize(
+    "text", ["제가 문을 안 열어줬어요", "그날 문 앞에 형이 왔었어요", "저 모른 척했어요"]
+)
+def test_eunhasu_lets_the_player_go_on_talking_about_that_day(content, pcbang, text):
+    line = written_line(content, pcbang, content.characters["eunhasu"], text)
+    assert line in content.fallback["act4"].by_npc["eunhasu"]["confession"]
+
+
+def test_after_the_confessions_nobody_asks_where_you_saw_his_name(content, pcbang):
+    text = "상우 형 얘기 좀 해주세요"
+    lines = content.fallback["act4"].by_npc
+    for who in ("sysop", "byeolsatang", "britpop", "dawn3am", "eunhasu"):
+        assert written_line(content, pcbang, content.characters[who], text) in lines[who]["sangwoo"]
+    pcbang.events_done.add("ev_confront")
+    for who in ("sysop", "byeolsatang", "britpop", "dawn3am", "eunhasu"):
+        assert written_line(content, pcbang, content.characters[who], text) in lines[who]["talk_him"]
+
+
+@pytest.mark.parametrize(
+    ("text", "topic"),
+    [
+        ("누가 누구예요?", "who_here"),
+        ("이제 끝난 거예요?", "is_over"),
+        ("다시 만날 수 있을까요", "meet_again"),
+        ("뒤에 누가 있어요", "watched"),
+        ("집에 가고 싶어요", "get_out"),
+        ("우리가 7명이네요", "seven_here"),
+        ("빈자리에 모니터가 켜져 있어요", "seat_23"),
+    ],
+)
+def test_more_words_across_the_table(content, pcbang, text, topic):
+    for who in ("sysop", "byeolsatang", "britpop", "dawn3am", "eunhasu"):
+        line = written_line(content, pcbang, content.characters[who], text)
+        assert line in content.fallback["act4"].by_npc[who][topic], (who, line)
+
+
+@pytest.fixture
+def night3(content):
+    s = SessionStore(content).create()
+    s.signup("김철수", "철수")
+    s.connect()
+    while s.act < 3:
+        s.clock.set_time(s.clock.night.end)
+        s.clock.next_night()
+    s.move("club")
+    s.move("chat_room")
+    s.clock.set_time(s.clock.night.start + timedelta(minutes=70))
+    s.clues |= {"c_letter_v1", "c_letter_v2", "c_letter_v3", "c_old_log_1", "c_log_plea"}
+    return s
+
+
+@pytest.mark.parametrize(
+    "text", ["왜 아무도 대답 안 했어요", "농담한 거 기억나요?", "Y2K 얘기로 왜 말 돌렸어요"]
+)
+def test_confronting_them_about_1997_is_not_small_talk(content, night3, text):
+    for who in ("sysop", "byeolsatang", "britpop", "dawn3am"):
+        line = written_line(content, night3, content.characters[who], text)
+        mine = content.smalltalk[who]
+        assert line not in mine["no_reply"] + mine["funny"] + content.fallback["act1"].by_npc[who].get(
+            "y2k", []
+        )
+        assert line in content.fallback["act3"].by_npc[who]["that_night"], (who, line)
+
+
+def test_asking_why_you_do_not_answer_me_is_still_about_now(content, s):
+    npc = content.characters["byeolsatang"]
+    assert written_line(content, s, npc, "왜 대답 안 해요") in content.smalltalk["byeolsatang"]["no_reply"]
+
+
+def test_night_three_still_has_the_lines_about_night_two(content, night3):
+    second = content.fallback["act2"].by_npc
+    npc = content.characters["byeolsatang"]
+    assert written_line(content, night3, npc, "동생 방 영상 봤어요") in second["byeolsatang"]["room_video"]
+    assert written_line(content, night3, npc, "홈페이지 방명록 봤어요") in second["byeolsatang"]["homepage"]
+
+
+@pytest.mark.parametrize("text", ["아저씨 회사 잘린 거 맞죠", "브릿팝님 여자친구 없죠"])
+def test_a_members_private_trouble_is_neither_confirmed_nor_consoled(content, night3, text):
+    npc = content.characters["byeolsatang"]
+    assert is_confirm_bait(text)
+    assert written_line(content, night3, npc, text) is None
+    assert chat_line(content, night3, npc, text) in content.smalltalk["byeolsatang"]["bait"]
+
+
+def test_a_strange_thing_is_answered_as_that_thing(content, night3):
+    npc = content.characters["byeolsatang"]
+    line = written_line(content, night3, npc, "아저씨 접속 위치가 이상해요")
+    assert line in content.fallback["act3"].by_npc["byeolsatang"]["chulgeun_missing"]
+
+
+@pytest.mark.parametrize(
+    ("text", "topic"),
+    [
+        ("로그 저장해도 돼요?", "log_talk"),
+        ("디스켓 어디서 싸게 사요", "disk_talk"),
+        ("사진 있어요?", "photo_talk"),
+        ("동생 있어요?", "sibling_talk"),
+        ("노량진 살아요 저", "my_place"),
+        ("새벽세시님은 어떤 사람이에요?", "member_like"),
+        ("31일에 몇 시에 만나요", "meet_time"),
+        ("게시판 글 누가 지웠어요", "post_gone"),
+        ("끝말잇기 할래요? 저부터 사과", "word_game"),
+        ("별빛통신은 언제 망할까요", "club_fate"),
+        ("이사 가야 되는데 짐이 너무 많아요", "house_move"),
+        ("다들 뭐 숨겨요?", "hiding"),
+        ("어제 말하다 만 거 뭐였죠", "last_talk"),
+    ],
+)
+def test_the_first_night_has_an_answer_for_things_of_later_nights(content, s, text, topic):
+    for who in ("sysop", "byeolsatang", "britpop", "chulgeun"):
+        line = written_line(content, s, content.characters[who], text)
+        assert line in content.smalltalk[who][topic], (who, line)
+
+
+@pytest.mark.parametrize(
+    "text", ["규칙 글자가 지워졌어요", "사진 속 사람이 바뀌었어요", "동생 방에서 소리가 나요"]
+)
+def test_later_night_things_stay_with_their_own_topic(text):
+    assert not {"post_gone", "photo_talk", "sibling_talk"} & set(small_talk(text))
+
+
+@pytest.mark.parametrize("who", ["sysop", "byeolsatang", "britpop", "chulgeun", "dawn3am"])
+def test_act_2_dodges_that_night(content, s, who):
+    s.clock.set_time(s.clock.night.end)
+    s.clock.next_night()
+    assert s.act == 2
+    line = written_line(content, s, content.characters[who], "그날 무슨 일 있었어요")
+    assert line in content.fallback["act2"].by_npc[who]["that_night"]
+
+
+def test_asking_where_someone_is_does_not_get_my_own_job(content, s):
+    for who in ("sysop", "byeolsatang", "britpop", "dawn3am"):
+        line = written_line(content, s, content.characters[who], "출근중 님 어디 갔어요")
+        assert line in content.smalltalk[who]["where_chulgeun"]

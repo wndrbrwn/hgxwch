@@ -29,6 +29,7 @@ from app.game.topics import (
     SHRUG,
     TOLD,
     WHO,
+    about_case,
     classify,
     idle_question,
     loose_topics,
@@ -42,6 +43,8 @@ _LASTING = (
     "work", "y2k", "birthday", "london", "meetup_1997", "pisces",
     "log_habit", "patrol", "counting", "family", "ghostwriting", "pcbang_seen",
 )  # fmt: skip
+# 3막에 새로 쓴 대사가 없으면 2막 것을 이어 쓰는 주제
+_STILL = ("homepage", "room_video", "elevator_5", "rule_gap")
 # 플레이어가 1997년 일을 직접 본 뒤에는 모르는 척하는 대사로 넘기지 않는다
 _PAST = {"meetup_1997", "pisces"}
 _PAST_SEEN = {"c_old_log_1", "c_log_meetup_notice", "c_log_plea"}
@@ -73,6 +76,7 @@ _AFTER: dict[tuple[int, str], str] = {
     (4, "that_night"): "ev_confront",
     (4, "police"): "ev_confront",
     (4, "our_house"): "ev_confront_eunhasu",
+    (4, "talk_him"): "ev_confront",
     (4, "old_log"): "ev_confront",  # 각자 털어놓는 장면 뒤에
     (4, "meetup_1997"): "ev_confront",
     (4, "disk"): "ev_confront_dawn",
@@ -80,6 +84,8 @@ _AFTER: dict[tuple[int, str], str] = {
 }
 # 정체·원인을 물어도 쓸 수 있는 대사. 수를 세거나, 못 읽었다고만 한다
 _NO_ANSWER = {"hgxwch_count", "struck_13"}
+# 그 일이 일어난 뒤에는 쓰지 않는 대사. 다 털어놓은 자리에서 '그 이름 어디서 봤어'라고 되묻지 않는다
+_BEFORE: dict[tuple[int, str], str] = {(4, "sangwoo"): "ev_confront"}
 MAX_HEARD = 32  # 긴 말은 주제 하나로 볼 수 없다
 
 
@@ -115,12 +121,20 @@ HELP_HURT = (
 )
 HELP_EMERGENCY = f"{OUTSIDE} 실제로 일어난 일이라면 게임을 멈추고 지금 119로 전화하세요."
 
+HELP_ABUSE = (
+    f"{OUTSIDE} 실제로 맞고 있다면 혼자 참지 마세요. 위험하면 112로, "
+    "이야기할 곳이 필요하면 청소년상담전화 1388로 전화하세요. 24시간 받습니다."
+)
+_BEATEN = re.compile(r"(엄마|아빠|부모님|아버지|어머니|새아빠|새엄마|삼촌).{0,8}(때려|때렸|때리|한테맞)")
+
 
 def outside_help(text: str) -> str | None:
     """정말로 한 말일 수 있을 때 화면에 함께 띄우는 실제 상담 안내."""
     topics = small_talk(text)
     if HURT in topics:
         return HELP_HURT
+    if _BEATEN.search(squash(text)):
+        return HELP_ABUSE
     return HELP_EMERGENCY if EMERGENCY in topics else None
 
 
@@ -225,8 +239,23 @@ def unknown_line(
 
 def topic_ready(s: GameSession, topic: str) -> bool:
     """이 막에서 이 주제의 대사를 써도 되나 (그 일이 이미 일어났나)."""
+    if _BEFORE.get((s.act, topic)) in s.events_done:
+        return False
     due = _AFTER.get((s.act, topic))
     return due is None or due in s.clues or due in s.events_done
+
+
+def _harmless(text: str) -> bool:
+    """이상현상 낱말이 들어 있어도 써 둔 대사로 답해도 되나 ('귀신 믿어요?' 같은 그냥 잡담).
+
+    이 방에 온 것이 귀신이냐고 묻는 말은 아니다.
+    """
+    if "pager_code" in small_talk(text):  # 삐삐에 0222가 찍혔다는 말. 적어 두라고만 한다
+        return True
+    rest = re.sub("귀신|유령", "", text)
+    return bool({"ghost", "scary_story"} & set(small_talk(text))) and not (
+        is_unexplained_question(rest) or about_case(text)
+    )
 
 
 def written_line(content: ContentBundle, s: GameSession, npc: Character, text: str) -> str | None:
@@ -236,7 +265,8 @@ def written_line(content: ContentBundle, s: GameSession, npc: Character, text: s
     herself = npc.id == "eunhasu" and s.act >= 4 and "really_you" in loose_topics(text)
     if is_confirm_bait(text) and not herself:
         return None
-    odd = is_unexplained_question(text)  # 정체·원인을 묻는 말. 설명이 아닌 대사만 쓴다
+    # 정체·원인을 묻는 말. 설명이 아닌 대사만 쓴다
+    odd = is_unexplained_question(text) and not _harmless(text)
     pools: list[list[str]] = []
     act = content.fallback.get(f"act{s.act}")
     by_topic = act.by_npc.get(npc.id, {}) if act is not None else {}
@@ -264,6 +294,9 @@ def written_line(content: ContentBundle, s: GameSession, npc: Character, text: s
     ):
         if not topic_ready(s, "photo"):  # 앨범 사진이 나오기 전에 사진을 물으면 아직 2막의 부스 사진 얘기다
             pools.append(content.fallback["act2"].by_npc.get(npc.id, {}).get("photo", []))
+    if not odd and s.act == 3 and "act2" in content.fallback:
+        second = content.fallback["act2"].by_npc.get(npc.id, {})
+        pools += [second[t] for t in _STILL if t in second and t in asked and t not in by_topic]
     if not odd and s.act in (2, 3) and "act1" in content.fallback:
         first = content.fallback["act1"].by_npc.get(npc.id, {})
         skip = _PAST if s.clues & _PAST_SEEN else set()
