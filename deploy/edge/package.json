@@ -1,0 +1,10 @@
+{
+  "name": "hgxwch-edge",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.ts",
+    "check": "wrangler deploy --dry-run",
+    "deploy": "wrangler deploy"
+  }
+}

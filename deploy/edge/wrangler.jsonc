@@ -1,0 +1,17 @@
+{
+  // 무료 플랜만 쓴다. 정적 파일 요청은 무료·무제한이고 /api 요청만 Worker를 거친다 (하루 10만 번).
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "hgxwch",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["enable_request_signal"],
+  "assets": {
+    "directory": "../../client/dist",
+    "run_worker_first": ["/api/*"]
+  },
+  "vars": {
+    // 배포 전에 Render가 준 주소로 바꾼다. 비밀이 아니다
+    "ORIGIN": "https://hgxwch-server.onrender.com"
+  }
+  // EDGE_SECRET은 여기 적지 않는다: npx wrangler secret put EDGE_SECRET
+}
