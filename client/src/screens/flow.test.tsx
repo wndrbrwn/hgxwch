@@ -118,12 +118,12 @@ describe("화면 전환 (mock)", () => {
     await waitFor(() => expect(s.current()).toBe("club"));
   });
 
-  it("세션 시작에 실패하면 시스템 줄을 띄운다", async () => {
+  it("세션 시작에 실패하면 전화를 다시 거는 화면이 남는다", async () => {
     const api = new MockApiClient({ delayMs: 0 });
     api.createSession = () => Promise.reject(new Error("down"));
     const err = vi.spyOn(console, "error").mockImplementation(() => {});
     render(<App api={api} />);
-    await waitFor(() => expect(screen.getByText(/통신 상태가 고르지 않습니다/)).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/접속 중입니다/)).toBeTruthy(), { timeout: 4000 });
     err.mockRestore();
   });
 

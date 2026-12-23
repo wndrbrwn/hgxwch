@@ -40,18 +40,7 @@ export const SCREEN_VIEWS: Record<Screen, () => ReactElement> = {
 export function ScreenRouter() {
   const { state } = useGame();
   const s = state.session;
-  if (!s && !state.log.length) return <Dialing />;
-  if (!s) {
-    return (
-      <div>
-        {state.log.map((l, i) => (
-          <div key={i} className="sys">
-            {l.kind === "system" ? l.text : ""}
-          </div>
-        ))}
-      </div>
-    );
-  }
+  if (!s) return <Dialing />;
   const cut = isCutOff(s);
   const View = cut ? CutOff : SCREEN_VIEWS[s.screen];
   // key로 화면이 바뀔 때 입력 상태를 새로 시작한다 (즉시 다시 그리기)

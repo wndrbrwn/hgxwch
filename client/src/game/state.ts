@@ -157,6 +157,8 @@ export type GameMsg =
   | { type: "sse"; event: SseEvent }
   | { type: "me"; text: string; to?: string }
   | { type: "system"; text: string }
+  /** 선이 끊겼다. 끝났다는 소식을 받지 못하는 "입력 중…"은 걷는다 */
+  | { type: "line_down"; text: string }
   | { type: "outside_close" }
   /** 재생기가 효과음 큐를 가져간 뒤 비운다 */
   | { type: "sfx_clear" }
@@ -256,7 +258,7 @@ function reduceMsg(state: GameState, msg: GameMsg): GameState {
     case "night": {
       let log: LogLine[] = [];
       for (const text of msg.monologue) log = pushLog(log, { kind: "aside", text });
-      return { ...initialGameState, session: msg.session, log, clues: state.clues, actSeen: state.actSeen, notes: state.notes, noteSeq: state.noteSeq, storySeq: state.storySeq, ownWords: state.ownWords };
+      return { ...initialGameState, session: msg.session, log, clues: state.clues, actSeen: state.actSeen, notes: state.notes, noteSeq: state.noteSeq, storySeq: state.storySeq, ownWords: state.ownWords, outside: state.outside };
     }
     case "note_read":
       return { ...state, notes: state.notes.map((x) => (x.n === msg.n ? { ...x, read: true } : x)) };
@@ -282,6 +284,8 @@ function reduceMsg(state: GameState, msg: GameMsg): GameState {
       return { ...state, outside: null };
     case "system":
       return { ...state, log: pushLog(state.log, { kind: "system", text: msg.text }) };
+    case "line_down":
+      return { ...state, typing: [], log: pushLog(state.log, { kind: "system", text: msg.text }) };
     case "chose":
       return { ...state, session: msg.session, stage: { ...state.stage, choice: null }, log: [], finale: msg.scene?.length ? msg.scene : null };
     case "finale_done":

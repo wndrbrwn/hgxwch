@@ -1,6 +1,6 @@
 // 실제 서버(FastAPI) 클라이언트. 경로와 헤더는 shared/openapi.json을 따른다.
 import { ApiError, type ApiClient } from "./client";
-import { parseSse } from "./sse";
+import { parseSse, SILENCE_MS } from "./sse";
 import type {
   ActionResult,
   BbsSearchResponse,
@@ -137,7 +137,7 @@ export class HttpApiClient implements ApiClient {
       accept: "text/event-stream",
     });
     if (!res.body) return;
-    yield* parseSse(res.body);
+    yield* parseSse(res.body, SILENCE_MS);
   }
 
   private path(suffix: string): string {

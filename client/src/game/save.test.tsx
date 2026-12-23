@@ -163,3 +163,13 @@ it("첫 세션이 늦으면 전화를 다시 거는 화면을 보이고, 이어�
     vi.useRealTimers();
   }
 });
+
+it("새로 고쳐도 게임 밖 안내가 남고, 창을 닫아도 남는 저장에는 적지 않는다", () => {
+  sessionStorage.clear();
+  localStorage.clear();
+  writeView("s9", { ...initialGameState, outside: "[게임 밖 안내] 109" });
+  expect(loadView("s9")?.outside).toBe("[게임 밖 안내] 109");
+  expect(JSON.stringify(localStorage)).not.toContain("109");
+  sessionStorage.clear();
+  expect(loadView("s9")?.outside).toBeNull();
+});

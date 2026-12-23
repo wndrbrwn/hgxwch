@@ -305,3 +305,18 @@ it("모뎀 화면의 독백은 메인 메뉴로 가면 걷힌다 (상태를 다�
   expect(reduce(modem, { type: "session", session: at("modem") }).log).toHaveLength(1);
   expect(reduce(modem, { type: "session", session: at("main_menu") }).log).toEqual([]);
 });
+
+it("선이 끊기면 입력 중 표시를 걷는다", () => {
+  const typing = reduce(initialGameState, { type: "sse", event: { type: "npc_typing", handle: "별사탕", typing: true } });
+  expect(typing.typing).toEqual(["별사탕"]);
+  const down = reduce(typing, { type: "line_down", text: "끊김" });
+  expect(down.typing).toEqual([]);
+  expect(down.log.at(-1)).toEqual({ kind: "system", text: "끊김" });
+});
+
+it("게임 밖 안내는 밤이 넘어가도 닫을 때까지 남는다", () => {
+  const s = { ...initialGameState, outside: "[게임 밖 안내] 109" };
+  const next = reduce(s, { type: "night", session: {} as SessionState, monologue: [] });
+  expect(next.outside).toBe(s.outside);
+  expect(reduce(next, { type: "outside_close" }).outside).toBeNull();
+});

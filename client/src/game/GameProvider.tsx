@@ -71,6 +71,8 @@ export function useGame(): GameApi {
 const CONN_ERROR = "*** 통신 상태가 고르지 않습니다. 다시 시도하십시오 ***";
 /** 진행을 봉해 두는 간격(ms) */
 export const SEAL_MS = 60_000;
+/** 게임을 열지 못했을 때 다시 거는 간격(ms) */
+export const START_RETRY_MS = [4000, 8000, 15_000, 30_000] as const;
 export const LINE_DOWN = "*** 통신 상태가 고르지 않습니다. 잠시만 기다리십시오 ***";
 export const LINE_UP = "*** 다시 이어졌습니다 ***";
 export const LINE_GONE = "*** 접속이 끊어졌습니다. 처음부터 다시 접속하십시오 ***";
@@ -96,29 +98,40 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
     for (const event of events) dispatch({ type: "sse", event });
   }, []);
 
-  // 세션 시작
+  // 세션 시작. 되지 않으면 간격을 늘려 가며 다시 건다 (여기서 멈추면 새로 고치는 수밖에 없다)
+  const alive = useRef(true);
   useEffect(() => {
-    if (started.current) return; // StrictMode 이중 실행 방지
+    alive.current = true;
+    const leave = () => {
+      alive.current = false;
+    };
+    if (started.current) return leave; // StrictMode 이중 실행 방지
     started.current = true;
-    void (async () => {
-      try {
-        const save = props.resume ? loadSave() : null;
-        if (save && api.resume) {
-          try {
-            return dispatch({ type: "resume", session: await api.resume(save.id, save.token), view: loadView(save.id) });
-          } catch (err) {
-            // 서버에서 사라진 세션이면 처음부터. 통신이 끊긴 것이면 저장을 지우지 않는다
-            if (!(err instanceof ApiError) || (err.status !== 404 && err.status !== 401 && err.status !== 403)) throw err;
-            clearSave();
-          }
+    const open = async () => {
+      const save = props.resume ? loadSave() : null;
+      if (save && api.resume) {
+        try {
+          return dispatch({ type: "resume", session: await api.resume(save.id, save.token), view: loadView(save.id) });
+        } catch (err) {
+          // 서버에서 사라진 세션이면 처음부터. 통신이 끊긴 것이면 저장을 지우지 않는다
+          if (!(err instanceof ApiError) || (err.status !== 404 && err.status !== 401 && err.status !== 403)) throw err;
+          clearSave();
         }
-        const res = await api.createSession({ difficulty: "normal", record_input: true });
-        dispatch({ type: "session", session: res.state });
-      } catch (err) {
-        console.error(err);
-        dispatch({ type: "system", text: CONN_ERROR });
+      }
+      const res = await api.createSession({ difficulty: "normal", record_input: true });
+      dispatch({ type: "session", session: res.state });
+    };
+    void (async () => {
+      for (let tries = 0; alive.current; tries++) {
+        try {
+          return await open();
+        } catch (err) {
+          console.error(err);
+          await new Promise((r) => setTimeout(r, START_RETRY_MS[Math.min(tries, START_RETRY_MS.length - 1)]));
+        }
       }
     })();
+    return leave;
     // resume은 처음 한 번만 본다
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api]);
@@ -202,7 +215,7 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
       onEvent: (event) => {
         if (!chosen.current) dispatch({ type: "sse", event });
       },
-      onDown: () => dispatch({ type: "system", text: LINE_DOWN }),
+      onDown: () => dispatch({ type: "line_down", text: LINE_DOWN }),
       onUp: () => dispatch({ type: "system", text: LINE_UP }),
       onGone: () => {
         clearSave();
@@ -247,7 +260,7 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
         }
       } catch (err) {
         console.error(err);
-        dispatch({ type: "system", text: CONN_ERROR });
+        dispatch({ type: "line_down", text: CONN_ERROR });
       }
     },
     [api],
@@ -270,7 +283,7 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
         }
       } catch (err) {
         console.error(err);
-        dispatch({ type: "system", text: CONN_ERROR });
+        dispatch({ type: "line_down", text: CONN_ERROR });
       }
     },
     [api],

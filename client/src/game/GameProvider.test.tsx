@@ -158,3 +158,21 @@ it("접속 연출은 Enter로 건너뛴다. 여러 번 눌러도 한 번만 건�
   expect(action).toHaveBeenCalledTimes(1);
   vi.useRealTimers();
 });
+
+it("첫 접속이 안 되면 다시 걸어서 게임을 연다", async () => {
+  vi.useFakeTimers();
+  const { START_RETRY_MS } = await import("./GameProvider");
+  const api = new MockApiClient({ delayMs: 0, random: () => 0 });
+  const create = vi.spyOn(api, "createSession").mockRejectedValueOnce(new TypeError("network"));
+  render(
+    <GameProvider api={api} timing={{ modemMs: 0, typeCps: 0, fx: 0 }}>
+      <Probe />
+    </GameProvider>,
+  );
+  await act(() => vi.advanceTimersByTimeAsync(START_RETRY_MS[0] - 100));
+  expect(screen.getByTestId("where").textContent).toMatch(/^- /);
+  await act(() => vi.advanceTimersByTimeAsync(200));
+  expect(create).toHaveBeenCalledTimes(2);
+  expect(screen.getByTestId("where").textContent).toMatch(/^member_check/);
+  vi.useRealTimers();
+});

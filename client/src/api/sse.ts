@@ -2,8 +2,29 @@
 // 판별은 JSON 안의 type 필드로 하고, event: 줄은 무시한다.
 import type { SseEvent } from "./types";
 
+/** 서버는 조용해도 15초마다 주석 줄을 보낸다. 이만큼 아무것도 없으면 선이 죽은 것으로 본다(ms) */
+export const SILENCE_MS = 45_000;
+
+/** 절전이나 망 전환으로 죽은 연결은 오류도 끝도 알려 주지 않는다. silenceMs 동안 한 바이트도 없으면 오류로 끝낸다 */
+async function readOrGiveUp(reader: ReadableStreamDefaultReader<Uint8Array>, silenceMs: number) {
+  if (silenceMs <= 0) return reader.read();
+  let t: ReturnType<typeof setTimeout> | undefined;
+  const silent = new Promise<never>((_, reject) => {
+    t = setTimeout(() => reject(new TypeError("스트림이 조용하다")), silenceMs);
+  });
+  try {
+    return await Promise.race([reader.read(), silent]);
+  } catch (err) {
+    reader.cancel().catch(() => undefined);
+    throw err;
+  } finally {
+    clearTimeout(t);
+  }
+}
+
 export async function* parseSse(
   stream: ReadableStream<Uint8Array>,
+  silenceMs = 0,
 ): AsyncGenerator<SseEvent> {
   const reader = stream.getReader();
   const decoder = new TextDecoder();
@@ -19,7 +40,7 @@ export async function* parseSse(
 
   try {
     for (;;) {
-      const { value, done } = await reader.read();
+      const { value, done } = await readOrGiveUp(reader, silenceMs);
       buf += done ? decoder.decode() : decoder.decode(value, { stream: true });
       let nl: number;
       while ((nl = buf.search(/\r\n|\r|\n/)) !== -1) {
