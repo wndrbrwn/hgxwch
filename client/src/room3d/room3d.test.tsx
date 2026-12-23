@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { initialGameState } from "../game/state";
 import type { SessionState } from "../api/types";
@@ -255,5 +255,9 @@ describe("화면 연결", () => {
     expect(screen.getByText("통신")).toBeTruthy();
     expect(document.querySelector(".room-on")).toBeNull();
     expect(screen.queryByText("F2 일어나기")).toBeNull();
+    // 일어설 방이 없으면 F2나 바깥을 눌러도 입력이 잠기지 않는다
+    fireEvent.keyDown(window, { key: "F2" });
+    expect(document.querySelector("[data-away]")).toBeNull();
+    expect(document.querySelector(".room-desk")!.hasAttribute("inert")).toBe(false);
   });
 });

@@ -109,6 +109,8 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
   onSleep.current = props.onSleep;
   const [away, setAway] = useState(false);
   const [ready, setReady] = useState(false);
+  // 방을 그리고 있나. 그리지 못하면 일어설 수 없다 (일어서면 다시 앉혀 줄 것이 없어 입력이 막힌다)
+  const drawing = useRef(false);
   // 마지막으로 만진 것이 손가락인가. 자판이 없으면 버튼이 있어야 걷고 다시 앉는다
   const [touch, setTouch] = useState(false);
   const [hud, setHud] = useState<{ label: string | null; line: string | null }>({ label: null, line: null });
@@ -120,7 +122,7 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
 
   const stand = useCallback(() => {
     const w = world.current;
-    if (w.mode !== "desk" || !info.current.canStand || !canvas.current?.width) return;
+    if (w.mode !== "desk" || !info.current.canStand || !drawing.current) return;
     w.mode = "rise";
     w.t0 = performance.now();
     w.keys.clear();
@@ -187,7 +189,11 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
   const { canStand, elsewhere } = props.info;
   useEffect(() => {
     if (!canStand) sit();
-  }, [canStand, sit]);
+    if (!elsewhere) return;
+    // 방을 더 그리지 않으므로 걸어가 앉는 모습 없이 바로 자리다 (입력줄이 잠긴 채 남지 않게)
+    world.current.mode = "desk";
+    setAway(false);
+  }, [canStand, elsewhere, sit]);
 
   // 새 글이 올라오면 멀리서도 들린다
   const count = props.info.lines.length ? props.info.lines.join("\n") : "";
@@ -446,6 +452,7 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
         setHud((h) => (h.label === text && h.line === line ? h : { label: text, line }));
       };
       raf = requestAnimationFrame(frame);
+      drawing.current = true;
       setReady(true);
       dispose = () => {
         world.current.stopTape?.(1);
@@ -459,6 +466,7 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
       stopped = true;
       cancelAnimationFrame(raf);
       dispose();
+      drawing.current = false;
       setReady(false);
     };
   }, [elsewhere, restored]);

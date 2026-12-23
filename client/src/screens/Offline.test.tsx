@@ -93,6 +93,7 @@ describe("자정 선택", () => {
     expect(screen.queryByText("/규칙 : 규칙 노트")).toBeNull(); // 고르는 동안에는 펼 수 없는 것을 보이지 않는다
     await type("7");
     expect(choose).not.toHaveBeenCalled();
+    expect(screen.getByText("없는 번호입니다.")).toBeTruthy();
     await type("2");
     expect(choose).toHaveBeenCalledWith({ choice: "mc_keep", recipients: [] });
   });

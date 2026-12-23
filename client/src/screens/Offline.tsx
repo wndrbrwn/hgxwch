@@ -1,6 +1,7 @@
 // 오프라인 장면 (4막 PC방). VHS로 찍은 화면 위에 날짜·재생 표시, 형광등, 노트북, 대화창이 얹힌다.
 // 정전은 조용히: 형광등은 하나씩 꺼지고, 소리·번쩍임·부드러운 전환은 없다 (horror_direction).
 import * as T from "../text/pcbang";
+import { NO_SUCH_NUMBER } from "../text/lists";
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ScrollPane } from "../fx/Monitor";
 import { PcbangWalk } from "../fx/PcbangWalk";
@@ -299,7 +300,7 @@ function Choices({ options }: { options: { id: string; label: string }[] }) {
     }
     if (step.kind === "page") return picked ? void send({ choice: "mc_page", reply_text: t.slice(0, 200) }) : setMsg(T.NOT_PICKED_UP);
     const o = options[Number(t) - 1];
-    if (!o) return;
+    if (!o) return setMsg(NO_SUCH_NUMBER);
     if (o.id === "mc_send") {
       setTo([]);
       setStep({ kind: "send" });
