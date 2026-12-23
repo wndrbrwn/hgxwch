@@ -22,6 +22,7 @@ from typing import Any
 
 import yaml
 
+CHOICE_WAIT = 300.0  # 선택지가 뜨기를 기다리는 실제 초
 DEFAULT = Path(__file__).parent / "playtests" / "full.yaml"
 
 
@@ -140,6 +141,11 @@ class Player:
             self.say("offline", line["offline"], line.get("to"))
         elif "choose" in line:
             res = self.call("POST", f"{self.path}/choices", line["choose"])
+            waited = time.monotonic()
+            # 자정 장면이 아직 끝나지 않았으면 선택지가 뜰 때까지 기다린다
+            while "not_midnight" in res.get("detail", "") and time.monotonic() - waited < CHOICE_WAIT:
+                time.sleep(1)
+                res = self.call("POST", f"{self.path}/choices", line["choose"])
             for ev in res.get("scene") or []:
                 self.show(ev)
             self.log("    ---- 2007 ----")

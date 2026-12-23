@@ -218,3 +218,14 @@ def test_nobody_brings_anything_when_nothing_was_said(content, s):
 def test_a_whispered_word_is_not_brought_up_at_the_table(content, s):
     text = _brought(content, s, ("cold", ["byeolsatang", "chulgeun"]), whisper=True)
     assert "귤" not in text and "빈자리 책상" not in text
+
+
+def test_the_camera_moves_to_the_empty_seat(content, s):
+    from app.game.recall import Told
+
+    s.told["cold"] = Told("n1", room={"chulgeun"})
+    s.events_done |= {"ev_arrive", "ev_seats", "ev_brought"}
+    s.clock.set_time(s.clock.night.start.replace(hour=21, minute=25))
+    out = [e for e in EventRunner(content).poll(s) if getattr(e, "event_id", "") == "ev_brought_seat"]
+    steps = [(e.step, getattr(e, "still", None)) for e in out]
+    assert steps[0] == ("vhs_still", "chulgeun_seat") and steps[1][0] == "narration"
