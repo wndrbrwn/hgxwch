@@ -28,6 +28,7 @@ def fill(s: GameSession, body: str) -> str:
         return body
     s.counters[tally.SEEN] = s.traces.erased
     on = s.traces.enabled
+    s.counters[tally.NONE] = int(on and not s.traces.erased)
     wait = s.waited[max(s.waited)] if s.waited else None  # 오늘 밤 것까지
     values = {
         "handle": (s.handle or "").replace("★", ""),

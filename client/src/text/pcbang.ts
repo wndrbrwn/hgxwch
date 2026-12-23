@@ -3,7 +3,7 @@ import { MEMO, MEMO_TITLE } from "./memo";
 
 /** 장면 id → 화면 위에 적히는 장소 */
 export const PLACES: Readonly<Record<string, string>> = { sc_pcbang: "신촌 사거리 PC방", sc_home: "집" };
-export const LABEL = { lights: "형광등", laptop: "노트북", still: "정지 화면", pcbang: "PC방", myRoom: "내 방", notebook: "수첩", hallway: "현관" } as const;
+export const LABEL = { lights: "형광등", laptop: "노트북", still: "정지 화면", pcbang: "PC방", myRoom: "내 방", notebook: "수첩", hallway: "현관", printout: "프린터 용지" } as const;
 export const timeLeft = (hms: string): string => `남은 시간 ${hms}`;
 
 /** 서버가 알아듣는 명령 값 (server TALK_COMMAND). 화면 문구가 아니므로 언어가 바뀌어도 이 값을 보낸다 */

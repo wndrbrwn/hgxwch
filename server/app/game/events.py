@@ -49,6 +49,7 @@ from app.api.models import (
     StoryVhsStillStep,
 )
 from app.content import ContentBundle
+from app.game import recall, tally
 from app.game.session import ChatLine, GameSession
 from app.game.traces import PiiFilter, TraceSelector, echo_text
 
@@ -712,7 +713,7 @@ class EventRunner:
                     StoryPlayAudioStep(**e, asset=arg["asset"], sec=arg.get("sec"), quiet=arg.get("quiet"))
                 ]
             case "vhs_still":
-                return [StoryVhsStillStep(**e, still=str(arg))]
+                return [StoryVhsStillStep(**e, still=tally.fill(s, recall.fill(s, str(arg))))]
             case "text_insert":
                 return [StoryTextInsertStep(**e, text=str(arg))]
             case "note_from":

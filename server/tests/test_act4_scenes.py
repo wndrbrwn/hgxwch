@@ -234,11 +234,30 @@ def test_the_camera_moves_to_the_empty_seat(content, s):
 # ------------------------------------------------------------------ 0000이 뽑아 온 집계
 
 
-@pytest.mark.parametrize(("erased_seen", "given"), [(3, True), (0, False), (None, False)])
-def test_the_printed_count_goes_only_to_someone_who_had_one(content, s, erased_seen, given):
-    if erased_seen is not None:
-        s.counters["erased_seen"] = erased_seen
+@pytest.mark.parametrize(
+    ("erased", "traces", "read", "event"),
+    [
+        (3, True, True, "ev_tally_paper"),
+        (0, True, True, "ev_tally_paper_zero"),
+        (0, False, True, None),
+        (3, True, False, None),
+    ],
+)
+def test_the_printed_count_follows_what_was_read(content, s, erased, traces, read, event):
+    from app.game import usage
+
+    for i in range(erased):
+        s.traces.record("n2", 2, f"지운 문장 {i}번")
+    s.traces.enabled = traces
+    if read:
+        usage.fill(s, content.bbs["bbs_a3_f_usage"].body)
     s.events_done |= {"ev_arrive", "ev_seats", "ev_brought", "ev_eunhasu", "ev_same_seat"}
     s.clock.set_time(s.clock.night.start.replace(hour=21, minute=50))
-    out = [e for e in EventRunner(content).poll(s) if getattr(e, "event_id", "") == "ev_tally_paper"]
-    assert bool(out) is given
+    runner, out = EventRunner(content), []
+    for _ in range(40):
+        out += runner.poll(s)
+        s.show_sec = (s.show_sec or 0.0) + 1
+    ids = {getattr(e, "event_id", "") for e in out}
+    stills = [e.still for e in out if getattr(e, "step", "") == "vhs_still"]
+    assert stills == ([f"tally_paper:{erased}:{s.handle}"] if event else [])
+    assert {i for i in ids if i.startswith("ev_tally")} == ({event} if event else set())
