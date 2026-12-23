@@ -3,13 +3,14 @@
 // mock 모드가 아니면 mock 코드가 dist에 아예 나오지 않는다.
 import type { ApiClient } from "./client";
 import { HttpApiClient } from "./http";
+import { clearSealed, loadSealed } from "../game/save";
 
 export async function createApiClient(): Promise<ApiClient> {
   if (import.meta.env.VITE_API_MODE === "mock") {
     const { MockApiClient } = await import("./mock/server");
     return new MockApiClient();
   }
-  return new HttpApiClient();
+  return new HttpApiClient("", undefined, { load: loadSealed, clear: clearSealed });
 }
 
 export type { ApiClient } from "./client";

@@ -23,6 +23,10 @@ export interface ApiClient {
   resume?(id: string, token: string): Promise<SessionState>;
   /** 지금 세션의 id·토큰 (이어서 접속용) */
   credentials?(): { id: string; token: string } | null;
+  /** 진행을 봉해 받아 온다. null이면 보관할 것이 없다. 보관하지 않는 클라이언트(mock)는 두지 않는다 */
+  save?(): Promise<string | null>;
+  /** 서버가 잠들어 사라진 세션을 되살렸을 때 불린다. 화면은 이 상태에 맞춘다 */
+  onRestored?: ((session: SessionState) => void) | null;
   getState(): Promise<SessionState>;
   action(action: GameAction): Promise<ActionResult>;
   /** 메시지 전송. 반응 이벤트를 SSE로 받는다. */

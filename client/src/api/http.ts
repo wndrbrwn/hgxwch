@@ -20,17 +20,39 @@ import type {
 
 type FetchFn = typeof fetch;
 
+/** 봉해 둔 진행을 꺼내는 곳 (브라우저 저장소) */
+export interface Vault {
+  load(id: string): string | null;
+  clear(): void;
+}
+/** 잠든 서버가 깨어나기를 기다리는 한도와 다시 묻는 간격(ms) */
+export const WAKE_MS = 90_000;
+export const WAKE_RETRY_MS = 4_000;
+const WAKING: ReadonlySet<number> = new Set([502, 503, 504]);
+
+interface Opts {
+  method: string;
+  body?: unknown;
+  signal?: AbortSignal;
+  accept?: string;
+  keepalive?: boolean;
+}
+
 export class HttpApiClient implements ApiClient {
   private sessionId: string | null = null;
   private token: string | null = null;
+  private restoring: Promise<boolean> | null = null;
+  onRestored: ((session: SessionState) => void) | null = null;
 
   constructor(
     private readonly baseUrl = "",
     private readonly fetchFn: FetchFn = (...args) => fetch(...args),
+    private readonly vault: Vault | null = null,
+    private readonly wakeRetryMs = WAKE_RETRY_MS,
   ) {}
 
   async createSession(req: CreateSessionRequest): Promise<CreateSessionResponse> {
-    const res = await this.request("/api/sessions", { method: "POST", body: req }, false);
+    const res = await this.waking("/api/sessions", { method: "POST", body: req }, false);
     const out = (await res.json()) as CreateSessionResponse;
     this.sessionId = out.session_id;
     this.token = out.token;
@@ -41,7 +63,8 @@ export class HttpApiClient implements ApiClient {
     this.sessionId = id;
     this.token = token;
     try {
-      return await this.getState();
+      const res = await this.waking(this.path("/state"), { method: "GET" });
+      return (await res.json()) as SessionState;
     } catch (err) {
       this.sessionId = null;
       this.token = null;
@@ -51,6 +74,12 @@ export class HttpApiClient implements ApiClient {
 
   credentials(): { id: string; token: string } | null {
     return this.sessionId && this.token ? { id: this.sessionId, token: this.token } : null;
+  }
+
+  async save(): Promise<string | null> {
+    // 탭이 가려지는 순간에도 보낸다
+    const res = await this.request(this.path("/save"), { method: "POST", keepalive: true });
+    return ((await res.json()) as { blob: string | null }).blob;
   }
 
   async getState(): Promise<SessionState> {
@@ -116,11 +145,54 @@ export class HttpApiClient implements ApiClient {
     return `/api/sessions/${encodeURIComponent(this.sessionId)}${suffix}`;
   }
 
-  private async request(
-    path: string,
-    opts: { method: string; body?: unknown; signal?: AbortSignal; accept?: string },
-    auth = true,
-  ): Promise<Response> {
+  /** 서버가 자고 있으면 깨어날 때까지 다시 묻는다. 게임을 열 때만 쓴다 */
+  private async waking(path: string, opts: Opts, auth = true): Promise<Response> {
+    const until = Date.now() + WAKE_MS;
+    const signal = AbortSignal.timeout(WAKE_MS);
+    for (;;) {
+      try {
+        return await this.request(path, { ...opts, signal }, auth);
+      } catch (err) {
+        if (!(err instanceof ApiError) || !WAKING.has(err.status) || Date.now() + this.wakeRetryMs >= until) throw err;
+        await new Promise((r) => setTimeout(r, this.wakeRetryMs));
+      }
+    }
+  }
+
+  /** 서버에서 세션이 사라졌으면 봉해 둔 진행으로 한 번 되살리고, 하려던 요청을 한 번 더 보낸다 */
+  private async request(path: string, opts: Opts, auth = true): Promise<Response> {
+    try {
+      return await this.send(path, opts, auth);
+    } catch (err) {
+      if (!auth || !(err instanceof ApiError) || err.status !== 404 || err.body?.code !== "session_not_found") throw err;
+      // 여러 요청이 한꺼번에 404를 받아도 되살리기는 한 번만 한다
+      this.restoring ??= this.restore().finally(() => {
+        this.restoring = null;
+      });
+      if (!(await this.restoring)) throw err;
+      return await this.send(path, opts, auth);
+    }
+  }
+
+  private async restore(): Promise<boolean> {
+    const blob = this.sessionId ? this.vault?.load(this.sessionId) : null;
+    if (!blob) return false;
+    try {
+      const res = await this.send("/api/sessions/restore", { method: "POST", body: { blob } }, false);
+      const out = (await res.json()) as CreateSessionResponse;
+      this.sessionId = out.session_id;
+      this.token = out.token;
+      this.onRestored?.(out.state);
+      return true;
+    } catch (err) {
+      if (!(err instanceof ApiError) || err.status !== 422) throw err;
+      // 깨졌거나 너무 오래된 것. 버리고 처음부터 시작하게 둔다
+      this.vault?.clear();
+      return false;
+    }
+  }
+
+  private async send(path: string, opts: Opts, auth: boolean): Promise<Response> {
     const headers: Record<string, string> = { Accept: opts.accept ?? "application/json" };
     if (opts.body !== undefined) headers["Content-Type"] = "application/json";
     if (auth && this.token) headers["X-Session-Token"] = this.token;
@@ -129,6 +201,7 @@ export class HttpApiClient implements ApiClient {
       headers,
       body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
       signal: opts.signal,
+      ...(opts.keepalive ? { keepalive: true } : {}),
     });
     if (!res.ok) {
       let body: ErrorBody | null = null;

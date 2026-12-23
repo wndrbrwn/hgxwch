@@ -75,6 +75,8 @@ export function loadSave(): Save | null {
 }
 export function writeSave(s: Save): void {
   try {
+    // 새 게임이 자리를 잡으면 지난 게임의 봉한 진행은 버린다
+    if (loadSave()?.id !== s.id && !loadSealed(s.id)) localStorage.removeItem(SEALED);
     localStorage.setItem(KEY, JSON.stringify(s));
   } catch {
     /* 저장이 막힌 브라우저에서는 이어하기만 없다 */
@@ -85,7 +87,32 @@ export function clearSave(): void {
     localStorage.removeItem(KEY);
     localStorage.removeItem(PLACE);
     localStorage.removeItem(ONCE);
+    localStorage.removeItem(SEALED);
     sessionStorage.removeItem(SNAP);
+  } catch {
+    /* 위와 같다 */
+  }
+}
+const SEALED = "hgxwch.sealed";
+/** 서버가 봉해 준 진행. 서버가 잠들어 세션이 사라지면 이것으로 되살린다. 내용은 서버만 읽을 수 있다 */
+export function loadSealed(id: string): string | null {
+  try {
+    const o = JSON.parse(localStorage.getItem(SEALED) ?? "null") as { id?: unknown; blob?: unknown } | null;
+    return o?.id === id && typeof o.blob === "string" && o.blob ? o.blob : null;
+  } catch {
+    return null;
+  }
+}
+export function writeSealed(id: string, blob: string): void {
+  try {
+    localStorage.setItem(SEALED, JSON.stringify({ id, blob }));
+  } catch {
+    /* 저장이 막히면 서버가 깨어 있는 동안만 이어진다 */
+  }
+}
+export function clearSealed(): void {
+  try {
+    localStorage.removeItem(SEALED);
   } catch {
     /* 위와 같다 */
   }

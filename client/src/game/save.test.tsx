@@ -4,7 +4,7 @@ import { MockApiClient } from "../api/mock/server";
 import { App } from "../App";
 import type { SessionState } from "../api/types";
 import { initialGameState, reduce } from "./state";
-import { loadSave, loadView, parseSave, saveLabel, writeSave, writeView } from "./save";
+import { loadSave, loadSealed, loadView, parseSave, saveLabel, writeSave, writeView } from "./save";
 
 class SaveApi extends MockApiClient {
   resumed: string | null = null;
@@ -101,4 +101,65 @@ describe("세션마다 한 번만 보여 줄 장면", () => {
     expect(b.firstTime("one", "hallway")).toBe(false);
     expect(b.firstTime("two", "walk")).toBe(true);
   });
+});
+
+describe("진행 보관", () => {
+  const hide = async (state: "hidden" | "visible") => {
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue(state);
+    await act(async () => void document.dispatchEvent(new Event("visibilitychange")));
+  };
+  afterEach(() => vi.restoreAllMocks());
+
+  it("탭이 가려지면 봉한 진행을 적어 두고, null을 받으면 있던 것을 덮어쓰지 않는다", async () => {
+    writeSave({ id: "s1", token: "t1", handle: "철수", clock: "" });
+    const save = vi.fn<() => Promise<string | null>>().mockResolvedValueOnce("B1").mockResolvedValue(null);
+    const api = Object.assign(new SaveApi({ delayMs: 0, random: () => 0 }), { save });
+    await start(api, "Enter");
+    await hide("visible");
+    expect(save).not.toHaveBeenCalled();
+    await hide("hidden");
+    expect(loadSealed("s1")).toBe("B1");
+    await hide("hidden");
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(loadSealed("s1")).toBe("B1");
+    // 다른 세션에는 쓰지 않고, 새 게임이 자리를 잡으면 버린다
+    expect(loadSealed("s2")).toBeNull();
+    writeSave({ id: "s2", token: "t2", handle: "영희", clock: "" });
+    expect(loadSealed("s1")).toBeNull();
+  });
+
+  it("되살린 세션의 상태로 화면을 맞춘다", async () => {
+    writeSave({ id: "s1", token: "t1", handle: "철수", clock: "" });
+    const api = new SaveApi({ delayMs: 0, random: () => 0 }) as SaveApi & { onRestored?: ((s: SessionState) => void) | null };
+    await start(api, "Enter");
+    const now = await api.getState();
+    await act(async () => api.onRestored?.({ ...now, handle: "철수", connected: true, screen: "main_menu" }));
+    expect(document.querySelector("[data-screen=main_menu]")).not.toBeNull();
+  });
+});
+
+it("첫 세션이 늦으면 전화를 다시 거는 화면을 보이고, 이어지면 걷는다", async () => {
+  vi.useFakeTimers();
+  try {
+    const api = new MockApiClient({ delayMs: 0, random: () => 0 });
+    const made = api.createSession.bind(api);
+    let open = () => {};
+    vi.spyOn(api, "createSession").mockImplementation((req) => new Promise((ok) => (open = () => void made(req).then(ok))));
+    render(<App api={api} timing={{ modemMs: 0, typeCps: 0, fx: 0 }} />);
+    const text = () => document.body.textContent ?? "";
+    expect(text()).not.toContain("ATDT");
+    await act(async () => vi.advanceTimersByTimeAsync(1600));
+    expect(text()).toContain("ATDT");
+    expect(text()).not.toContain("BUSY");
+    await act(async () => vi.advanceTimersByTimeAsync(12_000));
+    expect(text()).toContain("BUSY");
+    await act(async () => {
+      open();
+      await vi.advanceTimersByTimeAsync(10);
+    });
+    expect(document.querySelector("[data-screen=member_check]")).not.toBeNull();
+    expect(text()).not.toContain("BUSY");
+  } finally {
+    vi.useRealTimers();
+  }
 });

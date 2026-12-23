@@ -3,7 +3,7 @@ import { ApiError, type ApiClient } from "../api/client";
 import type { ActionResult, ChoiceRequest, GameAction, BbsSearchResponse, HomepagePage, LetterView, Screen, SseEvent } from "../api/types";
 import { loadSettings, saveSettings, fxIntensity, type Settings } from "./settings";
 import { finaleLines } from "../screens/Finale";
-import { clearSave, loadSave, loadView, writeSave, writeView } from "./save";
+import { clearSave, loadSave, loadView, writeSave, writeSealed, writeView } from "./save";
 import { keepStream } from "./stream";
 import { initialGameState, LOCAL_SCREENS, reduce, type GameState } from "./state";
 
@@ -69,6 +69,8 @@ export function useGame(): GameApi {
 }
 
 const CONN_ERROR = "*** 통신 상태가 고르지 않습니다. 다시 시도하십시오 ***";
+/** 진행을 봉해 두는 간격(ms) */
+export const SEAL_MS = 60_000;
 export const LINE_DOWN = "*** 통신 상태가 고르지 않습니다. 잠시만 기다리십시오 ***";
 export const LINE_UP = "*** 다시 이어졌습니다 ***";
 export const LINE_GONE = "*** 접속이 끊어졌습니다. 처음부터 다시 접속하십시오 ***";
@@ -141,6 +143,44 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
     };
     window.addEventListener("pagehide", keep);
     return () => window.removeEventListener("pagehide", keep);
+  }, [api]);
+
+  // 진행을 봉해 브라우저에 둔다. 무료 서버는 한동안 손님이 없으면 잠들고, 그때 세션이 사라진다
+  const seal = useCallback(async () => {
+    const c = api.credentials?.();
+    const playing = () => {
+      const s = latest.current.session;
+      return !!s?.handle && !s.ending && s.screen !== "ending" && !chosen.current;
+    };
+    if (!api.save || !c || !playing()) return;
+    try {
+      const blob = await api.save();
+      if (blob && playing()) writeSealed(c.id, blob);
+    } catch (err) {
+      console.warn(err); // 다음 차례에 다시 한다
+    }
+  }, [api]);
+  const sealing = state.session?.connected ?? false;
+  useEffect(() => {
+    if (!sealing) return;
+    const id = setInterval(() => void seal(), SEAL_MS);
+    return () => clearInterval(id);
+  }, [seal, sealing]);
+  useEffect(() => {
+    const hide = () => {
+      if (document.visibilityState === "hidden") void seal();
+    };
+    document.addEventListener("visibilitychange", hide);
+    return () => document.removeEventListener("visibilitychange", hide);
+  }, [seal]);
+  // 되살린 진행은 마지막으로 봉한 때의 것이라 조금 앞일 수 있다. 화면을 서버에 맞춘다
+  useEffect(() => {
+    api.onRestored = (session) => {
+      if (latest.current.session) dispatch({ type: "session", session, keepScreen: true });
+    };
+    return () => {
+      api.onRestored = null;
+    };
   }, [api]);
 
   // 서버 이벤트 스트림은 접속 중일 때만 연다 (접속 전에는 서버가 바로 끝낸다)
@@ -277,6 +317,7 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
     try {
       const res = await api.advance();
       dispatch({ type: "night", session: res.state, monologue: res.monologue });
+      void seal();
       return "next";
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
@@ -302,7 +343,7 @@ export function GameProvider(props: { api: ApiClient; timing?: Partial<Timing>; 
       dispatch({ type: "system", text: CONN_ERROR });
       return "no";
     }
-  }, [api, feed, move]);
+  }, [api, feed, move, seal]);
 
   const value = useMemo(
     () => ({ state, timing, settings, setSettings, move, choose, act, say, whisper, refresh, closeOutside, trace, getLetter, getHomepage, searchBbs, clearSfx, markActSeen, readNote, deleteNote, showStill, endFinale, advance }),

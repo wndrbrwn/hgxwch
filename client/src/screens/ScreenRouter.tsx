@@ -13,6 +13,7 @@ import { Letter } from "./Letter";
 import { MainMenu } from "./MainMenu";
 import { MemberCheck } from "./MemberCheck";
 import { Modem } from "./Modem";
+import { Dialing } from "./Dialing";
 import { Ending } from "./Ending";
 import { Offline } from "./Offline";
 import { OutsideNotice } from "./OutsideNotice";
@@ -39,6 +40,7 @@ export const SCREEN_VIEWS: Record<Screen, () => ReactElement> = {
 export function ScreenRouter() {
   const { state } = useGame();
   const s = state.session;
+  if (!s && !state.log.length) return <Dialing />;
   if (!s) {
     return (
       <div>
