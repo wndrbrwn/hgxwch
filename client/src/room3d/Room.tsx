@@ -1,12 +1,13 @@
 // 통신 화면을 둘러싼 방. 앉아 있으면 모니터(DOM) 뒤로 책상과 벽이 보이고, 일어나면 1인칭으로 방을 돌아다닌다.
 // 통신 화면은 그대로 붙어 있어서(치던 글도 남는다) 일어나 있는 동안에도 대화는 흘러가고, 3D 모니터에 비친다.
 // WebGL을 못 쓰면 방 없이 통신 화면만 보인다.
+import * as T from "../text/room";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { fitScale, SCREEN_H } from "../fx/crt";
 import { audioEngine, playMod, playSfx } from "../fx/sound";
 import { bake, bakeAll, Occluders } from "./bake";
 import { Atlas, createEngine, place, translation, type Camera, type Light, type Mesh, type MeshBuilder, type V3 } from "./engine";
-import { chores, label, newNight, settle, TAPE_END, TAPE_SEC, use, type Ctx, type RoomState } from "./chores";
+import { chores, label, newNight, settle, TAPE_SEC, use, type Ctx, type RoomState } from "./chores";
 import {
   BAKE_LIGHTS, LAMPS, buildChair, buildCurtain, buildDoor, buildFlake, buildFoot, buildFootShadow, buildFurniture, buildLamp, buildRamen, buildShell, buildSlips, CHAIR_IN, CHAIR_OUT,
   deskCamera, doorModel, FLAKES, flakeAt, GROUND_Y, LIE, STAND, type SpotId,
@@ -96,7 +97,7 @@ const KEYMAP: Readonly<Record<string, readonly ["forward" | "side" | "turn", num
   KeyA: ["side", -1], KeyD: ["side", 1], ArrowLeft: ["turn", -1], ArrowRight: ["turn", 1],
 };
 /** 손가락으로 하는 사람에게 보이는 걷기 버튼. 누르고 있는 동안 그 키를 누른 것과 같다 */
-const PAD = [["◀", "ArrowLeft", "왼쪽 보기"], ["▲", "KeyW", "앞으로"], ["▼", "KeyS", "뒤로"], ["▶", "ArrowRight", "오른쪽 보기"]] as const;
+const PAD = [["◀", "ArrowLeft", T.PAD.left], ["▲", "KeyW", T.PAD.forward], ["▼", "KeyS", T.PAD.back], ["▶", "ArrowRight", T.PAD.right]] as const;
 const USE_KEYS = new Set(["KeyE", "Space", "Enter", "NumpadEnter"]);
 
 /** onSleep: 이부자리에 누웠다. 밤이 끝났으면 true, 아직 잘 수 없으면 false */
@@ -328,7 +329,7 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
               if (ok || w.mode !== "lie") return;
               w.mode = "getup";
               w.t0 = performance.now();
-              w.queue = ["잠이 안 온다."];
+              w.queue = [T.CANT_SLEEP];
               w.lineAt = w.t0;
             });
           }
@@ -355,7 +356,7 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
           w.stopTape?.(3);
           w.stopTape = null;
           if (w.mode === "walk") {
-            w.queue = [...TAPE_END];
+            w.queue = [...T.TAPE_END];
             w.lineAt = now;
           }
         }
@@ -523,7 +524,7 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
       </div>
       {ready && !elsewhere && !away && canStand && (
         <button type="button" className="room-stand" tabIndex={-1} onMouseDown={(e) => e.preventDefault()} onClick={stand}>
-          F2 일어나기
+          {T.STAND}
         </button>
       )}
       {away && (
@@ -560,14 +561,14 @@ export function Room(props: { info: RoomInfo; onSleep?: () => Promise<boolean>; 
                 </button>
               ))}
               <button type="button" onClick={interact}>
-                만지기
+                {T.TOUCH}
               </button>
               <button type="button" onClick={sit}>
-                앉기
+                {T.SIT}
               </button>
             </div>
           ) : (
-            <div className="room-keys">이동 W A S D · 둘러보기 마우스/←→ · 앉기 F2</div>
+            <div className="room-keys">{T.KEYS}</div>
           )}
         </div>
       )}

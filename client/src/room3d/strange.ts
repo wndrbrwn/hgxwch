@@ -1,6 +1,7 @@
 // 방에서 조금씩 틀어지는 것들. 밤과 게임 시각만으로 정해지는 순수 함수다 (같은 때에 보면 늘 같다).
 // 놀래키지 않는다: 보고 있는 동안에는 바뀌지 않고, 설명도 하지 않는다 (CLAUDE.md 원칙 5·6).
 
+import { CHORE } from "../text/room";
 import { INK_222, INK_NIGHT } from "./ink";
 
 const T222 = 26 * 60 + 22;
@@ -52,11 +53,11 @@ export function strange(night: string, clock: string | null | undefined): Strang
     case "n2":
       return { ...base, feet: late ? "none" : now >= 25 * 60 ? "stop" : "pass", ajar: late ? 0.05 : 0 };
     case "n3":
-      return { ...base, feet: late ? "none" : "stop", ajar: late ? 0.12 : 0, memoExtra: "문 열어 주기", deadLine: late };
+      return { ...base, feet: late ? "none" : "stop", ajar: late ? 0.12 : 0, memoExtra: CHORE.extra, deadLine: late };
     case "n4":
       // 출근중의 접속 위치가 '반지하'로 찍히는 밤
-      return { ...base, feet: "stand", shoes: "dress", ajar: late ? 0.22 : 0.05, calendar: late ? 1997 : 1999, memoExtra: "문 열어 주기", deadLine: late };
+      return { ...base, feet: "stand", shoes: "dress", ajar: late ? 0.22 : 0.05, calendar: late ? 1997 : 1999, memoExtra: CHORE.extra, deadLine: late };
     default:
-      return { ...base, feet: "none", calendar: 1997, ajar: 0.22, memoExtra: "문 열어 주기" };
+      return { ...base, feet: "none", calendar: 1997, ajar: 0.22, memoExtra: CHORE.extra };
   }
 }

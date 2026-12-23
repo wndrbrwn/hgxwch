@@ -1,5 +1,6 @@
 // 방에서 하는 일: 물건을 만졌을 때의 말과 방 상태. 순수 함수다. 게임 판정과는 상관없고 서버에 알리지 않는다.
 // 말은 주인공의 짧은 혼잣말이다. 감정이나 이상한 일을 설명하지 않는다 (CLAUDE.md 원칙 6).
+import * as T from "../text/room";
 import type { SpotId } from "./room";
 import type { Strange } from "./strange";
 
@@ -57,10 +58,10 @@ export interface Chore {
 }
 export function chores(s: RoomState, odd: Strange): Chore[] {
   const list: Chore[] = [
-    { text: "보일러", done: s.boiler },
-    { text: "문 잠그기", done: s.locked },
-    { text: "커튼", done: s.curtain },
-    { text: "컵라면", done: s.ramen === "eaten" },
+    { text: T.CHORE.boiler, done: s.boiler },
+    { text: T.CHORE.lock, done: s.locked },
+    { text: T.CHORE.curtain, done: s.curtain },
+    { text: T.CHORE.ramen, done: s.ramen === "eaten" },
   ];
   return odd.memoExtra ? [...list, { text: odd.memoExtra, done: s.opened }] : list;
 }
@@ -68,29 +69,29 @@ export function chores(s: RoomState, odd: Strange): Chore[] {
 /** 가까이 갔을 때 보이는 이름. null이면 만질 수 없다 */
 export function label(id: SpotId, s: RoomState, c: Ctx): string {
   switch (id) {
-    case "computer": return "앉기";
-    case "phone": return "수화기 들기";
-    case "memo": return "할 일";
-    case "calendar": return "달력";
-    case "window": return s.curtain ? "커튼 걷기" : "커튼 치기";
-    case "books": return "책꽂이";
-    case "cassette": return s.playing ? "멈춤" : s.battery ? "틀기" : "카세트";
-    case "door": return c.knock && !s.doorOpen ? "문 열기" : s.doorOpen ? "문 닫기" : c.ajar ? "문 닫기" : s.locked ? "문 열기" : "문 잠그기";
-    case "boiler": return s.boiler ? "보일러 끄기" : "보일러 켜기";
-    case "light": return s.light ? "불 끄기" : "불 켜기";
+    case "computer": return T.DO.sit;
+    case "phone": return T.DO.phone;
+    case "memo": return T.DO.memo;
+    case "calendar": return T.DO.calendar;
+    case "window": return s.curtain ? T.DO.curtainOpen : T.DO.curtainClose;
+    case "books": return T.DO.books;
+    case "cassette": return s.playing ? T.DO.tapeStop : s.battery ? T.DO.tapePlay : T.DO.cassette;
+    case "door": return c.knock && !s.doorOpen ? T.DO.doorOpen : s.doorOpen ? T.DO.doorClose : c.ajar ? T.DO.doorClose : s.locked ? T.DO.doorOpen : T.DO.doorLock;
+    case "boiler": return s.boiler ? T.DO.boilerOff : T.DO.boilerOn;
+    case "light": return s.light ? T.DO.lightOff : T.DO.lightOn;
     case "ramen":
-      return s.ramen === "none" ? "물 올리기" : s.ramen === "boiling" ? (boiled(s, c.now) ? "물 붓기" : "커피포트") : s.ramen === "steeping" ? "컵라면" : s.ramen === "ready" ? "먹기" : "빈 컵";
-    case "bed": return c.sleepy ? "눕기" : "이부자리";
-    case "wardrobe": return "옷장";
-    case "slips": return "벽";
-    case "poster": return "포스터";
+      return s.ramen === "none" ? T.DO.boil : s.ramen === "boiling" ? (boiled(s, c.now) ? T.DO.pour : T.DO.pot) : s.ramen === "steeping" ? T.DO.ramen : s.ramen === "ready" ? T.DO.eat : T.DO.emptyCup;
+    case "bed": return c.sleepy ? T.DO.lie : T.DO.bedding;
+    case "wardrobe": return T.DO.wardrobe;
+    case "slips": return T.DO.wall;
+    case "poster": return T.DO.poster;
   }
 }
 
 export type Sound = "click" | "door" | "dial" | "line" | "pour" | "slurp";
 export interface Use {
   state: RoomState;
-  lines: string[];
+  lines: readonly string[];
   sound?: Sound;
   sit?: boolean;
   /** 누워서 밤을 끝낸다 */
@@ -101,69 +102,61 @@ export interface Use {
 
 /** 테이프가 씹히기까지 (초). 이 테이프를 끝까지 들은 적은 없다 */
 export const TAPE_SEC = 26;
-export const TAPE_END = ["테이프가 늘어졌다.", "늘 여기서 멈춘다."] as const;
-
-const BED: Readonly<Record<string, string[]>> = {
-  n1: ["눕지 않는다.", "누우면 아침이다."],
-  n2: ["담요에서 귤 냄새가 난다."],
-  n3: ["아침에 개어 놓고 나갔던 것 같은데."],
-  n4: ["따뜻하다.", "보일러는 아까 켰다."],
-};
 
 /** 만졌다. 새 상태와 혼잣말 */
 export function use(id: SpotId, s: RoomState, c: Ctx): Use {
-  const say = (...lines: string[]): Use => ({ state: s, lines });
+  const say = (lines: readonly string[]): Use => ({ state: s, lines });
   switch (id) {
     case "computer": return { state: s, lines: [], sit: true };
     case "light": return { state: { ...s, light: !s.light }, lines: [], sound: "click" };
-    case "boiler": return { state: { ...s, boiler: !s.boiler }, lines: s.boiler ? [] : ["엄마가 11도로 해 놨다."], sound: "click" };
+    case "boiler": return { state: { ...s, boiler: !s.boiler }, lines: s.boiler ? [] : T.SAY.boiler, sound: "click" };
     case "window": {
-      const lines = c.odd.feet === "stand" ? (s.curtain ? [] : ["구두다."]) : c.feetVisible && !s.curtain ? ["누가 지나간다."] : [];
+      const lines = c.odd.feet === "stand" ? (s.curtain ? [] : T.SAY.shoes) : c.feetVisible && !s.curtain ? T.SAY.passerby : [];
       return { state: { ...s, curtain: !s.curtain }, lines, sound: "click" };
     }
     case "door":
-      if (c.knock && !s.doorOpen) return { state: { ...s, doorOpen: true, opened: true }, lines: ["아무도 없다.", "신발은 두 켤레다."], sound: "door" };
+      if (c.knock && !s.doorOpen) return { state: { ...s, doorOpen: true, opened: true }, lines: T.SAY.knocked, sound: "door" };
       if (s.doorOpen) return { state: { ...s, doorOpen: false }, lines: [], sound: "door" };
-      if (c.ajar) return { state: { ...s, locked: true }, lines: s.locked ? ["잠갔는데."] : ["엄마가 열어 봤나."], sound: "door" };
-      if (s.locked) return { state: { ...s, doorOpen: true, opened: true }, lines: ["엄마는 잔다.", "신발장에 신발이 두 켤레 있다."], sound: "door" };
-      return { state: { ...s, locked: true }, lines: ["잠갔다."], sound: "click" };
+      if (c.ajar) return { state: { ...s, locked: true }, lines: s.locked ? T.SAY.relocked : T.SAY.ajar, sound: "door" };
+      if (s.locked) return { state: { ...s, doorOpen: true, opened: true }, lines: T.SAY.doorOpened, sound: "door" };
+      return { state: { ...s, locked: true }, lines: T.SAY.locked, sound: "click" };
     case "phone":
-      if (c.odd.deadLine) return say("아무 소리도 안 난다.", c.connected ? "화면은 아직 접속 중이다." : "선은 꽂혀 있다.");
-      return { state: s, lines: c.connected ? ["치이이이이.", "내가 접속해 있는 소리다."] : ["뚜─."], sound: c.connected ? "line" : "dial" };
+      if (c.odd.deadLine) return say(c.connected ? T.SAY.deadOnline : T.SAY.deadLine);
+      return { state: s, lines: c.connected ? T.SAY.lineOnline : T.SAY.dialTone, sound: c.connected ? "line" : "dial" };
     case "memo": {
       const list = chores(s, c.odd);
       const lines = [list.map((x) => (x.done ? `(${x.text})` : x.text)).join(" / ")];
-      if (c.odd.memoExtra) lines.push("내 글씨다.");
-      else if (list.every((x) => x.done)) lines.push("다 했다.");
+      if (c.odd.memoExtra) lines.push(T.MY_HANDWRITING);
+      else if (list.every((x) => x.done)) lines.push(T.ALL_DONE);
       return { state: s, lines };
     }
     case "calendar":
-      return c.odd.calendar === 1997 ? say("12월.", "21일에 동그라미가 쳐져 있다.") : say("원서 접수가 28일부터다.");
-    case "books": return say("수리탐구 II는 재작년 거다.", "앨범은 맨 끝에 꽂혀 있다.");
+      return c.odd.calendar === 1997 ? say(T.SAY.december97) : say(T.SAY.december99);
+    case "books": return say(T.SAY.books);
     case "cassette":
       if (s.playing) return { state: { ...s, playing: false }, lines: [], sound: "click", tape: "stop" };
-      if (s.battery) return { state: { ...s, playing: true }, lines: ["쌤 곡."], sound: "click", tape: "play" };
-      return say("쌤 곡. 볼펜 글씨다.", "건전지가 없다. 리모컨에 빼 썼다.");
+      if (s.battery) return { state: { ...s, playing: true }, lines: T.SAY.tapeOn, sound: "click", tape: "play" };
+      return say(T.SAY.noBattery);
     case "bed":
-      if (!s.battery && c.night !== "n1" && !c.sleepy) return { state: { ...s, battery: true }, lines: ["이불 밑에 리모컨이 있다.", "건전지 두 개를 뺐다."], sound: "click" };
-      if (c.sleepy) return { state: { ...s, light: false }, lines: ["불을 껐다."], sound: "click", sleep: true };
-      return say(...(BED[c.night] ?? ["눕지 않는다."]));
-    case "wardrobe": return c.night === "n3" || c.night === "n4" ? say("지퍼가 열려 있다.", "올렸다.") : say("고3 때 입던 잠바가 아직 있다.");
-    case "poster": return say("천문대에서 받은 거다.", "간 적은 없다. 별사탕이 우편으로 보냈다.");
+      if (!s.battery && c.night !== "n1" && !c.sleepy) return { state: { ...s, battery: true }, lines: T.SAY.batteries, sound: "click" };
+      if (c.sleepy) return { state: { ...s, light: false }, lines: T.SAY.lightsOut, sound: "click", sleep: true };
+      return say(T.BED[c.night] ?? T.NOT_YET_BED);
+    case "wardrobe": return c.night === "n3" || c.night === "n4" ? say(T.SAY.zipper) : say(T.SAY.jacket);
+    case "poster": return say(T.SAY.poster);
     case "slips": {
       const last = c.clues.slice(-3).map((x) => x.name);
-      return last.length ? say(`${c.clues.length}장 붙였다.`, last.join(" / ")) : say("벽지가 들떴다.");
+      return last.length ? say([T.slipCount(c.clues.length), last.join(" / ")]) : say(T.SAY.wallpaper);
     }
     case "ramen":
       switch (s.ramen) {
-        case "none": return { state: { ...s, ramen: "boiling", ramenAt: c.now + BOIL_MS }, lines: ["커피포트에 물을 올렸다."], sound: "click" };
+        case "none": return { state: { ...s, ramen: "boiling", ramenAt: c.now + BOIL_MS }, lines: T.SAY.boiling, sound: "click" };
         case "boiling":
           return boiled(s, c.now)
-            ? { state: { ...s, ramen: "steeping", ramenAt: c.now + STEEP_MS }, lines: ["부었다. 3분."], sound: "pour" }
-            : say("아직 안 끓는다.");
-        case "steeping": return say("젓가락으로 눌러 놨다.");
-        case "ready": return { state: { ...s, ramen: "eaten" }, lines: ["조금 불었다.", "국물까지 마셨다."], sound: "slurp" };
-        case "eaten": return say("내일 치운다.");
+            ? { state: { ...s, ramen: "steeping", ramenAt: c.now + STEEP_MS }, lines: T.SAY.poured, sound: "pour" }
+            : say(T.SAY.notYet);
+        case "steeping": return say(T.SAY.steeping);
+        case "ready": return { state: { ...s, ramen: "eaten" }, lines: T.SAY.ate, sound: "slurp" };
+        case "eaten": return say(T.SAY.tomorrow);
       }
   }
 }
