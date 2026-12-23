@@ -74,6 +74,18 @@ threads:
       - { npc: byeolsatang, text: "저번엔 Anne이라고 했는뎅", gap: 5 }
       - { npc: britpop, text: "Jane Anne", gap: 6 }
       - { npc: chulgeun, text: "이름이 긴 처자구려.", gap: 5 }
+  - id: ch_a2_fortune
+    night: n2
+    when: { time_gte: "01:05" }
+    until: "01:32"
+    cast: [byeolsatang, sysop]
+    lines:
+      - { npc: byeolsatang, text: "오늘 소띠 운세 귀인이 온대용^^", gap: 5 }
+      - { npc: sysop, text: "그거 어제 쥐띠 거임.", gap: 4 }
+      - { npc: byeolsatang, text: "헐", gap: 3 }
+      - { npc: sysop, text: "한 칸씩 밀어서 씀. 열두 개로 1년 버팀.", gap: 7 }
+      - { npc: byeolsatang, text: "그럼 내일 운세 미리 볼 수 있네용", gap: 6 }
+      - { npc: sysop, text: "31일까지만.", gap: 6 }
   - id: ch_a2_elevator
     night: n2
     when: { time_gte: "01:20" }

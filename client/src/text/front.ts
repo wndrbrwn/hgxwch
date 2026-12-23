@@ -41,6 +41,7 @@ export const MAIN = {
   club: "동호회 - 별빛통신",
   omok: "심심풀이 오목",
   typing: "타자 연습",
+  fortune: "오늘의 운세",
   settings: "환경 설정",
   quit: "접속 종료",
 } as const;
