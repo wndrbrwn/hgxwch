@@ -1214,3 +1214,39 @@ def test_doubts_about_a_person_are_answered_in_character(text):
 
     assert is_meta(text)
     assert not is_meta("기계 고장났어요") and not is_meta("컴퓨터랑 책상 샀어요")
+
+
+@pytest.mark.parametrize(
+    "text", ["제가 문을 안 열어줬어요", "그날 문 앞에 형이 왔었어요", "저 모른 척했어요"]
+)
+def test_eunhasu_lets_the_player_go_on_talking_about_that_day(content, pcbang, text):
+    line = written_line(content, pcbang, content.characters["eunhasu"], text)
+    assert line in content.fallback["act4"].by_npc["eunhasu"]["confession"]
+
+
+def test_after_the_confessions_nobody_asks_where_you_saw_his_name(content, pcbang):
+    text = "상우 형 얘기 좀 해주세요"
+    lines = content.fallback["act4"].by_npc
+    for who in ("sysop", "byeolsatang", "britpop", "dawn3am", "eunhasu"):
+        assert written_line(content, pcbang, content.characters[who], text) in lines[who]["sangwoo"]
+    pcbang.events_done.add("ev_confront")
+    for who in ("sysop", "byeolsatang", "britpop", "dawn3am", "eunhasu"):
+        assert written_line(content, pcbang, content.characters[who], text) in lines[who]["talk_him"]
+
+
+@pytest.mark.parametrize(
+    ("text", "topic"),
+    [
+        ("누가 누구예요?", "who_here"),
+        ("이제 끝난 거예요?", "is_over"),
+        ("다시 만날 수 있을까요", "meet_again"),
+        ("뒤에 누가 있어요", "watched"),
+        ("집에 가고 싶어요", "get_out"),
+        ("우리가 7명이네요", "seven_here"),
+        ("빈자리에 모니터가 켜져 있어요", "seat_23"),
+    ],
+)
+def test_more_words_across_the_table(content, pcbang, text, topic):
+    for who in ("sysop", "byeolsatang", "britpop", "dawn3am", "eunhasu"):
+        line = written_line(content, pcbang, content.characters[who], text)
+        assert line in content.fallback["act4"].by_npc[who][topic], (who, line)

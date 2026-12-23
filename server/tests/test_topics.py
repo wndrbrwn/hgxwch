@@ -201,3 +201,21 @@ def test_not_confessions(text):
 )
 def test_small_talk_first_pick(text, topic):
     assert small_talk(text)[0] == topic
+
+
+@pytest.mark.parametrize(
+    ("text", "items"),
+    [
+        ("은하수님이 우리 집 왔을 때 모른다고 했어요", {"doorstep"}),
+        ("누나가 찾아왔을 때 몰라요라고 했어요", {"doorstep"}),
+        # 남의 얘기, 전해 들은 말, 다른 거짓말은 문 앞 고백이 아니다
+        ("은하수님이 왔을 때 모른다고 했대요", set()),
+        ("은하수님이 왔을 때 브릿팝님이 모른다고 했어요", set()),
+        ("은하수님이 물어봤을 때 대학생이라고 거짓말했어요", set()),
+        ("은하수님이 로그 물어봤을 때 모른다고 했어요", set()),
+        # 문은 열었다. 안 열어줬다는 말은 받아 주되 고백으로 세지 않는다
+        ("제가 문을 안 열어줬어요", set()),
+    ],
+)
+def test_the_doorstep_confession_without_saying_i(text, items):
+    assert confession_items(text) - {"student_lie"} == items

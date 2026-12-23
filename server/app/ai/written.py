@@ -74,6 +74,7 @@ _AFTER: dict[tuple[int, str], str] = {
     (4, "that_night"): "ev_confront",
     (4, "police"): "ev_confront",
     (4, "our_house"): "ev_confront_eunhasu",
+    (4, "talk_him"): "ev_confront",
     (4, "old_log"): "ev_confront",  # 각자 털어놓는 장면 뒤에
     (4, "meetup_1997"): "ev_confront",
     (4, "disk"): "ev_confront_dawn",
@@ -81,6 +82,8 @@ _AFTER: dict[tuple[int, str], str] = {
 }
 # 정체·원인을 물어도 쓸 수 있는 대사. 수를 세거나, 못 읽었다고만 한다
 _NO_ANSWER = {"hgxwch_count", "struck_13"}
+# 그 일이 일어난 뒤에는 쓰지 않는 대사. 다 털어놓은 자리에서 '그 이름 어디서 봤어'라고 되묻지 않는다
+_BEFORE: dict[tuple[int, str], str] = {(4, "sangwoo"): "ev_confront"}
 MAX_HEARD = 32  # 긴 말은 주제 하나로 볼 수 없다
 
 
@@ -234,6 +237,8 @@ def unknown_line(
 
 def topic_ready(s: GameSession, topic: str) -> bool:
     """이 막에서 이 주제의 대사를 써도 되나 (그 일이 이미 일어났나)."""
+    if _BEFORE.get((s.act, topic)) in s.events_done:
+        return False
     due = _AFTER.get((s.act, topic))
     return due is None or due in s.clues or due in s.events_done
 
