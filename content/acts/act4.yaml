@@ -166,6 +166,7 @@ events:
     when: { all: [ { event_done: ev_same_seat }, { time_gte: "21:50" }, { counter_gte: { erased_seen: 1 } } ] }
     sequence:
       - npc_scripted: { npc: sysop, line: "집계 뽑아 왔음. 본인 거." }
+      - vhs_still: "tally_paper:{count}:{handle}"
       - narration: "0000이 접은 종이를 내민다. 양옆에 구멍이 뚫린 프린터 용지다. 대화명 아래에 숫자 하나만 찍혀 있다."
       - npc_scripted: { npc: sysop, line: "내용은 없음. 처음부터 안 봤음.", delay: 2 }
       - npc_scripted: { npc: dawn3am, line: "...제 건요", delay: 3 }
@@ -177,6 +178,7 @@ events:
     when: { all: [ { event_done: ev_same_seat }, { time_gte: "21:50" }, { counter_gte: { erased_none: 1 } } ] }
     sequence:
       - npc_scripted: { npc: sysop, line: "집계 뽑아 왔음. 본인 거." }
+      - vhs_still: "tally_paper:0:{handle}"
       - narration: "0000이 접은 종이를 내민다. 양옆에 구멍이 뚫린 프린터 용지다. 대화명 아래에 0이 찍혀 있다."
       - npc_scripted: { npc: britpop, line: "종이 아깝게.", delay: 2 }
       - npc_scripted: { npc: sysop, line: "0도 결과임.", delay: 2 }

@@ -7,6 +7,7 @@ import { nightEnd, NIGHT_ENDS } from "../scenes/nightEnd";
 import { hallway } from "../scenes/hallway";
 import { notebook, NOTEBOOKS, RULE_NOTE } from "../scenes/notebook";
 import { LAPTOP_SHOTS, pcbang, SEAT_GIFTS, SHOTS, type SeatGift } from "../scenes/pcbang";
+import { parsePrintout, printout } from "../scenes/printout";
 import { SceneCanvas } from "../scenes/SceneCanvas";
 import { useGame } from "../game/GameProvider";
 import { HALLWAY, PHONE_STILL, RULE_NOTE_STILL, STILL_ZOOM, TURN_STILL } from "../game/stills";
@@ -195,6 +196,15 @@ function NotebookShot({ id, corner, fallback }: { id: string; corner: boolean; f
   return <SceneCanvas def={def} className="room-scene" label="수첩" fallback={fallback} />;
 }
 
+/** 0000이 내민 프린터 용지. 수와 대화명은 id에 실려 온다 */
+function PrintoutShot({ id, fallback }: { id: string; fallback: ReactNode }) {
+  const def = useMemo(() => {
+    const p = parsePrintout(id)!;
+    return printout(p.count, p.handle);
+  }, [id]);
+  return <SceneCanvas def={def} className="room-scene" label="프린터 용지" fallback={fallback} />;
+}
+
 function HallwayShot({ fallback }: { fallback: ReactNode }) {
   const def = useMemo(hallway, []);
   return <SceneCanvas def={def} className="room-scene" label="현관" fallback={fallback} />;
@@ -202,7 +212,7 @@ function HallwayShot({ fallback }: { fallback: ReactNode }) {
 /** 책상 위에 편 것: 은하수의 수첩이거나 내 규칙 노트 */
 const isBook = (id: string) => id in NOTEBOOKS || id === RULE_NOTE;
 /** 3D로 찍는 정지 화면인가. 아니면 그림 파일 */
-export const isShot = (id: string) => id in SHOTS || id in NIGHT_ENDS || isBook(id) || id === HALLWAY;
+export const isShot = (id: string) => id in SHOTS || id in NIGHT_ENDS || isBook(id) || id === HALLWAY || parsePrintout(id) !== null;
 
 /** 이름으로 부르는 3D 컷: PC방 자리나 내 방 */
 export function SceneShot({ id, fallback }: { id: string; fallback: ReactNode }) {
@@ -220,7 +230,7 @@ export function Still({ id, lights = null, turn = null, corner = false, children
   if (isShot(id) && !flat)
     return (
       <div className="of-still shot" aria-label="정지 화면" data-still={id}>
-        {id === HALLWAY ? <HallwayShot fallback={<Flat onMount={flatten} />} /> : isBook(id) ? <NotebookShot id={id} corner={corner} fallback={<Flat onMount={flatten} />} /> : SHOTS[id] ? <PcbangShot id={id} lights={lights} turn={turn} fallback={<Flat onMount={flatten} />} /> : <NightEndShot id={id} fallback={<Flat onMount={flatten} />} />}
+        {parsePrintout(id) ? <PrintoutShot id={id} fallback={<Flat onMount={flatten} />} /> : id === HALLWAY ? <HallwayShot fallback={<Flat onMount={flatten} />} /> : isBook(id) ? <NotebookShot id={id} corner={corner} fallback={<Flat onMount={flatten} />} /> : SHOTS[id] ? <PcbangShot id={id} lights={lights} turn={turn} fallback={<Flat onMount={flatten} />} /> : <NightEndShot id={id} fallback={<Flat onMount={flatten} />} />}
         <span className="of-still-osd">▶ PLAY</span>
       </div>
     );
@@ -229,7 +239,7 @@ export function Still({ id, lights = null, turn = null, corner = false, children
       {missing ? (
         <img src="/assets/vhs/noise_03.png" alt="" style={style} />
       ) : (
-        <img src={`${STILL_DIR}/${encodeURIComponent(SEAT_GIFTS[id] ? WALK_STILL : id)}.png`} alt="" style={style} onError={() => setMissing(true)} />
+        <img src={`${STILL_DIR}/${encodeURIComponent(SEAT_GIFTS[id] ? WALK_STILL : parsePrintout(id) ? "sysop_back" : id)}.png`} alt="" style={style} onError={() => setMissing(true)} />
       )}
       {children && <div style={{ position: "absolute", inset: 0, ...style }}>{children}</div>}
       <span className="of-still-osd">❚❚ STILL</span>

@@ -253,5 +253,11 @@ def test_the_printed_count_follows_what_was_read(content, s, erased, traces, rea
         usage.fill(s, content.bbs["bbs_a3_f_usage"].body)
     s.events_done |= {"ev_arrive", "ev_seats", "ev_brought", "ev_eunhasu", "ev_same_seat"}
     s.clock.set_time(s.clock.night.start.replace(hour=21, minute=50))
-    ids = {getattr(e, "event_id", "") for e in EventRunner(content).poll(s)}
+    runner, out = EventRunner(content), []
+    for _ in range(40):
+        out += runner.poll(s)
+        s.show_sec = (s.show_sec or 0.0) + 1
+    ids = {getattr(e, "event_id", "") for e in out}
+    stills = [e.still for e in out if getattr(e, "step", "") == "vhs_still"]
+    assert stills == ([f"tally_paper:{erased}:{s.handle}"] if event else [])
     assert {i for i in ids if i.startswith("ev_tally")} == ({event} if event else set())
