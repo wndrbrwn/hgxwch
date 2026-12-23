@@ -62,7 +62,7 @@ from app.api.models import (
     SystemEvent,
     ViewServerLogsAction,
 )
-from app.game import GameError, GameSession, recall, room_tape, tells
+from app.game import GameError, GameSession, recall, room_tape, tells, usage
 from app.game.anomalies import PLACEHOLDER as NEIGHBORHOOD
 from app.game.anomalies import AnomalyScheduler
 from app.game.archive import list_logs, open_log
@@ -617,7 +617,7 @@ async def _do_action(request: Request, session_id: SessionId, token: Token, body
             tells.see_post(s, post.meta.id)
             tell_events = [*_tell_events(request, s), *_story_tick(request, s)]
             m = post.meta
-            body_now = body_at(post, s.clock.now)
+            body_now = usage.fill(s, body_at(post, s.clock.now))
             view = PostView(
                 id=m.id, board=m.board, handle=m.handle, date=m.date, title=post.title, body=body_now
             )

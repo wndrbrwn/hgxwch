@@ -16,6 +16,7 @@ from datetime import datetime
 from typing import Protocol
 
 from app.content.schemas import BbsPost
+from app.game import usage
 from app.textnorm import nfkc
 
 PUBLIC_BOARDS = frozenset({"자유게시판", "공지사항", "정보게시판"})
@@ -110,6 +111,8 @@ class BbsIndex:
                 continue
             if npc_id is not None and p.meta.board not in PUBLIC_BOARDS and p.meta.author != npc_id:
                 continue
+            if npc_id is not None and usage.has_slots(p.body):
+                continue  # 플레이어의 숫자가 들어가는 글이다. 빈칸째로 모델에 주지 않는다
             out.append(p)
         return out
 

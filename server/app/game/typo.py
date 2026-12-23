@@ -65,6 +65,7 @@ def notice(s: GameSession, channel: str, seen_by: list[str], text: str) -> None:
         return
     hit = find(text)
     if hit is not None:
+        s.counters["typos"] = s.counters.get("typos", 0) + 1  # usage.py의 이용 현황
         s.typo = Typo(*hit, s.night, len(s.chat_log), len(s.events_done), set(seen_by))
 
 
