@@ -551,6 +551,17 @@ _PLAIN = frozenset(
     "funny jobless dream ghost exam power_off quiet what_now praise insult no_reply photo_ask "
     "gift family_home sick tomorrow song leave_room hobby hiding worry grief".split()
 )
+# 플레이어 자신의 일로 들을 때만 맞는 주제. 사건이나 남의 얘기에 섞이면 뺀다 ('상우가 갈 데가 없다고 했죠')
+_MINE = frozenset(
+    "next_door who_did you_know miss_you missed wow thats_wrong my_secret promise believe_me evidence "
+    "remembered watching door_open not_my_words trip nowhere hard_day left_out see_me head_count in_on_it "
+    "stop_it praise_me lovers_fight see_you apologize window_man rings meet_me quit_club report curse "
+    "kicked angry know_me".split()
+)
+_ABOUT_CASE = re.compile(
+    r"사진|앨범|편지|규칙|디스켓|모니터|그사람|겨울에|은하수|(출근중|아저씨|새벽세시|브릿팝|별사탕|0000|시삽)(님|아저씨)?"
+    r"(이|가|은|는|네|한테|집|회사)"
+)
 # 죽고 싶다는 말은 남의 말을 옮길 때만 뺀다. 애매하면 플레이어의 말로 듣는다
 _NOT_ME = re.compile(r"(상우|물고기자리).*(다고|다는|댔|대요|대$)")
 
@@ -606,6 +617,8 @@ def small_talk(text: str) -> list[str]:
     found = [topic for topic, pat in SMALL_TALK.items() if re.search(pat, t, re.IGNORECASE)]
     if _STORY.search(t):
         found = [topic for topic in found if topic not in _PLAIN]
+    if _STORY.search(t) or _ABOUT_CASE.search(t):
+        found = [topic for topic in found if topic not in _MINE]
     if HURT in found and _NOT_ME.search(t):
         found.remove(HURT)
     return found

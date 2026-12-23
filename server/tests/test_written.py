@@ -1078,3 +1078,28 @@ def test_more_reactions(content, s, text, topic):
     assert small_talk(text)[0] == topic
     for who in ("sysop", "byeolsatang", "britpop", "chulgeun", "dawn3am"):
         assert written_line(content, s, content.characters[who], text) in content.smalltalk[who][topic]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "편지 보낸 범인이 누구예요",
+        "증거 사진 앨범에 있죠",
+        "상우가 용서해 줄까요",
+        "상우가 갈 데가 없다고 했죠",
+        "물고기자리가 여행 갔어요?",
+        "물고기자리 언제 탈퇴했어요",
+        "사진 속 사람이 제 방을 보고 있어요",
+        "사진 뒤에 창문 밖에 사람이 있어요",
+        "그 사람 화면에 글이 안 보여요",
+        "기억났어요 상우 형이에요",
+        "생각났어요 그 겨울에 누가 왔었어요",
+        "출근중 아저씨 집에서 쫓겨났어요?",
+        "로그 지운 증거 있어요",
+        "0000님이 범인이죠",
+    ],
+)
+def test_questions_about_the_case_are_not_taken_as_the_players_own_trouble(text):
+    from app.game.topics import _MINE
+
+    assert not _MINE & set(small_talk(text)), small_talk(text)
