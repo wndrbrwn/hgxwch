@@ -73,6 +73,7 @@ from app.game.events import EventRunner
 from app.game.homepage import read_page
 from app.game.letters import build_letter, edit_letter
 from app.game.live import LiveRules
+from app.game.memo import memo_view
 from app.game.seal import SessionSealer
 from app.game.server_logs import view_server_logs
 from app.game.session import SENT_MSGS_KEEP, SentMessage
@@ -274,16 +275,28 @@ def _state(request: Request, s: GameSession) -> SessionState:
     if dialogue is not None:
         state.line = s.line_sent = dialogue.line_view(s)
     content = request.app.state.content
+    state.memo = s.memo_sent = memo_view(content, s)
     clues = {c.id: c for a in content.acts.values() for c in a.clues}
     clues |= {c.id: c for c in content.common.reaction_clues}  # 규칙을 어겼을 때의 반응 단서
-    tell_names = {t.id: t.name for t in content.common.tell_clues}
+    tell = {t.id: t for t in content.common.tell_clues}
     state.clues = [
         ClueView(id=i, name=clues[i].name, description=clues[i].description)
         if i in clues
-        else ClueView(id=i, name=tell_names.get(i, i), description="")
+        else ClueView(id=i, name=tell[i].name, description=tell[i].description)
+        if i in tell
+        else ClueView(id=i, name=i, description="")
         for i in sorted(s.clues)
     ]
     return state
+
+
+def _memo_patch(request: Request, s: GameSession) -> list[StatePatchEvent]:
+    """할 일 종이가 바뀌었으면 알린다. 처음 받은 상태 뒤로 달라진 것만."""
+    view = memo_view(request.app.state.content, s)
+    if view == (s.memo_sent or []):
+        return []
+    s.memo_sent = view
+    return [StatePatchEvent(patch=SessionStatePatch(memo=view))]
 
 
 def _line_patch(request: Request, s: GameSession) -> list[StatePatchEvent]:
@@ -489,7 +502,7 @@ async def _answer(
             line = f"data: {event.model_dump_json()}\n\n"
             sent.lines.append(line)
             yield line
-    for patch in _line_patch(request, session):
+    for patch in [*_line_patch(request, session), *_memo_patch(request, session)]:
         line = f"data: {patch.model_dump_json(exclude_none=True)}\n\n"
         sent.lines.append(line)
         yield line
@@ -537,10 +550,18 @@ async def stream_events(request: Request, session_id: SessionId, token: Token) -
             request.app.state.sessions.touch(s.session_id)  # 스트림을 열어 둔 동안은 쉬는 세션이 아니다
             polled = runner.poll(s)
             ticked = [*polled, *live.tick(s, polled), *_story_tick(request, s), *chatter.tick(s)]
+            ticked += _tell_events(request, s)  # 노트에 먼저 적고 말버릇은 나중에 들었을 때
             if returner is not None:
                 ticked += returner.tick(s)
             for event in _shown(
-                s, [*ticked, *_end_night_if_over(s), *_clock_patch(s, clock_sent), *_line_patch(request, s)]
+                s,
+                [
+                    *ticked,
+                    *_end_night_if_over(s),
+                    *_clock_patch(s, clock_sent),
+                    *_line_patch(request, s),
+                    *_memo_patch(request, s),
+                ],
             ):
                 yield f"data: {event.model_dump_json(by_alias=True, exclude_none=True)}\n\n"
                 last_sent = time.monotonic()
@@ -565,7 +586,8 @@ async def do_action(
 ) -> ActionResult:
     """조사 행동. 판정은 전부 서버. 1막은 signup, move까지 (나머지는 이후 작업)."""
     result = await _do_action(request, session_id, token, body)
-    result.events = _shown(_find(request, session_id, token), result.events)
+    s = _find(request, session_id, token)
+    result.events = [*_shown(s, result.events), *_memo_patch(request, s)]
     return result
 
 

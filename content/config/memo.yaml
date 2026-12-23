@@ -1,0 +1,144 @@
+# 모니터 옆 할 일 종이. 플레이어가 "지금 뭘 하면 되지"를 주인공의 말로 안다 (SessionState.memo).
+# - 주인공이 자기 보려고 적은 메모다. 안내문·존댓말·느낌표를 쓰지 않는다. 한 줄 22자, 한 밤에 보이는 줄은 6줄까지
+# - 무엇을 해 보라까지만 적는다. 작성자·진상·이상한 일의 이유는 적지 않는다 (CLAUDE.md 원칙 6)
+# - when이 맞으면 적히고(없으면 처음부터), done_when이 맞으면 줄이 그어지고, gone_when이 맞으면 떼어 낸다
+# - {notes}는 규칙 노트에 쓴 사람을 적은 규칙 수, {rules}는 지금까지 받은 편지의 규칙 수
+# ai_tell: 에이전트가 씀
+
+items:
+  # ===================== 12/27 =====================
+  - id: m1_ask
+    nights: [n1]
+    text: "은하수 왜 안 오는지 묻기"
+    done_when:
+      any:
+        - { topic_asked: { npc: byeolsatang, topic: eunhasu_missing } }
+        - { topic_asked: { npc: sysop, topic: eunhasu_missing } }
+        - { topic_asked: { npc: chulgeun, topic: eunhasu_missing } }
+        - { topic_asked: { npc: britpop, topic: eunhasu_missing } }
+        - { topic_asked: { npc: dawn3am, topic: eunhasu_missing } }
+        - { clue: c_last_login }
+  - id: m1_post
+    nights: [n1]
+    text: "게시판에서 은하수 글 찾기"
+    done_when: { clue: c_last_login }
+  - id: m1_letter
+    nights: [n1]
+    text: "편지 읽기 (/편지)"
+    when: { event_done: ev_hgxwch_first_join }
+    done_when: { seen: "letter:r1" }
+  - id: m1_rule5
+    nights: [n1]
+    text: "5번 규칙은 누가 끼웠나"
+    when: { all: [ { seen: "letter:r5" }, { event_done: ev_hgxwch_first_join } ] }
+    done_when: { notes_gte: 1 }
+  - id: m1_222
+    nights: [n1]
+    text: "2시 22분까지 있어 보기"
+    when: { all: [ { clue: c_last_login }, { event_done: ev_hgxwch_first_join } ] }
+    done_when: { event_done: ev_222 }
+
+  # ===================== 12/28 =====================
+  - id: m2_compare
+    nights: [n2]
+    text: "어제 편지랑 비교하기"
+    when: { event_done: ev_letter_v2 }
+    done_when: { seen: "letter:r7" }
+  - id: m2_notes
+    nights: [n2]
+    text: "쓴 사람 찾기 {notes}/{rules}"
+    when: { event_done: ev_letter_v2 }
+    done_when: { notes_gte: 3 }
+  - id: m2_home
+    nights: [n2]
+    text: "은하수 홈피 주소 묻기"
+    done_when: { clue: c_homepage }
+  - id: m2_tape
+    nights: [n2]
+    text: "홈피에 있는 영상 보기"
+    when: { clue: c_homepage }
+    done_when: { clue: c_room_video }
+  - id: m2_secret
+    nights: [n2]
+    text: "비밀번호. 삐삐 숫자?"
+    when: { clue: c_homepage }
+    done_when: { clue: c_seven_houses }
+  - id: m2_222
+    nights: [n2]
+    text: "2시 22분. 인사할까 말까"
+    when: { seen: "letter:r7" }
+    done_when: { event_done: ev_222_dilemma }
+
+  # ===================== 12/29 =====================
+  - id: m3_letter
+    nights: [n3]
+    text: "빈 번호에 뭐가 들어갔나"
+    when: { event_done: ev_letter_v3 }
+    done_when: { seen: "letter:r8" }
+  - id: m3_star
+    nights: [n3]
+    text: "★ 붙일까 (/대화명)"
+    when: { seen: "letter:r9" }
+    done_when: { handle_starred: true }
+  - id: m3_notes
+    nights: [n3]
+    text: "쓴 사람 찾기 {notes}/{rules}"
+    done_when: { notes_gte: 6 }
+  - id: m3_chulgeun
+    nights: [n3]
+    text: "출근중 아저씨 어디 갔나"
+    done_when:
+      any:
+        - { topic_asked: { npc: byeolsatang, topic: chulgeun_missing } }
+        - { topic_asked: { npc: sysop, topic: chulgeun_missing } }
+        - { topic_asked: { npc: britpop, topic: chulgeun_missing } }
+        - { topic_asked: { npc: dawn3am, topic: chulgeun_missing } }
+  - id: m3_222
+    nights: [n3]
+    text: "2시 22분에 또 오나"
+    done_when: { event_done: ev_222_n3 }
+
+  # ===================== 12/30 =====================
+  - id: m4_notes
+    nights: [n4]
+    text: "쓴 사람 찾기 {notes}/{rules}"
+    done_when: { notes_gte: 9 }
+  - id: m4_photo
+    nights: [n4]
+    text: "별사탕 사진 크게 보기"
+    when: { event_done: ev_photo_room }
+    done_when: { clue: c_photo_my_room }
+  - id: m4_archive
+    nights: [n4]
+    text: "97년 로그. 새벽세시 자료실"
+    when: { event_done: ev_dawn_disk }
+    done_when: { clue: c_log_last }
+  - id: m4_mod
+    nights: [n4]
+    text: "222.MOD 들어 보기"
+    done_when: { clue: c_mod_familiar }
+  - id: m4_222
+    nights: [n4]
+    text: "2시 22분"
+    done_when: { event_done: ev_222_n4 }
+
+  # ===================== 12/31 =====================
+  - id: m5_letter
+    nights: [n5]
+    text: "보낸 사람 없는 편지"
+    gone_when: { flag: left_home }
+    done_when: { seen: "letter:r12" }
+  - id: m5_go
+    nights: [n5]
+    text: "9시. 신촌 PC방"
+    gone_when: { flag: left_home }
+  - id: m5_accuse
+    nights: [n5]
+    text: "쓴 사람한테 직접 묻기"
+    when: { flag: confront_done }
+    done_when: { accused_gte: 1 }
+  - id: m5_tell
+    nights: [n5]
+    text: "은하수한테 할 말"
+    when: { event_done: ev_mod_names }
+    done_when: { flag: confessed_all }

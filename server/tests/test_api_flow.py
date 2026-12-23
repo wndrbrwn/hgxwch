@@ -377,7 +377,9 @@ def test_pcbang_counter_does_not_answer_at_home(client):
         s.clock.next_night()
     s.scene = "sc_home"
     body = {"type": "command", "command": "/말걸기", "target": "counter"}
-    assert client.post(f"{base}/actions", headers=h, json=body).json()["events"] == []
+    events = client.post(f"{base}/actions", headers=h, json=body).json()["events"]
+    # 할 일 종이가 바뀐 것은 따라올 수 있다. 카운터는 대답하지 않는다
+    assert all(e["type"] == "state_patch" and set(e["patch"]) == {"memo"} for e in events)
     assert "counter_phone" not in s.areas
 
 

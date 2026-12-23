@@ -226,6 +226,30 @@ class LeakTerms(Strict):
     terms: dict[FactId, list[str]] = Field(default_factory=dict)
 
 
+MEMO_LINE_MAX = 22  # 모니터 옆 종이 한 줄에 들어가는 글자 수
+
+
+class MemoLine(Strict):
+    """할 일 종이 한 줄 (config/memo.yaml). when이 맞으면 적히고 done_when이 맞으면 줄이 그어진다."""
+
+    id: str
+    nights: list[str] = Field(min_length=1)
+    text: str = Field(min_length=1)
+    when: Condition | None = None
+    done_when: Condition | None = None
+    gone_when: Condition | None = None
+
+    @model_validator(mode="after")
+    def _fits_one_line(self) -> MemoLine:
+        if len(self.text.format(notes=12, rules=12)) > MEMO_LINE_MAX:
+            raise ValueError(f"{self.id}: 한 줄 {MEMO_LINE_MAX}자를 넘는다")
+        return self
+
+
+class MemoFile(Strict):
+    items: list[MemoLine] = Field(default_factory=list)
+
+
 class Difficulty(Strict):
     modes: dict[str, DifficultyMode]
     penalties: list[Penalty]
@@ -546,6 +570,7 @@ class TellClue(Strict):
     rule: RuleId | list[RuleId]
     requires_seen: list[str] = []
     unlock_when: Condition | None = None
+    description: str = ""  # 푼 뒤 규칙 노트에 보이는 말. 플레이어가 본 두 가지를 나란히 놓기만 한다
     note: str | None = None
 
     @property
@@ -593,11 +618,15 @@ class ChatterThread(Strict):
     """회원들끼리 주고받는 수다 한 줄기 (chatter/*.yaml). 정해진 문장만 쓴다."""
 
     id: Annotated[str, Field(pattern=r"^ch_[a-z0-9_]+$")]
-    night: str
+    night: str | list[str]  # 여러 밤을 적으면 그중 먼저 맞는 밤에 한 번만 나온다
     when: Condition | None = None
     until: HHMM | None = None
     cast: list[str] = Field(min_length=1)
     lines: list[ChatterLine] = Field(min_length=1)
+
+    @property
+    def nights(self) -> list[str]:
+        return [self.night] if isinstance(self.night, str) else self.night
 
     @model_validator(mode="after")
     def _speakers_in_cast(self) -> ChatterThread:

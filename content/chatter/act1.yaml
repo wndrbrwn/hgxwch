@@ -36,6 +36,23 @@ threads:
       - { npc: britpop, text: "그래서 차장 되셨나 봄ㅋ", gap: 4 }
       - { npc: sysop, text: "7명이 7명한테 보내면 12번 만에 지구 인구를 넘음.", gap: 7 }
       - { npc: byeolsatang, text: "그럼 못받은 사람이 더 이상한거네용", gap: 5 }
+  # 이 게임의 수수께끼를 회원들이 소리 내어 말하는 자리: 누가 규칙을 써넣었나, 말버릇을 보면 안다.
+  # 누가 썼는지는 아무도 말하지 않는다. 0000의 ※는 보라고 둔 것이다
+  - id: ch_a1_rule5
+    night: n1
+    when: { event_done: ev_hgxwch_first_join }
+    until: "01:15"
+    cast: [byeolsatang, sysop, chulgeun, britpop]
+    lines:
+      - { npc: byeolsatang, text: "6번 봐봐용 5번은 나중에 추가된 거래용", gap: 4 }
+      - { npc: byeolsatang, text: "편지에 막 써넣어두 되는 거예용?", gap: 3 }
+      - { npc: chulgeun, text: "2번에 낙서하지 말라고 적혀 있소만.", gap: 5 }
+      - { npc: britpop, text: "5번 영국에서 온 사람ㅋ 나잖아", gap: 5 }
+      - { npc: britpop, text: "그럼 나 아는 사람이 쓴 거네. 여기 누구야", gap: 4 }
+      - { npc: sysop, text: "모르는 일임 ※", gap: 6 }
+      - { npc: byeolsatang, text: "헐 쓴 사람 손~", gap: 3 }
+      - { npc: byeolsatang, text: "아무두 안드넹", gap: 11 }
+      - { npc: britpop, text: "말버릇 보면 다 나와. 대필할 때도 그거부터 베낌", gap: 5 }
   # 인사가 들어 있어서 앞에 둔다. 조건이 맞는 줄기 중 먼저 적힌 것이 나온다
   - id: ch_a1_disk
     night: n1

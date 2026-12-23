@@ -522,5 +522,5 @@ def test_open_game_shows_the_prologue_once(content) -> None:
     lines = [ln for e in out for ln in getattr(e, "lines", [])]
     assert lines[0] == "삼수."
     assert s.screen == "modem"
-    assert "은하수가 이틀째 안 보인다." in lines
+    assert any("은하수가 이틀째 안 보인다." in ln for ln in lines)
     assert runner.open_game(s) == []
