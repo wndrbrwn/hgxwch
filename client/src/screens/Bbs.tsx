@@ -1,5 +1,6 @@
 // 동호회 게시판. 목록·검색은 GET bbs/search, 본문은 read_post 행동으로 연다 (읽은 글 추적은 서버 몫).
 // 명령: 번호 = 글 읽기, 찾기 단어 = 검색, 다음/이전 = 쪽 넘기기, 0 = 목록으로 또는 나가기.
+import { isExit } from "../text/commands";
 import { useEffect, useState } from "react";
 import type { BbsSearchResponse, PostView } from "../api/types";
 import { useGame } from "../game/GameProvider";
@@ -19,7 +20,7 @@ export type BbsCmd =
 /** 입력 한 줄을 명령으로 바꾼다. */
 export function parseBbsInput(t: string): BbsCmd {
   const s = t.trim();
-  if (s === "0" || s === "/나가기") return { kind: "back" };
+  if (isExit(s)) return { kind: "back" };
   if (/^\d+$/.test(s)) return { kind: "read", index: Number(s) };
   const m = /^(?:찾기|\/찾기)\s+(.+)$/.exec(s);
   if (m?.[1]) return { kind: "search", q: m[1].slice(0, 40) };

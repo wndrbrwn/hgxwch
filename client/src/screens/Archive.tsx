@@ -1,5 +1,7 @@
 // 자료실. 파일을 고르면 종류에 맞는 명령(재생·거꾸로·확대·미리듣기)을 MediaAction으로 보낸다.
 // 돌아온 글줄만 보여 준다. 소리·그림 에셋은 사람이 만든 것만 쓴다 (여기서는 글과 잡음 줄뿐).
+import { isExit } from "../text/commands";
+import { presenceOf } from "../text/serverLines";
 import { useEffect, useRef, useState } from "react";
 import { MOD_PREVIEW_SEC, playModCue, playSfx } from "../fx/sound";
 import type { GameAction } from "../api/types";
@@ -18,10 +20,9 @@ import { ServerLog } from "./ServerLog";
 import { VoicemailTape } from "./VoicemailTape";
 import type { LogLine } from "../game/state";
 
-const PRESENCE = /님이 (입장|퇴장)하셨습니다/;
 /** 자료실 파일 화면에 보일 줄: 동작 결과(시스템 줄, 끼워 넣은 글, 독백). 방 대사·입장·퇴장은 뺀다 */
 export const isFileLine = (l: LogLine): boolean =>
-  (l.kind === "system" || l.kind === "insert" || l.kind === "aside") && !PRESENCE.test(l.text);
+  (l.kind === "system" || l.kind === "insert" || l.kind === "aside") && !presenceOf(l.text);
 import { DAWN_AREA, DawnArchive } from "./DawnArchive";
 
 // download는 서버에 보내지 않는 연출 (game/downloads.ts)
@@ -131,7 +132,7 @@ export function Archive() {
   }, [receiving]);
   const dl = f ? downloadState(f.id) : null;
   const submit = (t: string) => {
-    if (t === "0" || t === "/나가기") {
+    if (isExit(t)) {
       setTape(null);
       setPhoto(null);
       setVideo(null);

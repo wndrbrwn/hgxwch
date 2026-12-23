@@ -1,5 +1,7 @@
 // 방 VHS 뷰어. vhs/ 이미지 틀 위에 데크 표시를 얹고, 서버가 돌려준 글줄은 틀 아래에 보여 준다.
 // 재생·거꾸로·확대는 서버에 MediaAction으로 보내고, 돌아온 이벤트의 글줄을 그대로 보여 준다.
+import { isExit } from "../text/commands";
+import { isHungUp, presenceOf } from "../text/serverLines";
 import { useEffect, useState } from "react";
 import { ScrollPane } from "../fx/Monitor";
 import { RoomScene } from "../fx/RoomScene";
@@ -10,12 +12,10 @@ import type { GameAction } from "../api/types";
 import { Pick } from "./Pick";
 import { Prompt } from "./Prompt";
 
-const PRESENCE = /님이 (입장|퇴장)하셨습니다/;
-const HUNG_UP = "접속을 종료합니다.";
 /** 영상 아래에 보일 줄. 접속을 끊은 뒤의 것만, 대화방 사람들의 말과 입장·퇴장은 빼고 */
 export function tapeLines(log: readonly LogLine[]): LogLine[] {
-  const cut = log.map((l) => l.kind === "system" && l.text.trim() === HUNG_UP).lastIndexOf(true);
-  return log.slice(Math.max(0, cut)).filter((l) => l.kind !== "npc" && l.kind !== "me" && l.kind !== "note" && !(l.kind === "system" && PRESENCE.test(l.text)));
+  const cut = log.map((l) => l.kind === "system" && isHungUp(l.text)).lastIndexOf(true);
+  return log.slice(Math.max(0, cut)).filter((l) => l.kind !== "npc" && l.kind !== "me" && l.kind !== "note" && !(l.kind === "system" && presenceOf(l.text)));
 }
 
 // 대상 id는 content/acts의 play_video 조건(target: vhs_room, 동생 방 영상)을 따른다.
@@ -111,7 +111,7 @@ export function RoomVhs() {
   const lines = tapeLines(state.log).slice(-8);
   const submit = (t: string) => {
     // 밤이 끝나 접속이 끊긴 뒤의 방이면 테이프를 끄고 다음 밤으로 간다
-    if (t === "0" || t === "/나가기") return void (state.session?.connected ? move("main_menu") : advance());
+    if (isExit(t)) return void (state.session?.connected ? move("main_menu") : advance());
     const a = parseVhsInput(t);
     if (a) {
       setMode(t.trim());

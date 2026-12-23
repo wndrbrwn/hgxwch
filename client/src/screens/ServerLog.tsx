@@ -1,5 +1,6 @@
 // 누리넷 서버 로그 뷰어 (3막부터). 달 목록과 접속 기록 수만 보여 준다.
 // 목록은 서버가 준 그대로 그린다. 빠진 달을 채우거나 이유를 붙이지 않는다.
+import { isExit } from "../text/commands";
 import { useEffect, useState } from "react";
 import type { ServerLogView } from "../api/types";
 import { useGame } from "../game/GameProvider";
@@ -52,7 +53,7 @@ export function ServerLog({ onExit }: { onExit: () => void }) {
   const openedCount = opened ? months.find((m) => m.month === opened)?.connections ?? 0 : null;
 
   const submit = (t: string) => {
-    if (t === "0" || t === "/나가기") return onExit();
+    if (isExit(t)) return onExit();
     setNote(null);
     const c = parseBbsInput(t);
     if (c?.kind === "page") {

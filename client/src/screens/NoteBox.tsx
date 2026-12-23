@@ -1,6 +1,7 @@
 // 쪽지함 (style-guide 1.3 "쪽지함 정리"). 이 세션에 받은 쪽지(note_from)를 모아 읽고 지운다.
 // 읽음·지우기는 화면 정리일 뿐이라 서버에 알리지 않는다. 쪽지 본문은 서버가 준 그대로.
 // 명령: 번호 = 읽기, "지우기 번호"(또는 /지우기) = 지우기, 0 = 대화방으로.
+import { isExit } from "../text/commands";
 import { useState } from "react";
 import { useGame } from "../game/GameProvider";
 import type { NoteItem } from "../game/state";
@@ -12,7 +13,7 @@ export type NoteCmd = { kind: "read"; no: number } | { kind: "delete"; no: numbe
 
 export function parseNoteInput(t: string): NoteCmd {
   const s = t.trim();
-  if (s === "0" || s === "/나가기" || s === "/q" || s === "/ㅂ") return { kind: "back" };
+  if (isExit(s)) return { kind: "back" };
   if (/^\d+$/.test(s)) return { kind: "read", no: Number(s) };
   const m = /^\/?(?:지우기|삭제|d)\s*(\d+)$/i.exec(s);
   return m ? { kind: "delete", no: Number(m[1]) } : null;

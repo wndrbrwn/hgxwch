@@ -1,5 +1,6 @@
 // 규칙 노트. 받은 편지의 규칙마다 진짜/가짜/모름, 작성자 추측, 메모를 적는다.
 // 저장은 서버가 한다. 판정이나 단서 해금은 여기서 하지 않는다.
+import { isExit } from "../text/commands";
 import { HR } from "./hr";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { LetterView } from "../api/types";
@@ -7,7 +8,7 @@ import { useGame } from "../game/GameProvider";
 import { Pick } from "./Pick";
 import { Prompt } from "./Prompt";
 import { ScrollPane } from "../fx/Monitor";
-import { COVER_HINT, EXIT_FAILED, EXIT_HINT, EXIT_INPUTS } from "./Letter";
+import { COVER_HINT, EXIT_FAILED, EXIT_HINT } from "./Letter";
 import { finaleLines } from "./Finale";
 import { nickClass } from "./ChatRoom";
 import { applyNoteCommand, diffLetters, parseAccuse, STATUS_LABEL, type NoteEntry } from "./ruleNote";
@@ -62,7 +63,7 @@ export function RuleNote({ onExit }: { onExit?: () => void } = {}) {
   const rules = useMemo(() => (latest ? latest.lines.filter((l) => l.text != null) : []), [latest]);
 
   const submit = (t: string) => {
-    if (EXIT_INPUTS.has(t)) return onExit ? onExit() : void move("chat_room").then((ok) => !ok && setMsg([EXIT_FAILED]));
+    if (isExit(t)) return onExit ? onExit() : void move("chat_room").then((ok) => !ok && setMsg([EXIT_FAILED]));
     if (t === "/단서" || t === "단서") {
       if (!showClues) void refresh(); // 이번 밤에 새로 알게 된 것까지
       return setShowClues((v) => !v);

@@ -1,6 +1,7 @@
 // 새벽세시 자료실 (3막). 디스켓으로 주소를 알게 되면(unlocked_areas: dawn_archive) 자료실에 보인다.
 // 비밀번호, 파일 목록, 로그 열기는 모두 서버가 판정한다 (PasswordAction, ListLogsAction, OpenLogAction).
 // 목록과 로그 줄은 서버가 준 그대로만 그린다. 목록은 10개씩 쪽을 넘긴다 (게시판과 같은 명령).
+import { isExit } from "../text/commands";
 import { useEffect, useState } from "react";
 import type { LogView } from "../api/types";
 import { useGame } from "../game/GameProvider";
@@ -50,7 +51,7 @@ export function DawnArchive({ onExit }: { onExit: () => void }) {
 
   const submit = (t: string) => {
     setNote(null);
-    if (t === "0" || t === "/나가기") return log ? setLog(null) : onExit();
+    if (isExit(t)) return log ? setLog(null) : onExit();
     if (!open) {
       void act({ type: "password", target: DAWN_AREA, value: t }).then((res) => {
         if (res?.accepted) {

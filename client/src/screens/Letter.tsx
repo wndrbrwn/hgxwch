@@ -1,4 +1,5 @@
 // 편지 뷰어. 받은 버전을 보여 주고, 지워진 줄은 쓰인 뒤 줄이 그어진다.
+import { isExit } from "../text/commands";
 import { HR } from "./hr";
 import { useEffect, useState } from "react";
 import { ApiError } from "../api/client";
@@ -9,8 +10,6 @@ import { ScrollPane } from "../fx/Monitor";
 import { Pick } from "./Pick";
 import { Prompt } from "./Prompt";
 
-/** 편지함·규칙 노트에서 대화방으로 돌아가는 입력 */
-export const EXIT_INPUTS = new Set(["0", "/나가기", "/q", "/Q", "/ㅂ"]);
 export const EXIT_HINT = "※ 대화방으로 돌아가기 0 또는 /q";
 /** 4막 PC방에서 겹쳐 열었을 때. 돌아갈 대화방이 없다 */
 export const COVER_HINT = "※ 덮기 0 또는 /q";
@@ -145,7 +144,7 @@ export function Letter({ onExit }: { onExit?: () => void } = {}) {
       if (e.kind === "delete_line" && !letter?.lines.some((l) => l.no === e.line && l.text != null)) return setInfo("그런 줄이 없습니다.");
       return setConfirm(e);
     }
-    if (EXIT_INPUTS.has(t)) return onExit ? onExit() : void move("chat_room").then((ok) => setExitErr(!ok));
+    if (isExit(t)) return onExit ? onExit() : void move("chat_room").then((ok) => setExitErr(!ok));
     if (t === "/정보" || t === "정보") return void senderInfo();
     const n = Number(t);
     if (Number.isInteger(n) && n >= 1 && n <= versions.length) {

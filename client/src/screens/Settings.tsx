@@ -1,4 +1,5 @@
 // 환경 설정: 번호를 누르면 값이 한 칸씩 바뀐다. 현대식 스위치 대신 숫자 메뉴 (style-guide 2.2).
+import { isExit } from "../text/commands";
 import { useGame } from "../game/GameProvider";
 import { bar, cycle } from "../game/settings";
 import { BoxMenu } from "./Menu";
@@ -13,7 +14,7 @@ export function Settings({ onClose }: { onClose(): void }) {
     { input: "0", text: "0. 돌아가기" },
   ];
   const submit = (t: string) => {
-    if (t === "0" || t === "/나가기") return onClose();
+    if (isExit(t)) return onClose();
     if (t === "1") setSettings({ ...settings, sound: cycle(settings.sound) });
     else if (t === "2") setSettings({ ...settings, fx: cycle(settings.fx) });
     else if (t === "3") setSettings({ ...settings, record: !settings.record });

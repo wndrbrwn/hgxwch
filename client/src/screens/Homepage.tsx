@@ -1,5 +1,6 @@
 // 은하수 홈페이지 렌더러. 서버가 준 HTML 조각을 허용 목록으로 걸러 은빛 프레임 안에 그린다.
 // 링크는 번호로도 고를 수 있다. 0 또는 /나가기로 메인 메뉴로 돌아간다.
+import { isExit } from "../text/commands";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError } from "../api/client";
 import { usePageKeys } from "../fx/Monitor";
@@ -105,7 +106,7 @@ export function Homepage() {
       <Prompt
         onBack={back}
         onSubmit={(t) => {
-          if (t === "0" || t === "/나가기") return void move("main_menu");
+          if (isExit(t)) return void move("main_menu");
           if (view.kind === "locked") {
             if (t === "/뒤로") return setPage("hp_index");
             // 판정은 서버가 한다. 맞으면 같은 페이지를 다시 읽는다.

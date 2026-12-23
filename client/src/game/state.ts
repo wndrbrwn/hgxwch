@@ -1,5 +1,6 @@
 // 클라이언트 쪽 게임 상태. 서버 상태(SessionState)를 그대로 비추고,
 // 화면에 찍힌 줄(log)만 클라이언트가 따로 갖는다.
+import { isOutside, joinedLine, leftLine, noteFrom, presenceOf } from "../text/serverLines";
 import type { Screen, SessionState, SessionStatePatch, SseEvent } from "../api/types";
 import { BAD_SCENE, type FinaleLine } from "../screens/Finale";
 import { lostCarrier } from "./phone";
@@ -128,8 +129,6 @@ export function forceClock(clock: string | null | undefined, hhmm: string): stri
   return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}T${pad(Number(t[1]))}:${t[2]}:00`;
 }
 
-/** 서버 알림 "쪽지가 도착했습니다. (보낸 사람: 별사탕)". 보낸 사람이 비어 있을 수도 있다 (4막) */
-const NOTE_ARRIVED = /^쪽지가 도착했습니다\. \(보낸 사람: ?(.*)\)$/;
 
 function addNote(state: GameState, item: Omit<NoteItem, "n" | "at" | "read">): GameState {
   const at = state.session?.game_clock?.slice(11, 16) || null;
@@ -233,8 +232,6 @@ export function applyPatch(s: SessionState, patch: SessionStatePatch): SessionSt
   return next;
 }
 
-/** 서버가 보내는 게임 밖 안내의 머리말 (server/app/ai/written.py OUTSIDE) */
-export const OUTSIDE = "[게임 밖 안내]";
 const LOG_MAX = 500;
 const pushLog = (log: LogLine[], line: LogLine) =>
   (log.length >= LOG_MAX ? log.slice(log.length - LOG_MAX + 1) : log).concat(line);
@@ -330,7 +327,7 @@ function reduceEvent(state: GameState, e: SseEvent): GameState {
       return { ...state, session, ...(leftRoom || leftModem ? { log: [], typing: [] } : {}) };
     }
     case "system":
-      return { ...state, log: pushLog(state.log, { kind: "system", text: e.text }), outside: e.text.startsWith(OUTSIDE) ? e.text : state.outside };
+      return { ...state, log: pushLog(state.log, { kind: "system", text: e.text }), outside: isOutside(e.text) ? e.text : state.outside };
     case "npc_typing": {
       const others = state.typing.filter((h) => h !== e.handle);
       return { ...state, typing: e.typing ? [...others, e.handle] : others };
@@ -357,12 +354,13 @@ function reduceEvent(state: GameState, e: SseEvent): GameState {
       return { ...state, typing, log };
     }
     case "npc_join":
-      return { ...state, log: pushLog(state.log, { kind: "system", text: `*** ${e.handle}님이 입장하셨습니다 ***` }) };
+      return { ...state, log: pushLog(state.log, { kind: "system", text: joinedLine(e.handle) }) };
     case "npc_leave":
       return {
         ...state,
         typing: state.typing.filter((h) => h !== e.handle),
-        log: pushLog(state.log, { kind: "system", text: `*** ${e.handle}님이 퇴장하셨습니다 ***` }),
+        mirror: state.mirror === e.handle ? null : state.mirror,
+        log: pushLog(state.log, { kind: "system", text: leftLine(e.handle) }),
       };
     case "event":
       return reduceStory(state, e);
@@ -380,15 +378,16 @@ function reduceStory(state: GameState, e: StoryEvent): GameState {
   switch (e.step) {
     case "system_msg": {
       // 따라 치던 인물이 나가면 따라 치기를 멈춘다
-      const left = state.mirror !== null && e.text.includes(`${state.mirror} 님이 퇴장`);
+      const who = presenceOf(e.text);
+      const left = state.mirror !== null && who?.joined === false && who.handle === state.mirror;
       const next: GameState = {
         ...state,
         mirror: left ? null : state.mirror,
         log: pushLog(state.log, { kind: "system", text: e.text }),
       };
       // 쪽지 도착 알림은 쪽지함에도 한 통으로 남긴다 (1막 HGXWCH 쪽지처럼 본문 없이 편지만 붙어 오기도 한다)
-      const arrived = NOTE_ARRIVED.exec(e.text.trim());
-      return arrived ? addNote(next, { handle: arrived[1]!.trim(), text: "", notice: true }) : next;
+      const from = noteFrom(e.text);
+      return from !== null ? addNote(next, { handle: from, text: "", notice: true }) : next;
     }
     case "mirror_typing":
       // 대상은 직전에 말한 인물. 없으면 건너뛴다 (대화명 없이 "입력 중"을 낼 수 없다)

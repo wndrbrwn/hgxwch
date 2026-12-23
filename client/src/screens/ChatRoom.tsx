@@ -1,4 +1,5 @@
 // 대화방. 일반 입력은 대화로 보내고, 일부 명령어는 화면 이동으로 바꾼다.
+import { presenceOf } from "../text/serverLines";
 import { HR } from "./hr";
 import { useEffect, useRef, useState } from "react";
 import type { Screen } from "../api/types";
@@ -90,8 +91,8 @@ export const nickClass = (handle: string): string | undefined => {
 };
 /** 늘 드나드는 회원의 입장·퇴장 줄은 흐리게. 나머지 알림은 눈에 띄게 둔다 */
 export const quietNotice = (text: string): boolean => {
-  const m = /^\*\*\*\s*(.+?)\s*님이 (?:입장|퇴장)하셨습니다/.exec(text);
-  return !!m && nickClass(m[1]!) !== undefined;
+  const who = presenceOf(text);
+  return !!who && nickClass(who.handle) !== undefined;
 };
 
 function NpcLine({ line }: { line: Extract<LogLine, { kind: "npc" }> }) {
