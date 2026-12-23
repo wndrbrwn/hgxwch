@@ -29,7 +29,7 @@ items:
     done_when: { seen: "letter:r1" }
   - id: m1_rule5
     nights: [n1]
-    text: "5번 규칙은 누가 끼웠나"
+    text: "5번은 누가 끼웠나 (/규칙)"
     when: { all: [ { seen: "letter:r5" }, { event_done: ev_hgxwch_first_join } ] }
     done_when: { notes_gte: 1 }
   - id: m1_222
