@@ -142,4 +142,13 @@ describe("HttpApiClient", () => {
     expect(calls[1]?.url).toBe("/api/sessions/s%201/save");
     expect(new Headers(calls[1]?.init.headers).get("X-Session-Token")).toBe("tok");
   });
+
+  it("진행 보관을 모르는 서버에는 다시 묻지 않는다", async () => {
+    const { fn, calls } = fakeFetch([json(created, 201), json({ detail: "Not Found" }, 404)]);
+    const api = new HttpApiClient("", fn);
+    await api.createSession({ difficulty: "normal", record_input: true });
+    expect(await api.save()).toBeNull();
+    expect(await api.save()).toBeNull();
+    expect(calls).toHaveLength(2);
+  });
 });

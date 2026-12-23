@@ -44,6 +44,9 @@ export class HttpApiClient implements ApiClient {
   private restoring: Promise<boolean> | null = null;
   onRestored: ((session: SessionState) => void) | null = null;
 
+  /** 진행 보관을 모르는 서버로 드러났는가 */
+  private noSave = false;
+
   constructor(
     private readonly baseUrl = "",
     private readonly fetchFn: FetchFn = (...args) => fetch(...args),
@@ -78,8 +81,16 @@ export class HttpApiClient implements ApiClient {
 
   async save(): Promise<string | null> {
     // 탭이 가려지는 순간에도 보낸다
-    const res = await this.request(this.path("/save"), { method: "POST", keepalive: true });
-    return ((await res.json()) as { blob: string | null }).blob;
+    if (this.noSave) return null;
+    try {
+      const res = await this.request(this.path("/save"), { method: "POST", keepalive: true });
+      return ((await res.json()) as { blob: string | null }).blob;
+    } catch (err) {
+      // 이 길이 없는 서버다 (세션이 사라진 404는 code가 다르다). 다시 묻지 않는다
+      if (!(err instanceof ApiError) || err.status !== 404 || err.body?.code === "session_not_found") throw err;
+      this.noSave = true;
+      return null;
+    }
   }
 
   async getState(): Promise<SessionState> {
