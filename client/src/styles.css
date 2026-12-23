@@ -534,6 +534,11 @@ body,
   padding-top: 10px;
 }
 
+/* 타자 연습에서 틀린 글자 */
+.typo {
+  background: #aa0000;
+  color: #ffffff;
+}
 /* 오목: 판 320x320, 옆에 둔 차례 여덟 줄 */
 .omok {
   display: flex;

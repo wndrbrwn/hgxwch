@@ -40,6 +40,7 @@ export const MAIN = {
   notices: "[누리넷 공지]",
   club: "동호회 - 별빛통신",
   omok: "심심풀이 오목",
+  typing: "타자 연습",
   settings: "환경 설정",
   quit: "접속 종료",
 } as const;
