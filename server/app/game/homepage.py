@@ -12,6 +12,7 @@ from html import escape
 
 from app.content import ContentBundle
 from app.content.schemas import HomepagePage as PageSpec
+from app.game import guestbook
 from app.game.session import GameError, GameSession
 
 
@@ -52,4 +53,6 @@ def read_page(content: ContentBundle, s: GameSession, page_id: str) -> str:
         raise GameError("page_not_found") from e
     for post in spec.posts:
         html += f"<p>{escape(post.date)}<br>{escape(post.text)}</p>"
+    if page_id == guestbook.PAGE and content.guestbook is not None:
+        html = guestbook.fill(s, content.guestbook, html)
     return html

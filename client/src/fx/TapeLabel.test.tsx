@@ -1,7 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { ACT_TITLES, TapeLabel, tapeLabelText } from "./TapeLabel";
+import { ACT_TITLES } from "../text/tape";
+import { TapeLabel, tapeLabelText } from "./TapeLabel";
 
 describe("막 전환 테이프 라벨", () => {
   it("막 제목은 content/acts의 title과 같다", () => {

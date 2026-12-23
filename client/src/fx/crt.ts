@@ -22,12 +22,27 @@ export function crtParams(intensity: number): CrtParams {
   };
 }
 
+/** 빗금이 유리 안쪽으로 들어오는 가장 먼 거리(px). 글은 끝까지 읽혀야 한다 */
+export const CREEP_REACH_PX = 150;
+/** 밤마다 번지는 정도 0~1 */
+export const CREEP_NIGHT: Readonly<Record<string, number>> = { n1: 0.45, n2: 0.62, n3: 0.82, n4: 1, n5: 1 };
+/** 연출이 끝나면 이만큼에 걸쳐 걷힌다 (초) */
+export const CREEP_FADE_SEC = 9;
+
 export const VERT = `attribute vec2 p;varying vec2 v;void main(){v=p*.5+.5;gl_Position=vec4(p,0.,1.);}`;
 
 // 화면 위에 덮는 투명 레이어. 아래 화면을 읽지 않고 어두움(알파)만 그린다.
-export const FRAG = `precision mediump float;
-varying vec2 v;uniform float time,scan,vig,noise,flick,barrel;uniform vec2 res;
+// creep: 02:22 무렵 펜 빗금이 유리 가장자리에서 안쪽으로 번진다 (방의 그림자를 메우는 그 빗금, room3d/ink.ts).
+export const FRAG = `precision highp float;
+varying vec2 v;uniform float time,scan,vig,noise,flick,barrel,creep;uniform vec2 res;
 float h(vec2 s){return fract(sin(dot(s,vec2(12.9898,78.233)))*43758.5453);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+vec2(1.,1.)),f.x),f.y);}
+float stroke(vec2 p,float a,float w){
+  float c=cos(a),s=sin(a);vec2 q=vec2(c*p.x+s*p.y,-s*p.x+c*p.y)/8.;
+  q.y+=(vn(q*vec2(.35,.5))-.5)*.9;float id=floor(q.y);
+  float ww=w*(.5+.9*vn(vec2(q.x*.8,id*1.7)));
+  return 1.-smoothstep(ww*.5-.09,ww*.5+.09,abs(fract(q.y)-.5));
+}
 void main(){
   vec2 c=v*2.-1.;c*=1.+dot(c,c)*barrel;
   if(abs(c.x)>1.||abs(c.y)>1.){gl_FragColor=vec4(0.,0.,0.,1.);return;}
@@ -36,12 +51,33 @@ void main(){
   vec2 d=v-.5;a+=vig*dot(d,d)*2.;
   a+=noise*h(floor(v*res/2.)+floor(time*24.));
   a+=flick*sin(time*6.28318*${CRT_FLICKER_HZ.toFixed(2)});
-  gl_FragColor=vec4(0.,0.,0.,clamp(a,0.,.6));
+  a=clamp(a,0.,.6);
+  if(creep>0.){
+    vec2 px=v*res;
+    // 가장자리까지의 거리(px). 모서리에서 먼저 시작하고, 번지는 앞줄은 들쭉날쭉하다
+    float e=min(min(px.x,res.x-px.x),min(px.y,res.y-px.y))+.18*min(max(px.x,res.x-px.x)-res.x*.5,0.);
+    float corner=1.-smoothstep(0.,.75,min(length((v-vec2(step(.5,v.x),step(.5,v.y)))*vec2(res.x/res.y,1.)),1.));
+    // 말머리가 있는 왼쪽과 시계가 있는 위쪽은 덜 들어온다
+    float spare=mix(.42,1.,smoothstep(0.,.3,v.x))*mix(1.,.4,smoothstep(.8,.97,v.y));
+    float reach=spare*creep*(${CREEP_REACH_PX.toFixed(1)}*(.35+.65*corner)+34.*vn(px*.03));
+    float k=1.-smoothstep(0.,reach+1.,e);
+    if(k>0.){
+      float s=max(stroke(px,.72,.5*k),stroke(px*1.05+9.,-.62,.44*max(0.,k*2.2-1.3)));
+      a=max(a,s*min(1.,k*1.6)*.93);
+    }
+  }
+  gl_FragColor=vec4(0.,0.,0.,a);
 }`;
 
 /** fx_ramp 목표별 CRT 강도 증가분. 모르는 이름은 0. 상한을 둬서 갑자기 어두워지지 않게 한다. */
 export const FX_BOOST: Readonly<Record<string, number>> = { vhs_light: 0.25 };
 export const FX_MIN_SEC = 3;
+
+/** level을 target 쪽으로 옮긴다. 0에서 1까지 sec초 걸리는 빠르기로만 (갑자기 켜지거나 꺼지지 않는다) */
+export function ramp(level: number, target: number, sec: number, dt: number): number {
+  const step = Math.max(0, dt) / Math.max(FX_MIN_SEC, Number.isFinite(sec) ? sec : FX_MIN_SEC);
+  return level + Math.max(-step, Math.min(step, target - level));
+}
 
 /** 시작 후 elapsed초 시점의 증가분. 선형으로 천천히 올리고 목표를 넘지 않는다. */
 export function fxBoost(to: string, sec: number, elapsed: number): number {
@@ -59,13 +95,27 @@ export const SCREEN_H = 480;
 /** 화면 둘레의 각진 모니터 테두리 두께. 확대 계산에 포함한다. */
 export const BEZEL = 16;
 
-/** 창 크기에 맞는 확대 배율. 0.5 단위로 내림하고 1배 밑으로는 줄이지 않는다 (줄이면 글자가 뭉개진다). */
+/** 창 크기에 맞는 확대 배율. 0.5 단위로 내림한다. 1배도 안 들어가는 창(휴대폰, 작은 창)에서만 잘리지 않게 화면에 꼭 맞춰 줄인다 (테두리는 잘려도 된다). */
 export function fitScale(viewW: number, viewH: number): number {
   const w = SCREEN_W + BEZEL * 2;
   const h = SCREEN_H + BEZEL * 2;
   if (!(viewW > 0 && viewH > 0)) return 1;
   const raw = Math.min(viewW / w, viewH / h);
-  return Math.max(1, Math.floor(raw * 2) / 2);
+  if (raw >= 1) return Math.floor(raw * 2) / 2;
+  return Math.min(1, viewW / SCREEN_W, viewH / SCREEN_H);
+}
+
+/** 이만큼(px) 넘게 가려지면 휴대폰 화면 자판이 올라온 것으로 본다. 주소창이 접히는 정도로는 움직이지 않는다 */
+export const KEYBOARD_MIN = 120;
+
+/**
+ * 화면 자판이 올라왔을 때 모니터를 둘 자리(창 위에서 px). 자판 위에 다 들어가면 그 가운데, 아니면 입력줄이 보이게 아래쪽을 맞춘다.
+ * 자판이 없거나 손가락으로 키워 보는 중이면 null (늘 하던 대로 창 가운데). 크기는 줄이지 않는다
+ */
+export function keyboardFrame(view: { top: number; height: number; zoom: number }, winH: number, scale: number): { top: number; height: number } | null {
+  if (Math.abs(view.zoom - 1) > 0.05 || winH - view.height < KEYBOARD_MIN) return null;
+  const h = SCREEN_H * scale;
+  return h <= view.height ? { top: view.top, height: view.height } : { top: view.top + view.height - h, height: h };
 }
 
 /**

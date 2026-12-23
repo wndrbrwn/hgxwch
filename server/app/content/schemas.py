@@ -250,6 +250,21 @@ class MemoFile(Strict):
     items: list[MemoLine] = Field(default_factory=list)
 
 
+class GuestbookReplies(Strict):
+    """방명록에 플레이어가 남긴 글에 달리는 답글 (config/guestbook.yaml). 남긴 차례대로 쓴다."""
+
+    handle: str = "은하수"
+    fixed: list[str] = Field(min_length=1)
+    clean: list[str] = Field(min_length=1)
+    unread: str = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _fills(self) -> GuestbookReplies:
+        for line in self.fixed:
+            line.format(wrong="가", right="나", topic="는")
+        return self
+
+
 class Difficulty(Strict):
     modes: dict[str, DifficultyMode]
     penalties: list[Penalty]

@@ -621,6 +621,13 @@ class LetterEditAction(ApiModel):
     line_no: int | None = Field(None, ge=1, description="delete_line일 때 지울 줄 (LetterLine.no)")
 
 
+class SignGuestbookAction(ApiModel):
+    """은하수 홈페이지 방명록에 글을 남긴다. 하룻밤에 하나. 이미 남겼거나 남길 수 없는 글이면 accepted=false. 남긴 글은 homepage/hp_guestbook 본문에 나온다."""  # noqa: E501
+
+    type: Literal["sign_guestbook"] = "sign_guestbook"
+    text: str = Field(min_length=1, max_length=60)
+
+
 class AccuseAction(ApiModel):
     """4막 규칙 작성자 지목. 규칙당 1회."""
 
@@ -655,7 +662,8 @@ Action = Annotated[
     | RuleNoteAction
     | AccuseAction
     | InputTraceAction
-    | LetterEditAction,
+    | LetterEditAction
+    | SignGuestbookAction,
     Field(discriminator="type"),
 ]
 

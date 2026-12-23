@@ -48,6 +48,19 @@ threads:
       - { npc: chulgeun, text: "쌀은 샀소?", gap: 5 }
       - { npc: sysop, text: "...안 샀음.", gap: 7 }
       - { npc: chulgeun, text: "불만 밝히고 굶겠구려.", gap: 5 }
+  - id: ch_a2_omok
+    night: n2
+    when: { time_gte: "00:20" }
+    until: "01:15"
+    cast: [byeolsatang, sysop, chulgeun]
+    lines:
+      - { npc: byeolsatang, text: "어제 오목 두다가 졸려서 껐거든용", gap: 6 }
+      - { npc: byeolsatang, text: "오늘 켜니까 돌이 더 있어용", gap: 4 }
+      - { npc: sysop, text: "상대가 둔 거임.", gap: 4 }
+      - { npc: byeolsatang, text: "아니 내 돌이용", gap: 5 }
+      - { npc: chulgeun, text: "좋은 자리에 놓였소?", gap: 8 }
+      - { npc: byeolsatang, text: "네 나보다 잘둬용", gap: 5 }
+      - { npc: chulgeun, text: "그럼 놔두시오.", gap: 9 }
   - id: ch_a2_london_time
     night: n2
     when: { time_gte: "00:45" }
@@ -61,6 +74,30 @@ threads:
       - { npc: byeolsatang, text: "저번엔 Anne이라고 했는뎅", gap: 5 }
       - { npc: britpop, text: "Jane Anne", gap: 6 }
       - { npc: chulgeun, text: "이름이 긴 처자구려.", gap: 5 }
+  - id: ch_a2_fortune
+    night: n2
+    when: { time_gte: "01:05" }
+    until: "01:32"
+    cast: [byeolsatang, sysop]
+    lines:
+      - { npc: byeolsatang, text: "오늘 소띠 운세 귀인이 온대용^^", gap: 5 }
+      - { npc: sysop, text: "그거 어제 쥐띠 거임.", gap: 4 }
+      - { npc: byeolsatang, text: "헐", gap: 3 }
+      - { npc: sysop, text: "한 칸씩 밀어서 씀. 열두 개로 1년 버팀.", gap: 7 }
+      - { npc: byeolsatang, text: "그럼 내일 운세 미리 볼 수 있네용", gap: 6 }
+      - { npc: sysop, text: "31일까지만.", gap: 6 }
+  - id: ch_a2_guess
+    night: n2
+    when: { time_gte: "00:58" }
+    until: "02:05"
+    cast: [britpop, byeolsatang, sysop]
+    lines:
+      - { npc: britpop, text: "수능 볼 때 모르는 거 어떻게 했냐ㅋ", gap: 6 }
+      - { npc: byeolsatang, text: "저는 마음 가는대루용", gap: 4 }
+      - { npc: britpop, text: "나는 싹 다 4번. 한 줄로 쭉", gap: 4 }
+      - { npc: sysop, text: "한 번호로 밀면 기대값 20%임.", gap: 5 }
+      - { npc: britpop, text: "그거보단 잘 나왔다ㅋ", gap: 5 }
+      - { npc: byeolsatang, text: "줄이 예쁘면 점수 더 주나봥", gap: 7 }
   - id: ch_a2_elevator
     night: n2
     when: { time_gte: "01:20" }

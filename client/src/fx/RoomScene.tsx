@@ -1,5 +1,6 @@
 // 동생 방 영상의 한 장면 (scenes/brotherRoom.ts). 재생 진행에 맞춰 카메라가 문 쪽으로만 걸어 들어간다.
 // 사람이 찍은 영상이 오면 바꿀 자리다 (AI_TELLS.md).
+import { EMPTY_ROOM } from "../text/tape";
 import { useMemo, useRef } from "react";
 import type { Camera as ViewCamera } from "../room3d/engine";
 import { brotherRoom, DOOR, ROOM } from "../scenes/brotherRoom";
@@ -56,7 +57,7 @@ export function RoomScene(props: { camera: Camera; progress: number; doorLight: 
   }, []);
   return (
     <div className="room-scene" data-door={props.doorLight ? "light" : "dark"}>
-      <SceneCanvas def={def} className="room-scene" label="빈 방" fallback={<div className="room-scene" role="img" aria-label="빈 방" />} />
+      <SceneCanvas def={def} className="room-scene" label={EMPTY_ROOM} fallback={<div className="room-scene" role="img" aria-label={EMPTY_ROOM} />} />
     </div>
   );
 }

@@ -2,7 +2,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { MockApiClient } from "../api/mock/server";
 import type { ActionResult } from "../api/types";
 import { GameProvider } from "../game/GameProvider";
-import { ChatRoom, HANDLE_HELP, NOTHING_SAVED, parseHandleChange } from "./ChatRoom";
+import { HANDLE_HELP, NOTHING_SAVED, parseHandleChange } from "../text/chatRoom";
+import { ChatRoom } from "./ChatRoom";
 
 afterEach(cleanup);
 
@@ -97,4 +98,46 @@ it("/저장로그는 서버 명령으로 보내고, 돌아온 줄을 대화창�
     fireEvent.submit(input2.closest("form")!);
   });
   await waitFor(() => expect(screen.getByText(NOTHING_SAVED)).toBeTruthy());
+});
+
+it("하다 만 귓속말과 모르는 명령은 대화로 새지 않는다", async () => {
+  const { isWhisperTry, parseWhisper, UNKNOWN_COMMAND } = await import("../text/chatRoom");
+  for (const t of ["/w", "/귓", "/귓 별사탕", "/ㅈ 별사탕"]) expect(isWhisperTry(t)).toBe(true);
+  for (const t of ["/www", "/귓밥", "귓"]) expect(isWhisperTry(t)).toBe(false);
+  expect(parseWhisper("/ㅈ 별사탕 안녕")).toEqual({ to: "별사탕", text: "안녕" });
+  const api = new MockApiClient({ delayMs: 0, random: () => 0 });
+  const sent = vi.spyOn(api, "sendMessage");
+  render(
+    <GameProvider api={api} timing={{ modemMs: 0, typeCps: 0, fx: 0 }}>
+      <ChatRoom />
+    </GameProvider>,
+  );
+  const input = screen.getByLabelText("입력");
+  for (const value of ["/귓 별사탕", "/없는거"]) {
+    await act(async () => {
+      fireEvent.change(input, { target: { value } });
+      fireEvent.submit(input.closest("form")!);
+    });
+  }
+  expect(sent).not.toHaveBeenCalled();
+  expect(document.body.textContent).toContain(UNKNOWN_COMMAND);
+});
+
+it("도움말은 다음 줄을 치면 걷힌다 (새 대화가 도움말 위로 밀려 가려지지 않게)", async () => {
+  const api = new MockApiClient({ delayMs: 0, random: () => 0 });
+  render(
+    <GameProvider api={api} timing={{ modemMs: 0, typeCps: 0, fx: 0 }}>
+      <ChatRoom />
+    </GameProvider>,
+  );
+  const input = await screen.findByLabelText("입력");
+  const send = (v: string) =>
+    act(async () => {
+      fireEvent.change(input, { target: { value: v } });
+      fireEvent.submit(input.closest("form")!);
+    });
+  await send("/?");
+  expect(screen.getByRole("note").textContent).toContain("대화방 명령어");
+  await send("/w");
+  expect(screen.queryByRole("note")).toBeNull();
 });

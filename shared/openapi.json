@@ -1660,6 +1660,29 @@
         "title": "SessionStatePatch",
         "type": "object"
       },
+      "SignGuestbookAction": {
+        "additionalProperties": false,
+        "description": "은하수 홈페이지 방명록에 글을 남긴다. 하룻밤에 하나. 이미 남겼거나 남길 수 없는 글이면 accepted=false. 남긴 글은 homepage/hp_guestbook 본문에 나온다.",
+        "properties": {
+          "type": {
+            "const": "sign_guestbook",
+            "default": "sign_guestbook",
+            "title": "Type",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "SignGuestbookAction",
+        "type": "object"
+      },
       "SignupAction": {
         "additionalProperties": false,
         "description": "1막 Y2K 회원정보 재확인. 생년월일은 장식이라 받지 않는다.",
@@ -3471,6 +3494,7 @@
                     "read_post": "#/components/schemas/ReadPostAction",
                     "rule_note": "#/components/schemas/RuleNoteAction",
                     "send_note": "#/components/schemas/SendNoteAction",
+                    "sign_guestbook": "#/components/schemas/SignGuestbookAction",
                     "signup": "#/components/schemas/SignupAction",
                     "view_server_logs": "#/components/schemas/ViewServerLogsAction"
                   },
@@ -3521,6 +3545,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/LetterEditAction"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SignGuestbookAction"
                   }
                 ],
                 "title": "Body"

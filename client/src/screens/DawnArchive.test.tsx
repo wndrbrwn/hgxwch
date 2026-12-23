@@ -76,3 +76,25 @@ it("파일이 10개를 넘으면 다음/이전으로 쪽을 넘기고 번호는 
   await type("11");
   expect(spy).toHaveBeenCalledWith({ type: "open_log", log_id: "log_f_980111" });
 });
+
+it("목록을 받다가 연결이 끊기면 다시 쳐서 받는다. 없는 번호와 모르는 명령에는 대답한다", async () => {
+  const { spy, type } = setup();
+  await screen.findByText(/비밀번호를 입력하세요|LOG/);
+  const real = spy.getMockImplementation();
+  let down = true;
+  const base = MockApiClient.prototype.action;
+  spy.mockImplementation(async function (this: MockApiClient, a) {
+    if (a.type === "list_logs" && down) throw new TypeError("Failed to fetch");
+    return real ? real(a) : base.call(spy.mock.contexts[0] as MockApiClient, a);
+  });
+  await type("0412");
+  await waitFor(() => expect(spy).toHaveBeenCalledWith({ type: "list_logs" }));
+  expect(screen.queryByText(/LOG/)).toBeNull();
+  down = false;
+  await type("1");
+  await screen.findByText(/971118\.LOG/);
+  await type("99");
+  expect(screen.getByText("없는 번호입니다.")).toBeTruthy();
+  await type("안녕");
+  expect(screen.getByText("명령을 확인하십시오.")).toBeTruthy();
+});

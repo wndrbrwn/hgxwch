@@ -1,6 +1,7 @@
 // 음성사서함 재생기. 메시지의 파형 위로 바늘이 지나간다. 파형을 잡고 밀면 테이프처럼 앞뒤로 들린다.
 // 뒤로 길게 밀면 '거꾸로'를 누른 것과 같다 (onRewound). 파형을 못 읽으면 잡음 글자로 대신한다.
 // 놀래키기 금지: 글자 수·밝기는 고정, 바뀌는 건 잡음 모양과 카운터뿐 (common.yaml horror_direction).
+import { TAPE_DONE, TAPE_LABEL } from "../text/archive";
 import { useEffect, useRef, useState } from "react";
 import { playSfx } from "../fx/sound";
 import { scrubStep, wavPeaks } from "../fx/wave";
@@ -80,7 +81,7 @@ function Wave(props: { at: number; reverse: boolean; onRewound?: () => void }) {
       width={W}
       height={H}
       role="img"
-      aria-label="소리 모양. 잡고 밀면 들린다"
+      aria-label={TAPE_LABEL}
       onPointerDown={(e) => {
         e.preventDefault();
         e.currentTarget.setPointerCapture?.(e.pointerId);
@@ -129,7 +130,7 @@ export function VoicemailTape(props: { mode: "play" | "reverse_play" | null; run
     <div className="vm-tape">
       <Wave at={t / TAPE_STEPS} reverse={reverse} onRewound={props.onRewound} />
       {reverse ? "◀◀" : still ? "■" : "▶"} {counter(t)} {still ? "" : noiseLine(step)}
-      {done && <div className="dim">메시지가 끝났습니다. 다른 번호를 누르세요.</div>}
+      {done && <div className="dim">{TAPE_DONE}</div>}
     </div>
   );
 }

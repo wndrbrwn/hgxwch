@@ -1,26 +1,13 @@
 // 모니터 틀. 640x480 통신 화면을 각진 테두리 안에 두고, 창에 맞춰 키워 가운데에 놓는다.
 // 곡면·번짐·색 번짐은 SVG 필터로 화면 자체에 건다. 줄무늬·잡음·가장자리는 CrtOverlay가 그 위에 덮는다.
 // 효과 강도 0이면 평평한 화면이 된다. 전환 애니메이션은 쓰지 않는다 (style-guide 2.2).
+import { BACK, BAR_BACK, BAR_TITLES, barTitle, WAITING } from "../text/frame";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Screen } from "../api/types";
 import { CrtOverlay } from "./CrtOverlay";
-import { barrelMap, displacementScale, fitScale, monitorParams, SCREEN_H, SCREEN_W } from "./crt";
+import { barrelMap, displacementScale, fitScale, keyboardFrame, monitorParams, SCREEN_H, SCREEN_W } from "./crt";
 import { triggerBack, useBackAvailable } from "../game/back";
 import { barCountdown } from "../game/y2k";
-
-/** 위 메뉴 막대의 화면 이름. 없으면 막대를 숨긴다 (VHS·오프라인·엔딩은 통신 화면이 아니다). */
-export const BAR_TITLES: Partial<Record<Screen, string>> = {
-  member_check: "회원정보",
-  modem: "접속",
-  main_menu: "메인 메뉴",
-  club: "별빛통신",
-  chat_room: "대화방",
-  bbs: "게시판",
-  archive: "자료실",
-  homepage: "홈페이지",
-  letter: "편지",
-  rule_note: "규칙 노트",
-};
 
 /** 막대 오른쪽 시각. 게임 시계(YYYY-MM-DDTHH:MM:SS)에서 HH:MM만. 없으면 빈칸 표시. */
 export function barClock(clock: string | null | undefined): string {
@@ -36,6 +23,27 @@ function useViewportScale(): number {
     return () => window.removeEventListener("resize", on);
   }, []);
   return scale;
+}
+
+/** 휴대폰 화면 자판이 창을 가린 동안 모니터를 옮겨 둘 자리 */
+function useKeyboardFrame(scale: number): { top: number; height: number } | null {
+  const [frame, setFrame] = useState<{ top: number; height: number } | null>(null);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const on = () => {
+      const f = keyboardFrame({ top: vv.offsetTop, height: vv.height, zoom: vv.scale }, window.innerHeight, scale);
+      setFrame((was) => (was?.top === f?.top && was?.height === f?.height ? was : f));
+    };
+    on();
+    vv.addEventListener("resize", on);
+    vv.addEventListener("scroll", on);
+    return () => {
+      vv.removeEventListener("resize", on);
+      vv.removeEventListener("scroll", on);
+    };
+  }, [scale]);
+  return frame;
 }
 
 /** 곡면 변위 지도를 PNG data URL로. 캔버스가 없는 환경(테스트)에서는 null. */
@@ -99,7 +107,8 @@ function useWholeLines(ref: React.RefObject<HTMLElement | null>) {
     };
     fit();
     const ro = new ResizeObserver(fit);
-    ro.observe(el);
+    // 여백을 바꾸면 안쪽 크기가 변해 다시 불린다. 여백과 상관없는 바깥 크기만 본다
+    ro.observe(el, { box: "border-box" });
     return () => ro.disconnect();
   }, [ref]);
 }
@@ -139,8 +148,9 @@ export function ScrollPane(props: { className?: string; label?: string; role?: s
   );
 }
 
-export function Monitor(props: { screen?: Screen | null; clock?: string | null; intensity: number; children: ReactNode }) {
+export function Monitor(props: { screen?: Screen | null; clock?: string | null; bill?: string; intensity: number; creep?: number; children: ReactNode }) {
   const scale = useViewportScale();
+  const lifted = useKeyboardFrame(scale);
   const p = monitorParams(props.intensity, scale);
   const mapUrl = useBarrelMapUrl(p.barrel);
   const fid = `crt-${useId().replace(/:/g, "")}`;
@@ -148,17 +158,18 @@ export function Monitor(props: { screen?: Screen | null; clock?: string | null; 
   useStickToBottom(term);
   usePageKeys(term);
   const curved = p.barrel > 0 && mapUrl !== null;
-  const title = props.screen === undefined ? "접속 대기" : props.screen ? BAR_TITLES[props.screen] : undefined;
+  const title = props.screen === undefined ? WAITING : props.screen ? BAR_TITLES[props.screen] : undefined;
 
   return (
-    <div className="monitor">
+    <div className="monitor" style={lifted ? { top: lifted.top, height: lifted.height, bottom: "auto", overflow: "visible" } : undefined}>
       <div className={`bezel${title !== undefined || props.screen === "ending" ? " lit" : ""}`} style={{ transform: `scale(${scale})` }}>
         <div className="screen" style={curved ? { filter: `url(#${fid})` } : undefined}>
           {title !== undefined && (
             <div className="bar">
-              <span aria-hidden="true">{`누리넷 │ ${title}`}</span>
+              <span aria-hidden="true">{barTitle(title)}</span>
               <span className="bar-right">
                 <BackButton />
+                {props.bill && <span>{props.bill}</span>}
                 {barCountdown(props.clock) && <span aria-hidden="true">{barCountdown(props.clock)}</span>}
                 <span aria-hidden="true">{barClock(props.clock)}</span>
               </span>
@@ -168,7 +179,7 @@ export function Monitor(props: { screen?: Screen | null; clock?: string | null; 
             {props.children}
           </main>
         </div>
-        <CrtOverlay intensity={props.intensity} scale={scale} />
+        <CrtOverlay intensity={props.intensity} scale={scale} creep={props.creep} />
       </div>
       {curved && (
         <svg width="0" height="0" aria-hidden="true" style={{ position: "absolute" }}>
@@ -208,12 +219,12 @@ function BackButton() {
     <button
       type="button"
       className="bar-back"
-      aria-label="뒤로"
+      aria-label={BACK}
       // 누르는 순간 입력줄에서 포커스를 뺏지 않는다
       onMouseDown={(e) => e.preventDefault()}
       onClick={() => triggerBack()}
     >
-      ◀ 뒤로 Esc
+      {BAR_BACK}
     </button>
   );
 }

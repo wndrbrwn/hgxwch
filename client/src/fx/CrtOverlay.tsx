@@ -4,13 +4,15 @@ import { crtParams, FRAG, GLASS_BARREL, monitorParams, SCREEN_H, SCREEN_W, VERT 
 
 const FRAME_MS = 1000 / 30; // 잡음은 30fps면 충분하다. 부하를 낮춰 본 화면 60fps를 지킨다.
 
-export function CrtOverlay(props: { intensity: number; scale?: number }) {
+export function CrtOverlay(props: { intensity: number; scale?: number; creep?: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   // 강도가 바뀌어도 GL을 다시 만들지 않고 매 프레임 값만 읽는다 (서서히 올리는 연출용)
   const live = useRef(props.intensity);
   live.current = props.intensity;
   const scale = useRef(props.scale);
   scale.current = props.scale;
+  const creep = useRef(0);
+  creep.current = props.creep ?? 0;
   const on = props.intensity > 0;
   useEffect(() => {
     const canvas = ref.current;
@@ -37,7 +39,7 @@ export function CrtOverlay(props: { intensity: number; scale?: number }) {
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     const u = (n: string) => gl.getUniformLocation(prog, n);
-    const uScan = u("scan"), uVig = u("vig"), uNoise = u("noise"), uFlick = u("flick"), uBarrel = u("barrel");
+    const uScan = u("scan"), uVig = u("vig"), uNoise = u("noise"), uFlick = u("flick"), uBarrel = u("barrel"), uCreep = u("creep");
     gl.uniform2f(u("res"), canvas.width, canvas.height);
     gl.viewport(0, 0, canvas.width, canvas.height);
     const tUni = u("time");
@@ -53,6 +55,7 @@ export function CrtOverlay(props: { intensity: number; scale?: number }) {
       gl.uniform1f(uVig, P.vignette);
       gl.uniform1f(uNoise, P.noise);
       gl.uniform1f(uFlick, P.flicker);
+      gl.uniform1f(uCreep, creep.current);
       gl.uniform1f(uBarrel, Math.max(GLASS_BARREL, monitorParams(live.current, scale.current).barrel));
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);

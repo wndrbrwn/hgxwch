@@ -427,6 +427,78 @@ const keyboard: P = (c, w, h) => {
       key(x, y, kw * 0.93, row === 0 || k === 0 || k > 12);
     }
 };
+/** 야광별: 끝이 둥근 플라스틱 별 */
+const star: P = (c, w, h) => {
+  c.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2 - Math.PI / 2;
+    const k = (i % 2 ? 0.22 : 0.46) * w;
+    c.lineTo(w / 2 + Math.cos(a) * k, h / 2 + Math.sin(a) * k);
+  }
+  c.closePath();
+  c.lineJoin = "round";
+  c.lineWidth = w * 0.06;
+  c.fillStyle = c.strokeStyle = "#dfe6c4";
+  c.fill();
+  c.stroke();
+};
+
+/** 창에 쓴 것: 내가 쓴 자국, 바깥에서 쓴 자국 */
+export interface Written {
+  own: string;
+  other: string;
+}
+/** 창에 서린 김. level(0~1)만큼 덮이고, 손가락이 지나간 데는 뚫려 바깥이 보인다 */
+export const fogPaint = (level: number, { own, other }: Written): P => (c, w, h) => {
+  if (level <= 0) return;
+  const r = rng(907);
+  const spots = Array.from({ length: 70 }, () => [r() * w, r() * h, 0.6 + r() * 0.5] as const);
+  // 가장자리와 아래에서부터 번진다
+  for (let y = 0; y < h; y += 2)
+    for (let x = 0; x < w; x += 2) {
+      if (level < 1) {
+        const edge = Math.min(x / w, 1 - x / w, 1 - y / h) * 2;
+        let near = 1;
+        for (const [sx, sy, k] of spots) near = Math.min(near, Math.hypot(x - sx, y - sy) / (w * 0.13 * k));
+        if (edge * 0.6 + near * 0.4 > level) continue;
+      }
+      // 가로등이 비치는 위쪽이 밝고, 군데군데 얼룩진다
+      const v = Math.round(118 + (1 - y / h) * 58 + Math.sin(x * 0.021 + Math.sin(y * 0.03) * 2) * 9 + r() * 14);
+      c.fillStyle = `rgb(${v},${v},${v - 2})`;
+      c.fillRect(x, y, 2, 2);
+    }
+  c.globalCompositeOperation = "destination-out";
+  finger(c, own, w, h * 0.34, h * 0.36, false);
+  finger(c, other, w, h * 0.74, h * 0.3, true);
+};
+/** 손가락 굵기로 한 자씩 삐뚤게. back이면 바깥에서 쓴 것이라 뒤집혀 보인다 */
+function finger(c: CanvasRenderingContext2D, text: string, w: number, y: number, size: number, back: boolean) {
+  const all = Array.from(text);
+  if (!all.length) return;
+  const step = Math.min(size * 1.05, (w * 0.84) / all.length);
+  const px = Math.min(size, step);
+  const r = rng(back ? 919 : 911);
+  c.save();
+  c.translate(w / 2, y);
+  if (back) c.scale(-1, 1);
+  c.font = FONT(Math.round(px));
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.lineJoin = c.lineCap = "round";
+  c.lineWidth = Math.max(1.5, px * 0.05);
+  all.forEach((ch, i) => {
+    c.save();
+    c.translate((i - (all.length - 1) / 2) * step, (r() - 0.5) * px * 0.16);
+    c.rotate((r() - 0.5) * 0.16);
+    c.fillText(ch, 0, 0);
+    c.strokeText(ch, 0, 0);
+    // 물방울이 흘러내린 줄
+    if (r() < 0.45) c.fillRect((r() - 0.5) * px * 0.5, px * 0.3, 2, px * (0.3 + r() * 0.5));
+    c.restore();
+  });
+  c.restore();
+}
+
 /** 전화기 윗면: 숫자판, 메모 칸 */
 const phone: P = (c, w, h) => {
   plastic([158, 36, 34], 91, 0.1)(c, w, h);
@@ -527,6 +599,81 @@ export function memoPaint(lines: readonly { text: string; done: boolean }[]): P 
     c.fillRect(w / 2 - 28, 0, 56, 15);
   }, 111, 0.8);
 }
+/** 모의고사 답안지. answers는 문제마다 칠한 번호(1~5), 빈칸은 0. 사인펜은 칸을 조금씩 벗어난다 */
+export function sheetPaint(answers: readonly number[]): P {
+  return (c, w, h) => {
+    plaster([240, 234, 220], 141, 0.25)(c, w, h);
+    const pink = "#c8607a";
+    const row = (h - 60) / 20;
+    c.fillStyle = "rgba(214,120,144,.16)";
+    for (let i = 0; i < 20; i += 2) c.fillRect(8, 52 + i * row, w - 16, row);
+    c.strokeStyle = pink;
+    c.lineWidth = 1.5;
+    c.strokeRect(8, 8, w - 16, h - 16);
+    c.strokeRect(8, 8, w - 16, 44);
+    c.fillStyle = "#1c1a1e";
+    for (let i = 0; i < 20; i++) c.fillRect(1, 52 + (i + 0.3) * row, 5, row * 0.4); // 기계가 읽는 표시
+    text(c, "답 안 지", w / 2 - 32, 22, pink, 16);
+    const r = rng(142);
+    answers.forEach((a, i) => {
+      const y = 52 + (i + 0.5) * row;
+      text(c, String(i + 1), i < 9 ? 24 : 16, y - 8, pink, 16);
+      for (let k = 1; k <= 5; k++) {
+        const x = 36 + k * 25;
+        c.strokeStyle = pink;
+        c.lineWidth = 1.2;
+        c.beginPath();
+        c.ellipse(x, y, 8, 5, 0, 0, 7);
+        c.stroke();
+        const [dx, dy, tilt] = [r() - 0.5, r() - 0.5, r() - 0.5];
+        if (k !== a) continue;
+        c.fillStyle = "#17161c";
+        c.beginPath();
+        c.ellipse(x + dx * 2, y + dy * 1.6, 9.5, 6.2, tilt * 0.3, 0, 7);
+        c.fill();
+      }
+    });
+  };
+}
+/** 모의고사 한 쪽: 두 단, 읽히지 않는 문제, 도형 하나. 중간부터는 손댄 자국이 없다 */
+const examPage = (seed: number, worked: boolean): P => aged((c, w, h) => {
+  plaster([222, 214, 190], seed, 0.3)(c, w, h);
+  const r = rng(seed + 1);
+  c.fillStyle = "rgba(40,38,44,.75)";
+  c.fillRect(w * 0.08, h * 0.07, w * 0.84, 2);
+  c.fillRect(w * 0.5, h * 0.09, 1, h * 0.84);
+  for (const x0 of [w * 0.08, w * 0.54])
+    for (let y = h * 0.13; y < h * 0.88; ) {
+      const lines = 2 + Math.floor(r() * 3);
+      for (let i = 0; i < lines; i++, y += 7) {
+        const end = x0 + w * (i === lines - 1 ? 0.12 + r() * 0.2 : 0.36);
+        for (let x = x0 + (i ? 6 : 0); x < end; ) {
+          const n = 4 + r() * 9;
+          c.fillRect(x, y, Math.min(n, end - x), 3);
+          x += n + 3;
+        }
+      }
+      if (r() < 0.4 && y < h * 0.7) {
+        c.strokeStyle = "rgba(40,38,44,.7)";
+        c.lineWidth = 1;
+        c.beginPath();
+        c.moveTo(x0 + 14, y + 30);
+        c.lineTo(x0 + 34, y + 4);
+        c.lineTo(x0 + 62, y + 30);
+        c.closePath();
+        c.stroke();
+        y += 34;
+      }
+      if (worked) {
+        c.strokeStyle = "rgba(34,48,120,.7)";
+        c.lineWidth = 1.3;
+        c.beginPath();
+        for (let x = x0 + 6; x < x0 + w * 0.3; x += 4) c.lineTo(x, y + 5 + (r() - 0.5) * 7);
+        c.stroke();
+      }
+      y += 16;
+    }
+}, seed, 0.7);
 /** 단서를 적어 붙인 쪽지 (글씨는 읽히지 않는 휘갈긴 줄) */
 const slip: P = aged((c, w, h) => {
   plaster([226, 214, 160], 121, 0.3)(c, w, h);
@@ -657,7 +804,7 @@ const cassette: P = aged((c, w, h) => {
   }
 }, 162, 0.6);
 /** 카세트 겸용 라디오 앞면 */
-const radio: P = aged((c, w, h) => {
+export const radioPaint = (on: boolean): P => aged((c, w, h) => {
   plastic([74, 76, 84], 171, 0.1)(c, w, h);
   for (const cx of [0.19, 0.81]) {
     const g = c.createRadialGradient(w * cx, h * 0.58, 2, w * cx, h * 0.58, h * 0.33);
@@ -678,7 +825,8 @@ const radio: P = aged((c, w, h) => {
   c.fillRect(w * 0.38, h * 0.34, w * 0.24, h * 0.3);
   c.fillStyle = "rgba(200,220,255,.16)";
   c.fillRect(w * 0.38, h * 0.34, w * 0.1, h * 0.3);
-  c.fillStyle = "#d8d2b8";
+  // 켜면 눈금 뒤에 불이 들어온다
+  c.fillStyle = on ? "#ffc860" : "#d8d2b8";
   c.fillRect(w * 0.06, h * 0.07, w * 0.88, h * 0.12);
   c.fillStyle = "#403c30";
   for (let i = 0; i < 24; i++) c.fillRect(w * (0.09 + i * 0.034), h * 0.09, 1.2, h * (i % 4 ? 0.03 : 0.06));
@@ -761,11 +909,14 @@ export function paintRoom(a: Atlas) {
     keyboard: t(keyboard, 256, 80),
     phone: t(phone, 200, 256),
     slip: t(slip),
+    sheet: t(sheetPaint([]), 192, 384),
+    examLeft: t(examPage(151, true), 192, 256),
+    examRight: t(examPage(161, false), 192, 256),
     boiler: t(boilerPaint(false), 256, 192),
     ramen: t(ramen, 256, 128),
     broth: t(broth),
     cassette: t(cassette, 256, 160),
-    radio: t(radio, 256, 110),
+    radio: t(radioPaint(false), 256, 110),
     alley: t(alley),
     curtain: t(curtain),
     snow: t(snow),
@@ -776,5 +927,7 @@ export function paintRoom(a: Atlas) {
     linen: t(linen),
     fruit: t(plastic([226, 122, 34], 251, 0.2)),
     light: t(lampTube, 8, 8),
+    star: t(star, 64, 64),
+    fog: t(fogPaint(0, { own: "", other: "" }), 512, 266),
   };
 }

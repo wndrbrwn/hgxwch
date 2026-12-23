@@ -2,7 +2,8 @@ import { cleanup, render, screen } from "@testing-library/react";
 import type { SessionState } from "../api/types";
 import { MockApiClient } from "../api/mock/server";
 import { GameProvider } from "../game/GameProvider";
-import { Ending, NOTICE } from "./Ending";
+import { NOTICE } from "../text/front";
+import { Ending } from "./Ending";
 
 afterEach(cleanup);
 
@@ -57,20 +58,29 @@ it("서버 에필로그가 같은 공지를 보냈으면 두 번 찍지 않는�
 
 it("에필로그가 조용해지면 아무 키로 크레딧, 크레딧은 NO CARRIER로 끝나고 AI라는 말이 없다", async () => {
   const { fireEvent } = await import("@testing-library/react");
-  const { CREDIT_LINES } = await import("./Credits");
+  const { CREDIT_LINES } = await import("../text/ending");
   show({ ending: "A" });
+  await screen.findByText("[ 아무 키나 누르십시오 ]");
+  fireEvent.keyDown(window, { key: "a", repeat: true });
+  expect(document.querySelector(".credits")).toBeNull(); // 누르고 있던 키로는 넘어가지 않는다
+  fireEvent.keyDown(window, { key: "a" });
+  // 공지 → 마지막 접속 → 크레딧
+  expect((await screen.findByLabelText("마지막 접속")).textContent).toContain("왔어? 기다렸는데.");
   await screen.findByText("[ 아무 키나 누르십시오 ]");
   fireEvent.keyDown(window, { key: "a" });
   const credits = await screen.findByLabelText("크레딧");
   expect(credits.textContent).toContain("HGXWCH");
-  expect(credits.textContent?.trim().endsWith("NO CARRIER")).toBe(true);
+  expect(credits.querySelector(".credits-text")?.textContent?.trim().endsWith("NO CARRIER")).toBe(true);
+  // 다 찍히면 처음 화면으로 돌아갈 수 있다
+  expect(await screen.findByText("[ 아무 키나 누르십시오 ]")).toBeTruthy();
   expect(CREDIT_LINES.join("\n")).not.toMatch(/AI|LLM|챗봇|인공지능/);
 });
 
 it("효과가 켜져 있으면 크레딧 줄이 하나씩 늘어난다", async () => {
   vi.useFakeTimers();
   const { act, render: r } = await import("@testing-library/react");
-  const { Credits, CREDIT_LINES, CREDIT_STEP_MS } = await import("./Credits");
+  const { Credits, CREDIT_STEP_MS } = await import("./Credits");
+  const { CREDIT_LINES } = await import("../text/ending");
   const { container } = r(<Credits fx={1} />);
   expect(container.querySelectorAll(".credits-text > div")).toHaveLength(0);
   const step = () => act(() => void vi.advanceTimersByTime(CREDIT_STEP_MS));

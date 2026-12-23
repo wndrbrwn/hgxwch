@@ -51,4 +51,26 @@ describe("parseSse", () => {
   it("마지막 빈 줄 없이 끝나도 남은 이벤트를 낸다", async () => {
     expect(await collect([`data: ${JSON.stringify(sys("z"))}`])).toEqual([sys("z")]);
   });
+
+  it("정한 시간 동안 아무것도 오지 않으면 오류로 끝내고, 주석 줄이 오면 더 기다린다", async () => {
+    vi.useFakeTimers();
+    let push!: (t: string) => void;
+    const cancel = vi.fn();
+    const stream = new ReadableStream<Uint8Array>({
+      start: (c) => void (push = (t) => c.enqueue(new TextEncoder().encode(t))),
+      cancel,
+    });
+    let ended: unknown = null;
+    void (async () => {
+      for await (const _ of parseSse(stream, 1000)) void _;
+    })().catch((e: unknown) => (ended = e));
+    await vi.advanceTimersByTimeAsync(900);
+    push(": ping\n\n");
+    await vi.advanceTimersByTimeAsync(900);
+    expect(ended).toBeNull();
+    await vi.advanceTimersByTimeAsync(200);
+    expect(ended).toBeInstanceOf(TypeError);
+    expect(cancel).toHaveBeenCalled();
+    vi.useRealTimers();
+  });
 });

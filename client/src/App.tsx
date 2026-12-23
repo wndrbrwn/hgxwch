@@ -1,38 +1,51 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ApiClient } from "./api/client";
 import { GameProvider, useGame, type Timing } from "./game/GameProvider";
+import { MemoPaper } from "./fx/MemoPaper";
 import { Monitor } from "./fx/Monitor";
-import { AMBIENCE, MOD_ASSETS, QUIET_GAIN, armAudioUnlock, audioEngine, onAudioReady, othersClick, playLoop, playMod, playSfx } from "./fx/sound";
-import { fxBoost } from "./fx/crt";
+import { AMBIENCE, MOD_ASSETS, QUIET_GAIN, armAudioUnlock, audioEngine, onAudioReady, othersClick, playLoop, playModCue, playSfx } from "./fx/sound";
+import { CREEP_FADE_SEC, CREEP_NIGHT, FX_BOOST, ramp } from "./fx/crt";
+import { lineOf, phoneBill } from "./game/phone";
 import { soundGain } from "./game/settings";
 import { roomInfo } from "./room3d/info";
 import { prepareRoom, Room } from "./room3d/Room";
+import { Dropped } from "./screens/Dropped";
 import { ScreenRouter } from "./screens/ScreenRouter";
 import { Title } from "./screens/Title";
 
-/** 게임 중 모니터. 서버가 fx_ramp를 올리면 정해진 시간 동안 천천히 효과 강도를 더한다. */
+/**
+ * 게임 중 모니터. 서버가 fx_ramp를 올리면 정해진 시간 동안 천천히 화면이 거칠어지고 유리에 빗금이 번진다.
+ * 소리가 돌아오면(audio_release) 같은 속도로 걷힌다.
+ */
 function GameMonitor(props: { children: ReactNode }) {
   const { state, timing, advance } = useGame();
   const fx = state.fx;
-  const [boost, setBoost] = useState(0);
+  const [level, setLevel] = useState(0);
+  const at = useRef(0);
   useEffect(() => {
-    if (!fx) return;
-    const t0 = performance.now();
-    let raf = 0;
-    const tick = (now: number) => {
-      const b = fxBoost(fx.to, fx.sec, (now - t0) / 1000);
-      setBoost(b);
-      if ((now - t0) / 1000 < Math.max(fx.sec, 3)) raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    const target = fx && FX_BOOST[fx.to] ? 1 : 0;
+    const sec = target ? (fx?.sec ?? 0) : CREEP_FADE_SEC;
+    if (at.current === target) return;
+    let last = performance.now();
+    const id = setInterval(() => {
+      const now = performance.now();
+      at.current = ramp(at.current, target, sec, (now - last) / 1000);
+      last = now;
+      setLevel(at.current);
+      if (at.current === target) clearInterval(id);
+    }, 100);
+    return () => clearInterval(id);
   }, [fx]);
   const s = state.session;
+  const info = roomInfo(state);
   return (
-    <Room info={roomInfo(state)} onSleep={async () => (await advance()) === "next"}>
-      <Monitor screen={s ? s.screen : undefined} clock={s?.game_clock} intensity={timing.fx > 0 ? Math.min(1, timing.fx + boost) : 0}>
+    <Room info={info} onSleep={async () => (await advance()) === "next"}>
+      <Monitor screen={s ? s.screen : undefined} clock={s?.game_clock} bill={phoneBill(lineOf(s))} intensity={timing.fx > 0 ? Math.min(1, timing.fx + FX_BOOST.vhs_light! * level) : 0}
+        creep={level * (CREEP_NIGHT[s?.night ?? ""] ?? 0.45)}
+      >
         {props.children}
       </Monitor>
+      {s && !info.elsewhere && <MemoPaper key={s.session_id} lines={s.memo ?? []} instant={timing.fx <= 0} />}
     </Room>
   );
 }
@@ -45,20 +58,26 @@ function AudioLayer() {
   baseRef.current = base;
   const [ready, setReady] = useState(() => audioEngine() !== null);
   const prevDuck = useRef(state.duck);
+  const duckRef = useRef(state.duck);
+  duckRef.current = state.duck;
   useEffect(() => armAudioUnlock(() => baseRef.current), []);
   useEffect(() => onAudioReady(() => setReady(true)), []);
   useEffect(() => {
     const e = audioEngine();
     const d = state.duck;
     if (e && d) e.duck(d.layers, d.sec, d.oneByOne);
-    else if (e && prevDuck.current && !d) e.release(0, baseRef.current);
+    else if (e && prevDuck.current && !d) e.release(state.releaseSec, baseRef.current);
     prevDuck.current = d;
-  }, [state.duck]);
-  // 설정에서 소리를 바꾸면 줄여 둔 상태가 아닐 때만 층 음량을 맞춘다 (연출 중에는 건드리지 않는다)
+  }, [state.duck, state.releaseSec]);
+  // 소리가 켜지거나 설정에서 소리를 바꾸면 층 음량을 맞춘다. 줄여 둔 동안에는 건드리지 않고, 켜지기 전에 이미 줄인 층은 바로 끈다
   useEffect(() => {
     const e = audioEngine();
-    if (e && !state.duck) e.release(0, base);
-  }, [base, state.duck, ready]);
+    if (!e) return;
+    if (!duckRef.current) e.release(0, base);
+  }, [base, ready]);
+  useEffect(() => {
+    if (ready && duckRef.current) audioEngine()?.duck(duckRef.current.off, 0);
+  }, [ready]);
   // 방 소리: 게임 중(세션이 있고 엔딩 전)에는 형광등·방 울림을, 접속 중에는 전화선 잡음까지 깐다
   const s = state.session;
   const inGame = ready && !!s && s.screen !== "ending";
@@ -101,8 +120,7 @@ function AudioLayer() {
         continue;
       }
       // 222.MOD 미리듣기·전체 (act3 ev_mod_preview 30초, act4 ev_mod_names). sec가 있으면 그만큼 뒤 천천히 끈다
-      const stop = playMod({ gain });
-      if (stop && c.sec) setTimeout(() => stop(2), c.sec * 1000);
+      playModCue({ gain, sec: c.sec });
     }
     clearSfx();
   }, [state.sfx, clearSfx]);
@@ -127,11 +145,13 @@ export function App(props: { api: ApiClient; timing?: Partial<Timing>; title?: b
       />
     );
   return (
+    <Dropped>
     <GameProvider api={props.api} timing={props.timing} resume={resume}>
       <GameMonitor>
         <ScreenRouter />
       </GameMonitor>
       <AudioLayer />
     </GameProvider>
+    </Dropped>
   );
 }

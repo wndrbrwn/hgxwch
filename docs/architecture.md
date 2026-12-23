@@ -228,6 +228,7 @@ NPC 대사가 "AI 게임" 티를 내지 않도록 생성 앞뒤에 붙는 층. �
 - `actions`의 `command`: `/정보` + `target: <편지 버전>_sender`는 보낸 사람 조회(4막 v4), `/말걸기` + `target`은 그 자리 사람에게 말 걸기(`player_talks_to`, 4막 카운터).
 - 대화방 `/대화명 새대화명`(또는 `/nick`)은 `change_handle` 행동으로 보낸다. ★ 규칙 판정은 서버가 하고, 클라이언트는 형식(띄어쓰기 없이 12자)만 거른다.
 - 클라이언트 전용(서버에 보내지 않음): 대화방 `/쪽지`는 이 세션에 받은 `note_from` 쪽지함(읽기·지우기), 자료실 "다운로드"는 28.8k 속도 진행 막대 연출(222.MOD는 98%에서 NO CARRIER). 게임 상태를 바꾸지 않는다.
+- `sign_guestbook`은 은하수 홈페이지 방명록에 글을 남긴다(하룻밤에 하나, 60자). 거절되면 `accepted=false`. 남긴 글과 다음 02:22에 달리는 답글은 `homepage/hp_guestbook` 본문에 나온다.
 - `media` `zoom`: `target`은 정지 화면 id, `region`은 부위 (4막 `notebook_page` `corner`).
 
 ### SSE 이벤트 타입

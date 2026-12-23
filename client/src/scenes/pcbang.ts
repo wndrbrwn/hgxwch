@@ -1,5 +1,6 @@
 // 신촌 사거리 PC방 (4막). 옛 호프집 자리라 벽 아래가 나무 판이다. 가운데 통로, 양쪽 벽을 보고 앉은 손님들.
 // 걷기 장면과 정지 화면이 같은 방을 카메라만 바꿔 찍는다. 얼굴은 어디에도 만들지 않는다 (뒤통수뿐).
+import { EMPTY_SEAT_TEXT } from "../text/pcbang";
 import { apply, MeshBuilder, multiply, place, rng, rotationX, rotationY, rotationZ, translation, type Atlas, type Camera, type Light, type Tile, type V3 } from "../room3d/engine";
 import { INK_NIGHT } from "../room3d/ink";
 import { aged, fabric, plaster, plastic, wood } from "../room3d/materials";
@@ -17,8 +18,6 @@ const CEIL = 2.45;
 /** 정전 때 다른 모니터들이 남기는 밝기 */
 const DARK_GLOW = 0.05;
 const HALF_PI = Math.PI / 2;
-/** 빈자리 모니터에 스스로 쳐지는 말 (act4 ev_arrive screen_insert) */
-export const EMPTY_SEAT_TEXT = "회사에서 잠깐 들어왔소.";
 
 /** 빈자리 책상에 놓인 것과 그때 모니터에 쳐지는 말 (act4 ev_brought_seat). 정지 화면 id로 고른다 */
 export interface SeatGift {
@@ -76,7 +75,7 @@ export const SHOTS: Readonly<Record<string, Camera>> = {
   britpop_back: over(1, 11, [0.62, 1.2, 0.72], [-0.02, 0.98, -0.12], 0.82),
   byeolsatang_back: over(-1, 13, [0.42, 1.12, 0.78], [-0.02, 0.92, -0.25], 0.76),
   dawn3am_back: over(-1, 11, [-0.42, 1.06, 0.95], [0.02, 1.0, -0.2], 0.8),
-  eunhasu_hands: over(-1, 9, [0.62, 1.26, 0.42], [0.0, 0.86, -0.36], 0.88),
+  eunhasu_hands: over(-1, 9, [0.5, 1.17, -0.02], [0.05, 0.84, -0.47], 0.8),
   seat_23_back: over(-1, EMPTY_ROW, [0.0, 1.16, 1.12], [0, 1.0, -0.3], 0.72),
   tracker_laptop: { pos: [0.98, 1.36, -13.62], yaw: -1.32, pitch: -0.42, fov: 0.72 },
   laptop_lit: { pos: [0.86, 1.42, -13.5], yaw: -1.2, pitch: -0.36, fov: 0.85 },
@@ -121,11 +120,11 @@ export function pcbang(live: PcbangLive): SceneDef {
     c.fillRect(0, 0, w, 10);
     const s = [...words].slice(0, n).join("");
     text(c, s.slice(0, cut), 6, 34, "#ffffff", 16);
-    text(c, s.slice(cut), 6, 52, "#ffffff", 16);
+    text(c, s.slice(cut + 1), 6, 52, "#ffffff", 16);
     c.fillStyle = "#e0e0e0";
     const line2 = n > cut;
     c.font = '16px "NeoDunggeunmo", monospace';
-    c.fillRect(8 + c.measureText(line2 ? s.slice(cut) : s).width, line2 ? 52 : 34, 8, 15);
+    c.fillRect(8 + c.measureText(line2 ? s.slice(cut + 1) : s).width, line2 ? 52 : 34, 8, 15);
   };
   const makeModel = (): Model => {
       const t = T as Record<string, Tile>;
@@ -218,7 +217,7 @@ export function pcbang(live: PcbangLive): SceneDef {
               b.box([-0.82, 0.755, -0.89], [-0.42, 1.03, -0.865], t.dark!);
               b.quad([-0.8, 1.015, -0.852], [-0.44, 1.015, -0.852], [-0.44, 0.775, -0.852], [-0.8, 0.775, -0.852], t.lap!, { glow: 1, cell: 1, tint: [up, up, up] });
             }
-            if (k === "-1:9") b.box([0.28, 0.73, -0.6], [0.42, 0.75, -0.46], t.white!); // 작은 수첩
+            if (k === "-1:9") b.box([-0.46, 0.73, -0.62], [-0.32, 0.75, -0.44], t.white!); // 작은 수첩
             if (k === "-1:13") b.box([-0.6, 0.73, -0.7], [-0.3, 0.78, -0.46], t.red!); // 앨범
             if (k === "-1:11") b.box([0.35, 0.73, -0.75], [0.55, 0.85, -0.55], t.part!); // 디스켓 통
           }));

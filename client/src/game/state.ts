@@ -1,9 +1,11 @@
 // 클라이언트 쪽 게임 상태. 서버 상태(SessionState)를 그대로 비추고,
 // 화면에 찍힌 줄(log)만 클라이언트가 따로 갖는다.
+import { isOutside, joinedLine, leftLine, noteFrom, presenceOf } from "../text/serverLines";
 import type { Screen, SessionState, SessionStatePatch, SseEvent } from "../api/types";
-import type { FinaleLine } from "../screens/Finale";
+import { BAD_SCENE, type FinaleLine } from "../screens/Finale";
+import { lostCarrier } from "./phone";
 import type { View } from "./save";
-import { LAST_LOG_STILL, SCREEN_STILLS, showStill, speakerStill, STILL_ZOOM, TURN_STILL } from "./stills";
+import { HALLWAY, WALK_STILL, LAST_LOG_STILL, SCREEN_STILLS, showStill, speakerStill, STILL_ZOOM, TURN_STILL } from "./stills";
 
 export type LogLine =
   | { kind: "system"; text: string }
@@ -14,7 +16,9 @@ export type LogLine =
   /** 쪽지 본문 (note_from). 보낸 사람 대화명은 서버가 채운다 */
   | { kind: "note"; handle: string; text: string }
   /** 화면에 끼워 넣는 글 (text_insert, 예: 수첩 한 줄) */
-  | { kind: "insert"; text: string };
+  | { kind: "insert"; text: string }
+  /** 전화선이 끊긴 표시. 접속과 대화는 그대로 이어진다 */
+  | { kind: "carrier"; id: string };
 
 export interface Stage {
   /** 형광등이 하나씩(또는 한꺼번에) 꺼진다. n은 새 이벤트마다 올라 같은 연출도 다시 시작한다. */
@@ -30,6 +34,10 @@ export interface Stage {
   /** 오프라인 장면의 VHS 정지 화면 id (vhs_still) */
   /** logAt: 이 정지 화면이 왔을 때의 로그 줄 수 (그 앞 글과 뒤 글을 가르는 경계) */
   still: { id: string; n: number; logAt: number } | null;
+  /** 집을 나섰다. logAt: 그다음 그림(PC방 입구)이 왔을 때의 로그 줄 수, 아직이면 null */
+  hallway: { logAt: number | null } | null;
+  /** 빈자리 그림이 왔다. 그 뒤에 누가 말해 그림이 바뀌어도 걷기는 남는다 */
+  walk: { logAt: number } | null;
   /** 서버가 보낸 정지 화면 중 마지막으로 확대할 수 있던 것 (다른 그림이 떠 있어도 다시 펴서 확대한다) */
   zoom: string | null;
   /** 이름 목록이 한 줄씩 드러난다 (list_reveal, 예: 트래커 샘플 이름 칸) */
@@ -47,6 +55,8 @@ export const initialStage: Stage = {
   choice: null,
   roomTape: null,
   still: null,
+  hallway: null,
+  walk: null,
   zoom: null,
   list: null,
   prefill: null,
@@ -65,7 +75,9 @@ export interface GameState {
   /** 서버가 올린 화면 효과 목표. 실제 연출은 공포 연출 엔진이 맡는다. */
   fx: { to: string; sec: number } | null;
   /** 줄여 둔 소리 층. 연출 엔진이 읽는다. */
-  duck: { layers: string[]; sec: number; hold: boolean; oneByOne: boolean } | null;
+  duck: Duck | null;
+  /** 마지막 audio_release가 정한 되돌리는 시간(초) */
+  releaseSec: number;
   /** 소리 재생기가 읽을 효과음 (sfx·play_audio step). 재생기가 비운다. */
   sfx: SfxCue[];
   /** 오프라인 장면 연출 상태 (4막). 화면이 읽고 CSS 단계로 그린다. */
@@ -74,12 +86,20 @@ export interface GameState {
   clues: string[];
   /** 막 전환 테이프 라벨을 이미 보여 준 막 (모뎀 화면이 새 막에서 한 번만 보인다) */
   actSeen: number | null;
+  /** 게임 밖 안내 (실제 상담 전화). 플레이어가 닫을 때까지 화면 위에 둔다 */
+  outside: string | null;
   /** 쪽지함: 이 세션에 받은 쪽지 (note_from). 읽음·지우기는 화면 정리일 뿐 서버에 알리지 않는다 */
   notes: NoteItem[];
   /** 마지막으로 매긴 쪽지 번호 */
   noteSeq: number;
+  /** 3막에서 입력창에 스스로 쳐졌던 내 글 (서버가 거른 것). 마지막 접속에서 다시 쳐진다. 저장하지 않는다 */
+  ownWords: string | null;
+  /** 대본 줄(chat)에 매긴 번호. 로그 길이로 매기면 로그를 비우거나 꽉 찬 뒤에 같은 번호가 나온다 */
+  storySeq: number;
   /** 자정에 고른 뒤 2007년 공지 전에 볼 장면 (screens/Finale.tsx) */
   finale: FinaleLine[] | null;
+  /** 마지막에 한 일이 서버에 닿지 않았다. 어느 화면에서든 입력줄 위에 알린다 (screens/Prompt.tsx) */
+  missed: boolean;
 }
 
 export interface NoteItem {
@@ -111,8 +131,6 @@ export function forceClock(clock: string | null | undefined, hhmm: string): stri
   return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}T${pad(Number(t[1]))}:${t[2]}:00`;
 }
 
-/** 서버 알림 "쪽지가 도착했습니다. (보낸 사람: 별사탕)". 보낸 사람이 비어 있을 수도 있다 (4막) */
-const NOTE_ARRIVED = /^쪽지가 도착했습니다\. \(보낸 사람: ?(.*)\)$/;
 
 function addNote(state: GameState, item: Omit<NoteItem, "n" | "at" | "read">): GameState {
   const at = state.session?.game_clock?.slice(11, 16) || null;
@@ -142,6 +160,11 @@ export type GameMsg =
   | { type: "sse"; event: SseEvent }
   | { type: "me"; text: string; to?: string }
   | { type: "system"; text: string }
+  /** 선이 끊겼다. 끝났다는 소식을 받지 못하는 "입력 중…"은 걷는다 */
+  | { type: "line_down"; text: string }
+  | { type: "outside_close" }
+  /** 한 일이 서버에 닿지 않았다(on). 다음 일을 시작하면 걷는다 */
+  | { type: "missed"; on: boolean }
   /** 재생기가 효과음 큐를 가져간 뒤 비운다 */
   | { type: "sfx_clear" }
   /** 다음 밤으로 넘어갔다. 지난 밤의 대화·연출을 걷고 밤 끝 독백만 남긴다. */
@@ -153,7 +176,7 @@ export type GameMsg =
   /** 정지 화면을 다시 띄운다 (확대하려고 수첩을 다시 펼 때) */
   | { type: "still_show"; id: string }
   /** 선택을 보냈다. 선택지를 걷고 서버가 준 세션 상태로 맞춘다. */
-  | { type: "chose"; session: SessionState; scene?: FinaleLine[] }
+  | { type: "chose"; session: SessionState; scene?: FinaleLine[]; outside?: string | null }
   /** 엔딩 장면을 다 봤다. 2007년 공지로 넘어간다 */
   | { type: "finale_done" };
 
@@ -165,13 +188,18 @@ export const initialGameState: GameState = {
   mirror: null,
   fx: null,
   duck: null,
+  releaseSec: 0,
   sfx: [],
   stage: initialStage,
   clues: [],
   actSeen: null,
+  outside: null,
   notes: [],
   noteSeq: 0,
+  storySeq: 0,
+  ownWords: null,
   finale: null,
+  missed: false,
 };
 
 /** 이벤트 screen step 이름 → 클라이언트 화면. 모르는 이름은 건너뛴다. */
@@ -214,6 +242,14 @@ const pushLog = (log: LogLine[], line: LogLine) =>
   (log.length >= LOG_MAX ? log.slice(log.length - LOG_MAX + 1) : log).concat(line);
 
 export function reduce(state: GameState, msg: GameMsg): GameState {
+  const next = reduceMsg(state, msg);
+  // 선이 끊긴 표시는 대화방에서만 한 줄 찍는다. 다른 화면에는 대화 줄이 없다
+  if ((msg.type !== "sse" && msg.type !== "session") || next.session === state.session) return next;
+  if (next.session?.screen !== "chat_room" || !lostCarrier(state.session, next.session)) return next;
+  return { ...next, log: pushLog(next.log, { kind: "carrier", id: `carrier-${next.session.night}-${next.session.game_clock}` }) };
+}
+
+function reduceMsg(state: GameState, msg: GameMsg): GameState {
   switch (msg.type) {
     case "session": {
       const here = state.session?.screen;
@@ -227,7 +263,7 @@ export function reduce(state: GameState, msg: GameMsg): GameState {
     case "night": {
       let log: LogLine[] = [];
       for (const text of msg.monologue) log = pushLog(log, { kind: "aside", text });
-      return { ...initialGameState, session: msg.session, log, clues: state.clues, actSeen: state.actSeen, notes: state.notes, noteSeq: state.noteSeq };
+      return { ...initialGameState, session: msg.session, log, clues: state.clues, actSeen: state.actSeen, notes: state.notes, noteSeq: state.noteSeq, storySeq: state.storySeq, ownWords: state.ownWords, outside: state.outside };
     }
     case "note_read":
       return { ...state, notes: state.notes.map((x) => (x.n === msg.n ? { ...x, read: true } : x)) };
@@ -249,10 +285,16 @@ export function reduce(state: GameState, msg: GameMsg): GameState {
       const line: LogLine = msg.to ? { kind: "me", handle, text: msg.text, to: msg.to } : { kind: "me", handle, text: msg.text };
       return { ...state, log: pushLog(state.log, line) };
     }
+    case "missed":
+      return state.missed === msg.on ? state : { ...state, missed: msg.on };
+    case "outside_close":
+      return { ...state, outside: null };
     case "system":
       return { ...state, log: pushLog(state.log, { kind: "system", text: msg.text }) };
+    case "line_down":
+      return { ...state, typing: [], log: pushLog(state.log, { kind: "system", text: msg.text }) };
     case "chose":
-      return { ...state, session: msg.session, stage: { ...state.stage, choice: null }, log: [], finale: msg.scene?.length ? msg.scene : null };
+      return { ...state, session: msg.session, stage: { ...state.stage, choice: null }, log: [], finale: msg.scene?.length ? msg.scene : null, outside: msg.outside ?? state.outside };
     case "finale_done":
       return { ...state, finale: null };
     case "sfx_clear":
@@ -260,6 +302,15 @@ export function reduce(state: GameState, msg: GameMsg): GameState {
     case "sse":
       return reduceEvent(state, msg.event);
   }
+}
+
+/** 줄여 둔 소리. layers는 이번에 줄인 층, off는 되돌리기 전까지 줄여 온 층 전부 */
+export interface Duck {
+  layers: string[];
+  off: string[];
+  sec: number;
+  hold: boolean;
+  oneByOne: boolean;
 }
 
 /** 대화방 위에 잠깐 여는 화면. 돌아오면 대화 줄이 그대로 있다. */
@@ -277,10 +328,13 @@ function reduceEvent(state: GameState, e: SseEvent): GameState {
         state.session.screen === "chat_room" && session.screen !== "chat_room" && !ROOM_OVERLAYS.has(session.screen);
       // 모뎀 화면은 지난 밤 끝 독백을 보여 주고 끝난다. 접속한 뒤(자료실의 동생방.avi 등)에 그 줄이 다시 보이지 않게 비운다
       const leftModem = state.session.screen === "modem" && session.screen !== "modem";
+      // 규칙을 너무 많이 어겨 접속이 끊겼다. 하던 대화를 걷고 끊긴 뒤의 방을 먼저 보여 준다
+      if (session.ending === "bad" && !state.session.ending)
+        return { ...state, session, log: [], typing: [], fx: null, finale: [...BAD_SCENE] };
       return { ...state, session, ...(leftRoom || leftModem ? { log: [], typing: [] } : {}) };
     }
     case "system":
-      return { ...state, log: pushLog(state.log, { kind: "system", text: e.text }) };
+      return { ...state, log: pushLog(state.log, { kind: "system", text: e.text }), outside: isOutside(e.text) ? e.text : state.outside };
     case "npc_typing": {
       const others = state.typing.filter((h) => h !== e.handle);
       return { ...state, typing: e.typing ? [...others, e.handle] : others };
@@ -307,12 +361,13 @@ function reduceEvent(state: GameState, e: SseEvent): GameState {
       return { ...state, typing, log };
     }
     case "npc_join":
-      return { ...state, log: pushLog(state.log, { kind: "system", text: `*** ${e.handle}님이 입장하셨습니다 ***` }) };
+      return { ...state, log: pushLog(state.log, { kind: "system", text: joinedLine(e.handle) }) };
     case "npc_leave":
       return {
         ...state,
         typing: state.typing.filter((h) => h !== e.handle),
-        log: pushLog(state.log, { kind: "system", text: `*** ${e.handle}님이 퇴장하셨습니다 ***` }),
+        mirror: state.mirror === e.handle ? null : state.mirror,
+        log: pushLog(state.log, { kind: "system", text: leftLine(e.handle) }),
       };
     case "event":
       return reduceStory(state, e);
@@ -330,15 +385,16 @@ function reduceStory(state: GameState, e: StoryEvent): GameState {
   switch (e.step) {
     case "system_msg": {
       // 따라 치던 인물이 나가면 따라 치기를 멈춘다
-      const left = state.mirror !== null && e.text.includes(`${state.mirror} 님이 퇴장`);
+      const who = presenceOf(e.text);
+      const left = state.mirror !== null && who?.joined === false && who.handle === state.mirror;
       const next: GameState = {
         ...state,
         mirror: left ? null : state.mirror,
         log: pushLog(state.log, { kind: "system", text: e.text }),
       };
       // 쪽지 도착 알림은 쪽지함에도 한 통으로 남긴다 (1막 HGXWCH 쪽지처럼 본문 없이 편지만 붙어 오기도 한다)
-      const arrived = NOTE_ARRIVED.exec(e.text.trim());
-      return arrived ? addNote(next, { handle: arrived[1]!.trim(), text: "", notice: true }) : next;
+      const from = noteFrom(e.text);
+      return from !== null ? addNote(next, { handle: from, text: "", notice: true }) : next;
     }
     case "mirror_typing":
       // 대상은 직전에 말한 인물. 없으면 건너뛴다 (대화명 없이 "입력 중"을 낼 수 없다)
@@ -349,10 +405,10 @@ function reduceStory(state: GameState, e: StoryEvent): GameState {
     case "audio_duck":
       return {
         ...state,
-        duck: { layers: e.layers, sec: e.sec ?? 0, hold: !!e.hold, oneByOne: !!e.one_by_one },
+        duck: { layers: e.layers, off: [...new Set([...(state.duck?.off ?? []), ...e.layers])], sec: e.sec ?? 0, hold: !!e.hold, oneByOne: !!e.one_by_one },
       };
     case "audio_release":
-      return { ...state, duck: null };
+      return { ...state, duck: null, releaseSec: e.sec, fx: null };
     case "typing": {
       // handle이 없으면 대화명을 알 수 없으므로 건너뛴다 (npc id를 화면에 내지 않는다)
       if (!e.handle) return state;
@@ -364,7 +420,7 @@ function reduceStory(state: GameState, e: StoryEvent): GameState {
       const handle = e.handle;
       const line: LogLine = {
         kind: "npc",
-        id: `story-${e.event_id}-${state.log.length}`,
+        id: `story-${e.event_id}-${state.storySeq + 1}`,
         handle,
         text: e.line,
         done: true,
@@ -373,6 +429,7 @@ function reduceStory(state: GameState, e: StoryEvent): GameState {
       };
       return {
         ...state,
+        storySeq: state.storySeq + 1,
         speaker: handle,
         typing: state.typing.filter((h) => h !== handle),
         stage: state.session?.screen === "offline" ? speakerStill(state.stage, handle, state.log.length) : state.stage,
@@ -408,6 +465,7 @@ function reduceStory(state: GameState, e: StoryEvent): GameState {
       let stage = e.name === "laptop" || e.name === "tracker_view" ? { ...state.stage, laptop: { ...state.stage.laptop, on: true } } : state.stage;
       const still = SCREEN_STILLS[e.name];
       if (still) stage = showStill(stage, still, state.log.length);
+      if (still === HALLWAY) stage = { ...stage, hallway: { logAt: null } };
       return { ...state, stage, session: { ...state.session, screen } };
     }
     case "letter": {
@@ -461,6 +519,8 @@ function reduceStory(state: GameState, e: StoryEvent): GameState {
         stage: {
           ...state.stage,
           still: { id: e.still, n: (state.stage.still?.n ?? 0) + 1, logAt: state.log.length },
+          hallway: state.stage.hallway && { logAt: state.stage.hallway.logAt ?? state.log.length },
+          walk: e.still === WALK_STILL ? { logAt: state.log.length } : state.stage.walk,
           zoom: STILL_ZOOM[e.still] ? e.still : state.stage.zoom,
         },
       };
@@ -469,6 +529,7 @@ function reduceStory(state: GameState, e: StoryEvent): GameState {
     case "input_prefill":
       return {
         ...state,
+        ownWords: e.text,
         stage: { ...state.stage, prefill: { text: e.text, slow: (e.typing ?? "slow") === "slow", n: (state.stage.prefill?.n ?? 0) + 1 } },
       };
     case "room_vhs_focus":

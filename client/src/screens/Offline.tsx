@@ -1,6 +1,9 @@
 // 오프라인 장면 (4막 PC방). VHS로 찍은 화면 위에 날짜·재생 표시, 형광등, 노트북, 대화창이 얹힌다.
 // 정전은 조용히: 형광등은 하나씩 꺼지고, 소리·번쩍임·부드러운 전환은 없다 (horror_direction).
-import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import * as T from "../text/pcbang";
+import { MEMO, memoSheet } from "../text/memo";
+import { NO_SUCH_NUMBER } from "../text/lists";
+import { type CSSProperties, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ScrollPane } from "../fx/Monitor";
 import { PcbangWalk } from "../fx/PcbangWalk";
 import { nightEnd, NIGHT_ENDS } from "../scenes/nightEnd";
@@ -10,7 +13,8 @@ import { LAPTOP_SHOTS, pcbang, SEAT_GIFTS, SHOTS, type SeatGift } from "../scene
 import { parsePrintout, printout } from "../scenes/printout";
 import { SceneCanvas } from "../scenes/SceneCanvas";
 import { useGame } from "../game/GameProvider";
-import { HALLWAY, PHONE_STILL, RULE_NOTE_STILL, STILL_ZOOM, TURN_STILL } from "../game/stills";
+import { HALLWAY, PHONE_STILL, RULE_NOTE_STILL, SCREEN_STILLS, STILL_ZOOM, TURN_STILL, WALK_STILL } from "../game/stills";
+import { firstTime } from "../game/save";
 import type { Stage } from "../game/state";
 import { Line } from "./ChatRoom";
 import { Letter } from "./Letter";
@@ -18,7 +22,6 @@ import { Pick } from "./Pick";
 import { Prompt } from "./Prompt";
 import { RuleNote } from "./RuleNote";
 
-const PLACES: Record<string, string> = { sc_pcbang: "신촌 사거리 PC방", sc_home: "집" };
 const LIGHTS = 6;
 // 뒷모습이 고개를 돌리는 단계. 얼굴은 끝내 그리지 않는다.
 const TURN_FRAMES = ["▀██▀", "▀██▄", "▀█▌▄", "▀▌ ▄", "▀▌ ▖"];
@@ -36,7 +39,7 @@ export function lightOffDelay(i: number, lights: NonNullable<Stage["lights"]>): 
 
 function Lights({ lights }: { lights: Stage["lights"] }) {
   return (
-    <div aria-label="형광등" className="of-lights" key={lights?.n ?? 0}>
+    <div aria-label={T.LABEL.lights} className="of-lights" key={lights?.n ?? 0}>
       {Array.from({ length: LIGHTS }, (_, i) => (
         <span
           key={i}
@@ -70,33 +73,20 @@ export const TURN_STEPS = 8;
 /** 끝까지 가도 이만큼만 돈다. 귀와 턱 윤곽까지, 얼굴은 보이지 않는다 */
 export const TURN_MAX = 0.7;
 
-/** 단계 i(0~TURN_STEPS)에서 돈 정도 */
-export function turnAt(i: number): number {
-  return (Math.min(TURN_STEPS, Math.max(0, i)) / TURN_STEPS) * TURN_MAX;
-}
+/** 예비 그림으로 볼 때 고개가 도는 그림 수 (seat_23_back_1~4.png, scripts/gen_stills.mjs) */
+export const TURN_PICTURES = 4;
 
-/**
- * 23번 자리 정지 화면(seat_23_back) 위에 얹는 고개. 뒤통수(그림 속 160,148)의 오른쪽에 귀가 드러나고,
- * 반 넘게 돌면 뺨 가장자리 선만 희미하게 생긴다. 눈·코·입은 그리지 않는다.
- */
-export function TurnHead({ p }: { p: number }) {
-  const ear = { cx: 186 - 7 * p, rx: 1.5 + 3 * p };
-  return (
-    <svg className="of-still-over" viewBox="0 0 320 240" aria-hidden="true">
-      <ellipse cx={ear.cx} cy={150} rx={ear.rx} ry={7} fill="#2a221d" />
-      {p > 0.35 && <path d={`M${186 - 4 * p},134 Q${190 - 2 * p},156 ${180 - 6 * p},178`} fill="none" stroke="#2f2722" strokeWidth={1 + 2 * p} />}
-    </svg>
-  );
-}
-
+/** 3D를 못 쓸 때: 고개를 돌린 그림을 원래 그림 위에서 차례로 바꾼다. 미리 다 불러 둬서 깜빡이지 않는다 */
 function TurnOnStill({ turn }: { turn: NonNullable<Stage["turn"]> }) {
   const [i, setI] = useState(0);
   useEffect(() => {
     setI(0);
-    const id = setInterval(() => setI((v) => Math.min(TURN_STEPS, v + 1)), (turn.sec * 1000) / TURN_STEPS);
+    const id = setInterval(() => setI((v) => Math.min(TURN_PICTURES, v + 1)), (turn.sec * 1000) / TURN_PICTURES);
     return () => clearInterval(id);
   }, [turn]);
-  return <TurnHead p={turnAt(i)} />;
+  return Array.from({ length: TURN_PICTURES }, (_, k) => (
+    <img key={k} src={`${STILL_DIR}/${TURN_STILL}_${k + 1}.png`} alt="" style={{ position: "absolute", inset: 0, visibility: i === k + 1 ? "visible" : "hidden" }} />
+  ));
 }
 
 function Laptop({ laptop, children }: { laptop: Stage["laptop"]; children?: ReactNode }) {
@@ -106,7 +96,7 @@ function Laptop({ laptop, children }: { laptop: Stage["laptop"]; children?: Reac
       className={`of-laptop of-${to === "grey" || to === "gray" ? "grey" : "blue"}`}
       style={laptop.shift ? { transitionDuration: `${laptop.shift.overSec}s` } : undefined}
       role="region"
-      aria-label="노트북"
+      aria-label={T.LABEL.laptop}
     >
       <div>{laptop.clock ?? ""}</div>
       {children}
@@ -115,15 +105,12 @@ function Laptop({ laptop, children }: { laptop: Stage["laptop"]; children?: Reac
 }
 
 /**
- * VHS 정지 화면. 그림은 /assets/vhs/stills/<id>.png (사람이 나중에 찍어 넣는다, AI_TELLS.md).
+ * VHS 정지 화면. 그림은 /assets/vhs/stills/<id>.png (3D를 못 쓸 때 본다, scripts/gen_stills.mjs).
  * 파일이 없으면 테이프 잡음 화면으로 대신한다. id는 화면에 쓰지 않는다.
  * 어떤 그림을 띄울지는 서버 vhs_still이 먼저, 그 사이는 game/stills.ts가 고른다.
  */
 export const STILL_DIR = "/assets/vhs/stills";
 export { STILL_ZOOM };
-export const ZOOM_INPUTS = new Set(["확대", "/확대"]);
-/** 그 자리 사람에게 말을 거는 명령 (서버 TALK_COMMAND와 같다) */
-export const TALK_COMMAND = "/말걸기";
 
 /** 형광등이 꺼지는 만큼 그림도 계단식으로 어두워진다 (등 하나에 한 단계, 부드럽게 번지지 않는다) */
 export function stillDimStyle(lights: Stage["lights"]): CSSProperties | undefined {
@@ -179,13 +166,13 @@ function PcbangShot({ id, lights, turn, fallback }: { id: string; lights: Stage[
       typed: (t) => Math.floor(t * 1.5),
     });
   }, [laptop, gift]);
-  return <SceneCanvas def={def} className="room-scene" label="PC방" fallback={fallback} />;
+  return <SceneCanvas def={def} className="room-scene" label={T.LABEL.pcbang} fallback={fallback} />;
 }
 
 /** 밤이 끝난 내 방 (Modem). 달력은 그 밤이 끝난 아침 날짜 */
 function NightEndShot({ id, fallback }: { id: string; fallback: ReactNode }) {
   const def = useMemo(() => nightEnd(NIGHT_ENDS[id]!, 27 + Number(id.slice(-1))), [id]);
-  return <SceneCanvas def={def} className="room-scene" label="내 방" fallback={fallback} />;
+  return <SceneCanvas def={def} className="room-scene" label={T.LABEL.myRoom} fallback={fallback} />;
 }
 
 /** 책상 위 수첩. corner면 모서리로 몸을 기울인다 */
@@ -193,7 +180,7 @@ function NotebookShot({ id, corner, fallback }: { id: string; corner: boolean; f
   const near = useRef(corner);
   near.current = corner;
   const def = useMemo(() => notebook(id, () => near.current), [id]);
-  return <SceneCanvas def={def} className="room-scene" label="수첩" fallback={fallback} />;
+  return <SceneCanvas def={def} className="room-scene" label={T.LABEL.notebook} fallback={fallback} />;
 }
 
 /** 0000이 내민 프린터 용지. 수와 대화명은 id에 실려 온다 */
@@ -202,12 +189,12 @@ function PrintoutShot({ id, fallback }: { id: string; fallback: ReactNode }) {
     const p = parsePrintout(id)!;
     return printout(p.count, p.handle);
   }, [id]);
-  return <SceneCanvas def={def} className="room-scene" label="프린터 용지" fallback={fallback} />;
+  return <SceneCanvas def={def} className="room-scene" label={T.LABEL.printout} fallback={fallback} />;
 }
 
 function HallwayShot({ fallback }: { fallback: ReactNode }) {
   const def = useMemo(hallway, []);
-  return <SceneCanvas def={def} className="room-scene" label="현관" fallback={fallback} />;
+  return <SceneCanvas def={def} className="room-scene" label={T.LABEL.hallway} fallback={fallback} />;
 }
 /** 책상 위에 편 것: 은하수의 수첩이거나 내 규칙 노트 */
 const isBook = (id: string) => id in NOTEBOOKS || id === RULE_NOTE;
@@ -224,18 +211,19 @@ export function SceneShot({ id, fallback }: { id: string; fallback: ReactNode })
 
 export function Still({ id, lights = null, turn = null, corner = false, children }: { id: string; corner?: boolean; lights?: Stage["lights"]; turn?: Stage["turn"]; children?: ReactNode }) {
   const [missing, setMissing] = useState(false);
-  const style = stillDimStyle(lights);
+  // 정전 뒤 노트북은 어두운 채로 찍혀 있고, 카운터에는 비상등이 남는다
+  const style = id === SCREEN_STILLS.laptop ? undefined : lights && id === PHONE_STILL ? { filter: "brightness(0.5)" } : stillDimStyle(lights);
   const [flat, setFlat] = useState(false);
   const flatten = useCallback(() => setFlat(true), []);
   if (isShot(id) && !flat)
     return (
-      <div className="of-still shot" aria-label="정지 화면" data-still={id}>
+      <div className="of-still shot" aria-label={T.LABEL.still} data-still={id}>
         {parsePrintout(id) ? <PrintoutShot id={id} fallback={<Flat onMount={flatten} />} /> : id === HALLWAY ? <HallwayShot fallback={<Flat onMount={flatten} />} /> : isBook(id) ? <NotebookShot id={id} corner={corner} fallback={<Flat onMount={flatten} />} /> : SHOTS[id] ? <PcbangShot id={id} lights={lights} turn={turn} fallback={<Flat onMount={flatten} />} /> : <NightEndShot id={id} fallback={<Flat onMount={flatten} />} />}
         <span className="of-still-osd">▶ PLAY</span>
       </div>
     );
   return (
-    <div className="of-still" aria-label="정지 화면" data-still={id}>
+    <div className="of-still" aria-label={T.LABEL.still} data-still={id}>
       {missing ? (
         <img src="/assets/vhs/noise_03.png" alt="" style={style} />
       ) : (
@@ -266,20 +254,30 @@ function Reveal({ list, fx }: { list: NonNullable<Stage["list"]>; fx: number }) 
   );
 }
 
-/** 받는 사람 입력("a, b c")을 대화명 목록으로. 빈 값과 중복은 버리고 7명까지만 받는다. */
-export function parseRecipients(text: string): string[] {
-  return [...new Set(text.split(/[,\s]+/).map((t) => t.trim()).filter(Boolean))].slice(0, 7);
+/** 편지는 일곱 통이다. 서버도 꼭 일곱 명일 때만 받는다 */
+export const LETTERS = 7;
+/** 서버가 같은 사람으로 세는 이름 (전각·★·대소문자만 다른 것) */
+const sameName = (h: string) => h.normalize("NFKC").replace(/★/g, "").toLowerCase();
+/** 적어 둔 사람들(had)에 입력("a, b c")을 보탠다. 빈 값과 이미 적은 사람은 버리고 일곱까지만 */
+export function addRecipients(had: readonly string[], text: string): string[] {
+  const out = [...had];
+  for (const t of text.split(/[,\s]+/)) if (sameName(t) && out.length < LETTERS && !out.some((h) => sameName(h) === sameName(t))) out.push(t);
+  return out;
 }
+
+const isNumber = (t: string) => /^\d*$/.test(t.normalize("NFKC").trim());
 
 type Step = { kind: "pick" } | { kind: "send" } | { kind: "page" };
 
 /** 자정 선택. 서버가 보낸(지금 보이는) 선택지만 번호로 보여 준다. */
 /** 엔딩 D 통화: 신호가 가고, 수화기 너머 한 마디 (act4 endings.D, pisces 스크립트) 뒤에 입력할 수 있다 */
 export const RING_MS = 4000;
-export const PHONE_HELLO = "…여보세요?";
 
-function Phone({ fx }: { fx: number }) {
+function Phone({ fx, onPicked }: { fx: number; onPicked(): void }) {
   const [phase, setPhase] = useState(fx > 0 ? 0 : 2);
+  useEffect(() => {
+    if (phase >= 2) onPicked();
+  }, [phase, onPicked]);
   useEffect(() => {
     if (phase >= 2) return;
     const t = setTimeout(() => setPhase((p) => p + 1), RING_MS);
@@ -287,32 +285,51 @@ function Phone({ fx }: { fx: number }) {
   }, [phase]);
   return (
     <>
-      <div className="dim">신호가 간다.</div>
-      {phase >= 1 && <div className="dim">신호가 간다.</div>}
-      {phase >= 2 && <div>{PHONE_HELLO}</div>}
+      <div className="dim">{T.RINGING}</div>
+      {phase >= 1 && <div className="dim">{T.RINGING}</div>}
+      {phase >= 2 && <div>{T.PHONE_HELLO}</div>}
     </>
   );
 }
 
-function Choices({ options }: { options: { id: string; label: string }[] }) {
-  const { choose, timing, showStill } = useGame();
+/** draft: 선택지가 뜨는 순간 치고 있던 말. 숫자만 쳤으면 이어받지 않는다 (엔터 한 번에 결말을 고르지 않게) */
+function Choices({ options, draft }: { options: { id: string; label: string }[]; draft: string }) {
+  const { state, say, choose, timing, showStill } = useGame();
   const [step, setStep] = useState<Step>({ kind: "pick" });
+  // 전화를 걸다 말았으면(뒤로, 새로 고침) 다시 노트북 앞이다
+  const atPhone = state.stage.still?.id === PHONE_STILL;
+  useEffect(() => {
+    if (step.kind === "pick" && atPhone) showStill(SCREEN_STILLS.laptop!);
+  }, [step.kind, atPhone, showStill]);
   const [msg, setMsg] = useState<string | null>(null);
+  const [to, setTo] = useState<string[]>([]);
+  // 받기 전에는 말해도 들리지 않는다
+  const [picked, setPicked] = useState(false);
+  const onPicked = useCallback(() => setPicked(true), []);
   const send = async (req: Omit<Parameters<typeof choose>[0], "recipients"> & { recipients?: string[] }) => {
-    if (!(await choose({ recipients: [], ...req }))) setMsg("*** 통신 상태가 고르지 않습니다 ***");
+    await choose({ recipients: [], ...req });
   };
   const submit = (t: string) => {
     setMsg(null);
     if (step.kind === "send") {
-      const recipients = parseRecipients(t);
-      return void (recipients.length ? send({ choice: "mc_send", recipients }) : setMsg("대화명을 적어 주십시오."));
+      const recipients = addRecipients(to, t);
+      if (recipients.length === to.length && to.length < LETTERS) return setMsg(sameName(t.replace(/[,\s]/g, "")) ? T.WRITTEN_ALREADY : T.ASK_HANDLE);
+      setTo(recipients);
+      return recipients.length === LETTERS ? void send({ choice: "mc_send", recipients }) : undefined;
     }
-    if (step.kind === "page") return void send({ choice: "mc_page", reply_text: t.slice(0, 200) });
+    if (step.kind === "page") return picked ? void send({ choice: "mc_page", reply_text: t.slice(0, 200) }) : setMsg(T.NOT_PICKED_UP);
     const o = options[Number(t) - 1];
-    if (!o) return;
-    if (o.id === "mc_send") setStep({ kind: "send" });
+    // 번호가 아니면 옆 사람들에게 한 말이다. 버리면 힘들다는 말에도 상담 안내가 뜨지 않는다
+    if (!o && T.isStrayCommand(t)) return setMsg(T.NOT_HERE);
+    if (!o && !isNumber(t)) return void say(t, "offline");
+    if (!o) return setMsg(NO_SUCH_NUMBER);
+    if (o.id === "mc_send") {
+      setTo([]);
+      setStep({ kind: "send" });
+    }
     else if (o.id === "mc_page") {
       showStill(PHONE_STILL);
+      setPicked(false);
       setStep({ kind: "page" });
     }
     else if (o.id === "mc_keep" || o.id === "mc_tell") void send({ choice: o.id });
@@ -325,11 +342,17 @@ function Choices({ options }: { options: { id: string; label: string }[] }) {
             <Pick input={String(i + 1)} onPick={submit}>{`${i + 1}. ${o.label}`}</Pick>
           </div>
         ))}
-      {step.kind === "send" && <div className="dim">받는 사람의 대화명을 적어 주십시오. (최대 7명, 쉼표로 구분)</div>}
-      {step.kind === "page" && <Phone fx={timing.fx} />}
+      {step.kind === "send" && (
+        <>
+          <div className="dim">{T.ASK_SEVEN}</div>
+          <div className="hi">{T.recipientsLine(to, LETTERS)}</div>
+        </>
+      )}
+      {step.kind === "page" && <Phone fx={timing.fx} onPicked={onPicked} />}
       {msg && <div className="sys">{msg}</div>}
       <Prompt
-        label={step.kind === "pick" ? "선택 > " : "> "}
+        label={step.kind === "pick" ? T.CHOOSE_PROMPT : "> "}
+        initial={isNumber(draft) ? "" : draft}
         onSubmit={submit}
         onBack={step.kind === "pick" ? undefined : () => setStep({ kind: "pick" })}
       />
@@ -337,13 +360,8 @@ function Choices({ options }: { options: { id: string; label: string }[] }) {
   );
 }
 
-/**
- * 빈자리 정지 화면이 처음 오면 그 자리에 입구에서 자리까지 걷는 장면을 먼저 보여준다 (act4 ev_arrive).
- * 걷는 동안에는 그 정지 화면 앞의 글(입구 나레이션)만 보이고, 뒤의 글(빈자리 나레이션)은 걷기가 끝난 뒤에 나온다.
- */
-export const WALK_STILL = "chulgeun_seat";
-// 세션마다 한 번만 걷는다 (다시 들어와도 되풀이하지 않는다)
-const walked = new Set<string>();
+/** 집을 나서는 현관은 PC방 그림이 바로 뒤따라와도 이만큼은 보여 준다 */
+export const HALLWAY_MS = 5000;
 
 export function Offline() {
   const { state, say, timing, act, showStill } = useGame();
@@ -357,33 +375,58 @@ export function Offline() {
     if (!zoomTarget || !zoomRegion) return;
     if (stage.still?.id !== zoomTarget) showStill(zoomTarget);
     const res = await act({ type: "media", action: "zoom", target: zoomTarget, region: zoomRegion });
-    const found = (res?.events ?? []).some((e) => "step" in e && e.step === "clue");
-    setZoomed(found ? "모서리에 작은 숫자가 적혀 있다." : "더 보이는 것이 없다.");
+    if (!res) return; // 닿지 않았으면 본 것이 아니다
+    const found = res.events.some((e) => "step" in e && e.step === "clue");
+    setZoomed(found ? T.ZOOM_FOUND : T.ZOOM_NOTHING);
   };
   // PC방에서도 규칙 노트(4막 작성자 지목)와 편지함은 화면 위에 겹쳐 연다. 서버 화면은 그대로 오프라인
   const [overlay, setOverlay] = useState<"rule_note" | "letter" | null>(null);
   // PC방 카운터에 말을 건다 (서버가 대답과 효과를 정한다. 한 번만 대답한다)
-  const talkCounter = () => void act({ type: "command", command: TALK_COMMAND, target: "counter" });
+  const talkCounter = () => void act({ type: "command", command: T.TALK_COMMAND, target: "counter" });
+  // 걷다가 펴면 걷기는 거기서 끝난다 (덮은 뒤 입구부터 다시 걷지 않게)
+  const open = (o: "rule_note" | "letter") => {
+    if (stage.choice) return;
+    setWalkLogAt(null);
+    setOverlay(o);
+  };
+  const draft = useRef("");
+  const [stray, setStray] = useState(false);
+  // 할 일 종이는 집 모니터 옆에 있다. 여기서는 외워 온 것을 떠올리듯 화면에 편다
+  const memo = s?.memo ?? [];
+  const [memoOpen, setMemoOpen] = useState(false);
   const submit = (t: string) => {
-    const c = t.trim();
-    if (c === TALK_COMMAND || c === "/카운터") return talkCounter();
-    if (c === "/규칙") return setOverlay("rule_note");
-    if (c === "/편지") return setOverlay("letter");
-    if (zoomRegion && ZOOM_INPUTS.has(c)) return void zoom();
+    setStray(false);
+    const c = T.pcbangCommand(t.trim());
+    if (c === "memo") return setMemoOpen((v) => !v);
+    setMemoOpen(false);
+    if (c === "counter") return talkCounter();
+    if (c === "rule_note" || c === "letter") return open(c);
+    // 확대할 것이 없으면 그냥 한 말이다
+    if (c === "zoom" && zoomRegion) return void zoom();
+    if (T.isStrayCommand(t.trim())) return setStray(true);
     void say(t, "offline");
   };
   const sid = s?.session_id ?? "";
+  const [leaving, setLeaving] = useState(false);
   // 걷는 중이면 보여 줄 로그 줄 수 (정지 화면이 온 자리까지)
   const [walkLogAt, setWalkLogAt] = useState<number | null>(null);
-  const walking = walkLogAt !== null;
+  const walking = walkLogAt !== null && !leaving;
+  // 빈자리 그림이 오면 입구에서 자리까지 걷는다 (act4 ev_arrive). 걷는 동안에는 그 그림 앞의 글만 보인다.
+  // 현관이 먼저, 그다음 걷기. 둘 다 세션마다 한 번 (새로 고쳐도 되풀이하지 않는다)
+  useLayoutEffect(() => {
+    if (!sid || leaving) return;
+    if (stage.hallway && firstTime(sid, "hallway") && timing.fx > 0) return setLeaving(true);
+    if (stage.walk && firstTime(sid, "walk") && timing.fx > 0) setWalkLogAt(stage.walk.logAt);
+  }, [stage.hallway, stage.walk, sid, timing.fx, leaving]);
   useEffect(() => {
-    if (stage.still?.id === WALK_STILL && !walked.has(sid)) {
-      walked.add(sid);
-      if (timing.fx > 0) setWalkLogAt(stage.still.logAt);
-    }
-  }, [stage.still, sid, timing.fx]);
+    if (!leaving) return;
+    const id = setTimeout(() => setLeaving(false), HALLWAY_MS);
+    return () => clearTimeout(id);
+  }, [leaving]);
   const endWalk = useCallback(() => setWalkLogAt(null), []);
-  const shownLog = walkLogAt === null ? state.log : state.log.slice(0, walkLogAt);
+  const logEnd = leaving ? stage.hallway?.logAt : walkLogAt;
+  const shownLog = logEnd == null ? state.log : state.log.slice(0, logEnd);
+  const still = leaving ? { id: HALLWAY, n: 0 } : stage.still;
   const [left, setLeft] = useState<number | null>(s?.countdown_seconds ?? null);
   useEffect(() => {
     setLeft(s?.countdown_seconds ?? null);
@@ -400,26 +443,28 @@ export function Offline() {
     };
     return <div className="of-vhs of-over">{overlay === "rule_note" ? <RuleNote onExit={close} /> : <Letter onExit={close} />}</div>;
   }
-  const place = s?.scene ? (PLACES[s.scene] ?? "") : "";
+  // 현관에 서 있는 동안 서버 시각과 장소는 벌써 PC방이다. 그 시각은 도착한 뒤에 보인다
+  const place = leaving ? T.PLACES.sc_home! : s?.scene ? (T.PLACES[s.scene] ?? "") : "";
+  const clock = leaving ? "" : (s?.game_clock ?? "").replace("T", " ").slice(0, 16);
   return (
     <div className="of-vhs of-play">
-      <div className="dim">{`▶ PLAY  SP   ${(s?.game_clock ?? "").replace("T", " ").slice(0, 16)}${place ? `   ${place}` : ""}`}</div>
-      {left != null && <div className="hi">{`남은 시간 ${fmtCountdown(left)}`}</div>}
+      <div className="dim">{["▶ PLAY  SP", clock, place].filter(Boolean).join("   ")}</div>
+      {left != null && <div className="hi">{T.timeLeft(fmtCountdown(left))}</div>}
       <Lights lights={stage.lights} />
       {/* 그림이 없을 때만 글자로 고개를 돌린다 (정전 뒤 노트북 그림 위에는 남기지 않는다) */}
       {stage.turn && !stage.still && !walking && <Turn turn={stage.turn} />}
       {/* 그림 오른쪽 칸에 확대·노트북을 둔다. 아래로 쌓으면 화면을 넘쳐 그림이 위로 밀려난다 */}
       <div className="of-top">
-        {walking ? <PcbangWalk fx={timing.fx} onDone={endWalk} /> : stage.still && (
-            <Still key={SHOTS[stage.still.id] ? "pcbang" : stage.still.n} id={stage.still.id} lights={stage.lights} turn={stage.still.id === TURN_STILL ? stage.turn : null} corner={zoomed !== null}>
-              {stage.turn && stage.still.id === TURN_STILL && <TurnOnStill turn={stage.turn} />}
+        {walking ? <PcbangWalk fx={timing.fx} onDone={endWalk} /> : still && (
+            <Still key={SHOTS[still.id] ? "pcbang" : still.n} id={still.id} lights={stage.lights} turn={still.id === TURN_STILL ? stage.turn : null} corner={zoomed !== null}>
+              {stage.turn && still.id === TURN_STILL && <TurnOnStill turn={stage.turn} />}
             </Still>
           )}
         <div className="of-side">
           {zoomRegion && !stage.choice && (
             <div className="dim">
-              <Pick input="확대" onPick={submit}>
-                [ 확대 : 모서리를 자세히 본다 ]
+              <Pick input={T.ZOOM} onPick={submit}>
+                {T.ZOOM_HINT}
               </Pick>
             </div>
           )}
@@ -431,23 +476,34 @@ export function Offline() {
           )}
         </div>
       </div>
-      <div className="dim">
-        <Pick input="/규칙" onPick={submit}>
-          /규칙 : 규칙 노트
-        </Pick>
-        {"   "}
-        <Pick input="/편지" onPick={submit}>
-          /편지 : 편지함
-        </Pick>
-        {s?.scene === "sc_pcbang" && (
-          <>
-            {"   "}
-            <Pick input="/카운터" onPick={submit}>
-              /카운터 : 카운터에 말 걸기
-            </Pick>
-          </>
-        )}
-      </div>
+      {/* 자정 선택 중에는 노트와 편지함을 펼 수 없다 */}
+      {!stage.choice && (
+        <div className="dim">
+          <Pick input={T.RULES} onPick={submit}>
+            {T.RULES_HINT}
+          </Pick>
+          {"   "}
+          <Pick input={T.LETTERS_BOX} onPick={submit}>
+            {T.LETTERS_HINT}
+          </Pick>
+          {s?.scene === "sc_pcbang" && !leaving && (
+            <>
+              {"   "}
+              <Pick input={T.COUNTER} onPick={submit}>
+                {T.COUNTER_HINT}
+              </Pick>
+            </>
+          )}
+          {memo.length > 0 && (
+            <>
+              {"   "}
+              <Pick input={MEMO} onPick={submit}>
+                {T.MEMO_HINT}
+              </Pick>
+            </>
+          )}
+        </div>
+      )}
       <div>{"─".repeat(60)}</div>
       {/* 그림은 위에 두고 로그 칸만 스크롤한다 (새 줄이 오면 맨 아래로) */}
       <ScrollPane role="log" className="of-log">
@@ -455,7 +511,13 @@ export function Offline() {
           <Line key={l.kind === "npc" ? l.id : `${l.kind}-${i}`} line={l} />
         ))}
       </ScrollPane>
-      {stage.choice ? <Choices options={stage.choice} /> : <Prompt onSubmit={submit} prefill={stage.prefill} fx={timing.fx} />}
+      {memoOpen && !stage.choice && (
+        <div className="sys" role="note" style={{ whiteSpace: "pre-wrap" }}>
+          {memoSheet(memo)}
+        </div>
+      )}
+      {stray && !stage.choice && <div className="sys">{T.NOT_HERE}</div>}
+      {stage.choice ? <Choices options={stage.choice} draft={draft.current} /> : <Prompt history onChange={(t) => (draft.current = t)} onSubmit={submit} prefill={stage.prefill} fx={timing.fx} />}
     </div>
   );
 }

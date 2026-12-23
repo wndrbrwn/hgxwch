@@ -1,6 +1,8 @@
 // 새벽세시 자료실 (3막). 디스켓으로 주소를 알게 되면(unlocked_areas: dawn_archive) 자료실에 보인다.
 // 비밀번호, 파일 목록, 로그 열기는 모두 서버가 판정한다 (PasswordAction, ListLogsAction, OpenLogAction).
 // 목록과 로그 줄은 서버가 준 그대로만 그린다. 목록은 10개씩 쪽을 넘긴다 (게시판과 같은 명령).
+import * as T from "../text/lists";
+import { isExit } from "../text/commands";
 import { useEffect, useState } from "react";
 import type { LogView } from "../api/types";
 import { useGame } from "../game/GameProvider";
@@ -33,47 +35,49 @@ export function DawnArchive({ onExit }: { onExit: () => void }) {
   const [log, setLog] = useState<LogView | null>(null);
 
   // 열린 뒤 파일 목록은 서버에 묻는다 (닫혀 있으면 accepted=false)
+  const [reload, setReload] = useState(0);
   useEffect(() => {
     if (!open) return;
     let live = true;
     void act({ type: "list_logs" }).then((res) => {
       if (!live) return;
       if (res?.accepted && res.log_ids) setIds(res.log_ids);
-      else setNote("자료실을 읽을 수 없습니다.");
+      else if (res) setNote(T.DAWN_FAILED); // 닿지 않은 것은 입력줄 위에 알린다
     });
     return () => {
       live = false;
     };
-  }, [open, act]);
+  }, [open, act, reload]);
 
   const pages = Math.max(1, Math.ceil((ids?.length ?? 0) / PAGE_SIZE));
 
   const submit = (t: string) => {
     setNote(null);
-    if (t === "0" || t === "/나가기") return log ? setLog(null) : onExit();
+    if (isExit(t)) return log ? setLog(null) : onExit();
     if (!open) {
       void act({ type: "password", target: DAWN_AREA, value: t }).then((res) => {
         if (res?.accepted) {
           opened.add(sid);
           setOpen(true);
-        } else setNote("비밀번호가 맞지 않습니다.");
+        } else if (res) setNote(T.WRONG_PASSWORD);
       });
       return;
     }
-    if (log) return;
+    if (log) return setNote(T.BAD_COMMAND);
+    if (!ids) return setReload((n) => n + 1); // 목록을 아직 못 받았으면 무엇을 쳐도 다시 부른다
     const c = parseBbsInput(t);
     if (c?.kind === "page") {
       const next = page + c.delta;
-      if (next < 1 || next > pages) setNote(c.delta > 0 ? "마지막 쪽입니다." : "첫 쪽입니다.");
+      if (next < 1 || next > pages) setNote(c.delta > 0 ? T.LAST_PAGE : T.FIRST_PAGE);
       else setPage(next);
       return;
     }
-    if (c?.kind !== "read") return;
+    if (c?.kind !== "read") return setNote(T.BAD_COMMAND);
     const id = ids?.[c.index - 1];
-    if (!id) return;
+    if (!id) return setNote(T.NO_SUCH_NUMBER);
     void act({ type: "open_log", log_id: id }).then((res) => {
       if (res?.accepted && res.log) setLog(res.log);
-      else setNote("파일을 열 수 없습니다.");
+      else if (res) setNote(T.FILE_FAILED);
     });
   };
 
@@ -81,9 +85,9 @@ export function DawnArchive({ onExit }: { onExit: () => void }) {
 
   return (
     <div>
-      <div className="hi">새벽세시 자료실</div>
-      {!open && <div className="sys">비밀번호를 입력하세요.</div>}
-      {open && !log && ids?.length === 0 && <div className="dim">파일이 없습니다.</div>}
+      <div className="hi">{T.DAWN_TITLE}</div>
+      {!open && <div className="sys">{T.ASK_PASSWORD}</div>}
+      {open && !log && ids?.length === 0 && <div className="dim">{T.NO_FILES}</div>}
       {open &&
         !log &&
         shown.map((id, i) => {
@@ -97,26 +101,26 @@ export function DawnArchive({ onExit }: { onExit: () => void }) {
       {log && (
         <div role="log" aria-label={logFileName(log.id)}>
           <div className="dim">{`── ${logFileName(log.id)} ──`}</div>
-          {log.lines.length === 0 ? <div className="dim">(내용 없음)</div> : log.lines.map((l, i) => <div key={i}>{logLine(l)}</div>)}
+          {log.lines.length === 0 ? <div className="dim">{T.EMPTY_FILE}</div> : log.lines.map((l, i) => <div key={i}>{logLine(l)}</div>)}
         </div>
       )}
       {note && <div className="sys">{note}</div>}
       <div className="dim">
-        {open && !log && ids ? `[${page}/${pages}쪽]  번호 : 열기 / ` : ""}
+        {open && !log && ids ? T.dawnHint(page, pages) : ""}
         {open && !log && pages > 1 && (
           <>
-            <Pick input="다음" onPick={submit}>
-              다음
+            <Pick input={T.NEXT} onPick={submit}>
+              {T.NEXT}
             </Pick>
             {" / "}
-            <Pick input="이전" onPick={submit}>
-              이전
+            <Pick input={T.PREV} onPick={submit}>
+              {T.PREV}
             </Pick>
             {" / "}
           </>
         )}
         <Pick input="0" onPick={submit}>
-          0 또는 /나가기 : 이전 화면
+          {T.LEAVE_HINT}
         </Pick>
       </div>
       <Prompt onSubmit={submit} onBack={() => submit("0")} />

@@ -39,7 +39,18 @@ export const LATER: Readonly<Record<string, Later>> = {
 };
 
 /** later가 없으면 1999년 눈 오는 밤, 있으면 2007년 같은 자리의 새벽 */
-export function alley(later?: Later): SceneDef {
+/**
+ * 이어서 접속할 때 그 사람이 서 있는 자리 [x, z, 바라보는 x, z]. 밤이 갈수록 반지하 창에 가까워진다.
+ * 첫 밤은 전화 부스 안이다. 다가오는 모습은 보이지 않는다. 다시 켜면 거기 있을 뿐이다.
+ */
+export const STANDS: Readonly<Record<string, readonly [number, number, number, number]>> = {
+  n2: [1.16, -7.1, -2.2, -0.6],
+  n3: [-0.75, -3.9, -2.2, -0.6],
+  n4: [-1.45, -0.55, -2.2, -0.62],
+  n5: [-1.45, -0.55, -2.2, -0.62],
+};
+
+export function alley(later?: Later, night = "n1"): SceneDef {
   const T: Record<string, Tile> = {};
   return {
     prepaint(a: Atlas) {
@@ -331,6 +342,7 @@ export function alley(later?: Later): SceneDef {
           items,
         });
       }
+      const stand = STANDS[night];
       return (time) => {
         const fall = (time * 0.42) % VOLUME.y;
         const sway = Math.sin(time * 0.6) * 0.12;
@@ -339,7 +351,8 @@ export function alley(later?: Later): SceneDef {
           { mesh: flakes, model: translation(sway, -fall, 0) },
           { mesh: flakes, model: translation(sway, VOLUME.y - fall, 0) },
         ];
-        if (time < BOOTH_EMPTY_SEC) items.push({ mesh: person, model: place(bx, 0, bz - 0.35) });
+        if (stand) items.push({ mesh: person, model: place(stand[0], -0.08, stand[1], Math.atan2(stand[0] - stand[2], stand[1] - stand[3])) });
+        else if (time < BOOTH_EMPTY_SEC) items.push({ mesh: person, model: place(bx, 0, bz - 0.35) });
         else items.push({ mesh: prints });
         return {
           scene: { camera: alleyCamera(time), lights, ambient: [0.22, 0.24, 0.36], fog: { color: [0.035, 0.04, 0.075], near: 5, far: 24 }, ink: INK_NIGHT.n1! - 0.08, time },

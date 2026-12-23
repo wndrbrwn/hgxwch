@@ -1,5 +1,6 @@
 // 자정에 고른 직후의 장면. 서버가 준 줄(ChoiceResponse.scene)을 한 줄씩, 그 줄에 맞는 컷 위에 보여 준다.
 // 읽을 만큼 머문 뒤 저절로 넘어가고, 아무 키나 눌러도 다음 줄로 간다. 다 끝나면 2007년 공지로 이어진다.
+import { BAD_LINES, SCENE } from "../text/ending";
 import { useEffect, useState } from "react";
 import { RoomScene } from "../fx/RoomScene";
 import { Flat, SceneShot } from "./Offline";
@@ -26,11 +27,21 @@ export function finaleLines(events: readonly unknown[]): FinaleLine[] {
   });
 }
 
+/**
+ * 배드 엔딩의 장면. 서버가 고른 순간이 아니라 접속이 끊기며 오므로 클라이언트가 갖고 있다.
+ * 발자국은 타이틀의 골목에 난 그것이다. 무슨 일인지는 말하지 않는다. ai_tell: 에이전트가 씀
+ */
+export const BAD_SCENE: readonly FinaleLine[] = [
+  { kind: "screen", text: "NO CARRIER" },
+  ...BAD_LINES.map((text) => ({ kind: "narration" as const, text })),
+];
+
 /** 엔딩별 컷. content/acts/act4.yaml endings.scene의 줄 순서와 맞춘다. "tape"는 동생 방, "dark"는 아무것도 없는 화면 */
 export const FINALE_SHOTS: Readonly<Record<string, readonly string[]>> = {
   A: ["pcbang_entrance", "chulgeun_seat", "byeolsatang_back", "britpop_back", "sysop_back", "sysop_back", "room_n1", "room_n1", "room_n1", "room_n1"],
   B: ["dark", "chulgeun_seat", "byeolsatang_back", "britpop_back", "britpop_back", "room_n3", "home_hallway"],
   C: ["eunhasu_hands", "tape", "tape", "tape", "tape", "tape", "tape", "chulgeun_seat"],
+  bad: ["room_n1", "room_n1", "room_n0", "room_n2", "room_n4", "room_n4", "room_n3"],
   D: ["counter_phone", "dawn3am_back", "dawn3am_back", "dawn3am_back", "eunhasu_hands", "notebook_reply", "notebook_reply"],
 };
 /** i번째 줄의 컷. 앞에 줄이 더 붙어 오면(은하수가 "응."이라고만 하고 나가는 장면) 그 줄들은 은하수 자리다 */
@@ -43,11 +54,13 @@ export function shotFor(ending: string, i: number, total: number): string {
 /** 한 줄에 머무는 시간. 긴 줄은 더 오래 */
 export const lineMs = (text: string): number => 2600 + [...text].length * 75;
 
-export function Finale(props: { ending: string; lines: readonly FinaleLine[]; fx: number; onDone(): void }) {
+/** held: 상담 안내가 떠 있는 동안. 직접 닫을 때까지 장면을 시작하지도 넘기지도 않는다 */
+export function Finale(props: { held?: boolean; ending: string; lines: readonly FinaleLine[]; fx: number; onDone(): void }) {
   const [i, setI] = useState(0);
-  const { lines, onDone, fx } = props;
+  const { lines, onDone, fx, held = false } = props;
   const line = lines[i];
   useEffect(() => {
+    if (held) return;
     if (!line) return onDone();
     const next = () => setI((n) => n + 1);
     const t = setTimeout(next, lineMs(line.text));
@@ -64,14 +77,14 @@ export function Finale(props: { ending: string; lines: readonly FinaleLine[]; fx
       window.removeEventListener("keydown", key);
       window.removeEventListener("pointerdown", next);
     };
-  }, [line, onDone]);
-  if (!line) return null;
+  }, [line, onDone, held]);
+  if (!line || held) return null;
   const shot = shotFor(props.ending, i, lines.length);
   return (
     <div className="of-walk finale" data-shot={shot}>
       {fx > 0 && shot === "tape" && <RoomScene camera="toward_door" progress={i / lines.length} doorLight={false} />}
       {fx > 0 && shot !== "tape" && shot !== "dark" && <SceneShot id={shot} fallback={<Flat onMount={() => undefined} />} />}
-      <div className={`finale-line finale-${line.kind}`} role="log" aria-label="장면">
+      <div className={`finale-line finale-${line.kind}`} role="log" aria-label={SCENE}>
         {line.kind === "say" ? `[${line.who}] ${line.text}` : line.text}
       </div>
     </div>

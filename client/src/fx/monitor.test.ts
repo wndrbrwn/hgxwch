@@ -1,16 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { barrelMap, barrelOffset, CURVE_MIN_SCALE, displacementScale, fitScale, monitorParams, MONITOR_LIMITS, SCREEN_H, SCREEN_W } from "./crt";
+import { barrelMap, barrelOffset, CURVE_MIN_SCALE, displacementScale, fitScale, keyboardFrame, monitorParams, MONITOR_LIMITS, SCREEN_H, SCREEN_W } from "./crt";
 import { barClock, pageStep, wholeLinePad } from "./Monitor";
 
 describe("fitScale", () => {
-  it("창에 들어가는 가장 큰 0.5 단위 배율이고 1배 밑으로 줄이지 않는다", () => {
+  it("창에 들어가는 가장 큰 0.5 단위 배율이다", () => {
     expect(fitScale(1280, 800)).toBe(1.5);
     expect(fitScale(1920, 1080)).toBe(2);
     expect(fitScale(2560, 1440)).toBe(2.5);
     expect(fitScale(3840, 2160)).toBe(4);
-    expect(fitScale(500, 400)).toBe(1);
     expect(fitScale(0, 0)).toBe(1);
     expect(fitScale(Number.NaN, 800)).toBe(1);
+  });
+  it("1배도 안 들어가는 창에서는 화면이 잘리지 않게 줄인다. 테두리만 모자라면 1배 그대로", () => {
+    expect(fitScale(800, 480)).toBe(1);
+    expect(fitScale(320, 844)).toBe(0.5);
+    expect(fitScale(800, 360)).toBe(0.75);
   });
 });
 
@@ -85,5 +89,15 @@ describe("pageStep", () => {
     expect(pageStep(160, 20)).toBe(140);
     expect(pageStep(150, 20)).toBe(120);
     expect(pageStep(20, 20)).toBe(20);
+  });
+});
+
+describe("휴대폰 화면 자판", () => {
+  it("자판이 올라오면 남은 자리 가운데로, 좁으면 입력줄이 보이게 아래를 맞춘다", () => {
+    expect(keyboardFrame({ top: 0, height: 844, zoom: 1 }, 844, 0.6)).toBeNull();
+    expect(keyboardFrame({ top: 0, height: 790, zoom: 1 }, 844, 0.6)).toBeNull(); // 주소창
+    expect(keyboardFrame({ top: 0, height: 400, zoom: 2 }, 844, 0.6)).toBeNull(); // 손가락 확대
+    expect(keyboardFrame({ top: 0, height: 510, zoom: 1 }, 844, 0.6)).toEqual({ top: 0, height: 510 });
+    expect(keyboardFrame({ top: 20, height: 150, zoom: 1 }, 390, 0.75)).toEqual({ top: -190, height: 360 });
   });
 });

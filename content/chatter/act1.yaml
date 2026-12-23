@@ -137,6 +137,20 @@ threads:
       - { npc: byeolsatang, text: "그거 붙이는거 아니예용?", gap: 3 }
       - { npc: britpop, text: "붙이는 거 맞아. 그냥 혼남ㅋ", gap: 4 }
       - { npc: dawn3am, text: "...늘 이 시간엔 있었는데요", gap: 15 }
+  # 메인 메뉴의 오목(클라이언트 화면). 있다는 것만 알린다
+  - id: ch_a1_omok
+    night: n1
+    when: { time_gte: "01:25" }
+    until: "02:15"
+    cast: [byeolsatang, sysop, britpop]
+    lines:
+      - { npc: byeolsatang, text: "메인 메뉴에 오목 있는거 알았어용? 2번", gap: 6 }
+      - { npc: sysop, text: "원래 있었음.", gap: 4 }
+      - { npc: byeolsatang, text: "9급한테 졌당ㅠㅠ", gap: 4 }
+      - { npc: britpop, text: "9급한테 지는 것도 재주다ㅋ", gap: 5 }
+      - { npc: sysop, text: "1급 상대 전적 41승 0패임.", gap: 7 }
+      - { npc: byeolsatang, text: "헐 언제 그렇게 뒀어용", gap: 4 }
+      - { npc: sysop, text: "은행은 밤에 할 일이 없음.", gap: 8 }
   - id: ch_a1_after222
     night: n1
     when: { event_done: ev_222 }

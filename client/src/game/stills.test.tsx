@@ -95,12 +95,11 @@ describe("오프라인 정지 화면 고르기", () => {
     expect(s.stage.still?.id).toBe("laptop_dark");
   });
 
-  it("고르는 그림은 모두 3D 컷이거나 파일이 있다", async () => {
-    const { SHOTS } = await import("../scenes/pcbang");
-    const { NIGHT_ENDS } = await import("../scenes/nightEnd");
+  it("고르는 그림은 모두 3D 컷이고, 3D를 못 쓸 때 볼 파일도 있다", async () => {
+    const { isShot } = await import("../screens/Offline");
     const dir = resolve(__dirname, "../../public/assets/vhs/stills");
     for (const id of [...Object.values(SPEAKER_STILLS), ...Object.values(SCREEN_STILLS), ...Object.values(NIGHT_END_STILLS), TURN_STILL, PHONE_STILL, LAST_LOG_STILL, RULE_NOTE_STILL]) {
-      expect(id in SHOTS || id in NIGHT_ENDS || existsSync(`${dir}/${id}.png`), id).toBe(true);
+      expect(isShot(id) && existsSync(`${dir}/${id}.png`), id).toBe(true);
     }
   });
 });
@@ -115,20 +114,9 @@ describe("정전과 정지 화면", () => {
 });
 
 describe("23번 자리 고개", () => {
-  it("단계는 0에서 TURN_MAX까지만 간다 (끝까지 돌지 않는다)", async () => {
-    const { turnAt, TURN_MAX, TURN_STEPS } = await import("../screens/Offline");
-    expect(turnAt(0)).toBe(0);
-    expect(turnAt(TURN_STEPS)).toBe(TURN_MAX);
-    expect(turnAt(TURN_STEPS + 5)).toBe(TURN_MAX);
+  it("끝까지 돌지 않고, 3D를 못 쓸 때 바꿔 끼울 그림이 있다", async () => {
+    const { TURN_MAX, TURN_PICTURES } = await import("../screens/Offline");
     expect(TURN_MAX).toBeLessThan(1);
-  });
-
-  it("고개 그림에는 귀와 뺨 선만 있다 (얼굴 부위를 그리지 않는다)", async () => {
-    const { render } = await import("@testing-library/react");
-    const { TurnHead } = await import("../screens/Offline");
-    const { container } = render(<TurnHead p={0.7} />);
-    expect(container.querySelectorAll("ellipse")).toHaveLength(1);
-    expect(container.querySelectorAll("path")).toHaveLength(1);
-    expect(container.querySelectorAll("circle")).toHaveLength(0);
+    for (let k = 1; k <= TURN_PICTURES; k++) expect(existsSync(resolve(__dirname, `../../public/assets/vhs/stills/${TURN_STILL}_${k}.png`))).toBe(true);
   });
 });

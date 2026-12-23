@@ -16,6 +16,10 @@ it("타이틀: 로고가 나오고, 첫 키는 소리만 켜고, 엔터로 접�
   expect(document.body.textContent).toContain("엔터를 누르면 접속합니다");
   expect(spy).not.toHaveBeenCalled(); // 타이틀에서는 세션을 만들지 않는다
 
+  // 누르고 있는 엔터는 접속하지 않는다
+  fireEvent.keyDown(window, { key: "Enter", repeat: true });
+  expect(document.querySelector("[data-screen=title]")).not.toBeNull();
+
   fireEvent.keyDown(window, { key: "a" });
   expect(document.querySelector("[data-screen=title]")).not.toBeNull();
 

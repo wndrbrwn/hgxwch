@@ -1,0 +1,14 @@
+# 플레이어가 방명록에서 답글을 본 뒤에 나오는 수다. guest_replied는 본 답글 수 (server/app/game/guestbook.py).
+# 답글을 단 것이 누구인지 말하지 않는다. 형식은 act1.yaml과 같다. ai_tell: 에이전트가 씀
+threads:
+  - id: ch_guest_reply
+    night: [n3, n4]
+    when: { counter_gte: { guest_replied: 1 } }
+    until: "02:15"
+    cast: [byeolsatang, sysop]
+    lines:
+      - { npc: byeolsatang, text: "하수 홈피 방명록에 답글 달린거 봤어용?", gap: 8 }
+      - { npc: byeolsatang, text: "대화방엔 인사도 안하면서ㅠ", gap: 4 }
+      - { npc: sysop, text: "26일 이후 홈페이지 수정 기록 0건임.", gap: 7 }
+      - { npc: byeolsatang, text: "글은 있는뎅?", gap: 4 }
+      - { npc: sysop, text: "...있긴 함.", gap: 9 }

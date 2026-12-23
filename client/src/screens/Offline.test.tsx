@@ -1,15 +1,23 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { SessionState, SseEvent } from "../api/types";
 import { MockApiClient } from "../api/mock/server";
 import { GameProvider } from "../game/GameProvider";
 import { initialGameState, reduce, type GameState } from "../game/state";
-import { fmtCountdown, lightOffDelay, Offline, parseRecipients } from "./Offline";
+import { addRecipients, fmtCountdown, HALLWAY_MS, lightOffDelay, Offline } from "./Offline";
+import { COVER_HINT } from "../text/letter";
+
+// jsdom에는 WebGL이 없다. 걷기 장면만 그려지는 것으로 친다 (나머지 그림은 원래대로 파일로 넘어간다)
+vi.mock("../scenes/SceneCanvas", async (load) => {
+  const real = await load<typeof import("../scenes/SceneCanvas")>();
+  const { AISLE } = await import("../text/pcbang");
+  return { ...real, SceneCanvas: (p: Parameters<typeof real.SceneCanvas>[0]) => (p.label === AISLE ? <div role="img" aria-label={AISLE} /> : <real.SceneCanvas {...p} />) };
+});
 
 afterEach(cleanup);
 
 const ses: SessionState = {
   session_id: "s", act: 4, night: "n4", game_clock: "1999-12-31T23:58:00", difficulty: "normal", screen: "offline",
-  connected: true, handle: "나그네", room: null, clues: [], letters: [], rule_notes: [], unlocked_areas: [], scene: "sc_pcbang", countdown_seconds: 125,
+  connected: true, handle: "나그네", room: null, clues: [], letters: [], rule_notes: [], memo: [], unlocked_areas: [], scene: "sc_pcbang", countdown_seconds: 125,
 };
 const ev = (e: Record<string, unknown>) => ({ type: "event", event_id: "x", ...e }) as unknown as SseEvent;
 const run = (events: SseEvent[]): GameState =>
@@ -89,29 +97,78 @@ describe("자정 선택", () => {
     const { choose, type } = await setup([{ id: "mc_send", label: "편지를 보낸다" }, { id: "mc_keep", label: "보내지 않는다" }]);
     await screen.findByText("1. 편지를 보낸다");
     expect(screen.queryByText(/카운터 전화/)).toBeNull();
+    expect(screen.queryByText("/규칙 : 규칙 노트")).toBeNull(); // 고르는 동안에는 펼 수 없는 것을 보이지 않는다
     await type("7");
     expect(choose).not.toHaveBeenCalled();
+    expect(screen.getByText("없는 번호입니다.")).toBeTruthy();
     await type("2");
     expect(choose).toHaveBeenCalledWith({ choice: "mc_keep", recipients: [] });
+  });
+
+  it("고르는 중에 번호가 아닌 말을 하면 버리지 않고 옆 사람들에게 말한다 (힘들다는 말에 상담 안내가 뜰 수 있게)", async () => {
+    const sent = vi.spyOn(MockApiClient.prototype, "sendMessage");
+    const { choose, type } = await setup([{ id: "mc_keep", label: "보내지 않는다" }]);
+    await screen.findByText("1. 보내지 않는다");
+    await type("나 너무 힘들어");
+    expect(sent.mock.calls.at(-1)![0]).toMatchObject({ channel: "offline", text: "나 너무 힘들어" });
+    const before = sent.mock.calls.length;
+    await type("/저장로그");
+    expect(screen.getByText("여기서는 쓸 수 없는 명령입니다.")).toBeTruthy();
+    expect(sent.mock.calls).toHaveLength(before);
+    expect(choose).not.toHaveBeenCalled();
+    sent.mockRestore();
+  });
+
+  it("치던 중에 선택지가 떠도 친 말이 남는다. 숫자만 쳤으면 비운다", async () => {
+    for (const [typed, kept] of [["저 그냥", "저 그냥"], ["2", ""]] as const) {
+      const api = new MockApiClient({ delayMs: 0, random: () => 0 });
+      const create = api.createSession.bind(api);
+      vi.spyOn(api, "createSession").mockImplementation(async (req) => {
+        const res = await create(req);
+        return { ...res, state: { ...res.state, connected: true, screen: "offline" } };
+      });
+      let open = () => {};
+      const opened = new Promise<void>((r) => (open = r));
+      vi.spyOn(api, "events").mockImplementation(async function* () {
+        await opened;
+        yield { type: "event", event_id: "c", step: "choice", options: [{ id: "mc_keep", label: "보내지 않는다" }] } as never;
+      });
+      render(
+        <GameProvider api={api} timing={{ modemMs: 0, typeCps: 0, fx: 0 }}>
+          <Offline />
+        </GameProvider>,
+      );
+      fireEvent.change(screen.getByLabelText("입력"), { target: { value: typed } });
+      open();
+      await screen.findByText("1. 보내지 않는다");
+      expect((screen.getByLabelText("입력") as HTMLInputElement).value).toBe(kept);
+      cleanup();
+    }
   });
 
   it("선택지는 눌러서도 고르고, 받는 사람 입력에서 뒤로 가면 다시 선택지로", async () => {
     const { choose } = await setup([{ id: "mc_send", label: "편지를 보낸다" }, { id: "mc_keep", label: "보내지 않는다" }]);
     fireEvent.click(await screen.findByText("1. 편지를 보낸다"));
-    await screen.findByText(/받는 사람의 대화명/);
+    await screen.findByText(/받는 사람 일곱 명/);
     fireEvent.click(screen.getByRole("button", { name: "◀ 뒤로" }));
     fireEvent.click(await screen.findByText("2. 보내지 않는다"));
     expect(choose).toHaveBeenCalledWith({ choice: "mc_keep", recipients: [] });
   });
 
-  it("편지를 보낸다: 받는 사람을 적어야 넘어가고, 중복은 한 번만", async () => {
+  it("편지를 보낸다: 한 명씩 적어 일곱을 채워야 떠난다. 같은 사람은 한 번만", async () => {
     const { choose, type } = await setup([{ id: "mc_send", label: "편지를 보낸다" }]);
     await screen.findByText("1. 편지를 보낸다");
     await type("1");
     await type(" , ");
     expect(choose).not.toHaveBeenCalled();
-    await type("별사탕, 0000 별사탕");
-    expect(choose).toHaveBeenCalledWith({ choice: "mc_send", recipients: ["별사탕", "0000"] });
+    await type("별사탕, 0000 별사탕★");
+    expect(screen.getByText("2/7 : 별사탕, 0000")).toBeTruthy();
+    await type("별사탕");
+    expect(screen.getByText("이미 적은 사람입니다.")).toBeTruthy();
+    await type("브릿팝 출근중 새벽세시 은하수");
+    expect(choose).not.toHaveBeenCalled(); // 여섯 명으로는 떠나지 않는다
+    await type("나그네");
+    expect(choose).toHaveBeenCalledWith({ choice: "mc_send", recipients: ["별사탕", "0000", "브릿팝", "출근중", "새벽세시", "은하수", "나그네"] });
   });
 
   it("전화 선택은 할 말을 그대로 기록용으로 보낸다", async () => {
@@ -123,10 +180,28 @@ describe("자정 선택", () => {
     await type("여보세요");
     expect(choose).toHaveBeenCalledWith({ choice: "mc_page", recipients: [], reply_text: "여보세요" });
   });
+
+  it("전화에 한 말이 힘들다는 말이면 서버가 준 상담 안내가 남는다", () => {
+    const s = reduce(run([]), { type: "chose", session: { ...ses, screen: "ending", ending: "D" }, scene: [{ kind: "narration", text: "전화가 끊긴다." }], outside: "안내" });
+    expect(s.outside).toBe("안내");
+    expect(s.finale).toHaveLength(1);
+    // 먼저 뜬 안내는 닫기 전까지 새 답이 비어 와도 지우지 않는다
+    expect(reduce(s, { type: "chose", session: s.session!, outside: null }).outside).toBe("안내");
+  });
+
+  it("전화를 걸다 뒤로 가면 다시 노트북 그림이다", async () => {
+    const { type } = await setup([{ id: "mc_page", label: "카운터 전화로 그 번호를 누른다" }]);
+    await screen.findByText(/카운터 전화/);
+    await type("1");
+    const src = () => screen.getByLabelText("정지 화면").querySelector("img")?.getAttribute("src");
+    expect(src()).toContain("counter_phone");
+    await act(async () => void fireEvent.click(screen.getByText("◀ 뒤로")));
+    expect(src()).toContain("laptop_dark");
+  });
 });
 
 it("받는 사람 목록은 7명까지만", () => {
-  expect(parseRecipients("a b c d e f g h i")).toHaveLength(7);
+  expect(addRecipients([], "a b c d e f g h i")).toHaveLength(7);
 });
 
 it("선택을 보내면 선택지를 걷고 대화 기록을 비워 에필로그가 새로 시작한다", () => {
@@ -210,6 +285,13 @@ describe("PC방에서 말하기", () => {
       fireEvent.submit(input.closest("form")!);
     });
     expect(sent.mock.calls[0]![0]).toMatchObject({ channel: "offline", text: "다들 왔네요" });
+    // 통신에서 쓰던 명령을 습관처럼 쳐도 소리 내어 말하지 않는다
+    await act(async () => {
+      fireEvent.change(input, { target: { value: "/w 별사탕 안녕" } });
+      fireEvent.submit(input.closest("form")!);
+    });
+    expect(sent).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("여기서는 쓸 수 없는 명령입니다.")).toBeTruthy();
   });
 });
 
@@ -277,6 +359,92 @@ describe("PC방 입구 1인칭 걷기", () => {
     await screen.findByText("한 자리가 비어 있다.");
     await screen.findByLabelText("정지 화면");
     expect(screen.queryByRole("img", { name: "PC방 통로" })).toBeNull();
+  });
+});
+
+it("통신이 다시 이어져 같은 선택지가 또 와도, 받는 사람을 적던 글과 단계가 그대로다", async () => {
+  const api = new MockApiClient({ delayMs: 0, random: () => 0 });
+  const create = api.createSession.bind(api);
+  vi.spyOn(api, "createSession").mockImplementation(async (req) => {
+    const res = await create(req);
+    return { ...res, state: { ...res.state, connected: true, screen: "offline" } };
+  });
+  const choice = () => ({ type: "event", event_id: "c", step: "choice", options: [{ id: "mc_send", label: "편지를 보낸다" }, { id: "mc_keep", label: "보내지 않는다" }] }) as never;
+  let again: () => void = () => undefined;
+  vi.spyOn(api, "events").mockImplementation(async function* () {
+    yield choice();
+    await new Promise<void>((r) => (again = r));
+    yield choice();
+    yield { type: "event", event_id: "x", step: "narration", text: "다시 왔다." } as never;
+    await new Promise<void>(() => undefined);
+  });
+  render(
+    <GameProvider api={api} timing={{ modemMs: 0, typeCps: 0, fx: 0 }}>
+      <Offline />
+    </GameProvider>,
+  );
+  fireEvent.click(await screen.findByText("1. 편지를 보낸다"));
+  await screen.findByText(/받는 사람 일곱 명/);
+  fireEvent.change(screen.getByLabelText("입력"), { target: { value: "별사탕, 00" } });
+  await act(async () => again());
+  await screen.findByText("다시 왔다.");
+  expect(screen.getByText(/받는 사람 일곱 명/)).toBeTruthy();
+  expect((screen.getByLabelText("입력") as HTMLInputElement).value).toBe("별사탕, 00");
+});
+
+describe("현관과 걷기는 세션마다 한 번", () => {
+  let n = 0;
+  const mount = (sid: string, hallway: boolean) => {
+    const api = new MockApiClient({ delayMs: 0, random: () => 0 });
+    const create = api.createSession.bind(api);
+    vi.spyOn(api, "createSession").mockImplementation(async (req) => {
+      const res = await create(req);
+      return { ...res, state: { ...res.state, session_id: sid, connected: true, screen: "offline", scene: "sc_pcbang" } };
+    });
+    vi.spyOn(api, "events").mockImplementation(async function* () {
+      if (hallway) {
+        yield { type: "event", event_id: "ev_leave_home", step: "offscreen_voice", text: "어디 가니." } as never;
+        yield { type: "event", event_id: "ev_leave_home", step: "screen", name: "transition_to_vhs" } as never;
+      }
+      yield { type: "event", event_id: "ev_arrive", step: "vhs_still", still: "pcbang_entrance" } as never;
+      yield { type: "event", event_id: "ev_arrive", step: "narration", text: "간판 자국이 남아 있다." } as never;
+      yield { type: "event", event_id: "ev_arrive", step: "vhs_still", still: "chulgeun_seat" } as never;
+      // 현관을 보는 동안 벌써 누가 말한다
+      yield { type: "event", event_id: "ev_meet", step: "chat", npc: "dawn3am", handle: "새벽세시", line: "왔네" } as never;
+    });
+    return render(
+      <GameProvider api={api} timing={{ modemMs: 0, typeCps: 0, fx: 1 }}>
+        <Offline />
+      </GameProvider>,
+    );
+  };
+  const walk = () => screen.queryByRole("img", { name: "PC방 통로" });
+
+  it("PC방 그림이 바로 뒤따라와도 현관을 먼저 보여 주고, 그동안 PC방 글은 나오지 않는다", async () => {
+    mount(`once-${++n}`, true);
+    const still = await screen.findByLabelText("정지 화면");
+    expect(still.getAttribute("data-still")).toBe("home_hallway");
+    expect(screen.getByText("어디 가니.")).toBeTruthy();
+    expect(screen.queryByText("간판 자국이 남아 있다.")).toBeNull();
+    expect(walk()).toBeNull();
+    await waitFor(() => expect(walk()).toBeTruthy(), { timeout: HALLWAY_MS + 2000 });
+    expect(screen.getByText("간판 자국이 남아 있다.")).toBeTruthy();
+  }, 12_000);
+
+  it("걷다가 규칙 노트를 폈다 덮어도, 화면을 새로 열어도 다시 걷지 않는다", async () => {
+    const sid = `once-${++n}`;
+    const first = mount(sid, false);
+    await waitFor(() => expect(walk()).toBeTruthy());
+    fireEvent.click(screen.getByText("/규칙 : 규칙 노트"));
+    expect(screen.queryByText(/대화방/)).toBeNull();
+    fireEvent.click(await screen.findByText(COVER_HINT));
+    await screen.findByLabelText("정지 화면");
+    expect(walk()).toBeNull();
+    first.unmount();
+    mount(sid, false);
+    await screen.findByText("간판 자국이 남아 있다.");
+    await screen.findByLabelText("정지 화면");
+    expect(walk()).toBeNull();
   });
 });
 

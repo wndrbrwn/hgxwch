@@ -1,16 +1,16 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { initialGameState } from "../game/state";
 import type { SessionState } from "../api/types";
-import { boiled, BOIL_MS, chores, label, newNight, settle, STEEP_MS, use, type Ctx } from "./chores";
+import { answers, boiled, BOIL_MS, chores, label, newNight, settle, steamy, STEEP_MS, twice, use, type Ctx } from "./chores";
 import { apply, forward, AO, innerSize, MeshBuilder, NEAR, rayBox, STRIDE, viewProjection, VIS, type V3 } from "./engine";
 import { loft, tube } from "../scenes/people";
 import { bake, Occluders } from "./bake";
 import { roomInfo } from "./info";
 import { osdClock, Room, wrapCols } from "./Room";
-import { BOUNDS, deskCamera, DOOR, doorModel, SCREEN, SOLIDS, SPOTS, STAND } from "./room";
+import { BOUNDS, deskCamera, DOOR, doorModel, EYE, CARD_AT, SCREEN, SOLIDS, SPOTS, STAND } from "./room";
 import { canSleep, inkOf, knocking, strange } from "./strange";
-import { FEET_EVERY, feetAt, mix, pick, stepCamera, STOP_X } from "./walk";
+import { crouched, facing, FEET_EVERY, feetAt, mix, pick, stepCamera, STOP_X } from "./walk";
 
 afterEach(cleanup);
 const tile = { layer: 0, u: 0, v: 0, w: 1, h: 1 };
@@ -169,7 +169,7 @@ describe("틀어지는 것", () => {
 });
 
 describe("방에서 하는 일", () => {
-  const ctx = (o: Partial<Ctx> = {}): Ctx => ({ night: "n1", connected: true, now: 0, odd: strange("n1", null), ajar: false, clues: [], feetVisible: false, knock: false, sleepy: false, ...o });
+  const ctx = (o: Partial<Ctx> = {}): Ctx => ({ night: "n1", connected: true, now: 0, odd: strange("n1", null), ajar: false, clues: [], feetVisible: false, knock: false, sleepy: false, air: "talk", fogged: false, handle: "철수", ...o });
   it("컵라면: 물을 올리고, 끓으면 붓고, 익으면 먹는다", () => {
     let s = use("ramen", newNight(), ctx()).state;
     expect(boiled(s, BOIL_MS - 1)).toBe(false);
@@ -201,6 +201,84 @@ describe("방에서 하는 일", () => {
     expect(on).toMatchObject({ tape: "play", state: { playing: true } });
     expect(use("cassette", on.state, ctx({ night: "n2" })).tape).toBe("stop");
     expect(newNight(on.state)).toMatchObject({ battery: true, playing: false });
+  });
+  it("물이 끓으면 창에 김이 서리고, 쓴 글씨는 다음 밤에 둘이 된다. 문질러도 하나는 남는다", () => {
+    const boiling = use("ramen", newNight(), ctx()).state;
+    expect([steamy(newNight(), 0), steamy(boiling, 0), steamy(boiling, BOIL_MS)]).toEqual([false, false, true]);
+    // 김이 없거나 대화명이 없으면 창은 커튼일 뿐이다
+    expect(label("window", boiling, ctx())).toBe("커튼 치기");
+    expect(label("window", boiling, ctx({ fogged: true, handle: null }))).toBe("커튼 치기");
+    const c1 = ctx({ fogged: true });
+    expect(label("window", boiling, c1)).toBe("손가락으로 쓰기");
+    const wrote = use("window", boiling, c1).state;
+    expect(wrote.glass).toEqual({ text: "철수", night: 1, own: true });
+    expect(twice(wrote, "n1")).toBe(false);
+    expect(label("window", wrote, c1)).toBe("커튼 치기");
+    const next = newNight(wrote);
+    const c2 = ctx({ night: "n2", fogged: true });
+    expect(twice(next, "n2")).toBe(true);
+    expect(label("window", { ...next, curtain: true }, c2)).toBe("커튼 걷기");
+    expect(label("window", next, c2)).toBe("문지르기");
+    const wiped = use("window", next, c2);
+    expect(wiped.lines).toEqual(["문질렀다.", "하나는 안 지워진다."]);
+    expect(wiped.state.glass?.own).toBe(false);
+    expect(twice(wiped.state, "n2")).toBe(true);
+    expect(label("window", wiped.state, c2)).toBe("커튼 치기");
+  });
+  it("야광별은 올려다보아야 보이고, 셋째 밤부터 하나가 더 있다. 불을 꺼야 센다", () => {
+    expect(pick({ ...STAND, pitch: 0.95 })).toBe("ceiling");
+    expect(pick({ ...STAND, pitch: 0 })).not.toBe("ceiling");
+    const dark = use("light", newNight(), ctx()).state;
+    expect(use("ceiling", newNight(), ctx({ odd: strange("n3", null) })).lines).toEqual(["야광별이다.", "일곱 개 붙였다."]);
+    expect(["n1", "n2", "n3", "n4", "n5"].map((n) => use("ceiling", dark, ctx({ odd: strange(n, null) })).lines[0])).toEqual(["일곱 개다.", "일곱 개다.", "여덟 개다.", "여덟 개다.", "여덟 개다."]);
+  });
+  it("답안지: 하룻밤에 세 문제. 셋째 밤에는 나머지가, 넷째 밤에는 전부 4번이다", () => {
+    const n1 = ctx();
+    let s = newNight();
+    expect(label("sheet", s, n1)).toBe("한 문제 풀기");
+    expect(use("sheet", s, n1).lines).toEqual(["시험은 지난달에 끝났다.", "풀다 만 모의고사다.", "1번 문제, 답 3번."]);
+    for (let i = 0; i < 5; i++) s = use("sheet", s, n1).state;
+    expect(s.sheet).toEqual({ done: 3, night: 1, tonight: 3 });
+    expect(label("sheet", s, n1)).toBe("답안지");
+    s = use("sheet", newNight(s), ctx({ night: "n2" })).state;
+    const mine = answers(s, strange("n2", null));
+    expect(mine.filter(Boolean)).toHaveLength(4);
+    expect(mine).not.toContain(4);
+    const n3 = ctx({ night: "n3", odd: strange("n3", null) });
+    expect(use("sheet", s, n3)).toEqual({ state: s, lines: ["스무 문제가 다 칠해져 있다.", "나는 4번까지 풀었다."] });
+    expect(answers(s, n3.odd)).toEqual([...mine.slice(0, 4), ...Array(16).fill(4)]);
+    expect(new Set(answers(s, strange("n4", null)))).toEqual(new Set([4]));
+  });
+  it("답안지를 볼 때는 다가가 쪼그려 앉아 답안지를 본다", () => {
+    for (const pos of [[1, EYE, 0.8], [-0.2, EYE, 0.25], [-0.6, EYE, -0.6]] as const) {
+      const low = crouched({ ...STAND, pos: [...pos] }, CARD_AT);
+      expect(low.pos[1]).toBeLessThan(1);
+      expect(SOLIDS.some((q) => low.pos[0] > q.x0 && low.pos[0] < q.x1 && low.pos[2] > q.z0 && low.pos[2] < q.z1)).toBe(false);
+      expect(pick(low)).toBe("sheet");
+    }
+  });
+  it("창에 쓸 때는 창 한가운데를 본다", () => {
+    const cam = facing({ ...STAND, yaw: 2 }, "window");
+    const f = forward(cam.yaw, cam.pitch);
+    const box = SPOTS.find((s) => s.id === "window")!.box;
+    const to = [0, 1, 2].map((k) => (box.min[k]! + box.max[k]!) / 2 - cam.pos[k]!);
+    const n = Math.hypot(...to);
+    expect(f[0] * to[0]! + f[1] * to[1]! + f[2] * to[2]!).toBeCloseTo(n, 5);
+    expect(pick(cam)).toBe("window");
+  });
+  it("라디오는 건전지가 있어야 켜지고, 테이프와 같이 틀 수 없다", () => {
+    expect(use("radio", newNight(), ctx()).state.radio).toBe(false);
+    const tape = use("cassette", { ...newNight(), battery: true }, ctx()).state;
+    const on = use("radio", tape, ctx());
+    expect(on).toMatchObject({ tape: "stop", state: { radio: true, playing: false } });
+    expect(use("cassette", on.state, ctx())).toMatchObject({ tape: "play", state: { radio: false, playing: true } });
+    expect(use("radio", on.state, ctx()).state.radio).toBe(false);
+    expect(newNight(on.state).radio).toBe(false);
+  });
+  it("방송이 없을 때 켜면 무엇이 들리는지 한 줄로 안다", () => {
+    const s = { ...newNight(), battery: true };
+    expect(use("radio", s, ctx({ air: "static" })).lines).toEqual(["지지직거린다."]);
+    expect(use("radio", s, ctx({ air: "talk" })).lines).toEqual([]);
   });
   it("눕기: 02:30부터 불을 끄고 누울 수 있다. 그 전에는 눕지 않는다", () => {
     expect(canSleep("1999-12-28T02:22:00")).toBe(false);
@@ -239,7 +317,7 @@ describe("화면 연결", () => {
     expect(roomInfo(session({ screen: "offline" }))).toMatchObject({ canStand: false, elsewhere: true });
   });
   it("형광등을 끄는 연출이면 방 불도 꺼진다. 형광등만 남기는 연출에서는 켜져 있다", () => {
-    const duck = (l: string) => roomInfo({ ...session({}), duck: { layers: [l], sec: 1, hold: false, oneByOne: false } }).dim;
+    const duck = (l: string) => roomInfo({ ...session({}), duck: { layers: [l], off: [l], sec: 1, hold: false, oneByOne: false } }).dim;
     expect(duck("fluorescent")).toBe(true);
     expect(duck("all")).toBe(true);
     expect(duck("all_but_fluorescent")).toBe(false);
@@ -247,6 +325,9 @@ describe("화면 연결", () => {
   });
   it("모니터 폭에 맞춰 줄을 나누고 캠코더 시각을 쓴다", () => {
     expect(wrapCols("가나다라", 5)).toEqual(["가나", "다라"]);
+    // 선 글자는 한 칸, ★은 두 칸 (통신 화면과 같은 폭)
+    expect(wrapCols("────", 5)).toEqual(["────"]);
+    expect(wrapCols("★★★", 5)).toEqual(["★★", "★"]);
     expect(osdClock("1999-12-29T02:22:00")).toBe("1999.12.29  AM  2:22");
     expect(osdClock(null)).toBe("");
   });
@@ -255,5 +336,9 @@ describe("화면 연결", () => {
     expect(screen.getByText("통신")).toBeTruthy();
     expect(document.querySelector(".room-on")).toBeNull();
     expect(screen.queryByText("F2 일어나기")).toBeNull();
+    // 일어설 방이 없으면 F2나 바깥을 눌러도 입력이 잠기지 않는다
+    fireEvent.keyDown(window, { key: "F2" });
+    expect(document.querySelector("[data-away]")).toBeNull();
+    expect(document.querySelector(".room-desk")!.hasAttribute("inert")).toBe(false);
   });
 });

@@ -32,6 +32,22 @@ export function mix(a: Camera, b: Camera, t: number): Camera {
   return { pos: [l(a.pos[0], b.pos[0]), l(a.pos[1], b.pos[1]), l(a.pos[2], b.pos[2])], yaw: a.yaw + d * s, pitch: l(a.pitch, b.pitch), fov: l(a.fov, b.fov) };
 }
 
+/** 그 물건 한가운데를 보는 자세. 자리는 그대로다 */
+export function facing(cam: Camera, id: SpotId): Camera {
+  const { min, max } = SPOTS.find((s) => s.id === id)!.box;
+  const [x, y, z] = [0, 1, 2].map((k) => (min[k]! + max[k]!) / 2 - cam.pos[k]!) as [number, number, number];
+  return { ...cam, yaw: Math.atan2(-x, -z), pitch: Math.max(-PITCH_MAX, Math.min(PITCH_MAX, Math.atan2(y, Math.hypot(x, z)))) };
+}
+
+/** 바닥에 있는 것을 볼 때: 그쪽으로 다가가 쪼그려 앉는다 */
+export function crouched(cam: Camera, [x, z]: readonly [number, number]): Camera {
+  const [dx, dz] = [cam.pos[0] - x, cam.pos[2] - z];
+  const m = Math.hypot(dx, dz);
+  const [ux, uz] = m > 0.05 ? [dx / m, dz / m] : [Math.sin(cam.yaw), Math.cos(cam.yaw)];
+  return { ...cam, pos: [x + ux * CROUCH.away, CROUCH.eye, z + uz * CROUCH.away], yaw: Math.atan2(ux, uz), pitch: -Math.atan2(CROUCH.eye, CROUCH.away) };
+}
+const CROUCH = { eye: 0.42, away: 0.25 } as const;
+
 /** 지금 보고 있는 물건. 가운데에 걸린 것이 먼저, 없으면 시선에서 가까운 것 (키보드만으로도 고를 수 있게) */
 export function pick(cam: Camera): SpotId | null {
   const d: V3 = forward(cam.yaw, cam.pitch);
@@ -44,6 +60,7 @@ export function pick(cam: Camera): SpotId | null {
   const f = forward(cam.yaw, 0);
   let near: { id: SpotId; score: number } | null = null;
   for (const s of SPOTS) {
+    if (s.id === "ceiling") continue; // 올려다보아야 고른다
     const cx = Math.max(s.box.min[0], Math.min(s.box.max[0], cam.pos[0]));
     const cz = Math.max(s.box.min[2], Math.min(s.box.max[2], cam.pos[2]));
     const mx = (s.box.min[0] + s.box.max[0]) / 2 - cam.pos[0];

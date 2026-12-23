@@ -1,9 +1,10 @@
+import { ApiError } from "../api/client";
 // mock 서버로 화면 전환이 동작하는지 (클라이언트 뼈대 완료 기준).
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MockApiClient } from "../api/mock/server";
 import { SCREENS } from "../api/types";
 import { App } from "../App";
-import { ROOM_HINT } from "./ChatRoom";
+import { ROOM_HINT } from "../text/chatRoom";
 import { SCREEN_VIEWS } from "./ScreenRouter";
 
 afterEach(cleanup);
@@ -118,12 +119,22 @@ describe("화면 전환 (mock)", () => {
     await waitFor(() => expect(s.current()).toBe("club"));
   });
 
-  it("세션 시작에 실패하면 시스템 줄을 띄운다", async () => {
+  it("세션 시작에 실패하면 전화를 다시 거는 화면이 남는다", async () => {
     const api = new MockApiClient({ delayMs: 0 });
     api.createSession = () => Promise.reject(new Error("down"));
     const err = vi.spyOn(console, "error").mockImplementation(() => {});
     render(<App api={api} />);
-    await waitFor(() => expect(screen.getByText(/통신 상태가 고르지 않습니다/)).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/접속 중입니다/)).toBeTruthy(), { timeout: 4000 });
+    err.mockRestore();
+  });
+
+  it("배포 설정이 빠졌으면 다시 걸지 않고 접속할 수 없다고 알린다", async () => {
+    const api = new MockApiClient({ delayMs: 0 });
+    const create = vi.spyOn(api, "createSession").mockRejectedValue(new ApiError(503, { code: "edge_not_configured", message: "" }));
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    render(<App api={api} />);
+    await screen.findByText(/지금은 접속할 수 없습니다/);
+    expect(create).toHaveBeenCalledTimes(1);
     err.mockRestore();
   });
 

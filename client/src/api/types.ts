@@ -8,6 +8,9 @@ export type SessionState = S["SessionState"];
 export type SessionStatePatch = S["SessionStatePatch"];
 export type Screen = SessionState["screen"];
 export type RoomView = S["RoomView"];
+export type LineView = S["LineView"];
+export type SaveSessionResponse = S["SaveSessionResponse"];
+export type RestoreSessionRequest = S["RestoreSessionRequest"];
 export type CreateSessionRequest = S["CreateSessionRequest"];
 export type CreateSessionResponse = S["CreateSessionResponse"];
 export type ActionResult = S["ActionResult"];
@@ -41,6 +44,7 @@ export type GameAction =
   | S["PasswordAction"]
   | S["RuleNoteAction"]
   | S["AccuseAction"]
+  | S["SignGuestbookAction"]
   | S["InputTraceAction"]
   | S["ViewServerLogsAction"]
   | S["LetterEditAction"];

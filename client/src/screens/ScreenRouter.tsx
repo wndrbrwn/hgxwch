@@ -3,17 +3,20 @@
 import type { ReactElement } from "react";
 import type { Screen } from "../api/types";
 import { useGame } from "../game/GameProvider";
-import { ChatRoom } from "./ChatRoom";
+import { ChatRoom, Line } from "./ChatRoom";
 import { Archive } from "./Archive";
 import { Bbs } from "./Bbs";
 import { Club } from "./Club";
+import { CutOff, isCutOff } from "./CutOff";
 import { Homepage } from "./Homepage";
 import { Letter } from "./Letter";
 import { MainMenu } from "./MainMenu";
 import { MemberCheck } from "./MemberCheck";
 import { Modem } from "./Modem";
+import { Dialing } from "./Dialing";
 import { Ending } from "./Ending";
 import { Offline } from "./Offline";
+import { OutsideNotice } from "./OutsideNotice";
 import { RoomVhs } from "./RoomVhs";
 import { RuleNote } from "./RuleNote";
 
@@ -37,22 +40,25 @@ export const SCREEN_VIEWS: Record<Screen, () => ReactElement> = {
 export function ScreenRouter() {
   const { state } = useGame();
   const s = state.session;
-  if (!s) {
+  // 다시 걸어도 되지 않는 때만 그렇다고 알린다. 그 밖에는 이어질 때까지 다시 건다
+  if (!s && state.log.length)
     return (
       <div>
         {state.log.map((l, i) => (
-          <div key={i} className="sys">
-            {l.kind === "system" ? l.text : ""}
-          </div>
+          <Line key={i} line={l} />
         ))}
       </div>
     );
-  }
-  const View = SCREEN_VIEWS[s.screen];
+  if (!s) return <Dialing />;
+  const cut = isCutOff(s);
+  const View = cut ? CutOff : SCREEN_VIEWS[s.screen];
   // key로 화면이 바뀔 때 입력 상태를 새로 시작한다 (즉시 다시 그리기)
   return (
-    <div data-screen={s.screen} key={s.screen}>
-      <View />
-    </div>
+    <>
+      <OutsideNotice />
+      <div data-screen={cut ? "cut_off" : s.screen} key={cut ? "cut_off" : s.screen}>
+        <View />
+      </div>
+    </>
   );
 }

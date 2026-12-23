@@ -1,9 +1,10 @@
 // 4막 PC방: 입구에서 자리까지 걸어가는 30초 1인칭 장면 (act4.yaml ev_arrive optional_first_person).
 // 통로 양쪽에 손님 뒷모습이 늘어서 있고, 끝에서 오른쪽 빈자리(양복 윗도리, 저 혼자 쳐지는 글자)로 고개를 돌린다.
 // 마우스로 조금 둘러볼 수 있다. 아무도 돌아보지 않는다. 장면은 scenes/pcbang.ts.
+import { AISLE, EMPTY_SEAT_TEXT, SKIP } from "../text/pcbang";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Camera } from "../room3d/engine";
-import { EMPTY_ROW, EMPTY_SEAT_TEXT, pcbang } from "../scenes/pcbang";
+import { EMPTY_ROW, pcbang } from "../scenes/pcbang";
 import { SceneCanvas } from "../scenes/SceneCanvas";
 
 export { EMPTY_ROW };
@@ -43,6 +44,12 @@ export function walkView(progress: number, look: { x: number; y: number }): Came
     pitch: -0.05 - c.pan * 0.22 - look.y * 0.18,
     fov: 1.0 - c.pan * 0.12,
   };
+}
+
+/** 장면을 그릴 수 없는 기기에서는 까만 화면으로 기다리게 하지 않고 바로 자리로 간다 */
+function Skip({ onMount }: { onMount: () => void }) {
+  useEffect(onMount, [onMount]);
+  return null;
 }
 
 /** 30초 동안 걷고 onDone. 스페이스(입력칸이 비었을 때)·클릭으로 건너뛴다. 효과 끔(fx 0)이면 바로 끝낸다. */
@@ -89,9 +96,9 @@ export function PcbangWalk({ fx, onDone }: { fx: number; onDone: () => void }) {
   if (fx <= 0) return null;
   return (
     <div className="of-walk" onClick={onDone}>
-      <SceneCanvas def={scene} className="of-walk-scene" label="PC방 통로" fallback={<div role="img" aria-label="PC방 통로" />} />
+      <SceneCanvas def={scene} className="of-walk-scene" label={AISLE} fallback={<Skip onMount={onDone} />} />
       <span className="of-still-osd">▶ PLAY</span>
-      <span className="of-walk-skip">스페이스 : 건너뛰기</span>
+      <span className="of-walk-skip">{SKIP}</span>
     </div>
   );
 }

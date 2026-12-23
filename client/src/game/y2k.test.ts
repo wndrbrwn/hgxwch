@@ -10,3 +10,8 @@ it("2000년까지 남은 날을 막대 구석에, 31일은 D-DAY, 지나면 지�
   expect(barCountdown(null)).toBe("");
   expect(minutesToY2K("1999-12-31T23:58:00")).toBe(2);
 });
+
+it("공지는 다섯 밤 모두 그 밤 날짜로 시작한다", async () => {
+  const { NOTICES } = await import("../text/notices");
+  for (let n = 1; n <= 5; n++) expect(NOTICES[`n${n}`]?.[0]).toMatch(new RegExp(`^12/${26 + n} `));
+});

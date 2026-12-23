@@ -57,6 +57,86 @@ export function tube(b: MeshBuilder, from: V3, to: V3, r0: number, r1: number, t
   });
 }
 
+/** 점들을 잇는 끊김 없는 살. 꺾이는 곳의 고리를 함께 써서 마디에 이음매가 없고, 끝은 둥글게 막는다 */
+function flesh(b: MeshBuilder, pts: readonly V3[], radii: readonly number[], tile: Tile, n = 10): void {
+  const sub = (p: V3, q: V3): V3 => [p[0] - q[0], p[1] - q[1], p[2] - q[2]];
+  const unit = (p: V3): V3 => {
+    const l = Math.hypot(...p) || 1;
+    return [p[0] / l, p[1] / l, p[2] / l];
+  };
+  const cross = (p: V3, q: V3): V3 => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
+  const last = pts.length - 1;
+  const tip = unit(sub(pts[last]!, pts[last - 1]!));
+  const along = (p: V3, k: number): V3 => [p[0] + tip[0] * k, p[1] + tip[1] * k, p[2] + tip[2] * k];
+  const R = radii[last]!;
+  const path = [...pts, along(pts[last]!, R * 0.5), along(pts[last]!, R * 0.85), along(pts[last]!, R)];
+  const rad = [...radii, R * 0.86, R * 0.5, 0];
+  const first = unit(sub(pts[1]!, pts[0]!));
+  let u = unit(cross(first, Math.abs(first[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0]));
+  const rings = path.map((c, k): V3[] => {
+    const before = k > 0 ? unit(sub(c, path[k - 1]!)) : first;
+    const after = k < path.length - 1 ? unit(sub(path[k + 1]!, c)) : before;
+    const t = unit([before[0] + after[0], before[1] + after[1], before[2] + after[2]]);
+    const d = u[0] * t[0] + u[1] * t[1] + u[2] * t[2];
+    u = unit([u[0] - t[0] * d, u[1] - t[1] * d, u[2] - t[2] * d]); // 앞 고리에서 비틀리지 않게 이어 온다
+    const v = cross(u, t);
+    return Array.from({ length: n }, (_, i): V3 => {
+      const [x, y] = [Math.cos((i / n) * Math.PI * 2) * rad[k]!, Math.sin((i / n) * Math.PI * 2) * rad[k]!];
+      return [c[0] + u[0] * x + v[0] * y, c[1] + u[1] * x + v[1] * y, c[2] + u[2] * x + v[2] * y];
+    });
+  });
+  b.smooth(() => {
+    for (let k = 1; k < rings.length; k++) {
+      const [p, q] = [rings[k - 1]!, rings[k]!];
+      for (let i = 0; i < n; i++) b.quad(q[(i + 1) % n]!, q[i]!, p[i]!, p[(i + 1) % n]!, tile, { cell: 9 });
+    }
+  });
+}
+
+/** 손가락 마디 길이(m), 뿌리 자리(손목에서 위로, 엄지 쪽으로), 벌어지는 정도. 검지부터 */
+const FINGERS = [
+  { len: [0.036, 0.022, 0.017], up: 0.083, side: 0.026, fan: 0.13 },
+  { len: [0.04, 0.026, 0.018], up: 0.087, side: 0.0085, fan: 0.02 },
+  { len: [0.037, 0.024, 0.018], up: 0.083, side: -0.009, fan: -0.1 },
+  { len: [0.028, 0.017, 0.015], up: 0.074, side: -0.0255, fan: -0.25 },
+] as const;
+
+/**
+ * 사진에 크게 나오는 손. 손등뼈마다 살을 붙여 손바닥을 만들고, 손가락은 마디마다 꺾는다.
+ * up은 손끝 쪽, thumb은 엄지 쪽, 손바닥은 둘에 직각인 palm 쪽을 본다. curl은 손가락마다 0(편 손)~1(주먹), 다섯 번째가 엄지
+ */
+export function hand(b: MeshBuilder, wrist: V3, up: V3, thumb: V3, palm: V3, curl: readonly number[], fan: number, tile: Tile): void {
+  const at = (p: V3, ...parts: readonly (readonly [V3, number])[]): V3 => {
+    const q: [number, number, number] = [p[0], p[1], p[2]];
+    for (const [v, k] of parts) for (let i = 0; i < 3; i++) q[i]! += v[i]! * k;
+    return q;
+  };
+  FINGERS.forEach((f, i) => {
+    const root = at(wrist, [up, f.up], [thumb, f.side]);
+    const pts: V3[] = [at(wrist, [up, -0.004], [thumb, f.side * 0.55]), at(wrist, [up, f.up * 0.6], [thumb, f.side * 0.85]), root];
+    const radii = [0.0145, 0.0145, 0.0122];
+    const a = f.fan * fan;
+    let bend = 0.06;
+    let p = root;
+    f.len.forEach((l, j) => {
+      bend += (curl[i] ?? 0) * [1.45, 1.65, 0.9][j]! + 0.05;
+      const along = Math.cos(bend) * l;
+      const q = at(p, [up, along * Math.cos(a)], [thumb, along * Math.sin(a)], [palm, Math.sin(bend) * l]);
+      // 마디 사이는 조금 가늘고 마디는 조금 굵다
+      pts.push([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2], q);
+      radii.push(0.0102 - j * 0.0009, 0.0102 - j * 0.0014);
+      p = q;
+    });
+    flesh(b, pts, radii, tile);
+  });
+  // 엄지: 두툼한 뿌리와 두 마디. 접으면 손바닥을 가로지른다
+  const c = curl[4] ?? 0;
+  const base = at(wrist, [up, 0.012], [thumb, 0.02], [palm, 0.006]);
+  const k1 = at(base, [up, 0.034], [thumb, 0.026 - c * 0.02], [palm, 0.006 + c * 0.014]);
+  const k2 = at(k1, [up, 0.024], [thumb, 0.018 - c * 0.034], [palm, c * 0.008]);
+  flesh(b, [base, k1, k2, at(k2, [up, 0.018 - c * 0.008], [thumb, 0.006 - c * 0.022])], [0.0175, 0.0128, 0.0108, 0.0084], tile);
+}
+
 // ---------------------------------------------------------------- 누구인가
 
 export type Hair = "tuft" | "mop" | "pigtails" | "cap" | "long" | "wet" | "short" | "ponytail" | "bleach" | "beanie" | "headset" | "comb";
@@ -225,42 +305,51 @@ export function buildBody(b: MeshBuilder, l: Look, t: Skin): void {
     const sh: V3 = [x * (s - 0.022), y(0.875), at(0.9)];
     tube(b, [x * s * 0.5, y(0.945), at(0.95)], sh, 0.036 * puff, arm * 1.22, t.coat); // 둥근 어깨
     let el: V3;
-    let hand: V3;
+    let wrist: V3;
     if (l.hands === "ear" && x === 1) {
       el = [x * (s + 0.1), y(0.72), sz - 0.13];
-      hand = [0.1, H + 0.12, sz - 0.05];
+      // 귀에 댄 손바닥
+      wrist = [0.112, H + 0.045, sz - 0.075];
+      hand(b, wrist, [-0.1, 0.9, 0.42], [0, 0.42, -0.9], [-0.99, -0.1, 0], [0.16, 0.14, 0.16, 0.2, 0], 1, t.skin);
     } else if (l.hands === "peace" && x === 1) {
       el = [s + 0.07, y(0.5), sz - 0.12];
-      hand = [0.115, H + 0.1, sz - 0.13];
-      for (const d of [-1, 1]) tube(b, [0.115, H + 0.165, sz - 0.135], [0.115 + d * 0.026, H + 0.235, sz - 0.14], 0.0105, 0.008, t.skin, {}, 5);
+      wrist = [0.115, H + 0.1, sz - 0.13];
+      hand(b, wrist, [-0.17, 0.985, 0], [-0.985, -0.17, 0], [0, 0, -1], [0, 0, 0.95, 0.95, 0.9], 1.7, t.skin);
     } else if (l.hands === "block" && x === 1) {
       // 렌즈를 막는 손바닥
       el = [s + 0.05, y(0.62), sz - 0.2];
-      hand = [0.05, H + 0.09, sz - 0.36];
-      for (let i = 0; i < 4; i++) tube(b, [0.012 + i * 0.024, H + 0.16, sz - 0.41], [-0.004 + i * 0.034, H + 0.24, sz - 0.42], 0.0115, 0.009, t.skin, {}, 5);
-b.rbox([0.006, H + 0.085, sz - 0.42], [0.098, H + 0.172, sz - 0.39], 0.014, t.skin);
-      tube(b, [0.1, H + 0.1, sz - 0.405], [0.134, H + 0.155, sz - 0.41], 0.0125, 0.0095, t.skin, {}, 6); // 엄지
+      wrist = [0.05, H + 0.09, sz - 0.36];
+      hand(b, wrist, [-0.13, 0.96, -0.25], [-0.99, -0.13, 0], [0, -0.25, -0.97], [0.1, 0.04, 0.08, 0.16, 0], 1.25, t.skin);
     } else if (l.hands === "album") {
       el = [x * (s + 0.055), y(0.5), sz - 0.13];
-      hand = [x * 0.1, H + 0.0, sz - 0.18];
+      wrist = [x * 0.1, H + 0.0, sz - 0.18];
     } else if (l.hands === "chin") {
       el = [x * (s + 0.02), y(0.42), sz - 0.17];
-      hand = [x * 0.05, H + 0.02, sz - 0.12];
+      wrist = [x * 0.045, H + 0.005, sz - 0.13];
+      // 꽃받침: 두 손을 벌려 볼을 받친다
+      hand(b, wrist, [x * 0.5, 0.86, 0], [0, 0, -1], [-x * 0.86, 0.5, 0], [0.06, 0.05, 0.08, 0.12, 0], 1, t.skin);
     } else if (l.hands === "lap" || l.hands === "ear" || l.hands === "peace" || l.hands === "block") {
       el = [x * (s + 0.035), y(0.42), sz + 0.0];
-      hand = [x * 0.07, 0.58, -0.24];
+      // 허벅지에 얹은 손
+      wrist = [x * 0.1, 0.585, -0.19];
+      hand(b, wrist, [-x * 0.3, -0.05, -0.95], [-x * 0.95, 0, 0.3], [0, -1, 0.05], [0.14, 0.12, 0.14, 0.18, 0.2], 0.7, t.skin);
     } else if (l.hands === "down") {
       el = [x * (s + 0.012), y(0.4), sz + 0.01];
-      hand = [x * (s + 0.02), 0.4, sz + 0.0];
+      wrist = [x * (s + 0.02), 0.4, sz + 0.0];
+      hand(b, wrist, [0, -1, 0], [0, 0, -1], [-x, 0, 0], [0.18, 0.22, 0.26, 0.3, 0.1], 0.3, t.skin);
     } else {
       el = [x * (s + 0.045), y(0.46), sz - 0.03];
-      hand = [x * 0.1, 0.8, -0.5];
+      // 자판에 얹은 손. 손목은 책상 모서리에 걸치고, 손가락은 저마다 조금씩 다르게 굽는다
+      wrist = [x * 0.105, 0.782, -0.395];
+      hand(b, wrist, [-x * 0.16, 0.1, -0.98], [-x * 0.98, 0, 0.16], [0, -1, -0.1], x === 1 ? [0.24, 0.34, 0.3, 0.26, 0.1] : [0.34, 0.26, 0.36, 0.3, 0.05], 0.8, t.skin);
     }
     tube(b, [sh[0], sh[1] + 0.02, sh[2]], el, arm * 1.18, arm, t.coat);
-    tube(b, el, hand, arm, arm * 0.72, t.coat);
-    const dir = [hand[0] - el[0], hand[1] - el[1], hand[2] - el[2]] as const;
+    tube(b, el, wrist, arm, arm * 0.72, t.coat);
+    const dir = [wrist[0] - el[0], wrist[1] - el[1], wrist[2] - el[2]] as const;
     const dl = Math.hypot(...dir) || 1;
-    tube(b, hand, [hand[0] + (dir[0] / dl) * 0.075, hand[1] + (dir[1] / dl) * 0.075, hand[2] + (dir[2] / dl) * 0.075], 0.021, 0.014, t.skin, {}, 5);
+    // 앨범을 든 손은 앨범에 가려 손목만 잇는다. 다른 자세는 위에서 손을 붙였다
+    if (l.hands !== "album") continue;
+    tube(b, wrist, [wrist[0] + (dir[0] / dl) * 0.075, wrist[1] + (dir[1] / dl) * 0.075, wrist[2] + (dir[2] / dl) * 0.075], 0.021, 0.014, t.skin, {}, 5);
   }
   if (t.back) {
     // 등판 글자 (점퍼 상호, 반사 띠). 등의 굽은 선을 따라 조금 띄운다

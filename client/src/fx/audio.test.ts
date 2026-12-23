@@ -69,3 +69,32 @@ describe("AudioEngine", () => {
     }
   });
 });
+
+it("형광등을 껐다 켜도 층 음량은 그대로이고, 연출이 줄인 것과 섞이지 않는다", () => {
+  const nodes: { gain: { value: number }; to: unknown[] }[] = [];
+  const destination = {};
+  const ctx = {
+    currentTime: 0,
+    destination,
+    createGain() {
+      const g = { value: 0, cancelScheduledValues() {}, setValueAtTime() {}, linearRampToValueAtTime(v: number) { g.value = v; } };
+      const node = { gain: g, to: [] as unknown[], connect(n: unknown) { node.to.push(n); } };
+      nodes.push(node);
+      return node;
+    },
+  };
+  const e = new AudioEngine(ctx, 0.3);
+  const layer = e.node("fluorescent") as (typeof nodes)[number];
+  const lamp = layer.to[0] as (typeof nodes)[number];
+  expect(lamp.to).toEqual([destination]);
+  e.setLamp(false);
+  e.setLamp(false); // 불을 끄고 누우면 두 번 꺼진다
+  expect(lamp.gain.value).toBe(0);
+  e.setLamp(true);
+  expect(lamp.gain.value).toBe(1);
+  expect(layer.gain.value).toBe(0.3);
+  // 연출이 줄여 둔 동안에는 켜도 들리지 않는다
+  e.duck(["fluorescent"], 0);
+  e.setLamp(true);
+  expect(layer.gain.value).toBe(0);
+});

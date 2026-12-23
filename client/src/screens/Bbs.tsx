@@ -1,9 +1,13 @@
 // 동호회 게시판. 목록·검색은 GET bbs/search, 본문은 read_post 행동으로 연다 (읽은 글 추적은 서버 몫).
 // 명령: 번호 = 글 읽기, 찾기 단어 = 검색, 다음/이전 = 쪽 넘기기, 0 = 목록으로 또는 나가기.
-import { useEffect, useState } from "react";
+import * as T from "../text/lists";
+import { LINE_NOISY } from "../text/line";
+import { isExit } from "../text/commands";
+import { useEffect, useRef, useState } from "react";
 import type { BbsSearchResponse, PostView } from "../api/types";
 import { useGame } from "../game/GameProvider";
-import { padCells } from "./Menu";
+import { useGoHome } from "../game/goHome";
+import { padCells } from "../text/cells";
 import { Pick } from "./Pick";
 import { Prompt } from "./Prompt";
 
@@ -19,14 +23,12 @@ export type BbsCmd =
 /** 입력 한 줄을 명령으로 바꾼다. */
 export function parseBbsInput(t: string): BbsCmd {
   const s = t.trim();
-  if (s === "0" || s === "/나가기") return { kind: "back" };
+  if (isExit(s)) return { kind: "back" };
   if (/^\d+$/.test(s)) return { kind: "read", index: Number(s) };
-  const m = /^(?:찾기|\/찾기)\s+(.+)$/.exec(s);
-  if (m?.[1]) return { kind: "search", q: m[1].slice(0, 40) };
-  if (s === "찾기" || s === "/찾기") return { kind: "search", q: "" };
-  if (s === "다음" || s === "n" || s === "N") return { kind: "page", delta: 1 };
-  if (s === "이전" || s === "p" || s === "P") return { kind: "page", delta: -1 };
-  return null;
+  const q = T.searchWord(s);
+  if (q !== null) return { kind: "search", q: q.slice(0, 40) };
+  const delta = T.pageWord(s);
+  return delta ? { kind: "page", delta } : null;
 }
 
 /** 목록 번호는 전체에서 위에서부터 센다 (쪽이 넘어가도 이어진다). */
@@ -42,16 +44,23 @@ export function Bbs() {
   const { move, act, searchBbs } = useGame();
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
-  const [list, setList] = useState<BbsSearchResponse | null>(null);
+  // 받은 목록과 그 찾은 말·쪽 번호. 다음 쪽이나 찾은 결과가 오기 전에는 보이던 제목·글·번호를 그대로 둔다 (번호와 글이 어긋나 엉뚱한 글이 열리지 않게)
+  const [got, setGot] = useState<{ list: BbsSearchResponse; q: string; page: number } | null>(null);
+  const list = got?.list ?? null;
+  const shownQ = got?.q ?? q;
+  const shownPage = got?.page ?? page;
   const [post, setPost] = useState<PostView | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const go = useGoHome(setNote);
   const [reload, setReload] = useState(0);
+  // 글을 부른 뒤에 다른 목록을 찾았으면, 늦게 온 글로 그 목록을 덮지 않는다
+  const asked = useRef(0);
 
   useEffect(() => {
     let live = true;
     searchBbs(q, page)
-      .then((r) => live && setList(r))
-      .catch(() => live && setNote("*** 통신 상태가 고르지 않습니다 ***"));
+      .then((r) => live && setGot({ list: r, q, page }))
+      .catch(() => live && setNote(LINE_NOISY));
     return () => {
       live = false;
     };
@@ -63,7 +72,7 @@ export function Bbs() {
   const onSubmit = async (t: string) => {
     const c = parseBbsInput(t);
     setNote(null);
-    if (!c) return setNote("명령을 확인하십시오.");
+    if (!c) return setNote(T.BAD_COMMAND);
     if (c.kind === "back") {
       if (post) {
         setPost(null);
@@ -72,72 +81,80 @@ export function Bbs() {
       }
       return void move("club");
     }
+    if (!list && c.kind !== "search") return setReload((n) => n + 1); // 목록을 아직 못 받았으면 다시 부른다
     if (c.kind === "search") {
+      if (c.q === q) setReload((n) => n + 1); // 못 받은 검색을 다시 치면 다시 찾는다
+      asked.current++;
       setPost(null);
       setQ(c.q);
       setPage(1);
       return;
     }
     if (c.kind === "page") {
-      const next = page + c.delta;
-      if (next < 1 || next > pages) return setNote("더 이상 글이 없습니다.");
+      const next = shownPage + c.delta;
+      if (next < 1 || next > pages) return setNote(T.NO_MORE_POSTS);
+      asked.current++;
       setPost(null);
+      setQ(shownQ); // 못 받은 찾기가 아니라 보이는 목록의 다음 쪽이다
       setPage(next);
+      if (next === page && shownQ === q) setReload((n) => n + 1); // 앞서 받지 못한 쪽이면 다시 받는다
       return;
     }
-    const i = c.index - (page - 1) * PAGE_SIZE - 1;
+    const i = c.index - (shownPage - 1) * PAGE_SIZE - 1;
     const target = list?.posts[i];
-    if (!target) return setNote("없는 번호입니다.");
+    if (!target) return setNote(T.NO_SUCH_NUMBER);
+    const n = asked.current;
     const r = await act({ type: "read_post", post_id: target.id });
+    if (n !== asked.current) return;
     if (r?.accepted && r.post) setPost(r.post);
-    else setNote("글을 열 수 없습니다.");
+    else if (r) setNote(T.POST_FAILED);
   };
 
   return (
     <div>
-      <div className="hi">{q ? `게시판 - "${q}" 찾기` : "게시판"}</div>
+      <div className="hi">{T.bbsTitle(shownQ)}</div>
       {post ? (
         <div>
-          <div>{`제목 : ${post.title}`}</div>
+          <div>{T.postTitle(post.title)}</div>
           <div className="dim">{`${post.handle}  ${post.date}  [${post.board}]`}</div>
           <div>────────────────────────────────────────</div>
           <div style={{ whiteSpace: "pre-wrap" }}>{post.body}</div>
           <div>────────────────────────────────────────</div>
           <div className="dim">
             <Pick input="0" onPick={pick}>
-              0 : 목록
+              {T.TO_LIST}
             </Pick>
           </div>
         </div>
       ) : (
         <div>
-          <div className="dim">{`번호 ${pad("제목", TITLE_W)} ${pad("대화명", HANDLE_W)} 날짜`}</div>
-          {list?.posts.length === 0 && <div className="dim">글이 없습니다.</div>}
+          <div className="dim">{T.bbsHead(pad(T.BBS_COLUMNS.title, TITLE_W), pad(T.BBS_COLUMNS.handle, HANDLE_W))}</div>
+          {list?.posts.length === 0 && <div className="dim">{T.NO_POSTS}</div>}
           {list?.posts.map((p, i) => (
             <div key={p.id} className={p.read ? "dim" : undefined}>
-              <Pick block input={String(listNo(page, i))} onPick={pick}>
-                {`${String(listNo(page, i)).padStart(4)} ${pad(p.title, TITLE_W)} ${pad(p.handle, HANDLE_W)} ${p.date.slice(5, 10)}`}
+              <Pick block input={String(listNo(shownPage, i))} onPick={pick}>
+                {`${String(listNo(shownPage, i)).padStart(4)} ${pad(p.title, TITLE_W)} ${pad(p.handle, HANDLE_W)} ${p.date.slice(5, 10)}`}
               </Pick>
             </div>
           ))}
           <div className="dim">
-            {`[${page}/${pages}쪽]  번호 : 읽기 / 찾기 단어 / `}
-            <Pick input="다음" onPick={pick}>
-              다음
+            {T.bbsHint(shownPage, pages)}
+            <Pick input={T.NEXT} onPick={pick}>
+              {T.NEXT}
             </Pick>
             {" / "}
-            <Pick input="이전" onPick={pick}>
-              이전
+            <Pick input={T.PREV} onPick={pick}>
+              {T.PREV}
             </Pick>
             {" / "}
             <Pick input="0" onPick={pick}>
-              0 : 나가기
+              {T.TO_CLUB}
             </Pick>
           </div>
         </div>
       )}
       {note && <div className="sys">{note}</div>}
-      <Prompt onSubmit={pick} onBack={() => pick("0")} />
+      <Prompt label={go.label} onSubmit={(t) => void (go.take(t) || pick(t))} onBack={go.asking ? go.cancel : () => pick("0")} />
     </div>
   );
 }

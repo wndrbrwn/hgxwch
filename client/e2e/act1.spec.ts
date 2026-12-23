@@ -1,24 +1,15 @@
 import { expect, test, type Page } from "@playwright/test";
-
-const type = async (page: Page, t: string) => {
-  await page.getByLabel("입력").fill(t);
-  await page.keyboard.press("Enter");
-};
+import { reachMenu, signup, towardRoom, type } from "./helpers";
 
 async function signupAndConnect(page: Page) {
-  await page.goto("/");
-  // 타이틀: 첫 키로 소리를 켜고, 엔터로 접속한다
-  await expect(page.locator("[data-screen=title] img.title-logo")).toBeVisible();
-  await page.keyboard.press("Space");
-  await page.keyboard.press("Enter");
-  await type(page, "김철수");
-  await type(page, "철수");
-  await expect(page.locator("[data-screen=modem]")).toBeVisible();
+  await signup(page);
+  // 서버와 vite를 막 띄운 첫 테스트는 느리다
+  await expect(page.locator("[data-screen=modem]")).toBeVisible({ timeout: 20_000 });
 }
 
 test("1막 실서버: 대화방에서 00:00, 02:22 입장을 차례로 보고 밤이 끝나면 방(VHS)으로 간다", async ({ page }) => {
   await signupAndConnect(page);
-  await expect(page.locator("[data-screen=main_menu]")).toBeVisible({ timeout: 20_000 });
+  await reachMenu(page);
   await type(page, "1");
   await expect(page.locator("[data-screen=club]")).toBeVisible();
   await type(page, "3");
@@ -28,11 +19,7 @@ test("1막 실서버: 대화방에서 00:00, 02:22 입장을 차례로 보고 �
   await expect
     .poll(
       async () => {
-        if (await page.locator("[data-screen=main_menu]").isVisible()) {
-          await type(page, "1");
-          await expect(page.locator("[data-screen=club]")).toBeVisible();
-          await type(page, "3");
-        }
+        await towardRoom(page);
         return (await page.locator("main").textContent()) ?? "";
       },
       { timeout: 60_000, intervals: [500] },
@@ -53,7 +40,7 @@ test("1막 실서버: 대화방에서 00:00, 02:22 입장을 차례로 보고 �
 
 test("게시판 실서버: 목록에서 글을 열고 찾기로 거른다", async ({ page }) => {
   await signupAndConnect(page);
-  await expect(page.locator("[data-screen=main_menu]")).toBeVisible({ timeout: 20_000 });
+  await reachMenu(page);
   await type(page, "1");
   await expect(page.locator("[data-screen=club]")).toBeVisible();
   await type(page, "1");
@@ -69,7 +56,8 @@ test("게시판 실서버: 목록에서 글을 열고 찾기로 거른다", asyn
       async () => {
         const text = (await bbs.textContent()) ?? "";
         if (text.includes("대필 알바")) return true;
-        const no = ((await row.textContent()) ?? "").trim().split(" ")[0] ?? "";
+        // 그사이 글이 열렸으면 목록 줄이 없다. 기다리지 않고 다시 본다
+        const no = (await row.textContent({ timeout: 500 }).catch(() => "") ?? "").trim().split(" ")[0] ?? "";
         if (text.includes("찾기") && no) await type(page, no);
         return false;
       },

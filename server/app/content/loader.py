@@ -26,6 +26,7 @@ from app.content.schemas import (
     Common,
     Difficulty,
     FallbackLines,
+    GuestbookReplies,
     LeakTerms,
     MemoFile,
     MemoLine,
@@ -122,6 +123,7 @@ class ContentBundle:
     # 대화방 수다 줄기 (chatter/*.yaml). 파일 이름 순, 적힌 순서대로
     chatter: list[ChatterThread] = field(default_factory=list)
     memo: list[MemoLine] = field(default_factory=list)  # 할 일 종이 (config/memo.yaml), 적힌 순서대로
+    guestbook: GuestbookReplies | None = None  # 방명록 답글 (config/guestbook.yaml)
     # 잡담 대사 (smalltalk.yaml). npc_id → 주제 → 문장
     smalltalk: dict[str, dict[str, list[str]]] = field(default_factory=dict)
 
@@ -225,6 +227,9 @@ def validate_content(root: Path | None = None) -> tuple[ContentBundle | None, Re
     memo_rel = "config/memo.yaml"
     memo = load(MemoFile, memo_rel) if (root / memo_rel).exists() else None
 
+    guest_rel = "config/guestbook.yaml"
+    guestbook = load(GuestbookReplies, guest_rel) if (root / guest_rel).exists() else None
+
     characters: dict[str, Character] = {}
     for path in sorted((root / "characters").glob("*.yaml")):
         rel = _rel(root, path)
@@ -311,6 +316,7 @@ def validate_content(root: Path | None = None) -> tuple[ContentBundle | None, Re
         logs=logs,
         chatter=chatter,
         memo=memo.items if memo else [],
+        guestbook=guestbook,
     )
     run_checks(bundle, report)
     return (bundle if report.ok else None), report

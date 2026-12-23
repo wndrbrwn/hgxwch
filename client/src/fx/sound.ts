@@ -103,6 +103,12 @@ export function unlockAudio(base: number): AudioEngine | null {
   ctx = new AudioContext();
   engine = new AudioEngine(ctx, base);
   void ctx.resume();
+  // 전화가 오거나 다른 앱이 소리를 가져가면 휴대폰은 소리를 멈춰 둔다. 다음에 누를 때 다시 켠다
+  const wake = () => {
+    if (ctx && ctx.state !== "running" && ctx.state !== "closed") void ctx.resume().catch(() => undefined);
+  };
+  window.addEventListener("keydown", wake);
+  window.addEventListener("pointerdown", wake);
   for (const fn of waiting) fn(engine);
   waiting.clear();
   return engine;
@@ -135,7 +141,11 @@ function load(file: string): Promise<AudioBuffer | null> {
         decoded.set(file, b);
         return b;
       })
-      .catch(() => null); // 파일이 없거나 깨져도 게임은 소리 없이 계속한다
+      .catch((err: unknown) => {
+        // 잠깐 끊겨 못 받은 것(fetch의 TypeError)만 다음에 다시 받는다. 없는 파일을 키를 칠 때마다 묻지 않는다
+        if (err instanceof TypeError) buffers.delete(file);
+        return null; // 파일이 없거나 깨져도 게임은 소리 없이 계속한다
+      });
     buffers.set(file, p);
   }
   return p;
@@ -289,4 +299,20 @@ export function playMod(opts: { gain?: number } = {}): Stop | null {
     p.gain.gain.linearRampToValueAtTime(0, t + fadeSec);
     setTimeout(() => p.stop(), fadeSec * 1000);
   };
+}
+
+/** 222.MOD 미리듣기 길이(초). act3 ev_mod_preview와 같다 */
+export const MOD_PREVIEW_SEC = 30;
+let modCue: Stop | null = null;
+/** 이야기 안에서 222.MOD를 튼다. 앞서 틀던 것이 있으면 줄이고 새로 튼다 (두 곡이 겹치지 않게). sec 뒤에 천천히 끈다 */
+export function playModCue(opts: { gain?: number; sec?: number | null } = {}): void {
+  modCue?.(0.5);
+  const stop = playMod({ gain: opts.gain });
+  modCue = stop;
+  if (stop && opts.sec)
+    setTimeout(() => {
+      if (modCue !== stop) return; // 벌써 다른 것으로 바뀌었다
+      modCue = null;
+      stop(2);
+    }, opts.sec * 1000);
 }

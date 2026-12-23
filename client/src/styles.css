@@ -27,15 +27,23 @@ body,
   overflow: hidden;
 }
 
+/* 화면을 그리지 못했을 때 (Dropped.tsx) */
+.dropped {
+  padding: 48px;
+  color: #a8a8a8;
+}
+
 /* 모니터 틀. 640x480 화면 + 각진 테두리를 통째로 키워 창 가운데에 둔다 (Monitor.tsx fitScale) */
 .monitor {
   position: fixed;
   inset: 0;
   display: grid;
   place-items: center;
-  overflow: auto;
+  overflow: hidden;
 }
 .bezel {
+  /* 창이 틀보다 작아도 가운데에 오게 자리 크기를 줄여 둔다 (실제 크기는 transform이 정한다) */
+  margin: -200px;
   position: relative;
   box-sizing: content-box;
   width: 640px;
@@ -91,6 +99,12 @@ body,
   font: 14px/14px "NeoDunggeunmo", "HgxSymbols", "GulimChe", monospace;
   cursor: pointer;
 }
+@media (max-width: 700px), (max-height: 420px) {
+  /* 줄인 화면에서도 손가락으로 누를 만하게 */
+  .bar-back {
+    padding: 0 12px;
+  }
+}
 .bar-back:active {
   border-style: inset;
 }
@@ -104,6 +118,8 @@ body,
   color: var(--ink);
   font: 16px/1.25 "NeoDunggeunmo", "HgxSymbols", "GulimChe", monospace;
   white-space: pre-wrap;
+  /* 띄어쓰기 없이 길게 친 글도 화면 안에서 꺾는다 */
+  overflow-wrap: anywhere;
   -webkit-font-smoothing: none;
   font-smooth: never;
 }
@@ -243,6 +259,11 @@ body,
   image-rendering: pixelated;
   cursor: ew-resize;
   touch-action: none;
+}
+/* 이름과 날짜는 꺾지 않는다. 긴 글은 마지막 칸에서만 줄을 바꾼다 */
+.hp-body th,
+.hp-body td:not(:last-child) {
+  white-space: nowrap;
 }
 .hp-body table {
   border-collapse: collapse;
@@ -518,6 +539,38 @@ body,
   padding-top: 10px;
 }
 
+/* 타자 연습에서 틀린 글자 */
+.typo {
+  background: #aa0000;
+  color: #ffffff;
+}
+/* 오목: 판 320x320, 옆에 둔 차례 여덟 줄 */
+.omok {
+  display: flex;
+  gap: 16px;
+}
+.omok-board {
+  display: block;
+  flex: none;
+  width: 320px;
+  height: 320px;
+  image-rendering: pixelated;
+  cursor: crosshair;
+}
+/* 줄여서 보는 화면에서는 한 점짜리 줄이 통째로 빠지지 않게 */
+@media (max-width: 639px), (max-height: 479px) {
+  .omok-board {
+    image-rendering: auto;
+  }
+}
+.omok-side,
+.omok-moves {
+  white-space: pre;
+}
+.omok-moves {
+  height: 160px;
+}
+
 /* 편지: 도트 프린터 연속용지에 찍힌 것처럼. 띠와 구멍은 줄 높이(20px)에 맞춘 그림 */
 .lt-paper {
   padding: 0 30px;
@@ -545,6 +598,9 @@ body,
 }
 .rn-cols > .rn-page {
   flex: 1 1 0;
+  /* 줄 높이(20px)로 떨어지게. 마지막 줄이 반만 보이지 않는다 */
+  align-self: flex-start;
+  height: round(down, 100%, 20px);
   overflow-y: auto;
   scrollbar-width: none;
   padding: 0 8px 0 34px;
@@ -593,6 +649,30 @@ body,
   color: #a8a8a8;
 }
 
+/* 게임 밖 안내 (실제 상담 전화). 다른 줄과 헷갈리지 않게 흰 바탕에 검은 글씨, 닫을 때까지 맨 위에 */
+.outside {
+  position: absolute;
+  z-index: 5;
+  top: 20px;
+  left: 0;
+  right: 0;
+  padding: 10px 12px;
+  background: #fff;
+  color: #000;
+  border-bottom: 2px solid #000;
+  word-break: keep-all;
+}
+.outside button {
+  display: block;
+  margin: 8px 0 0 auto;
+  padding: 2px 16px;
+  background: #c0c0c0;
+  color: #000;
+  border: 2px outset #e0e0e0;
+  font: inherit;
+  cursor: pointer;
+}
+
 /* 쪽지와 끼워 넣은 글 (note_from, text_insert) */
 .note {
   color: #ffff80;
@@ -622,7 +702,7 @@ body,
 }
 .mdm-top > .of-still.shot {
   flex: 1 1 0;
-  height: 210px;
+  height: 190px;
 }
 .of-side:empty {
   display: none;
@@ -650,12 +730,6 @@ body,
   image-rendering: pixelated;
 }
 /* 정지 화면 위에 얹는 그림 (23번 자리 고개) */
-.of-still-over {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
 .of-still-osd {
   position: absolute;
   top: 6px;
@@ -882,6 +956,7 @@ body,
   width: 100%;
   height: 100%;
   visibility: hidden;
+  touch-action: none;
 }
 .room-on .room-canvas {
   visibility: visible;
@@ -906,6 +981,16 @@ body,
   border: 2px outset #e0e0e0;
   font: 16px/20px "NeoDunggeunmo", "HgxSymbols", monospace;
   cursor: pointer;
+}
+/* 옆이 좁은 창에서는 두 줄로 접어 입력줄을 덮지 않는다 */
+@media (max-width: 1000px) and (min-aspect-ratio: 4/3) {
+  .room-stand {
+    right: 2px;
+    width: 72px;
+    padding: 2px 0;
+    white-space: normal;
+    word-break: keep-all;
+  }
 }
 .room-stand:active {
   border-style: inset;
@@ -953,6 +1038,11 @@ body,
 }
 .room-line {
   bottom: 96px;
+  /* 긴 말은 좁은 창에서 두 줄로 */
+  box-sizing: border-box;
+  max-width: 100%;
+  width: max-content;
+  white-space: pre-wrap;
 }
 .room-keys {
   position: absolute;
@@ -961,4 +1051,126 @@ body,
   font-size: 16px;
   line-height: 20px;
   color: #a8a8a0;
+}
+/* 손가락으로 걷는 버튼 */
+.room-pad {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 12px;
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  pointer-events: auto;
+}
+.room-pad button {
+  min-width: 48px;
+  height: 48px;
+  padding: 0 8px;
+  background: #c0c0c0;
+  color: #000;
+  border: 2px outset #e0e0e0;
+  font: 16px/20px "NeoDunggeunmo", "HgxSymbols", monospace;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.room-pad button:active {
+  border-style: inset;
+}
+@media (max-width: 700px), (max-height: 420px) {
+  .room-hud {
+    font-size: 16px;
+    line-height: 20px;
+  }
+  .room-osd {
+    top: 12px;
+    left: 16px;
+  }
+  .room-osd-date {
+    top: auto;
+    bottom: 72px;
+  }
+}
+
+/* 2007년 마지막 접속 (LastLogin.tsx) */
+.ll-clock {
+  float: right;
+  color: #a8a8a8;
+}
+.ll-gap {
+  height: 290px;
+}
+.ll-input {
+  border-top: 1px solid #5555ff;
+  padding-top: 4px;
+}
+
+/* 자료실에서 튼 동생방.avi */
+.ar-video .vhs-frame {
+  width: 340px;
+  margin: 4px 0;
+}
+/* 모니터 옆에 붙인 할 일 종이. 연습장을 찢어 테이프로 붙였다 */
+.memo-paper {
+  position: fixed;
+  top: 9%;
+  box-sizing: border-box;
+  padding: 26px 8px 14px 14px;
+  color: #22305e;
+  background: #cfc9ae url("/assets/paper/ruled.svg");
+  clip-path: polygon(0 1%, 31% 0, 100% 0.6%, 99.2% 52%, 100% 98%, 83% 99%, 71% 98.2%, 52% 100%, 34% 98.8%, 17% 99.6%, 0.8% 98.4%);
+  transform: rotate(0.9deg);
+  transform-origin: 0 0;
+  font-family: "NeoDunggeunmo", "HgxSymbols", monospace;
+  line-height: 1.32;
+  cursor: default;
+  user-select: none;
+}
+/* 낮은 창(눕힌 휴대폰)에서는 위로 붙여 아래 버튼과 겹치지 않게 한다 */
+@media (max-height: 480px) {
+  .memo-paper {
+    top: 0;
+    padding: 18px 6px 8px 12px;
+    line-height: 1.22;
+  }
+}
+.memo-paper::before {
+  content: "";
+  position: absolute;
+  left: 34%;
+  top: 0;
+  width: 58px;
+  height: 15px;
+  background: rgba(176, 152, 88, 0.75);
+  transform: rotate(-2deg);
+}
+.memo-paper ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  filter: url(#memo-hand);
+}
+.memo-paper li {
+  margin-bottom: 0.5em;
+  transform-origin: 0 50%;
+}
+.memo-word {
+  display: inline-block;
+  position: relative;
+  white-space: nowrap;
+}
+.memo-ch {
+  display: inline-block;
+  margin-right: -0.06em;
+}
+.memo-paper .done .memo-word::after {
+  content: "";
+  position: absolute;
+  left: -0.3em;
+  right: -0.3em;
+  top: 50%;
+  height: 2px;
+  background: currentColor;
+  transform: rotate(-1.4deg);
 }

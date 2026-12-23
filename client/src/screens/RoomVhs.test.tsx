@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { MockApiClient } from "../api/mock/server";
 import { GameProvider } from "../game/GameProvider";
 import { zoomAt } from "../fx/RoomScene";
-import { CASSETTE_IMG, LIGHT_LAST_SEC, parseVhsInput, RoomVhs, tapeCounter, VHS_TARGET } from "./RoomVhs";
+import { CASSETTE_IMG, LIGHT_LAST_SEC, parseVhsInput, RoomVhs, tapeCounter, tapeLines, VHS_TARGET } from "./RoomVhs";
 
 afterEach(cleanup);
 
@@ -120,4 +120,32 @@ it("방 구석 카세트: 평소엔 라벨이 뭉개져 있고, room_vhs_focus�
   expect(sharp.getAttribute("src")).toBe("/assets/props/cassette_focus.png");
   fireEvent.error(box.querySelector("img")!);
   expect(box.textContent).toContain("[▭ ");
+});
+
+it("접속이 끊긴 방에는 대화방의 입장·퇴장 줄이 나오지 않는다", async () => {
+  const api = new MockApiClient({ delayMs: 0, random: () => 0 });
+  const created = api.createSession.bind(api);
+  vi.spyOn(api, "createSession").mockImplementation(async (r) => {
+    const s = await created(r);
+    return { ...s, state: { ...s.state, connected: true, screen: "room_vhs" } };
+  });
+  vi.spyOn(api, "events").mockImplementation(async function* () {
+    yield { type: "system", text: "접속을 종료합니다." };
+    yield { type: "npc_leave", handle: "새벽세시" };
+  } as never);
+  render(
+    <GameProvider api={api}>
+      <RoomVhs />
+    </GameProvider>,
+  );
+  expect(await screen.findByText("접속을 종료합니다.")).toBeTruthy();
+  expect(document.body.textContent).not.toContain("퇴장");
+});
+
+it("영상 아래에는 접속을 끊은 뒤의 줄만 남는다", () => {
+  const sys = (text: string) => ({ kind: "system", text }) as const;
+  const npc = { kind: "npc", id: "1", handle: "0000", text: "백업 복구 오류임", done: true } as const;
+  const aside = { kind: "aside", text: "내 문장이다." } as const;
+  expect(tapeLines([sys("앞줄"), npc, sys("접속을 종료합니다."), npc, aside])).toEqual([sys("접속을 종료합니다."), aside]);
+  expect(tapeLines([npc, sys("뒤집힌 소리")])).toEqual([sys("뒤집힌 소리")]);
 });

@@ -1,7 +1,13 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { LOOK_YAW, MAX_YAW, PcbangWalk, walkCamera, walkView, WALK_SEC } from "./PcbangWalk";
 
+const gl = vi.hoisted(() => ({ ok: true }));
+vi.mock("../scenes/SceneCanvas", () => ({
+  SceneCanvas: (p: { label: string; fallback?: React.ReactNode }) => (gl.ok ? <div role="img" aria-label={p.label} /> : <>{p.fallback}</>),
+}));
+
 afterEach(() => {
+  gl.ok = true;
   cleanup();
   vi.useRealTimers();
 });
@@ -38,6 +44,13 @@ it("30초가 지나면 끝나고, 효과를 끄면 바로 끝난다", () => {
   const off = vi.fn();
   render(<PcbangWalk fx={0} onDone={off} />);
   expect(off).toHaveBeenCalled();
+});
+
+it("장면을 그릴 수 없으면 기다리지 않고 끝난다", () => {
+  gl.ok = false;
+  const done = vi.fn();
+  render(<PcbangWalk fx={1} onDone={done} />);
+  expect(done).toHaveBeenCalled();
 });
 
 it("입력칸에 글이 있으면 스페이스는 띄어쓰기로 두고 건너뛰지 않는다", () => {
