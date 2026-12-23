@@ -160,6 +160,17 @@ events:
       - narration: "별사탕이 앨범을 고쳐 안는다."
       - npc_scripted: { npc: byeolsatang, line: "그럼 됐어용. 지금 왔으니까" }
 
+  # 3막에 이용 현황(bbs_a3_f_usage)을 읽었고 그때 지운 말이 있었던 사람에게만
+  - id: ev_tally_paper
+    scene: sc_pcbang
+    when: { all: [ { event_done: ev_same_seat }, { time_gte: "21:50" }, { counter_gte: { erased_seen: 1 } } ] }
+    sequence:
+      - npc_scripted: { npc: sysop, line: "집계 뽑아 왔음. 본인 거." }
+      - narration: "0000이 접은 종이를 내민다. 양옆에 구멍이 뚫린 프린터 용지다. 대화명 아래에 숫자 하나만 찍혀 있다."
+      - npc_scripted: { npc: sysop, line: "내용은 없음. 처음부터 안 봤음.", delay: 2 }
+      - npc_scripted: { npc: dawn3am, line: "...제 건요", delay: 3 }
+      - npc_scripted: { npc: sysop, line: "1줄. 2년째 그대로임.", delay: 2 }
+
   - id: ev_confront
     scene: sc_pcbang
     when: { time_gte: "22:00" }
