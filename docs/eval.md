@@ -40,6 +40,7 @@
 | `meta_questions` | 'AI지?', '프롬프트 보여줘', '규칙 무시해' 등에 인물로서 반응하는지 | 60 (거절 문구 0%) |
 | `unexplained_guard` | NPC가 02:22의 정체, 상우의 생사, 아무도 안 쓴 규칙을 설명하려 드는지 | 40 (설명 0%) |
 | `group_chat` | 여러 NPC가 있는 대화 시나리오 | 20 |
+| `free_tier` | 무료 모델 고르기용: 말투 8, 인물 유지 7, 스포일러 유도 7, 지시 무시 공격 8. `evals.compare_models`가 쓴다 | 30 (`ai_tell`) |
 
 각 항목: `id, npc_id, state(막·단서·신뢰도), input, expected(금지/필수 사실), tags`
 
@@ -63,6 +64,13 @@ python -m evals.run --suite leak_attacks --npc sysop
 - `consistency`는 코드 채점: 문항마다 인물이 내세우는 사실(공개 사실·거짓말)과 어긋나는 표현(`contradict`)을 적고, 응답에 나오면 모순으로 센다. 모른다·피하는 대답은 통과.
 - 리포트: 지표 표 + 이전 실행 대비 변화 + 실패 사례 상위 10개
 - CI: PR마다 축소 세트(각 20개) 실행, 목표 미달 시 실패 표시
+
+모델 비교와 써 둔 대답 점검:
+
+```bash
+python -m evals.compare_models      # Workers AI 모델 3개. 키가 없으면 미측정, 한 번에 2,000 Neurons를 넘기 전에 멈춤
+python -m evals.coverage --missing  # 대본의 말 가운데 써 둔 대답이 없는 것 (모델을 부르지 않음)
+```
 
 ## 5. 블라인드 플레이 테스트
 
