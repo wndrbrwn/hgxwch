@@ -1,6 +1,7 @@
 // 오프라인 장면 (4막 PC방). VHS로 찍은 화면 위에 날짜·재생 표시, 형광등, 노트북, 대화창이 얹힌다.
 // 정전은 조용히: 형광등은 하나씩 꺼지고, 소리·번쩍임·부드러운 전환은 없다 (horror_direction).
 import { LINE_NOISY } from "../text/line";
+import * as T from "../text/pcbang";
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ScrollPane } from "../fx/Monitor";
 import { PcbangWalk } from "../fx/PcbangWalk";
@@ -19,7 +20,6 @@ import { Pick } from "./Pick";
 import { Prompt } from "./Prompt";
 import { RuleNote } from "./RuleNote";
 
-const PLACES: Record<string, string> = { sc_pcbang: "신촌 사거리 PC방", sc_home: "집" };
 const LIGHTS = 6;
 // 뒷모습이 고개를 돌리는 단계. 얼굴은 끝내 그리지 않는다.
 const TURN_FRAMES = ["▀██▀", "▀██▄", "▀█▌▄", "▀▌ ▄", "▀▌ ▖"];
@@ -37,7 +37,7 @@ export function lightOffDelay(i: number, lights: NonNullable<Stage["lights"]>): 
 
 function Lights({ lights }: { lights: Stage["lights"] }) {
   return (
-    <div aria-label="형광등" className="of-lights" key={lights?.n ?? 0}>
+    <div aria-label={T.LABEL.lights} className="of-lights" key={lights?.n ?? 0}>
       {Array.from({ length: LIGHTS }, (_, i) => (
         <span
           key={i}
@@ -94,7 +94,7 @@ function Laptop({ laptop, children }: { laptop: Stage["laptop"]; children?: Reac
       className={`of-laptop of-${to === "grey" || to === "gray" ? "grey" : "blue"}`}
       style={laptop.shift ? { transitionDuration: `${laptop.shift.overSec}s` } : undefined}
       role="region"
-      aria-label="노트북"
+      aria-label={T.LABEL.laptop}
     >
       <div>{laptop.clock ?? ""}</div>
       {children}
@@ -109,9 +109,6 @@ function Laptop({ laptop, children }: { laptop: Stage["laptop"]; children?: Reac
  */
 export const STILL_DIR = "/assets/vhs/stills";
 export { STILL_ZOOM };
-export const ZOOM_INPUTS = new Set(["확대", "/확대"]);
-/** 그 자리 사람에게 말을 거는 명령 (서버 TALK_COMMAND와 같다) */
-export const TALK_COMMAND = "/말걸기";
 
 /** 형광등이 꺼지는 만큼 그림도 계단식으로 어두워진다 (등 하나에 한 단계, 부드럽게 번지지 않는다) */
 export function stillDimStyle(lights: Stage["lights"]): CSSProperties | undefined {
@@ -162,13 +159,13 @@ function PcbangShot({ id, lights, turn, fallback }: { id: string; lights: Stage[
       typed: (t) => Math.floor(t * 1.5),
     });
   }, [laptop]);
-  return <SceneCanvas def={def} className="room-scene" label="PC방" fallback={fallback} />;
+  return <SceneCanvas def={def} className="room-scene" label={T.LABEL.pcbang} fallback={fallback} />;
 }
 
 /** 밤이 끝난 내 방 (Modem). 달력은 그 밤이 끝난 아침 날짜 */
 function NightEndShot({ id, fallback }: { id: string; fallback: ReactNode }) {
   const def = useMemo(() => nightEnd(NIGHT_ENDS[id]!, 27 + Number(id.slice(-1))), [id]);
-  return <SceneCanvas def={def} className="room-scene" label="내 방" fallback={fallback} />;
+  return <SceneCanvas def={def} className="room-scene" label={T.LABEL.myRoom} fallback={fallback} />;
 }
 
 /** 책상 위 수첩. corner면 모서리로 몸을 기울인다 */
@@ -176,12 +173,12 @@ function NotebookShot({ id, corner, fallback }: { id: string; corner: boolean; f
   const near = useRef(corner);
   near.current = corner;
   const def = useMemo(() => notebook(id, () => near.current), [id]);
-  return <SceneCanvas def={def} className="room-scene" label="수첩" fallback={fallback} />;
+  return <SceneCanvas def={def} className="room-scene" label={T.LABEL.notebook} fallback={fallback} />;
 }
 
 function HallwayShot({ fallback }: { fallback: ReactNode }) {
   const def = useMemo(hallway, []);
-  return <SceneCanvas def={def} className="room-scene" label="현관" fallback={fallback} />;
+  return <SceneCanvas def={def} className="room-scene" label={T.LABEL.hallway} fallback={fallback} />;
 }
 /** 책상 위에 편 것: 은하수의 수첩이거나 내 규칙 노트 */
 const isBook = (id: string) => id in NOTEBOOKS || id === RULE_NOTE;
@@ -204,13 +201,13 @@ export function Still({ id, lights = null, turn = null, corner = false, children
   const flatten = useCallback(() => setFlat(true), []);
   if (isShot(id) && !flat)
     return (
-      <div className="of-still shot" aria-label="정지 화면" data-still={id}>
+      <div className="of-still shot" aria-label={T.LABEL.still} data-still={id}>
         {id === HALLWAY ? <HallwayShot fallback={<Flat onMount={flatten} />} /> : isBook(id) ? <NotebookShot id={id} corner={corner} fallback={<Flat onMount={flatten} />} /> : SHOTS[id] ? <PcbangShot id={id} lights={lights} turn={turn} fallback={<Flat onMount={flatten} />} /> : <NightEndShot id={id} fallback={<Flat onMount={flatten} />} />}
         <span className="of-still-osd">▶ PLAY</span>
       </div>
     );
   return (
-    <div className="of-still" aria-label="정지 화면" data-still={id}>
+    <div className="of-still" aria-label={T.LABEL.still} data-still={id}>
       {missing ? (
         <img src="/assets/vhs/noise_03.png" alt="" style={style} />
       ) : (
@@ -257,7 +254,6 @@ type Step = { kind: "pick" } | { kind: "send" } | { kind: "page" };
 /** 자정 선택. 서버가 보낸(지금 보이는) 선택지만 번호로 보여 준다. */
 /** 엔딩 D 통화: 신호가 가고, 수화기 너머 한 마디 (act4 endings.D, pisces 스크립트) 뒤에 입력할 수 있다 */
 export const RING_MS = 4000;
-export const PHONE_HELLO = "…여보세요?";
 
 function Phone({ fx, onPicked }: { fx: number; onPicked(): void }) {
   const [phase, setPhase] = useState(fx > 0 ? 0 : 2);
@@ -271,9 +267,9 @@ function Phone({ fx, onPicked }: { fx: number; onPicked(): void }) {
   }, [phase]);
   return (
     <>
-      <div className="dim">신호가 간다.</div>
-      {phase >= 1 && <div className="dim">신호가 간다.</div>}
-      {phase >= 2 && <div>{PHONE_HELLO}</div>}
+      <div className="dim">{T.RINGING}</div>
+      {phase >= 1 && <div className="dim">{T.RINGING}</div>}
+      {phase >= 2 && <div>{T.PHONE_HELLO}</div>}
     </>
   );
 }
@@ -298,11 +294,11 @@ function Choices({ options }: { options: { id: string; label: string }[] }) {
     setMsg(null);
     if (step.kind === "send") {
       const recipients = addRecipients(to, t);
-      if (recipients.length === to.length && to.length < LETTERS) return setMsg(sameName(t.replace(/[,\s]/g, "")) ? "이미 적은 사람입니다." : "대화명을 적어 주십시오.");
+      if (recipients.length === to.length && to.length < LETTERS) return setMsg(sameName(t.replace(/[,\s]/g, "")) ? T.WRITTEN_ALREADY : T.ASK_HANDLE);
       setTo(recipients);
       return recipients.length === LETTERS ? void send({ choice: "mc_send", recipients }) : undefined;
     }
-    if (step.kind === "page") return picked ? void send({ choice: "mc_page", reply_text: t.slice(0, 200) }) : setMsg("아직 받지 않았다.");
+    if (step.kind === "page") return picked ? void send({ choice: "mc_page", reply_text: t.slice(0, 200) }) : setMsg(T.NOT_PICKED_UP);
     const o = options[Number(t) - 1];
     if (!o) return;
     if (o.id === "mc_send") {
@@ -326,14 +322,14 @@ function Choices({ options }: { options: { id: string; label: string }[] }) {
         ))}
       {step.kind === "send" && (
         <>
-          <div className="dim">받는 사람 일곱 명의 대화명을 적어 주십시오.</div>
-          <div className="hi">{`${to.length}/${LETTERS}${to.length ? ` : ${to.join(", ")}` : ""}`}</div>
+          <div className="dim">{T.ASK_SEVEN}</div>
+          <div className="hi">{T.recipientsLine(to, LETTERS)}</div>
         </>
       )}
       {step.kind === "page" && <Phone fx={timing.fx} onPicked={onPicked} />}
       {msg && <div className="sys">{msg}</div>}
       <Prompt
-        label={step.kind === "pick" ? "선택 > " : "> "}
+        label={step.kind === "pick" ? T.CHOOSE_PROMPT : "> "}
         onSubmit={submit}
         onBack={step.kind === "pick" ? undefined : () => setStep({ kind: "pick" })}
       />
@@ -357,12 +353,12 @@ export function Offline() {
     if (stage.still?.id !== zoomTarget) showStill(zoomTarget);
     const res = await act({ type: "media", action: "zoom", target: zoomTarget, region: zoomRegion });
     const found = (res?.events ?? []).some((e) => "step" in e && e.step === "clue");
-    setZoomed(found ? "모서리에 작은 숫자가 적혀 있다." : "더 보이는 것이 없다.");
+    setZoomed(found ? T.ZOOM_FOUND : T.ZOOM_NOTHING);
   };
   // PC방에서도 규칙 노트(4막 작성자 지목)와 편지함은 화면 위에 겹쳐 연다. 서버 화면은 그대로 오프라인
   const [overlay, setOverlay] = useState<"rule_note" | "letter" | null>(null);
   // PC방 카운터에 말을 건다 (서버가 대답과 효과를 정한다. 한 번만 대답한다)
-  const talkCounter = () => void act({ type: "command", command: TALK_COMMAND, target: "counter" });
+  const talkCounter = () => void act({ type: "command", command: T.TALK_COMMAND, target: "counter" });
   // 걷다가 펴면 걷기는 거기서 끝난다 (덮은 뒤 입구부터 다시 걷지 않게)
   const open = (o: "rule_note" | "letter") => {
     if (stage.choice) return;
@@ -370,11 +366,11 @@ export function Offline() {
     setOverlay(o);
   };
   const submit = (t: string) => {
-    const c = t.trim();
-    if (c === TALK_COMMAND || c === "/카운터") return talkCounter();
-    if (c === "/규칙") return open("rule_note");
-    if (c === "/편지") return open("letter");
-    if (zoomRegion && ZOOM_INPUTS.has(c)) return void zoom();
+    const c = T.pcbangCommand(t.trim());
+    if (c === "counter") return talkCounter();
+    if (c === "rule_note" || c === "letter") return open(c);
+    // 확대할 것이 없으면 그냥 한 말이다
+    if (c === "zoom" && zoomRegion) return void zoom();
     void say(t, "offline");
   };
   const sid = s?.session_id ?? "";
@@ -415,12 +411,12 @@ export function Offline() {
     return <div className="of-vhs of-over">{overlay === "rule_note" ? <RuleNote onExit={close} /> : <Letter onExit={close} />}</div>;
   }
   // 현관에 서 있는 동안 서버 시각과 장소는 벌써 PC방이다. 그 시각은 도착한 뒤에 보인다
-  const place = leaving ? PLACES.sc_home! : s?.scene ? (PLACES[s.scene] ?? "") : "";
+  const place = leaving ? T.PLACES.sc_home! : s?.scene ? (T.PLACES[s.scene] ?? "") : "";
   const clock = leaving ? "" : (s?.game_clock ?? "").replace("T", " ").slice(0, 16);
   return (
     <div className="of-vhs of-play">
       <div className="dim">{["▶ PLAY  SP", clock, place].filter(Boolean).join("   ")}</div>
-      {left != null && <div className="hi">{`남은 시간 ${fmtCountdown(left)}`}</div>}
+      {left != null && <div className="hi">{T.timeLeft(fmtCountdown(left))}</div>}
       <Lights lights={stage.lights} />
       {/* 그림이 없을 때만 글자로 고개를 돌린다 (정전 뒤 노트북 그림 위에는 남기지 않는다) */}
       {stage.turn && !stage.still && !walking && <Turn turn={stage.turn} />}
@@ -434,8 +430,8 @@ export function Offline() {
         <div className="of-side">
           {zoomRegion && !stage.choice && (
             <div className="dim">
-              <Pick input="확대" onPick={submit}>
-                [ 확대 : 모서리를 자세히 본다 ]
+              <Pick input={T.ZOOM} onPick={submit}>
+                {T.ZOOM_HINT}
               </Pick>
             </div>
           )}
@@ -450,18 +446,18 @@ export function Offline() {
       {/* 자정 선택 중에는 노트와 편지함을 펼 수 없다 */}
       {!stage.choice && (
         <div className="dim">
-          <Pick input="/규칙" onPick={submit}>
-            /규칙 : 규칙 노트
+          <Pick input={T.RULES} onPick={submit}>
+            {T.RULES_HINT}
           </Pick>
           {"   "}
-          <Pick input="/편지" onPick={submit}>
-            /편지 : 편지함
+          <Pick input={T.LETTERS_BOX} onPick={submit}>
+            {T.LETTERS_HINT}
           </Pick>
           {s?.scene === "sc_pcbang" && !leaving && (
             <>
               {"   "}
-              <Pick input="/카운터" onPick={submit}>
-                /카운터 : 카운터에 말 걸기
+              <Pick input={T.COUNTER} onPick={submit}>
+                {T.COUNTER_HINT}
               </Pick>
             </>
           )}
