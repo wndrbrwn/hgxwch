@@ -120,11 +120,11 @@ export function pcbang(live: PcbangLive): SceneDef {
     c.fillRect(0, 0, w, 10);
     const s = [...words].slice(0, n).join("");
     text(c, s.slice(0, cut), 6, 34, "#ffffff", 16);
-    text(c, s.slice(cut), 6, 52, "#ffffff", 16);
+    text(c, s.slice(cut + 1), 6, 52, "#ffffff", 16);
     c.fillStyle = "#e0e0e0";
     const line2 = n > cut;
     c.font = '16px "NeoDunggeunmo", monospace';
-    c.fillRect(8 + c.measureText(line2 ? s.slice(cut) : s).width, line2 ? 52 : 34, 8, 15);
+    c.fillRect(8 + c.measureText(line2 ? s.slice(cut + 1) : s).width, line2 ? 52 : 34, 8, 15);
   };
   const makeModel = (): Model => {
       const t = T as Record<string, Tile>;

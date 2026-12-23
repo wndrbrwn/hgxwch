@@ -25,6 +25,8 @@ import httpx  # noqa: E402
 import uvicorn  # noqa: E402
 
 from app.api.models import RuleNoteEntry  # noqa: E402
+from app.game import tally  # noqa: E402
+from app.game.recall import Told  # noqa: E402
 from app.main import app  # noqa: E402
 
 PORT = int(os.environ.get("TOUR_PORT", "8177"))
@@ -97,6 +99,10 @@ async def flow(http: httpx.AsyncClient, out: dict) -> Player:
     await p.start()
     out["signup"] = (await p.act("signup", real_name=NAME, handle=HANDLE))["events"]
     for n in ("n1", "n2", "n3", "n4", "n5"):
+        if n == "n5":
+            # 빈자리에 놓인 것(ev_brought_seat)과 집계 종이(ev_tally_paper)도 녹화에 넣는다
+            p.raw.told["cold"] = Told(n, room={"chulgeun"})
+            p.raw.counters[tally.SEEN] = 1
         menu, enter = await p.into_room()
         night = out["nights"].setdefault(n, {})
         night.update(menu=menu, enter=enter, room=await p.get("/state"), events=[])

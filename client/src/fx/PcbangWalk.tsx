@@ -46,6 +46,12 @@ export function walkView(progress: number, look: { x: number; y: number }): Came
   };
 }
 
+/** 장면을 그릴 수 없는 기기에서는 까만 화면으로 기다리게 하지 않고 바로 자리로 간다 */
+function Skip({ onMount }: { onMount: () => void }) {
+  useEffect(onMount, [onMount]);
+  return null;
+}
+
 /** 30초 동안 걷고 onDone. 스페이스(입력칸이 비었을 때)·클릭으로 건너뛴다. 효과 끔(fx 0)이면 바로 끝낸다. */
 export function PcbangWalk({ fx, onDone }: { fx: number; onDone: () => void }) {
   const [tick, setTick] = useState(0);
@@ -90,7 +96,7 @@ export function PcbangWalk({ fx, onDone }: { fx: number; onDone: () => void }) {
   if (fx <= 0) return null;
   return (
     <div className="of-walk" onClick={onDone}>
-      <SceneCanvas def={scene} className="of-walk-scene" label={AISLE} fallback={<div role="img" aria-label={AISLE} />} />
+      <SceneCanvas def={scene} className="of-walk-scene" label={AISLE} fallback={<Skip onMount={onDone} />} />
       <span className="of-still-osd">▶ PLAY</span>
       <span className="of-walk-skip">{SKIP}</span>
     </div>
