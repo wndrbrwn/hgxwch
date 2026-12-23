@@ -132,6 +132,37 @@ def test_a_failed_load_is_tried_again():
     assert asyncio.run(go()) == 2
 
 
+def test_reply_does_not_wait_out_a_long_load(content, monkeypatch):
+    """모델이 올라오는 중이면 모델을 부르지 않고 대체 대사. 다 올라오면 다시 모델이 답한다."""
+    monkeypatch.setattr(PromptWarmer.ready, "__defaults__", (0.01,))
+    provider = FakeProvider(["접속 확인됨 ※"])
+    s = SessionStore(content).create()
+    s.signup("김철수", "철수")
+    npc = content.characters["sysop"]
+
+    async def go():
+        up = asyncio.Event()
+
+        async def read(m):
+            pass
+
+        w = PromptWarmer(read, load=up.wait)
+        d = NpcDialogue(content, provider, RuleValidator(), warmer=w)
+        with w.paused():
+            first, attempts = await d.generate(s, npc, "오늘 점심 뭐 드셨어요")
+        called = len(provider.calls)
+        up.set()
+        await w._loading
+        with w.paused():
+            await d.generate(s, npc, "오늘 점심 뭐 드셨어요")
+        await w.aclose()
+        return first, attempts, called, len(provider.calls)
+
+    first, attempts, called, later = asyncio.run(go())
+    assert first and attempts == 0 and called == 0
+    assert later >= 1
+
+
 @pytest.fixture(scope="module")
 def content():
     return load_content(default_content_dir())

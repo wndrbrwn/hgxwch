@@ -25,6 +25,7 @@ log = logging.getLogger(__name__)
 
 FORGET_SEC = 280.0  # Ollama는 5분 동안 부르지 않으면 모델을 내린다. 그러면 캐시도 사라진다
 QUEUE_MAX = 32
+LOAD_WAIT_SEC = 6.0  # 대답이 모델 적재를 기다려 주는 시간. 넘으면 이번 말은 써 둔 대사로
 
 Build = Callable[[], list[ChatMessage]]
 
@@ -72,6 +73,13 @@ class PromptWarmer:
             self._last_use = self._now()
             if self._busy == 0:
                 self._idle.set()
+
+    async def ready(self, wait: float = LOAD_WAIT_SEC) -> bool:
+        """모델에게 물어도 되나. 올라오는 중이면 잠깐만 기다려 보고, 그래도 아니면 False."""
+        if self._loading is None or self._loading.done():
+            return True
+        done, _ = await asyncio.wait({self._loading}, timeout=wait)
+        return bool(done)
 
     def _ensure_loading(self) -> asyncio.Task[None] | None:
         """모델이 내려가 있을 것 같으면 올리기 시작한다. 올리는 중이면 그 작업을, 올라와 있으면 None."""
