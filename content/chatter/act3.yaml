@@ -32,6 +32,18 @@ threads:
       - { npc: byeolsatang, text: "별이 하나면 뭐예용?", gap: 3 }
       - { npc: sysop, text: "준장임.", gap: 4 }
       - { npc: britpop, text: "준장이 넷인데 병사가 없네", gap: 6 }
+  - id: ch_n3_typing
+    night: n3
+    when: { time_gte: "00:48" }
+    until: "01:10"
+    cast: [byeolsatang, britpop, sysop]
+    lines:
+      - { npc: byeolsatang, text: "타자 1등 저예용^^", gap: 5 }
+      - { npc: britpop, text: "정확도 91ㅋ 그건 1등이 아니라 그냥 급한 거", gap: 5 }
+      - { npc: byeolsatang, text: "은하수님은 어제도 재고 오늘도 쟀네용", gap: 7 }
+      - { npc: sysop, text: "402타임. 어제도 402타였음.", gap: 6 }
+      - { npc: britpop, text: "오타가 하나도 없어. perfect", gap: 8 }
+      - { npc: byeolsatang, text: "전 백 점 맞아본 적 없는뎅", gap: 5 }
   - id: ch_n3_dial
     night: n3
     when: { time_gte: "01:12" }
