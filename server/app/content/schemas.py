@@ -627,6 +627,8 @@ class ChatterThread(Strict):
     recalls: str | None = None
     # 전날 02:22에 망설인 만큼에 따라 나오는 줄기. {wait}(초)와 {won}(통화료)을 쓸 수 있다
     waited: Literal["fast", "slow", "erased", "silent"] | None = None
+    # 플레이어가 방금 대화방에서 낸 오타를 두고 하는 말. {wrong}과 {right}를 쓸 수 있다 (game/typo.py)
+    typo: bool = False
     whisper: bool = Field(default=False, description="귓속말로 한다. 한 사람만")
     absent: bool = Field(default=False, description="접속해 있지 않은 사람에게서 온다")
     again: bool = Field(default=False, description="이미 누가 물은 얘기여도 꺼낸다")
@@ -649,6 +651,8 @@ class ChatterThread(Strict):
             raise ValueError(f"{self.id}: 없는 사람은 귓속말로만 온다")
         if self.waited is None and any("{wait}" in ln.text or "{won}" in ln.text for ln in self.lines):
             raise ValueError(f"{self.id}: {{wait}}·{{won}}은 waited 줄기에서만 쓴다")
+        if not self.typo and any("{wrong}" in ln.text or "{right}" in ln.text for ln in self.lines):
+            raise ValueError(f"{self.id}: {{wrong}}·{{right}}는 typo 줄기에서만 쓴다")
         if self.recalls is None and (self.again or self.answer):
             raise ValueError(f"{self.id}: again·answer는 recalls와 함께 쓴다")
         return self

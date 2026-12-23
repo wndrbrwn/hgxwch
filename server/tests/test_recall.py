@@ -14,7 +14,7 @@ from app.game import EventRunner, SessionStore, recall
 from app.game.chatter import ChatterPlayer
 from app.game.live import LiveRules
 from app.game.persist import dumps, loads
-from app.game.topics import TopicTracker
+from app.game.topics import TopicTracker, small_talk
 from app.llm.fake import FakeProvider
 
 
@@ -105,6 +105,24 @@ def test_hears_what_the_player_lets_slip(text, topic):
 )
 def test_lets_other_words_pass(text):
     assert recall.topics_of(text) == []
+
+
+@pytest.mark.parametrize(
+    ("text", "topic"),
+    [
+        ("아직 콧물 나요", "sick"),
+        ("목이 칼칼해요", "sick"),
+        ("한숨도 못 잤어요 어제", "sleepy"),
+        ("보일러 고장났어요", "weather"),
+        ("라면 끓였어요", "hungry"),
+        ("모의고사 망했어요", "exam"),
+        ("저 거지예요", "no_money"),
+    ],
+)
+def test_what_is_remembered_is_also_answered_on_the_spot(content, text, topic):
+    assert small_talk(text) == [topic]
+    present = ("byeolsatang", "britpop", "sysop", "chulgeun", "dawn3am")
+    assert all(content.smalltalk[npc].get(topic) for npc in present)
 
 
 def test_members_ask_the_next_night_once(content, game):
