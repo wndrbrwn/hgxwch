@@ -20,6 +20,8 @@ from app.game.session import GameSession
 from app.game.topics import (
     AUTHOR,
     BAIT,
+    DODGE_ASK,
+    DODGE_SAY,
     EMERGENCY,
     HOUR,
     HURT,
@@ -208,6 +210,14 @@ def own_name_line(content: ContentBundle, s: GameSession, npc: Character, text: 
     if s.act >= 4 or not lines or len(own) < 3 or own in squash(s.handle or "") or is_question(text):
         return None
     return _least_said(s, npc, lines) if own in squash(text) else None
+
+
+def last_resort(content: ContentBundle, s: GameSession, npc: Character, text: str) -> str | None:
+    """어느 주제에도 안 걸린 말. 묻는 말이면 모른다고, 아니면 들었다고만 한다."""
+    if not squash(text):
+        return None
+    lines = _lines_for(content, s, npc, DODGE_ASK if is_question(text) else DODGE_SAY)
+    return _least_said(s, npc, lines) if lines else None
 
 
 def author_line(

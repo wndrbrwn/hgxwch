@@ -36,6 +36,7 @@ from app.ai.warm import PromptWarmer
 from app.ai.written import (
     chat_line,
     hurt_line,
+    last_resort,
     own_name_line,
     puzzled_line,
     real_name_line,
@@ -493,6 +494,8 @@ class NpcDialogue:
                 ),
                 [],
             )
+        if not lines and (line := last_resort(self._content, session, npc, text)):
+            return line
         lines = lines or by_topic.get("default") or ["..."]
         i = len(session.chat_log) % len(lines)
         # 이 NPC가 바로 전에 한 말과 같으면 다음 줄로 (LLM이 느릴 때 같은 대체 대사가 연달아 나오지 않게)

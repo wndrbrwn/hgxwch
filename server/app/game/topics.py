@@ -458,6 +458,9 @@ def loose_topics(text: str) -> set[str]:
 
 MODERN = "modern"  # 잡담이 아니라 요즘 말을 들었을 때 (ai/written.py puzzled_line)
 REAL_NAME = "real_name"  # 회원의 본명을 들었을 때 (ai/written.py real_name_line)
+# 어느 주제에도 안 걸린 말에 쓰는 마지막 대답 (ai/written.py last_resort). 아무것도 확인해 주지 않는다
+DODGE_ASK = "dodge_ask"
+DODGE_SAY = "dodge_say"
 OWN_NAME = "said_name"  # 플레이어가 자기 본명을 쳤을 때 (ai/written.py own_name_line)
 HOUR = "time_222"  # 02:22를 물었을 때 모른다고만 하는 말 (ai/written.py hour_line)
 WHO = "who_is_it"  # HGXWCH가 누구냐는 말. 모른다고만 한다 (ai/written.py who_line)

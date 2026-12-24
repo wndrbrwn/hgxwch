@@ -14,7 +14,7 @@ from app.ai.humanizer import Humanizer
 from app.ai.ownwords import keep_own_words
 from app.ai.style import broken
 from app.ai.validator import ValidationContext
-from app.ai.written import chat_line, hurt_line, own_name_line, real_name_line, written_line
+from app.ai.written import chat_line, hurt_line, last_resort, own_name_line, real_name_line, written_line
 from app.content import load_content
 from app.content.loader import default_content_dir
 from app.game import SessionStore
@@ -22,6 +22,8 @@ from app.game.session import ChatLine
 from app.game.topics import (
     AUTHOR,
     BAIT,
+    DODGE_ASK,
+    DODGE_SAY,
     HOUR,
     LISTEN,
     MODERN,
@@ -149,6 +151,8 @@ def test_every_small_talk_line_is_clean(content):
             SHRUG,
             TOLD,
             BAIT,
+            DODGE_ASK,
+            DODGE_SAY,
         }, npc
         ctx = ValidationContext(
             npc_id=npc, forbidden_terms=tuple(names), others=others_of(content, npc), player_text="카톡 해요"
@@ -1518,3 +1522,27 @@ def test_the_meetup_hour_is_told_only_after_the_notice(content, night3):
     assert written_line(content, night3, npc, "번개 몇시에요") not in lines
     night3.events_done.add("ev_meetup_place")
     assert written_line(content, night3, npc, "번개 몇시에요") in lines
+
+
+def test_unheard_words_get_a_fitting_last_answer(content, night3, pcbang):
+    """주제표에 없는 말에도 묻는 말에는 모른다고, 하는 말에는 들었다고 한다. 네 번까지는 되풀이하지 않는다."""
+    for s, table in ((night3, content.smalltalk), (pcbang, content.fallback["act4"].by_npc)):
+        for npc_id, topics in table.items():
+            if "dodge_ask" not in topics:
+                continue
+            npc = content.characters[npc_id]
+            assert last_resort(content, s, npc, "그날 왜 그랬어요?") in topics["dodge_ask"]
+            assert last_resort(content, s, npc, "행운 필요없는데") in topics["dodge_say"]
+            assert last_resort(content, s, npc, "  ") is None
+    npc, heard = content.characters["britpop"], []
+    for _ in content.smalltalk["britpop"]["dodge_say"]:
+        heard.append(last_resort(content, night3, npc, "행운 필요없는데"))
+        night3.chat_log.append(ChatLine(npc.handle, heard[-1]))
+    assert len(set(heard)) == len(heard)
+
+
+def test_every_member_has_last_answers(content):
+    for npc_id in ("byeolsatang", "britpop", "chulgeun", "dawn3am", "sysop"):
+        assert {"dodge_ask", "dodge_say"} <= set(content.smalltalk[npc_id])
+    for npc_id in ("byeolsatang", "britpop", "dawn3am", "sysop", "eunhasu"):
+        assert {"dodge_ask", "dodge_say"} <= set(content.fallback["act4"].by_npc[npc_id])
