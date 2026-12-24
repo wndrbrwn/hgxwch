@@ -1621,3 +1621,13 @@ def test_the_last_night_does_not_repeat_its_stock_answers(content, pcbang):
                 heard.append(last_resort(content, pcbang, npc, said))
                 pcbang.chat_log.append(ChatLine(npc.handle, heard[-1]))
             assert len(set(heard)) == 4, (npc_id, heard)
+
+
+def test_a_member_does_not_deny_what_they_will_soon_confess(content, pcbang):
+    """고백 전에 경찰 얘기를 물으면 모른다고 하지 않고 미룬다."""
+    pcbang.events_done.discard("ev_confront")
+    for npc_id in ("sysop", "dawn3am", "britpop"):
+        npc = content.characters[npc_id]
+        assert written_line(content, pcbang, npc, "경찰에 신고는 했어요?") is None
+        got = last_resort(content, pcbang, npc, "경찰에 신고는 했어요?")
+        assert got in content.fallback["act4"].by_npc[npc_id]["dodge_self"]

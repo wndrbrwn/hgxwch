@@ -221,13 +221,23 @@ _TELL_ME = re.compile(r"(말|얘기|이야기|설명|대답)?(을|좀)?(해|알�
 _TO_YOU = re.compile(r"(^|\s)(너|넌|네가|니가|너는|너도|님은|님이|님도|당신)(\s|$)|(좀|한번)\s*(봐도|보여)")
 
 
+def _too_early(content: ContentBundle, s: GameSession, npc: Character, text: str) -> bool:
+    """마지막 밤에, 할 말은 있지만 아직 꺼낼 때가 아닌 주제인가. 모른다고 해 놓고 곧 털어놓지 않게 한다."""
+    acts = content.fallback.get(f"act{s.act}")
+    if s.act < 4 or acts is None:
+        return False
+    lines = acts.by_npc.get(npc.id, {})
+    return any(t in lines and not topic_ready(s, t) for t in loose_topics(text))
+
+
 def last_resort(content: ContentBundle, s: GameSession, npc: Character, text: str) -> str | None:
     """어느 주제에도 안 걸린 말. 묻는 말이면 모른다고, 본인 일이면 나중에, 아니면 들었다고 한다."""
     if not squash(text):
         return None
     topic = DODGE_SAY
     if is_question(text) or _TELL_ME.search(squash(text)):
-        topic = DODGE_SELF if npc.called_in(text) or _TO_YOU.search(nfkc(text)) else DODGE_ASK
+        own = npc.called_in(text) or _TO_YOU.search(nfkc(text)) or _too_early(content, s, npc, text)
+        topic = DODGE_SELF if own else DODGE_ASK
     lines = _lines_for(content, s, npc, topic)
     return _least_said(s, npc, lines) if lines else None
 

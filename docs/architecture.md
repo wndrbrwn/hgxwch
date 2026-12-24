@@ -336,7 +336,7 @@ state_patch     {partial_state}
 - 마지막 밤(n5)은 시간이나 규칙 위반으로 접속이 끊기지 않는다. 배드 엔딩이거나 엔딩을 골라야 끝난다. 집에서 세 번 어기면 끊는 대신 `ev_leave_home`으로 이어진다. `/events`를 다시 열면 고르지 않은 `choice` step을 맨 먼저 다시 보낸다. 엔딩이 정해지면 스트림은 스스로 닫힌다.
 - 고백(`confession`)은 PC방에서 `offline`으로 한 말만 센다. 접속해 있지 않은 사람에게 한 귓속말은 주제(`topic_asked`)로 기록하지 않는다.
 - 대답을 만드는 사이 밤·장면·접속 상태가 바뀌면 그 대답은 버린다(`GameSession.place`).
-- 어느 주제에도 안 걸린 말은 `written.last_resort`가 받는다: 묻는 말이면 모른다(`dodge_ask`), 상대 본인의 일이면 나중에(`dodge_self`), 아니면 들었다(`dodge_say`)고만 한다. 막별 `default`는 그 대사가 없을 때만 쓴다.
+- 어느 주제에도 안 걸린 말은 `written.last_resort`가 받는다: 묻는 말이면 모른다(`dodge_ask`), 상대 본인의 일이거나 4막에서 아직 꺼낼 때가 아닌 주제면 나중에(`dodge_self`), 아니면 들었다(`dodge_say`)고만 한다. 막별 `default`는 그 대사가 없을 때만 쓴다.
 - 어떤 일에 대한 써 둔 대사는 그 일이 일어난 뒤에만 쓴다(`written.py` `topic_ready`). 모델 실패 때의 대체 대사도 같다.
 
 - 서버를 다시 켜도 이어 가기: `SESSION_PERSIST=1`이면 `DATABASE_URL` 옆 `*-sessions.db`(0600)에 세션을 남긴다 (`server/app/game/persist.py`). 본명과 지운 문장이 들어 있어 기본은 꺼짐이고, 엔딩을 보거나 유휴 시간이 지나면 지운다. `GameSession`에 프로세스 시계(monotonic) 필드를 더하면 `_TRANSIENT`에도 넣는다.
