@@ -1631,3 +1631,41 @@ def test_a_member_does_not_deny_what_they_will_soon_confess(content, pcbang):
         assert written_line(content, pcbang, npc, "경찰에 신고는 했어요?") is None
         got = last_resort(content, pcbang, npc, "경찰에 신고는 했어요?")
         assert got in content.fallback["act4"].by_npc[npc_id]["dodge_self"]
+
+
+@pytest.mark.parametrize(
+    ("said", "wrong"),
+    [
+        ("기차표 봤어요?", "table_seen"),
+        ("시간표 봤어요", "table_seen"),
+        ("동생이 울어요", "crying"),
+        ("번호표 뽑았어요", "letter_v2"),
+        ("차표 버렸어요", "table_erased"),
+    ],
+)
+def test_everyday_words_do_not_hide_a_story_word(said, wrong):
+    assert wrong not in small_talk(said)
+    assert wrong not in loose_topics(said)
+
+
+def test_the_real_ones_are_still_heard():
+    assert "table_seen" in small_talk("시삽님 표 봤어요?")
+    assert "table_erased" in loose_topics("시삽님 표 지웠어요?")
+    assert "crying" in small_talk("세시님 우세요?")
+
+
+@pytest.mark.parametrize("said", ["강아지가 죽었어요", "고양이가 어제 하늘나라 갔어요", "금붕어 죽었어요"])
+def test_a_dead_pet_is_grief_not_a_cute_animal(said):
+    assert "grief" in small_talk(said) and "pet" not in small_talk(said)
+
+
+@pytest.mark.parametrize(
+    "said", ["우체부 아저씨 왔어요", "옆집 아저씨 어디 갔어요", "경비아저씨가 안 보여요"]
+)
+def test_other_uncles_are_not_the_missing_member(said):
+    assert "chulgeun_missing" not in loose_topics(said)
+
+
+def test_the_missing_member_is_still_found():
+    for said in ("아저씨 어디 갔어요", "출근중 아저씨 안 와요?", "아저씨는요?", "은행 아저씨 연락돼요?"):
+        assert "chulgeun_missing" in loose_topics(said), said
