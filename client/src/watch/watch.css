@@ -13,3 +13,5 @@
 .wt-card small { color: #8a8f98; font-size: 16px; }
 .wt-card button { min-height: 48px; padding: 0 16px; background: none; border: 0; color: #ff5; font: inherit; cursor: pointer; }
 @keyframes wt-in { from { opacity: 0; } to { opacity: 1; } }
+.wt-left { position: absolute; left: max(20px, env(safe-area-inset-left)); top: max(16px, env(safe-area-inset-top)); margin: 0; pointer-events: none; }
+.wt-tip { position: absolute; left: 16px; right: 16px; top: 22%; margin: 0; text-align: center; color: #ff5; text-shadow: 1px 1px 0 #000; word-break: keep-all; pointer-events: none; animation: wt-in 0.8s linear both; }

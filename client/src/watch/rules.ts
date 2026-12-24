@@ -23,6 +23,10 @@ export const TUNE = {
   catchAt: 0.75,
   /** 이보다 가까우면 발소리가 멎는다 */
   hush: 2.4,
+  /** 배우는 판에서는, 쳐다봐서 한 번 사라지게 할 때까지 이 거리에서 멈춰 선다 */
+  lesson: 1.9,
+  /** 처음 서 있는 자리 (통로 안쪽) */
+  firstZ: -7.2,
 } as const;
 
 export const ROWS = [3, 5, 7, 9, 11, 13, 15] as const;
@@ -56,6 +60,14 @@ export interface Watch {
   dim: number;
   /** 손님이 걸은 거리 (발소리용) */
   walked: number;
+  /** 안 보는 사이 다가온 거리. 보면 0으로 */
+  crept: number;
+  /** 배우는 판. 한 번 사라지게 하기 전에는 잡히지 않는다 */
+  lesson: boolean;
+  /** 안 볼 때 움직인다는 것을 눈으로 봤다. 그 전에는 사라지지 않는다 */
+  taught: boolean;
+  /** 보고 있어서 사라진 횟수 */
+  vanished: number;
 }
 export interface Input {
   forward: number;
@@ -72,11 +84,13 @@ const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const bearing = (dx: number, dz: number) => Math.atan2(-dx, -dz);
 
-export function start(rand: () => number): Watch {
-  const pool = [...SEATS];
-  const lit: string[] = [];
+export function start(rand: () => number, lesson = true): Watch {
+  // 첫 모니터는 들어서자마자 손 닿는 곳에
+  const first = SEATS[Math.floor(rand() * 2)]!;
+  const pool = SEATS.filter((k) => k !== first);
+  const lit: string[] = [first];
   while (lit.length < TUNE.monitors) lit.push(...pool.splice(Math.floor(rand() * pool.length), 1));
-  return { phase: "play", time: 0, x: 0, z: 0.7, yaw: 0, pitch: -0.05, lit, target: null, held: 0, it: null, gone: 1, seen: false, seenFor: 0, dim: 0, walked: 0 };
+  return { phase: "play", time: 0, x: 0, z: 0.7, yaw: 0, pitch: -0.05, lit, target: null, held: 0, it: { x: 0, z: TUNE.firstZ }, gone: 0, seen: true, seenFor: 0, dim: 0, walked: 0, crept: 0, lesson, taught: !lesson, vanished: 0 };
 }
 
 export const offCount = (s: Watch) => TUNE.monitors - s.lit.length;
@@ -111,7 +125,9 @@ export function step(prev: Watch, i: Input, dt: number, rand: () => number): Wat
   const s: Watch = { ...prev, time: prev.time + dt, yaw: i.yaw, pitch: i.pitch, it: prev.it && { ...prev.it } };
   const n = Math.max(1, Math.hypot(i.forward, i.side));
   const v = (TUNE.walk * dt) / n;
-  [s.x, s.z] = slide(s.x, s.z, (-Math.sin(s.yaw) * i.forward + Math.cos(s.yaw) * i.side) * v, (-Math.cos(s.yaw) * i.forward - Math.sin(s.yaw) * i.side) * v, AISLE, [], BODY);
+  // 손님은 지나갈 수 없다. 걷다가 부딪혀 잡히는 일이 없게 앞에서 막힌다
+  const block = s.it && Math.hypot(s.it.x - s.x, s.it.z - s.z) > BODY + 0.5 ? [{ x0: AISLE.x0, x1: AISLE.x1, z0: s.it.z - 0.3, z1: s.it.z + 0.3 }] : [];
+  [s.x, s.z] = slide(s.x, s.z, (-Math.sin(s.yaw) * i.forward + Math.cos(s.yaw) * i.side) * v, (-Math.cos(s.yaw) * i.forward - Math.sin(s.yaw) * i.side) * v, AISLE, block, BODY);
 
   const target = aimed(s);
   s.held = i.use && target && target === s.target ? s.held + dt / TUNE.hold : 0;
@@ -123,11 +139,9 @@ export function step(prev: Watch, i: Input, dt: number, rand: () => number): Wat
   }
   if (!s.lit.length && s.z < EXIT_Z) return { ...s, phase: "out" };
 
-  // 첫 모니터를 끄기 전에는 아무도 없다
   if (!s.it) {
     s.dim = Math.max(0, s.dim - dt / TUNE.dim);
     s.seen = false;
-    if (offCount(s) === 0) return s;
     s.gone -= dt;
     if (s.gone > 0) return s;
     const d = TUNE.farMin + rand() * (TUNE.farMax - TUNE.farMin);
@@ -143,10 +157,16 @@ export function step(prev: Watch, i: Input, dt: number, rand: () => number): Wat
 
   s.seen = inView(s, s.it, i.halfX, i.halfY);
   if (s.seen) {
+    if (s.crept > 0.7) s.taught = true;
+    s.crept = 0;
     s.seenFor += dt;
+    // 가까이서 쳐다보기만 하는 사람도 막히지 않는다
+    if (!s.taught && distance(s) < 5.5 && s.seenFor > 6) [s.taught, s.seenFor] = [true, 0];
+    if (!s.taught) return s;
     s.dim = clamp((s.seenFor - TUNE.stare) / TUNE.dim, 0, 1);
     if (s.dim >= 1) {
       s.it = null;
+      s.vanished++;
       s.gone = TUNE.goneMin + rand() * (TUNE.goneMax - TUNE.goneMin);
     }
     return s;
@@ -154,10 +174,12 @@ export function step(prev: Watch, i: Input, dt: number, rand: () => number): Wat
   s.seenFor = Math.max(0, s.seenFor - dt);
   s.dim = Math.max(0, s.dim - dt / TUNE.dim);
   const d = distance(s);
+  if (s.lesson && !s.vanished && d <= TUNE.lesson) return s;
   if (d <= TUNE.catchAt) return { ...s, phase: "caught" };
   const go = Math.min(d, (TUNE.itSpeed + TUNE.itSpeedPerOff * offCount(s)) * dt);
   s.it.x += ((s.x - s.it.x) / d) * go;
   s.it.z += ((s.z - s.it.z) / d) * go;
   s.walked += go;
+  s.crept += go;
   return s;
 }

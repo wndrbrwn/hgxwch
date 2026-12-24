@@ -23,6 +23,8 @@ const MOVES: Readonly<Record<string, readonly ["forward" | "side" | "turn", 1 | 
   KeyW: ["forward", 1], ArrowUp: ["forward", 1], KeyS: ["forward", -1], ArrowDown: ["forward", -1],
   KeyA: ["side", -1], KeyD: ["side", 1], ArrowLeft: ["turn", 1], ArrowRight: ["turn", -1],
 };
+type Tip = keyof typeof T.tips;
+const TIP_SEC = 3.2;
 const USE = new Set(["KeyE", "Space", "Enter"]);
 
 function lens() {
@@ -35,7 +37,13 @@ export function WatchGame() {
   const [screen, setScreen] = useState<Screen>("title");
   const [aim, setAim] = useState(false);
   const [touch, setTouch] = useState(() => typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches);
-  const [end, setEnd] = useState({ left: 0, sec: 0 });
+  const [end, setEnd] = useState({ left: 0, sec: 0, steps: 0 });
+  const [left, setLeft] = useState<number>(TUNE.monitors);
+  const [tip, setTip] = useState<Tip | null>(null);
+  /** 이미 보여 준 안내. 다시 해도 되풀이하지 않는다 */
+  const told = useRef(new Set<Tip>());
+  const tipLeft = useRef(0);
+  const tipNow = useRef<Tip | null>(null);
   const live = useRef(screen);
   live.current = screen;
   const game = useRef<Watch>(start(Math.random));
@@ -73,7 +81,23 @@ export function WatchGame() {
         const d = distance(s);
         if (d > TUNE.hush) footstep(panOf(s) * 0.85, true, Math.min(1.6, 5 / d));
       }
-      if (s.lit.length < was.lit.length) roomSound("click");
+      if (s.lit.length < was.lit.length) {
+        roomSound("click");
+        setLeft(s.lit.length);
+      }
+      // 겪은 바로 그때 한 줄. 겹치면 앞의 것이 끝난 뒤에
+      tipLeft.current -= dt;
+      const due: [Tip, boolean][] = [["moved", s.taught && s.lesson], ["stare", s.taught && s.seen && s.seenFor > 0.6 && distance(s) < 5], ["gone", s.vanished > 0 && !s.it], ["first", s.lit.length === TUNE.monitors]];
+      const next = tipLeft.current <= 0 || tipNow.current === "first" ? due.find(([k, on]) => on && !told.current.has(k)) : undefined;
+      if (next) {
+        told.current.add(next[0]);
+        tipNow.current = next[0];
+        tipLeft.current = TIP_SEC;
+        setTip(next[0]);
+      } else if (tipLeft.current <= 0 && tipNow.current) {
+        tipNow.current = null;
+        setTip(null);
+      }
       if ((s.target === null) !== (was.target === null)) setAim(s.target !== null);
       if (s.phase !== "play") {
         quiet.current?.(3);
@@ -81,7 +105,7 @@ export function WatchGame() {
         if (s.phase === "out") roomSound("door");
         live.current = s.phase; // 마우스가 풀리는 신호가 화면보다 먼저 와도 멈춤으로 넘어가지 않게
         document.exitPointerLock?.();
-        setEnd({ left: s.lit.length, sec: s.time });
+        setEnd({ left: s.lit.length, sec: s.time, steps: Math.max(1, Math.round(s.crept / STRIDE)) });
         setScreen(s.phase);
       }
     };
@@ -130,9 +154,11 @@ export function WatchGame() {
   const enter = (fresh: boolean) => {
     unlockAudio(1);
     if (fresh) {
-      game.current = start(Math.random);
+      // "계속 쳐다보면 사라진다"까지 겪은 사람은 다음 판부터 봐주지 않는다
+      game.current = start(Math.random, !told.current.has("gone"));
       view.current = { yaw: 0, pitch: -0.05 };
       setAim(false);
+      setLeft(TUNE.monitors);
     }
     quiet.current ??= playLoop("sfx/room_tone.wav", "room", 0.3);
     release();
@@ -211,6 +237,8 @@ export function WatchGame() {
     >
       <SceneCanvas def={def} fps={60} className="wt-scene" label={T.scene} fallback={<p className="wt-hint">{T.noScene}</p>} />
       <div className={`wt-dark${screen === "caught" || screen === "out" ? " on" : ""}`} />
+      {playing && <p className="wt-left">{T.left(left)}</p>}
+      {playing && tip && <p className="wt-tip" key={tip}>{T.tips[tip]}</p>}
       {playing && !touch && <i className="wt-dot" />}
       {playing && !touch && aim && <p className="wt-hint">{T.offKey}</p>}
       {playing && touch && (
@@ -232,15 +260,14 @@ export function WatchGame() {
         <div className="wt-card">
           <h1>{T.title}</h1>
           <p>{T.goal}</p>
-          <p>{T.warn}</p>
           <small>{touch ? T.touch : T.desk}</small>
           <button onClick={() => enter(screen === "title")}>{screen === "title" ? T.go : T.resume}</button>
         </div>
       )}
       {(screen === "caught" || screen === "out") && (
         <div className="wt-card end">
-          <p>{screen === "out" ? T.out : T.caught(end.left)}</p>
-          <small>{T.took(end.sec)}</small>
+          <p>{screen === "out" ? T.out : T.caught(end.steps)}</p>
+          <small>{screen === "out" ? T.took(end.sec) : T.caughtLeft(end.left, end.sec)}</small>
           <button onClick={() => enter(true)}>{T.again}</button>
         </div>
       )}

@@ -7,9 +7,9 @@ const still = (s: Watch, more: Partial<Input> = {}): Input => ({ forward: 0, sid
 const DT = 1 / 30;
 
 /** 자동 플레이. every초마다 통로 양쪽을 돌아본다. 가까이 있으면 사라질 때까지 본다. null이면 한 번도 안 돌아본다 */
-function bot(seed: number, every: number | null): Watch {
+function bot(seed: number, every: number | null, lesson: boolean): Watch {
   const r = rng(seed);
-  let s = start(r);
+  let s = start(r, lesson);
   let since = 0;
   let looks: number[] = [];
   let look = 0;
@@ -39,8 +39,8 @@ function bot(seed: number, every: number | null): Watch {
   }
   return s;
 }
-const runs = (every: number | null) => {
-  const all = Array.from({ length: 200 }, (_, i) => bot(i + 1, every));
+const runs = (every: number | null, lesson = false) => {
+  const all = Array.from({ length: 200 }, (_, i) => bot(i + 1, every, lesson));
   return { win: all.filter((s) => s.phase === "out").length / 200, sec: all.map((s) => s.time).sort((a, b) => a - b)[100]!, stuck: all.filter((s) => s.phase === "play").length };
 };
 
@@ -55,7 +55,7 @@ test("바닥을 보고 있으면 멀리 있는 손님은 보는 것이 아니다
 });
 
 test("오래 보면 사라졌다가, 안 보는 곳에 다시 나타난다", () => {
-  let s: Watch = { ...start(rng(2)), z: -8, lit: ["1:3"], it: { x: 0, z: -11 } };
+  let s: Watch = { ...start(rng(2)), z: -8, taught: true, lit: ["1:3"], it: { x: 0, z: -11 } };
   for (let t = 0; t < TUNE.stare + TUNE.dim + 0.1; t += DT) s = step(s, still(s), DT, rng(2));
   expect(s.it).toBeNull();
   while (!s.it) s = step(s, still(s), DT, rng(2));
@@ -63,16 +63,24 @@ test("오래 보면 사라졌다가, 안 보는 곳에 다시 나타난다", () 
   expect(distance(s)).toBeGreaterThan(3);
 });
 
-test("첫 모니터를 끄기 전에는 아무도 오지 않는다", () => {
+test("배우는 판에서는 한 번 사라지게 하기 전까지 앞에 멈춰 설 뿐 잡지 않는다", () => {
   let s = start(rng(3));
-  for (let t = 0; t < 30; t += DT) s = step(s, still(s), DT, rng(3));
-  expect(s.it).toBeNull();
+  for (let t = 0; t < 40; t += DT) s = step(s, still(s, { yaw: Math.PI }), DT, rng(3));
+  expect(s.phase).toBe("play");
+  expect(distance(s)).toBeCloseTo(TUNE.lesson, 0);
+  s = step(s, still(s, { yaw: 0 }), DT, rng(3));
+  expect(s.taught).toBe(true);
+  while (s.it) s = step(s, still(s), DT, rng(3)); // 계속 쳐다본다
+  const r = rng(4);
+  for (let t = 0; t < 60 && s.phase === "play"; t += DT) s = step(s, still(s, { yaw: Math.PI / 2 }), DT, r); // 벽만 본다
+  expect(s.phase).toBe("caught");
+  expect(s.crept).toBeGreaterThan(0.7);
 });
 
 test("돌아보지 않으면 거의 지고, 자주 돌아보면 이길 수 있다. 끝나지 않는 판은 없다", () => {
-  const [never, late, often] = [runs(null), runs(7), runs(3.5)];
-  if (process.env.WATCH_STATS) process.stderr.write(`${JSON.stringify({ never, "7s": late, "5s": runs(5), "3.5s": often, "2.5s": runs(2.5) })}\n`);
+  const [never, late, often, wary] = [runs(null), runs(7), runs(3.5), runs(2.5)];
+  if (process.env.WATCH_STATS) process.stderr.write(`${JSON.stringify({ never, "7s": late, "5s": runs(5), "3.5s": often, "2.5s": wary, first35: runs(3.5, true), first7: runs(7, true) })}\n`);
   expect(never.win).toBeLessThan(0.15);
   expect(often.win).toBeGreaterThan(0.6);
-  expect(never.stuck + late.stuck + often.stuck).toBe(0);
+  expect(never.stuck + late.stuck + often.stuck + wary.stuck).toBe(0);
 }, 60_000);
