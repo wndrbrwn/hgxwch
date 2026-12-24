@@ -5,7 +5,7 @@ import type { Screen, SessionState, SessionStatePatch, SseEvent } from "../api/t
 import { BAD_SCENE, type FinaleLine } from "../screens/Finale";
 import { lostCarrier } from "./phone";
 import type { View } from "./save";
-import { HALLWAY, WALK_STILL, LAST_LOG_STILL, LIGHTS_BACK_EVENT, LIGHTS_BACK_STILL, SCREEN_STILLS, showStill, speakerStill, STILL_ZOOM, TURN_STILL } from "./stills";
+import { HALLWAY, WALK_STILL, LAST_LOG_STILL, LIGHTS_BACK_EVENT, LIGHTS_BACK_SOUND_SEC, LIGHTS_BACK_STILL, SCREEN_STILLS, showStill, speakerStill, STILL_ZOOM, TURN_STILL } from "./stills";
 
 export type LogLine =
   | { kind: "system"; text: string }
@@ -497,7 +497,8 @@ function reduceStory(state: GameState, e: StoryEvent): GameState {
       // 전기가 들어온다. 어두운 그림만 걷고, 전화기처럼 플레이어가 보고 있는 것은 그대로 둔다
       const stage = { ...state.stage, lights: null, turn: null };
       const dark = stage.still?.id === SCREEN_STILLS.laptop || stage.still?.id === TURN_STILL;
-      return { ...state, log, stage: dark ? showStill(stage, LIGHTS_BACK_STILL, state.log.length) : stage };
+      // 23번 자리에서 하나씩 사라진 PC방 소리도 천천히 돌아온다
+      return { ...state, log, duck: null, releaseSec: LIGHTS_BACK_SOUND_SEC, stage: dark ? showStill(stage, LIGHTS_BACK_STILL, state.log.length) : stage };
     }
     case "screen_insert": {
       const log = pushLog(state.log, { kind: "system", text: e.text });

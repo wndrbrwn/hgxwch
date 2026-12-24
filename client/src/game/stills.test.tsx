@@ -85,13 +85,16 @@ describe("오프라인 정지 화면 고르기", () => {
   it("자정 뒤 전기가 들어오면 불이 켜지고 어두운 그림을 걷는다. 전화기를 보고 있었으면 그대로 둔다", () => {
     const back = ev({ event_id: "ev_after_midnight", step: "narration", text: "x" });
     const off = ev({ step: "lights_off", one_by_one: true, over_sec: 6 });
-    let s = [off, ev({ step: "screen", name: "laptop" })].reduce(reduce, start);
+    const duck = ev({ step: "audio_duck", layers: ["fans"], one_by_one: true, sec: 30 });
+    let s = [duck, off, ev({ step: "screen", name: "laptop" })].reduce(reduce, start);
     // 다른 이벤트의 글로는 켜지지 않는다
     s = reduce(s, ev({ step: "narration", text: "x" }));
     expect(s.stage.lights).not.toBeNull();
     s = reduce(s, back);
     expect(s.stage.lights).toBeNull();
     expect(s.stage.still?.id).toBe("counter_desk");
+    expect(s.duck).toBeNull();
+    expect(s.releaseSec).toBeGreaterThanOrEqual(6);
     let p = [off, ev({ step: "vhs_still", still: "counter_phone" })].reduce(reduce, start);
     p = reduce(p, back);
     expect(p.stage.lights).toBeNull();
