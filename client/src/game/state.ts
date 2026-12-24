@@ -465,8 +465,12 @@ function reduceStory(state: GameState, e: StoryEvent): GameState {
       let stage = e.name === "laptop" || e.name === "tracker_view" ? { ...state.stage, laptop: { ...state.stage.laptop, on: true } } : state.stage;
       const still = SCREEN_STILLS[e.name];
       if (still) stage = showStill(stage, still, state.log.length);
-      if (still === HALLWAY) stage = { ...stage, hallway: { logAt: null } };
-      return { ...state, stage, session: { ...state.session, screen } };
+      if (still !== HALLWAY) return { ...state, stage, session: { ...state.session, screen } };
+      stage = { ...stage, hallway: { logAt: null } };
+      // 대화방에서 바로 집을 나서면 수다는 두고 온다. 나서면서 오간 말(맨 뒤 장면 글)만 현관에 남긴다
+      const from = state.session.screen;
+      const log = from === "chat_room" || ROOM_OVERLAYS.has(from) ? state.log.slice(state.log.map((l) => l.kind === "aside").lastIndexOf(false) + 1) : state.log;
+      return { ...state, stage, log, typing: [], session: { ...state.session, screen } };
     }
     case "letter": {
       // 편지는 방금 도착한 쪽지에 붙어 온다

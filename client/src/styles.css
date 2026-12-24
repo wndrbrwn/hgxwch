@@ -485,6 +485,10 @@ body,
 .of-play > * {
   flex: none;
 }
+/* 명령 안내는 낱말 가운데서 줄이 갈리지 않는다 */
+.of-play > .dim > .pick {
+  white-space: nowrap;
+}
 .of-play > .of-log {
   flex: 1 1 0;
   min-height: 0;

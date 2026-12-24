@@ -33,7 +33,7 @@ export const ZOOM_HINT = `[ ${ZOOM} : 모서리를 자세히 본다 ]`;
 export const RULES_HINT = `${RULES} : 규칙 노트`;
 export const LETTERS_HINT = `${LETTERS_BOX} : 편지함`;
 export const MEMO_HINT = `${MEMO} : ${MEMO_TITLE}`;
-export const COUNTER_HINT = `${COUNTER} : 카운터에 말 걸기`;
+export const COUNTER_HINT = `${COUNTER} : 말 걸기`;
 export const ZOOM_FOUND = "모서리에 작은 숫자가 적혀 있다.";
 export const ZOOM_NOTHING = "더 보이는 것이 없다.";
 
