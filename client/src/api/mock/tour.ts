@@ -111,6 +111,22 @@ export function nameTour(data: TourData, player: TourPlayer): TourData {
   return JSON.parse(text) as TourData;
 }
 
+const REPLIES = "[꼬리말]";
+const REPLY_AT = /\((\d\d)\/(\d\d) (\d\d:\d\d)\)\s*$/;
+/** now에 보이는 본문. 아직 달리지 않은 꼬리말은 뺀다 (서버 ai/rag.py body_at과 같다) */
+export function bodyAt(body: string, date: string, now: string): string {
+  const cut = body.indexOf(REPLIES);
+  if (cut < 0) return body;
+  const year = Number(date.slice(0, 4));
+  const kept = body.slice(cut + REPLIES.length).split("\n").filter((line) => {
+    const m = REPLY_AT.exec(line);
+    // 해를 넘긴 꼬리말은 다음 해다
+    return !m || `${m[1]! < date.slice(5, 7) ? year + 1 : year}-${m[1]}-${m[2]} ${m[3]}` <= now;
+  });
+  if (kept.some((line) => line.trim())) return body.slice(0, cut) + REPLIES + kept.join("\n");
+  return body.slice(0, cut).trimEnd().replace(/---$/, "").trimEnd();
+}
+
 export interface TourOptions {
   stop?: TourStop;
   player?: TourPlayer;
@@ -200,7 +216,7 @@ export class TourApiClient implements ApiClient {
         const post = night.posts.find((p) => p.id === a.post_id);
         if (!post) return no;
         this.read.add(post.id);
-        return { ...yes(), post };
+        return { ...yes(), post: { ...post, body: bodyAt(post.body, post.date, this.now()) } };
       }
       case "list_logs":
         return this.opened.has("dawn_archive") ? { ...yes(), log_ids: Object.keys(night.logs) } : no;
@@ -324,10 +340,15 @@ export class TourApiClient implements ApiClient {
     return { ...got, html: withGuests(got.html, rows) };
   }
 
+  /** 게임 시각을 글 날짜와 같은 꼴로 */
+  private now(): string {
+    return this.state.game_clock.replace("T", " ").slice(0, 16);
+  }
+
   async searchBbs(q: string, page: number): Promise<BbsSearchResponse> {
     // 아직 오지 않은 시각의 글은 목록에 없다
-    const now = this.state.game_clock.replace("T", " ").slice(0, 16);
-    const hits = this.data.nights[this.night]!.posts.filter((p) => p.date <= now && (!q || p.title.includes(q) || p.body.includes(q) || p.handle.includes(q)));
+    const now = this.now();
+    const hits = this.data.nights[this.night]!.posts.filter((p) => p.date <= now && (!q || p.title.includes(q) || bodyAt(p.body, p.date, now).includes(q) || p.handle.includes(q)));
     const posts = hits.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((p) => ({ id: p.id, board: p.board, handle: p.handle, date: p.date, title: p.title, read: this.read.has(p.id) }));
     return { query: q, total: hits.length, posts };
   }

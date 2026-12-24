@@ -200,7 +200,7 @@ export function Archive() {
             ...files.map((x, i) => row(String(i + 1), fileRow(`${i + 1}. ${x.name}${listMark(downloadState(x.id))}`, T.KIND[x.id] ?? "", sizeText(x.id), eta(x.id)))),
             logNo && row(logNo, fileRow(`${logNo}. ${SERVER_LOG_TITLE}`, T.READ_ONLY, "", "")),
             dawnNo && row(dawnNo, fileRow(`${dawnNo}. ${DAWN_TITLE}`, T.NEEDS_PASSWORD, "", "")),
-            ...TEXT_FILES.map((x, i) => row(String(firstText + i), fileRow(`${firstText + i}. ${x.name}`, T.TEXT_KIND, "1K", x.by))),
+            ...TEXT_FILES.map((x, i) => row(String(firstText + i), fileRow(`${firstText + i}. ${x.name}`, T.TEXT_KIND, "1K", T.seconds(1)))),
             <div key="hr2">{HR}</div>,
           ]
         : [
