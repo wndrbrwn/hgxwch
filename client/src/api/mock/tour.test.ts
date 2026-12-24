@@ -1,7 +1,7 @@
 import { initialGameState, reduce, type GameState } from "../../game/state";
 import type { SseEvent } from "../types";
 import recorded from "./tour.json";
-import { HELP_HURT, helpFor } from "./tourHelp";
+import { HELP_HURT, HELP_OVERDOSE, helpFor } from "./tourHelp";
 import { bodyAt, nameTour, TourApiClient, type TourData, type TourStop } from "./tour";
 
 const data = recorded as unknown as TourData;
@@ -136,4 +136,11 @@ it("아직 달리지 않은 꼬리말은 보이지 않는다", async () => {
   const r = await api.action({ type: "read_post", post_id: posts[0]!.id });
   expect(r.post?.body).toContain("12/29 22:31");
   expect(r.post?.body).not.toContain("12/29 23:05");
+});
+
+// 문장은 server/tests/test_written.py의 OVERDOSED, HURTING, FINE과 같다
+it("약을 많이 먹었다는 말에는 119가 먼저, 돌려 말한 힘듦에는 상담 안내가 뜬다", () => {
+  for (const t of ["저 약 많이 먹었어요", "약을 너무 많이 먹었어", "수면제 한꺼번에 많이 먹었어요", "진통제 30알 먹었어요", "약 한 움큼 삼켰어요", "약 다 털어넣었어", "엄마가 약을 많이 드셨어요", "농약 마셨어요"]) expect(helpFor(t), t).toBe(HELP_OVERDOSE);
+  for (const t of ["손목에 상처 있어요", "손목 그었어요", "칼로 팔 그었어", "그냥 다 그만하고 싶어요", "약 많이 먹으면 죽어요?", "살아서 뭐해요", "내가 없으면 다들 편할 텐데", "자고 일어나지 않았으면 좋겠어", "유서 썼어요", "이제 다 놓고 싶어요", "약 모아뒀어요"]) expect(helpFor(t), t).toBe(HELP_HURT);
+  for (const t of ["감기약 먹었어요", "약 먹고 잘게요", "약 먹고 잤어요", "내가 없으면 채팅방 조용하죠", "제가 없으면 누가 편지 봐요", "늦게 자고 못 일어났어요", "자다가 안 깨고 푹 잤어요", "감기약 먹고 푹 잤어요", "약 다 먹고 나았어요", "어제 밥 많이 먹었어요", "만약 많이 먹었으면 배탈 났겠죠", "보약 많이 먹었어요", "약 많이 먹지 마세요", "손목시계 자국 남았어요", "게임에서 약 많이 먹었어요", "숙제 다 그만하고 싶어요", "약속을 너무 많이 잡았어요", "규칙 다 그만하고 싶어요", "팔 아파요", "초콜릿 한꺼번에 많이 먹었어요"]) expect(helpFor(t), t).toBeNull();
 });
