@@ -1,0 +1,17 @@
+.wt { position: fixed; inset: 0; background: #000; color: #d8d8d8; font: 16px/1.7 "NeoDunggeunmo", "GulimChe", monospace; overflow: hidden; user-select: none; -webkit-user-select: none; touch-action: none; }
+.wt-scene { width: 100%; height: 100%; display: block; }
+.wt-dark { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; }
+.wt-dark.on { opacity: 1; transition: opacity 3s linear; }
+.wt-dot { position: absolute; left: 50%; top: 50%; width: 2px; height: 2px; margin: -1px; background: #9aa; pointer-events: none; }
+.wt-hint { position: absolute; left: 0; right: 0; bottom: 18%; text-align: center; pointer-events: none; }
+.wt-off { position: absolute; right: max(20px, env(safe-area-inset-right)); bottom: max(28px, env(safe-area-inset-bottom)); min-width: 96px; min-height: 64px; background: #0000a8; color: #fff; border: 2px solid #a8a8a8; font: inherit; touch-action: none; }
+.wt-off:disabled { opacity: 0.3; }
+.wt-card { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; word-break: keep-all; background: rgba(0, 0, 0, 0.72); }
+.wt-card.end { background: none; animation: wt-in 1.5s 3s linear both; }
+.wt-card h1 { margin: 0; font-size: 32px; font-weight: normal; }
+.wt-card p { margin: 0; }
+.wt-card small { color: #8a8f98; font-size: 16px; }
+.wt-card button { min-height: 48px; padding: 0 16px; background: none; border: 0; color: #ff5; font: inherit; cursor: pointer; }
+@keyframes wt-in { from { opacity: 0; } to { opacity: 1; } }
+.wt-left { position: absolute; left: max(20px, env(safe-area-inset-left)); top: max(16px, env(safe-area-inset-top)); margin: 0; pointer-events: none; }
+.wt-tip { position: absolute; left: 16px; right: 16px; top: 22%; margin: 0; text-align: center; color: #ff5; text-shadow: 1px 1px 0 #000; word-break: keep-all; pointer-events: none; animation: wt-in 0.8s linear both; }

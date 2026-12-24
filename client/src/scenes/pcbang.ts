@@ -1,13 +1,13 @@
 // 신촌 사거리 PC방 (4막). 옛 호프집 자리라 벽 아래가 나무 판이다. 가운데 통로, 양쪽 벽을 보고 앉은 손님들.
 // 걷기 장면과 정지 화면이 같은 방을 카메라만 바꿔 찍는다. 얼굴은 어디에도 만들지 않는다 (뒤통수뿐).
 import { EMPTY_SEAT_TEXT } from "../text/pcbang";
-import { apply, MeshBuilder, multiply, place, rng, rotationX, rotationY, rotationZ, translation, type Atlas, type Camera, type Light, type Tile, type V3 } from "../room3d/engine";
+import { apply, MeshBuilder, multiply, place, rng, rotationX, rotationY, rotationZ, translation, type Atlas, type Camera, type Light, type Mesh, type Tile, type V3 } from "../room3d/engine";
 import { INK_NIGHT } from "../room3d/ink";
 import { aged, fabric, plaster, plastic, wood } from "../room3d/materials";
 import { grain, text } from "./paint";
-import { buildBody, buildHead, MEMBERS, neckAt, paintPerson, stranger, tube, loft, type Look, type Skin } from "./people";
+import { buildBody, buildHead, hand, MEMBERS, neckAt, paintPerson, stranger, tube, loft, type Look, type Skin } from "./people";
 import { ashtray, bag, cable, can, chair, crt, desk, extinguisher, fixture, fridge, keyboard, mouse, phone, ramen, rbox, trash, type PropTiles } from "./props";
-import type { SceneDef } from "./SceneCanvas";
+import type { SceneDef, SceneFrame } from "./SceneCanvas";
 
 const ROWS = [3, 5, 7, 9, 11, 13, 15] as const;
 export const EMPTY_ROW = 15;
@@ -47,6 +47,38 @@ export interface PcbangLive {
   gift?: SeatGift;
   /** 빈자리 모니터에 쳐진 글자 수 */
   typed(t: number): number;
+  /** 문 닫은 뒤의 PC방 (watch/). 손님이 없고 형광등이 꺼져 있다. 자리마다 모니터를 따로 켜고 끈다 */
+  closed?: Closed;
+}
+export interface Closed {
+  /** 자리(-1:3)의 모니터가 켜진 정도 0~1. 꺼지는 중이면 그림이 줄어든다 */
+  screen(seat: string): number;
+  /** 서 있는 손님. 늘 등을 보인다 */
+  guest(): { x: number; z: number; yaw: number } | null;
+  /** 방이 어두워진 정도 0~1 */
+  dim(): number;
+}
+/** 서 있는 손님: 천장에 닿을 듯 크고, 어깨는 좁고 처졌고, 목과 팔이 한 뼘쯤 길다 */
+const GUEST: Look = { shoulder: 0.15, waist: 0.1, tall: 1.74, lean: 0, nod: 0.34, tilt: 0.24, hair: "ragged", coat: "#8d877a", pants: "#4a4742", hairColor: "#16120f", hands: "down" };
+function buildGuest(b: MeshBuilder, t: Skin): void {
+  for (const x of [-1, 1]) {
+    tube(b, [x * 0.06, 0.8, 0], [x * 0.062, 0.42, 0.012], 0.055, 0.043, t.pants, {}, 14);
+    tube(b, [x * 0.062, 0.42, 0.012], [x * 0.06, 0.05, 0.0], 0.043, 0.036, t.pants, {}, 14);
+    rbox(b, [x * 0.06 - 0.036, 0, -0.17], [x * 0.06 + 0.036, 0.06, 0.055], 0.018, t.dark);
+    // 소매는 손목 위에서 끝나고, 손은 무릎까지 내려온다
+    const [sh, el, wr] = [[x * 0.15, 1.56, 0.0], [x * 0.2, 1.15, 0.035], [x * 0.185, 0.8, 0.0]] as const;
+    tube(b, [x * 0.07, 1.635, 0.005], sh, 0.045, 0.047, t.coat, {}, 14);
+    tube(b, sh, el, 0.046, 0.036, t.coat, {}, 14);
+    tube(b, el, wr, 0.037, 0.034, t.coat, {}, 14);
+    tube(b, wr, [x * 0.182, 0.7, -0.008], 0.019, 0.016, t.skin, {}, 10);
+    hand(b, [x * 0.182, 0.7, -0.008], [x * 0.03, -1, -0.03], [0, 0, -1], [-x, 0, 0], [0.12, 0.05, 0.1, 0.2, 0.05], 1.1, t.skin);
+  }
+  loft(b, [[0.62, 0.165, 0.125, 0.01], [0.78, 0.15, 0.115, 0.008], [1.0, 0.122, 0.09, 0.004], [1.16, 0.112, 0.08, 0.004], [1.34, 0.135, 0.09, 0.014], [1.5, 0.15, 0.088, 0.016], [1.6, 0.118, 0.07, 0.006], [1.665, 0.062, 0.056, 0]], t.coat, {}, 26);
+  // 긴 목. 등뼈 마디가 깃 위로 하나씩 드러난다
+  const [, ny, nz] = neckAt(GUEST);
+  loft(b, [[1.63, 0.042, 0.044, 0.0], [1.7, 0.034, 0.037, -0.004], [ny + 0.05, 0.034, 0.037, nz], [ny + 0.09, 0.036, 0.04, nz]], t.skin, {}, 16);
+  for (let i = 0; i < 5; i++) loft(b, [[1.655 + i * 0.026, 0.002, 0.002, 0.034 - i * 0.003], [1.664 + i * 0.026, 0.009, 0.008, 0.036 - i * 0.003], [1.675 + i * 0.026, 0.002, 0.002, 0.034 - i * 0.003]], t.skin, {}, 8);
+  loft(b, [[1.63, 0.064, 0.06, 0.002], [1.675, 0.054, 0.052, 0.002], [1.678, 0.046, 0.045, 0.002]], t.coat, {}, 18);
 }
 
 type Side = -1 | 1;
@@ -99,6 +131,55 @@ export function nod(t: number, row: number, side: number, deep: number): number 
   return Math.sin(t * (0.7 + (row % 3) * 0.13 * (1 - k)) + own) * 0.07;
 }
 
+/** 통신 화면. on이 1보다 작으면 브라운관이 꺼지듯 가운데 줄로 줄어든다 */
+const monitorPaint = (on: number) => (c: CanvasRenderingContext2D, w: number, h: number) => {
+  c.fillStyle = "#07090b";
+  c.fillRect(0, 0, w, h);
+  if (on <= 0) return;
+  const tall = Math.max(2, Math.round(h * on));
+  const y0 = Math.floor((h - tall) / 2);
+  c.fillStyle = on < 1 ? "#3a4cc4" : "#1a2ab8";
+  c.fillRect(0, y0, w, tall);
+  if (tall < 6) return;
+  c.fillStyle = "#c8c8d0";
+  c.fillRect(0, y0, w, Math.max(1, Math.round(5 * on)));
+  for (let i = 0; i < 6; i++) c.fillRect(4, y0 + Math.round((11 + i * 6) * on), 14 + ((i * 23) % 38), Math.max(1, Math.round(2 * on)));
+};
+
+/** 문 닫은 PC방 한 장. 켜진 모니터가 유일한 불빛이고, 다 끄면 비상구 표시만 남는다 */
+function closedFrame(live: PcbangLive, c: Closed, atlas: Atlas, t: Record<string, Tile>, room: SceneFrame["items"], mesh: (b: MeshBuilder) => Mesh, skin: Skin): (time: number) => SceneFrame {
+  const b = new MeshBuilder();
+  buildGuest(b, skin);
+  const body = mesh(b);
+  const head = mesh(buildHead(GUEST, skin));
+  const lay = multiply(translation(...neckAt(GUEST)), multiply(rotationX(-GUEST.nod), rotationZ(GUEST.tilt)));
+  const seats = ([-1, 1] as const).flatMap((side) => ROWS.map((row) => ({ k: `${side}:${row}`, side, row, shown: 0 })));
+  return (time) => {
+    const cam = live.camera(time);
+    for (const s of seats) {
+      const on = Math.round(c.screen(s.k) * 12) / 12;
+      if (on === s.shown) continue;
+      s.shown = on;
+      atlas.repaint(t[`mon${s.k}`]!, monitorPaint(on));
+    }
+    const lit = 1 - c.dim() * 0.94;
+    const lights: Light[] = seats
+      .filter((s) => s.shown > 0)
+      .sort((p, q) => Math.abs(p.row + cam.pos[2]) - Math.abs(q.row + cam.pos[2]))
+      .slice(0, 4)
+      .map((s) => ({ pos: [s.side * 1.45, 1.05, -s.row] as V3, color: [0.85 * lit * s.shown, 1.15 * lit * s.shown, 2.1 * lit * s.shown] as V3, radius: 2.5 }));
+    lights.push({ pos: [-1.8, 1.95, -FAR + 0.6], color: [0.25, 1.3, 0.62], radius: 3 });
+    const on = seats.reduce((n, s) => n + s.shown, 0);
+    const a = (0.13 + 0.018 * on) * lit;
+    const g = c.guest();
+    const at = g && place(g.x, 0, g.z, g.yaw);
+    return {
+      scene: { camera: cam, lights, ambient: [a * 0.85, a, a * 1.3], fog: { color: [0.03, 0.037, 0.055], near: 4, far: 20 }, glow: [lit, lit, lit], ink: INK_NIGHT.n4!, time },
+      items: at ? [...room, { mesh: body, model: at }, { mesh: head, model: multiply(at, lay) }] : room,
+    };
+  };
+}
+
 interface Model {
   big: MeshBuilder;
   detail: MeshBuilder;
@@ -111,6 +192,7 @@ const fixtures = [-1, -4.5, -8, -11.5, -15];
 export function pcbang(live: PcbangLive): SceneDef {
   const T: Record<string, Tile> = {};
   const people = new Map<string, { look: Look; skin: Skin }>();
+  let guest: Skin | null = null;
   const words = live.gift?.words ?? EMPTY_SEAT_TEXT;
   const cut = words.lastIndexOf(" ", 7); // 첫 줄은 일곱 자까지, 낱말 사이에서 넘긴다
   const paintTerm = (n: number) => (c: CanvasRenderingContext2D, w: number, h: number) => {
@@ -184,15 +266,17 @@ export function pcbang(live: PcbangLive): SceneDef {
             desk(b, P, n);
             rbox(b, [0.94, 0.02, -1.14], [0.975, 1.24, -0.3], 0.008, t.part!, { size: 0.8 });
             rbox(b, [0.93, 1.235, -1.15], [0.985, 1.26, -0.29], 0.008, t.metal!);
-            const tile = empty ? t.term! : seat23 ? t.off! : member ? t.game2! : games[Math.floor(g() * games.length)]!;
-            crt(d, P, tile, seat23 ? 0 : 1, n);
+            const tile = live.closed ? t[`mon${k}`]! : empty ? t.term! : seat23 ? t.off! : member ? t.game2! : games[Math.floor(g() * games.length)]!;
+            crt(d, P, tile, seat23 && !live.closed ? 0 : 1, n);
             keyboard(d, P);
             mouse(d, { ...P, cloth: t.mat! });
             chair(d, P);
             if (g() < 0.6) ashtray(d, P, 0.62, -0.62);
             if (g() < 0.5) can(d, P, 0.68, -0.85);
             if (!member && g() < 0.5) bag(d, P, 0.58, -0.62, t.bagA!);
-            if (empty) {
+            if (live.closed) {
+              // 다들 집에 갔다
+            } else if (empty) {
               // 의자에 걸린 양복 윗도리. 어깨는 아직 사람 모양이고 소매는 바닥 쪽으로 늘어져 있다
               loft(b, [[0.3, 0.2, 0.035, 0.235], [0.5, 0.205, 0.04, 0.235], [0.7, 0.215, 0.045, 0.225], [0.765, 0.19, 0.045, 0.215], [0.79, 0.06, 0.035, 0.21]], t.jacket!, {}, 12);
               for (const x of [-1, 1]) {
@@ -221,7 +305,7 @@ export function pcbang(live: PcbangLive): SceneDef {
             if (k === "-1:13") b.box([-0.6, 0.73, -0.7], [-0.3, 0.78, -0.46], t.red!); // 앨범
             if (k === "-1:11") b.box([0.35, 0.73, -0.75], [0.55, 0.85, -0.55], t.part!); // 디스켓 통
           }));
-          if (!empty) {
+          if (!empty && !live.closed) {
             const p = people.get(k)!;
             const lay = multiply(rotationX(-p.look.nod), rotationZ(p.look.tilt));
             heads.push({ head: buildHead(p.look, p.skin), model: multiply(seatAt(side, row), translation(...neckAt(p.look))), lay, side, row });
@@ -260,7 +344,7 @@ export function pcbang(live: PcbangLive): SceneDef {
       T.beige = a.add(128, 128, aged(plastic([186, 176, 148], 47, 0.8), 4, 0.6));
       T.dark = a.add(16, 16, grain("#17171a", 0.3, 48));
       T.chair = a.add(128, 128, fabric([44, 50, 66], 49, 0.8));
-      T.light = a.add(16, 16, grain("#f4fff6", 0.02, 50));
+      T.light = a.add(16, 16, grain(live.closed ? "#1c2420" : "#f4fff6", 0.02, 50));
       T.part = a.add(128, 128, fabric([82, 90, 110], 51, 1));
       T.keys = a.add(48, 16, (c, w, h) => {
         grain("#958d78", 0.06, 52)(c, w, h);
@@ -393,6 +477,11 @@ export function pcbang(live: PcbangLive): SceneDef {
       });
       T.white = a.add(16, 16, grain("#e6e0cf", 0.05, 63));
       T.red = a.add(16, 16, grain("#a83226", 0.1, 64));
+      if (live.closed) {
+        for (const side of [-1, 1] as const) for (const row of ROWS) T[`mon${side}:${row}`] = a.add(64, 48, monitorPaint(0));
+        guest = paintPerson(a, GUEST, 91);
+        return;
+      }
       for (const side of [-1, 1] as const)
         for (const row of ROWS) {
           const k = `${side}:${row}`;
@@ -403,7 +492,7 @@ export function pcbang(live: PcbangLive): SceneDef {
     build(mesh, atlas, shade) {
       const t = T as Record<string, Tile>;
       // 방은 한 번만 짓고 굽는다. 컷이 바뀔 때마다 다시 만들지 않는다
-      const key = `${live.laptop ?? "none"}:${live.gift?.item ?? ""}`;
+      const key = `${live.laptop ?? "none"}:${live.gift?.item ?? ""}${live.closed ? ":closed" : ""}`;
       const model = MODELS.get(key) ?? makeModel();
       MODELS.set(key, model);
       const world = mesh(model.big);
@@ -411,6 +500,7 @@ export function pcbang(live: PcbangLive): SceneDef {
       // 구석 그늘만 굽는다. 형광등은 카메라에 가까운 것부터 골라 켜므로 빛가림은 굽지 않는다
       shade?.([{ mesh: world, from: model.big }], [], { lights: [], reach: 0.55, aoRays: 12, strength: 0.7 });
       const heads = model.heads.map((h) => ({ ...h, mesh: mesh(h.head) }));
+      if (live.closed) return closedFrame(live, live.closed, atlas, t, [{ mesh: world }, { mesh: detail }], mesh, guest!);
       let typed = 0;
       return (time) => {
         const n = Math.min([...words].length, live.typed(time));

@@ -21,7 +21,7 @@ function chiptuneWorklet(): Plugin {
 function relativeAssets(): Plugin {
   return {
     name: "relative-assets",
-    apply: (_, env) => env.command === "build" && env.mode === "tour",
+    apply: (_, env) => env.command === "build" && (env.mode === "tour" || env.mode === "watch"),
     generateBundle(_, bundle) {
       for (const f of Object.values(bundle)) if (f.type === "chunk") f.code = f.code.replace(/(["'`(])\/assets(?=["'`/])/g, "$1./assets");
     },
@@ -29,9 +29,11 @@ function relativeAssets(): Plugin {
 }
 
 // 개발 중 실제 서버(docker compose up, :8000)로 /api 요청을 넘긴다.
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [react(), chiptuneWorklet(), relativeAssets()],
   // chiptune3는 import.meta.url 기준으로 AudioWorklet 파일을 찾는다. 미리 묶으면 경로가 깨져서 뺀다.
+  // 문 닫은 PC방 시험판(watch.html)만 따로 만든다. 게임 빌드에는 들어가지 않는다
+  ...(mode === "watch" ? { build: { rollupOptions: { input: "watch.html" } } } : {}),
   optimizeDeps: { exclude: ["chiptune3"] },
   server: {
     proxy: {
@@ -48,4 +50,4 @@ export default defineConfig({
     // 위 한도(10초)를 서너 번 채워도 넘지 않게
     testTimeout: 40_000,
   },
-});
+}));
