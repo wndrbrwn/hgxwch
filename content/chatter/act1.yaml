@@ -28,7 +28,7 @@ threads:
     until: "00:30"
     cast: [byeolsatang, sysop, chulgeun, britpop]
     lines:
-      - { npc: byeolsatang, text: "이거 초딩 때 받던 거당ㅋㅋ", gap: 5 }
+      - { npc: byeolsatang, text: "이거 국딩 때 받던 거당ㅋㅋ", gap: 5 }
       - { npc: sysop, text: "스팸임 ※", gap: 3 }
       - { npc: chulgeun, text: "우리 때는 손으로 일곱 장을 베껴 썼소. 팔이 아팠지.", gap: 6 }
       - { npc: byeolsatang, text: "그래서 보내셨어용?", gap: 3 }
