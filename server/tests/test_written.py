@@ -24,6 +24,7 @@ from app.game.topics import (
     BAIT,
     DODGE_ASK,
     DODGE_SAY,
+    DODGE_SELF,
     HOUR,
     LISTEN,
     MODERN,
@@ -153,6 +154,7 @@ def test_every_small_talk_line_is_clean(content):
             BAIT,
             DODGE_ASK,
             DODGE_SAY,
+            DODGE_SELF,
         }, npc
         ctx = ValidationContext(
             npc_id=npc, forbidden_terms=tuple(names), others=others_of(content, npc), player_text="카톡 해요"
@@ -1532,6 +1534,8 @@ def test_unheard_words_get_a_fitting_last_answer(content, night3, pcbang):
                 continue
             npc = content.characters[npc_id]
             assert last_resort(content, s, npc, "그날 왜 그랬어요?") in topics["dodge_ask"]
+            for said in ("너는 왜 그랬어?", "수첩 좀 봐도 돼요?", f"{npc.handle}님 뭐라고 치려고 했어요"):
+                assert last_resort(content, s, npc, said) in topics["dodge_self"], said
             assert last_resort(content, s, npc, "행운 필요없는데") in topics["dodge_say"]
             assert last_resort(content, s, npc, "  ") is None
     npc, heard = content.characters["britpop"], []
@@ -1543,9 +1547,9 @@ def test_unheard_words_get_a_fitting_last_answer(content, night3, pcbang):
 
 def test_every_member_has_last_answers(content):
     for npc_id in ("byeolsatang", "britpop", "chulgeun", "dawn3am", "sysop"):
-        assert {"dodge_ask", "dodge_say"} <= set(content.smalltalk[npc_id])
+        assert {"dodge_ask", "dodge_say", "dodge_self"} <= set(content.smalltalk[npc_id])
     for npc_id in ("byeolsatang", "britpop", "dawn3am", "sysop", "eunhasu"):
-        assert {"dodge_ask", "dodge_say"} <= set(content.fallback["act4"].by_npc[npc_id])
+        assert {"dodge_ask", "dodge_say", "dodge_self"} <= set(content.fallback["act4"].by_npc[npc_id])
 
 
 @pytest.mark.parametrize(

@@ -36,4 +36,7 @@ export const downloadRate = (kbps: string, left: string): string => `  ${kbps}KB
 export const MARK = { failed: " (끊김)", done: " (받음)" } as const;
 export const markReceiving = (pct: number): string => ` (받는 중 ${pct}%)`;
 
+/** 음악 미리듣기 줄. at·of는 mm:ss, bar는 지나간 만큼 찬 칸 */
+export const playingRow = (file: string, at: string, of: string, bar: string): string => `▶ ${file}  ${at} / ${of}  ${bar}`;
+
 export const PHOTO = "사진";

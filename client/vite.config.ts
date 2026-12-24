@@ -45,7 +45,7 @@ export default defineConfig({
     exclude: ["e2e/**", "node_modules/**", "dist/**"],
     // 전체 실행 때 jsdom 파일이 동시에 돌면 waitFor 기본 1초를 넘기는 일이 있어 한도를 늘린다
     setupFiles: ["src/test.setup.ts"],
-    // 위 한도(4초)를 두 번만 채워도 기본 5초를 넘는다
-    testTimeout: 20_000,
+    // 위 한도(10초)를 서너 번 채워도 넘지 않게
+    testTimeout: 40_000,
   },
 });

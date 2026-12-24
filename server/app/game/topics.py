@@ -461,6 +461,7 @@ REAL_NAME = "real_name"  # 회원의 본명을 들었을 때 (ai/written.py real
 # 어느 주제에도 안 걸린 말에 쓰는 마지막 대답 (ai/written.py last_resort). 아무것도 확인해 주지 않는다
 DODGE_ASK = "dodge_ask"
 DODGE_SAY = "dodge_say"
+DODGE_SELF = "dodge_self"  # 본인 일을 물으면 모른다고 하지 않고 미룬다
 OWN_NAME = "said_name"  # 플레이어가 자기 본명을 쳤을 때 (ai/written.py own_name_line)
 HOUR = "time_222"  # 02:22를 물었을 때 모른다고만 하는 말 (ai/written.py hour_line)
 WHO = "who_is_it"  # HGXWCH가 누구냐는 말. 모른다고만 한다 (ai/written.py who_line)
@@ -518,6 +519,8 @@ POINTED: dict[str, str] = {
     "i_refused": r"(저|나)도.{0,6}(거절|모른척|대답안|못도와|안재워|못재워)",
     "his_lesson": r"^(?!.*(물고기|상우|시험|숙제|죽|어디|어떻게)).*(과외.{0,2}(쌤|선생)|쌤이)",
     "wrote_guest": r"방명록.*(남겼|썼|적었|쓰고왔)",
+    # 홈페이지까지 함께 말하면 주소를 알려 주는 대사(homepage)가 먼저다. 답글 얘기만 여기서 받는다
+    "guest_reply": r"방명록.*답글|답글.*방명록|^(?!.*(홈페이지|홈피)).*방명록",
     "no_dinner": r"(저녁|밥|점심|끼니)(은|을|도)?(아직)?(도)?(안먹|못먹|굶|걸렀)",
     "not_angry": r"(화|삐)(가|는)?(안났|안나|난거아니|진거아니|안졌)",
     "to_me": r"^(지금|방금)?(저|나)한테(하신|한|하는)(말|얘기|소리)",

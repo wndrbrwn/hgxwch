@@ -82,6 +82,37 @@ describe("오프라인 정지 화면 고르기", () => {
     expect(s.stage.still?.id).toBe("pcbang_entrance");
   });
 
+  it("자정 뒤 전기가 들어오면 불이 켜지고 어두운 그림을 걷는다. 전화기를 보고 있었으면 그대로 둔다", () => {
+    const back = ev({ event_id: "ev_after_midnight", step: "narration", text: "x" });
+    const off = ev({ step: "lights_off", one_by_one: true, over_sec: 6 });
+    const duck = ev({ step: "audio_duck", layers: ["fans"], one_by_one: true, sec: 30 });
+    let s = [duck, off, ev({ step: "screen", name: "laptop" })].reduce(reduce, start);
+    // 다른 이벤트의 글로는 켜지지 않는다
+    s = reduce(s, ev({ step: "narration", text: "x" }));
+    expect(s.stage.lights).not.toBeNull();
+    s = reduce(s, back);
+    expect(s.stage.lights).toBeNull();
+    expect(s.stage.still?.id).toBe("counter_desk");
+    expect(s.duck).toBeNull();
+    expect(s.releaseSec).toBeGreaterThanOrEqual(6);
+    let p = [off, ev({ step: "vhs_still", still: "counter_phone" })].reduce(reduce, start);
+    p = reduce(p, back);
+    expect(p.stage.lights).toBeNull();
+    expect(p.stage.still?.id).toBe("counter_phone");
+  });
+
+  it("대화방에서 집을 나서면 수다는 남지 않고, 나서면서 오간 말만 현관에 남는다", () => {
+    const leave = ev({ step: "screen", name: "transition_to_vhs" });
+    const lines = [npc("별사탕", "m9"), ev({ step: "system_msg", text: "[공지] 점검" }), ev({ step: "offscreen_voice", text: "어디 가니." }), ev({ step: "monologue", lines: ["독서실 간다고 했다."] })];
+    const from = (screen: "chat_room" | "main_menu") => {
+      const base = { ...start, log: [], session: { ...start.session!, screen } };
+      return reduce([...lines, leave].reduce(reduce, base as typeof start), leave).log.map((l) => ("text" in l ? l.text : ""));
+    };
+    expect(from("chat_room")).toEqual(["어디 가니.", "독서실 간다고 했다."]);
+    // 메뉴에서 나서면 아직 못 본 공지가 남는다
+    expect(from("main_menu")).toContain("[공지] 점검");
+  });
+
   it("23:50 보낸 인물이 붙은 줄은 노트북 대화방 그림, 정전 뒤에는 그대로", () => {
     let s = reduce(start, ev({ step: "vhs_still", still: "notebook_page" }));
     s = reduce(s, ev({ step: "screen_insert", text: "회사에서 잠깐 들어왔소." }));

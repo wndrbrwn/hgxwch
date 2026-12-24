@@ -265,6 +265,10 @@ body,
 .hp-body td:not(:last-child) {
   white-space: nowrap;
 }
+.hp-body th,
+.hp-body td {
+  padding: 1px 6px;
+}
 .hp-body table {
   border-collapse: collapse;
   border-color: #808080;
@@ -429,6 +433,23 @@ body,
   width: 15vh;
   transform: rotate(5deg);
 }
+/* 세로로 긴 창(휴대폰): 로고가 녹화 표시 줄에 겹치지 않게 그 아래에 두고, 시각은 꺾지 않는다 */
+.title-osd > span:first-child {
+  flex: none;
+}
+@media (max-aspect-ratio: 1/1) {
+  .title {
+    font-size: 24px;
+    word-break: keep-all;
+  }
+  .title-logo {
+    width: 82vw;
+    margin-top: 1vh;
+  }
+  .title-osd {
+    gap: 2ch;
+  }
+}
 
 /* VHS 틀 (vhs/ 이미지 + public/assets/vhs/vhs_overlay.css의 .vhs) */
 .vhs-frame {
@@ -484,6 +505,10 @@ body,
 }
 .of-play > * {
   flex: none;
+}
+/* 명령 안내는 낱말 가운데서 줄이 갈리지 않는다 */
+.of-play > .dim > .pick {
+  white-space: nowrap;
 }
 .of-play > .of-log {
   flex: 1 1 0;
@@ -699,6 +724,10 @@ body,
   flex: 1 1 320px;
   width: auto;
   height: 250px;
+}
+/* 자정 선택지가 뜬 동안: 앞의 이야기 세 줄이 남게 그림을 줄인다 */
+.of-play.choosing > .of-top > .of-still {
+  height: 196px;
 }
 .mdm-top > .of-still.shot {
   flex: 1 1 0;

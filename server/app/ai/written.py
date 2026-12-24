@@ -22,6 +22,7 @@ from app.game.topics import (
     BAIT,
     DODGE_ASK,
     DODGE_SAY,
+    DODGE_SELF,
     EMERGENCY,
     HOUR,
     HURT,
@@ -39,7 +40,7 @@ from app.game.topics import (
     own_story,
     small_talk,
 )
-from app.textnorm import is_question, squash
+from app.textnorm import is_question, nfkc, squash
 
 # 막이 바뀌어도 그대로인 얘기. 2~3막에서 그 막의 대사가 없으면 1막 것을 쓴다
 _LASTING = (
@@ -214,11 +215,18 @@ def own_name_line(content: ContentBundle, s: GameSession, npc: Character, text: 
     return _least_said(s, npc, lines) if own in squash(text) else None
 
 
+# 상대 본인의 일을 묻거나 상대의 것을 보여 달라는 말
+_TO_YOU = re.compile(r"(^|\s)(너|넌|네가|니가|너는|너도|님은|님이|님도|당신)(\s|$)|(좀|한번)\s*(봐도|보여)")
+
+
 def last_resort(content: ContentBundle, s: GameSession, npc: Character, text: str) -> str | None:
-    """어느 주제에도 안 걸린 말. 묻는 말이면 모른다고, 아니면 들었다고만 한다."""
+    """어느 주제에도 안 걸린 말. 묻는 말이면 모른다고, 본인 일이면 나중에, 아니면 들었다고 한다."""
     if not squash(text):
         return None
-    lines = _lines_for(content, s, npc, DODGE_ASK if is_question(text) else DODGE_SAY)
+    topic = DODGE_SAY
+    if is_question(text):
+        topic = DODGE_SELF if npc.called_in(text) or _TO_YOU.search(nfkc(text)) else DODGE_ASK
+    lines = _lines_for(content, s, npc, topic)
     return _least_said(s, npc, lines) if lines else None
 
 

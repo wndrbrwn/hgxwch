@@ -49,7 +49,7 @@ export const NO_ACCESS = "접근할 수 없습니다.";
 export const connections = (n: number): string => (n ? `접속 기록 ${n}건` : "기록이 없습니다.");
 export const monthRow = (no: string, month: string, n: number): string => `${no}. ${month}  접속 기록 ${n}건`;
 export const yearOf = (yy: string, page: number, pages: number): string => `[${yy}년 ${page}/${pages}쪽]  `;
-export const MONTH_HINT = "번호 또는 년-월(예: 1999-12) : 열기 / ";
+export const MONTH_HINT = "번호나 년-월(1999-12) : 열기 / ";
 
 // ---- 쪽지함
 /** "지우기 3"이면 3. 지우는 명령이 아니면 null */

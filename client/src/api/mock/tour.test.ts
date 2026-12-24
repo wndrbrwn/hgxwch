@@ -2,7 +2,7 @@ import { initialGameState, reduce, type GameState } from "../../game/state";
 import type { SseEvent } from "../types";
 import recorded from "./tour.json";
 import { HELP_HURT, helpFor } from "./tourHelp";
-import { nameTour, TourApiClient, type TourData, type TourStop } from "./tour";
+import { bodyAt, nameTour, TourApiClient, type TourData, type TourStop } from "./tour";
 
 const data = recorded as unknown as TourData;
 const player = { handle: "나*그$네", name: "김\"견" };
@@ -123,4 +123,17 @@ describe("확인용 시험판 재생", () => {
     for await (const e of api.sendMessage({ channel: "room", text: "안녕하세요", client_msg_id: "1" })) got.push(e);
     expect(got).toEqual([]);
   });
+});
+
+it("아직 달리지 않은 꼬리말은 보이지 않는다", async () => {
+  const body = "본문\n\n---\n[꼬리말]\n가 : 하나 (12/29 23:05)\n나 : 둘 (01/01 00:10)";
+  expect(bodyAt(body, "1999-12-29 22:00", "1999-12-29 23:00")).toBe("본문");
+  expect(bodyAt(body, "1999-12-29 22:00", "1999-12-29 23:05")).toBe("본문\n\n---\n[꼬리말]\n가 : 하나 (12/29 23:05)");
+  expect(bodyAt(body, "1999-12-29 22:00", "2000-01-01 00:10")).toBe(body);
+  // 적어 둔 글로도: 셋째 밤 첫머리에 읽으면 그 밤 11시 뒤의 꼬리말이 없다
+  const { api } = await open("n3");
+  const { posts } = await api.searchBbs("출근중 아저씨 연락", 1);
+  const r = await api.action({ type: "read_post", post_id: posts[0]!.id });
+  expect(r.post?.body).toContain("12/29 22:31");
+  expect(r.post?.body).not.toContain("12/29 23:05");
 });

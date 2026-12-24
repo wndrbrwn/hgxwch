@@ -1,5 +1,6 @@
 // 오프라인 장면 (4막 PC방). VHS로 찍은 화면 위에 날짜·재생 표시, 형광등, 노트북, 대화창이 얹힌다.
 // 정전은 조용히: 형광등은 하나씩 꺼지고, 소리·번쩍임·부드러운 전환은 없다 (horror_direction).
+import { HR } from "./hr";
 import * as T from "../text/pcbang";
 import { MEMO, memoSheet } from "../text/memo";
 import { NO_SUCH_NUMBER } from "../text/lists";
@@ -447,7 +448,7 @@ export function Offline() {
   const place = leaving ? T.PLACES.sc_home! : s?.scene ? (T.PLACES[s.scene] ?? "") : "";
   const clock = leaving ? "" : (s?.game_clock ?? "").replace("T", " ").slice(0, 16);
   return (
-    <div className="of-vhs of-play">
+    <div className={`of-vhs of-play${stage.choice ? " choosing" : ""}`}>
       <div className="dim">{["▶ PLAY  SP", clock, place].filter(Boolean).join("   ")}</div>
       {left != null && <div className="hi">{T.timeLeft(fmtCountdown(left))}</div>}
       <Lights lights={stage.lights} />
@@ -504,7 +505,7 @@ export function Offline() {
           )}
         </div>
       )}
-      <div>{"─".repeat(60)}</div>
+      <div>{HR}</div>
       {/* 그림은 위에 두고 로그 칸만 스크롤한다 (새 줄이 오면 맨 아래로) */}
       <ScrollPane role="log" className="of-log">
         {shownLog.map((l, i) => (

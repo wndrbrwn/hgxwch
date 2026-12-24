@@ -1,5 +1,6 @@
 import * as T from "../text/front";
 import { useCallback, useState } from "react";
+import { useSetBarName } from "../game/barName";
 import { useGame } from "../game/GameProvider";
 import { minutesToY2K } from "../game/y2k";
 import { noticesFor } from "../text/notices";
@@ -27,6 +28,7 @@ export function MainMenu() {
   const clock = state.session?.game_clock;
   const paint = useCallback((c: CanvasRenderingContext2D) => paintCity(c, night, clock), [night, clock]);
   const [open, setOpen] = useState<"settings" | "omok" | "typing" | "fortune" | "usage" | null>(null);
+  useSetBarName(open && T.MAIN[open]);
   if (open === "settings") return <Settings onClose={() => setOpen(null)} />;
   if (open === "typing") return <Typing onClose={() => setOpen(null)} />;
   if (open === "fortune") return <Fortune onClose={() => setOpen(null)} />;

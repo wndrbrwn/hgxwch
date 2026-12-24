@@ -313,7 +313,7 @@ describe("PC방 카운터", () => {
         <Offline />
       </GameProvider>,
     );
-    fireEvent.click(await screen.findByText("/카운터 : 카운터에 말 걸기"));
+    fireEvent.click(await screen.findByText("/카운터 : 말 걸기"));
     expect(sent).toHaveBeenCalledWith({ type: "command", command: "/말걸기", target: "counter" });
     await screen.findByText(/전화\? 저기 카운터 거 써/);
   });

@@ -1,6 +1,7 @@
 // 모니터 틀. 640x480 통신 화면을 각진 테두리 안에 두고, 창에 맞춰 키워 가운데에 놓는다.
 // 곡면·번짐·색 번짐은 SVG 필터로 화면 자체에 건다. 줄무늬·잡음·가장자리는 CrtOverlay가 그 위에 덮는다.
 // 효과 강도 0이면 평평한 화면이 된다. 전환 애니메이션은 쓰지 않는다 (style-guide 2.2).
+import { useBarName } from "../game/barName";
 import { BACK, BAR_BACK, BAR_TITLES, barTitle, WAITING } from "../text/frame";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Screen } from "../api/types";
@@ -100,8 +101,14 @@ function useWholeLines(ref: React.RefObject<HTMLElement | null>) {
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el || typeof ResizeObserver === "undefined") return;
+    const atBottom = () => el.scrollTop > 0 && el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+    // 칸이 줄어든 다음에는 맨 아래였는지 알 수 없다. 스크롤될 때마다 적어 둔 것을 본다 (줄기만 해서는 scroll이 오지 않는다)
+    let pinned = atBottom();
+    const onScroll = () => {
+      pinned = atBottom();
+    };
+    el.addEventListener("scroll", onScroll);
     const fit = () => {
-      const pinned = el.scrollTop > 0 && el.scrollHeight - el.scrollTop - el.clientHeight < 24;
       el.style.paddingBottom = `${wholeLinePad(el.clientHeight, parseFloat(getComputedStyle(el).lineHeight))}px`;
       if (pinned) el.scrollTop = el.scrollHeight;
     };
@@ -109,7 +116,10 @@ function useWholeLines(ref: React.RefObject<HTMLElement | null>) {
     const ro = new ResizeObserver(fit);
     // 여백을 바꾸면 안쪽 크기가 변해 다시 불린다. 여백과 상관없는 바깥 크기만 본다
     ro.observe(el, { box: "border-box" });
-    return () => ro.disconnect();
+    return () => {
+      ro.disconnect();
+      el.removeEventListener("scroll", onScroll);
+    };
   }, [ref]);
 }
 
@@ -158,7 +168,9 @@ export function Monitor(props: { screen?: Screen | null; clock?: string | null; 
   useStickToBottom(term);
   usePageKeys(term);
   const curved = p.barrel > 0 && mapUrl !== null;
-  const title = props.screen === undefined ? WAITING : props.screen ? BAR_TITLES[props.screen] : undefined;
+  const opened = useBarName();
+  const base = props.screen === undefined ? WAITING : props.screen ? BAR_TITLES[props.screen] : undefined;
+  const title = base === undefined ? undefined : (opened ?? base);
 
   return (
     <div className="monitor" style={lifted ? { top: lifted.top, height: lifted.height, bottom: "auto", overflow: "visible" } : undefined}>

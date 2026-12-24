@@ -5,7 +5,7 @@ import type { Screen, SessionState, SessionStatePatch, SseEvent } from "../api/t
 import { BAD_SCENE, type FinaleLine } from "../screens/Finale";
 import { lostCarrier } from "./phone";
 import type { View } from "./save";
-import { HALLWAY, WALK_STILL, LAST_LOG_STILL, SCREEN_STILLS, showStill, speakerStill, STILL_ZOOM, TURN_STILL } from "./stills";
+import { HALLWAY, WALK_STILL, LAST_LOG_STILL, LIGHTS_BACK_EVENT, LIGHTS_BACK_SOUND_SEC, LIGHTS_BACK_STILL, SCREEN_STILLS, showStill, speakerStill, STILL_ZOOM, TURN_STILL } from "./stills";
 
 export type LogLine =
   | { kind: "system"; text: string }
@@ -465,8 +465,12 @@ function reduceStory(state: GameState, e: StoryEvent): GameState {
       let stage = e.name === "laptop" || e.name === "tracker_view" ? { ...state.stage, laptop: { ...state.stage.laptop, on: true } } : state.stage;
       const still = SCREEN_STILLS[e.name];
       if (still) stage = showStill(stage, still, state.log.length);
-      if (still === HALLWAY) stage = { ...stage, hallway: { logAt: null } };
-      return { ...state, stage, session: { ...state.session, screen } };
+      if (still !== HALLWAY) return { ...state, stage, session: { ...state.session, screen } };
+      stage = { ...stage, hallway: { logAt: null } };
+      // 대화방에서 바로 집을 나서면 수다는 두고 온다. 나서면서 오간 말(맨 뒤 장면 글)만 현관에 남긴다
+      const from = state.session.screen;
+      const log = from === "chat_room" || ROOM_OVERLAYS.has(from) ? state.log.slice(state.log.map((l) => l.kind === "aside").lastIndexOf(false) + 1) : state.log;
+      return { ...state, stage, log, typing: [], session: { ...state.session, screen } };
     }
     case "letter": {
       // 편지는 방금 도착한 쪽지에 붙어 온다
@@ -487,8 +491,15 @@ function reduceStory(state: GameState, e: StoryEvent): GameState {
     }
     case "choice":
       return { ...state, stage: { ...state.stage, choice: e.options.length ? e.options : null } };
-    case "narration":
-      return { ...state, log: pushLog(state.log, { kind: "aside", text: e.text }) };
+    case "narration": {
+      const log = pushLog(state.log, { kind: "aside", text: e.text });
+      if (e.event_id !== LIGHTS_BACK_EVENT || !state.stage.lights) return { ...state, log };
+      // 전기가 들어온다. 어두운 그림만 걷고, 전화기처럼 플레이어가 보고 있는 것은 그대로 둔다
+      const stage = { ...state.stage, lights: null, turn: null };
+      const dark = stage.still?.id === SCREEN_STILLS.laptop || stage.still?.id === TURN_STILL;
+      // 23번 자리에서 하나씩 사라진 PC방 소리도 천천히 돌아온다
+      return { ...state, log, duck: null, releaseSec: LIGHTS_BACK_SOUND_SEC, stage: dark ? showStill(stage, LIGHTS_BACK_STILL, state.log.length) : stage };
+    }
     case "screen_insert": {
       const log = pushLog(state.log, { kind: "system", text: e.text });
       // 보낸 인물이 붙은 줄은 노트북 대화방에 뜬다. 23번 자리·정전 뒤에는 그대로
