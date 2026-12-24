@@ -100,4 +100,4 @@ cd client && npm run e2e          # 처음부터 엔딩까지 (Playwright). 화�
 
 - 코드, 글, 그림, 소리의 상당 부분을 AI 도구로 만들었다. 설정에 따라 일부 대사는 플레이 중에 모델이 쓰고, 내보내기 전에 검증을 거친다.
 - 글꼴은 Neo둥근모(SIL OFL, `client/public/assets/fonts/OFL.txt`), 음악 재생은 chiptune3(MIT)와 libopenmpt(BSD)를 쓴다.
-- 이 저장소 자체의 라이선스는 아직 정하지 않았다.
+- 이 저장소의 권리는 만든 사람에게 있다. 읽기와 살펴보기 위한 실행만 허락한다 ([LICENSE](LICENSE)).
