@@ -12,7 +12,8 @@ const quiet = (e: SyntheticEvent) => e.stopPropagation();
 export function TourApp({ data = recorded as unknown as TourData, speed }: { data?: TourData; speed?: number }) {
   const [at, setAt] = useState<{ stop: TourStop; n: number }>({ stop: "signup", n: 0 });
   const [player, setPlayer] = useState<TourPlayer | null>(null);
-  const [open, setOpen] = useState(true);
+  // 눕힌 휴대폰에서는 막대가 화면 윗줄을 가려서 접어 둔다
+  const [open, setOpen] = useState(() => window.innerHeight >= 480);
   // 이름을 적은 것만으로 게임을 새로 열지 않게, 고를 때의 이름으로 만든다
   const api = useMemo(
     () => {
