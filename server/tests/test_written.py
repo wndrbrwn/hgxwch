@@ -1669,3 +1669,36 @@ def test_other_uncles_are_not_the_missing_member(said):
 def test_the_missing_member_is_still_found():
     for said in ("아저씨 어디 갔어요", "출근중 아저씨 안 와요?", "아저씨는요?", "은행 아저씨 연락돼요?"):
         assert "chulgeun_missing" in loose_topics(said), said
+
+
+@pytest.mark.parametrize(
+    ("said", "topic"),
+    [
+        ("동생이 많이 다쳤어요", "kin_hurt"),
+        ("엄마가 울고 있어요", "kin_hurt"),
+        ("친구가 죽었어요", "grief"),
+        ("할머니가 돌아가셨어요", "grief"),
+        ("강아지가 죽었어요", "grief"),
+        ("저 친구 한명도 없어요", "lonely"),
+        ("친구가 저 빼고 다 놀러갔어요", "lonely"),
+        ("저 사는게 재미없어요", "self_blame"),
+        ("다 제 잘못 같아요", "self_blame"),
+        ("시험 또 떨어졌어요", "failed"),
+        ("친구랑 싸웠어요", "fought"),
+    ],
+)
+def test_a_players_hard_news_is_never_met_with_a_joke(content, night3, pcbang, said, topic):
+    """힘든 얘기에는 모두가 그 주제의 대사로만 답한다."""
+    for npc_id in ("byeolsatang", "britpop", "chulgeun", "dawn3am", "sysop"):
+        npc = content.characters[npc_id]
+        assert written_line(content, night3, npc, said) in content.smalltalk[npc_id][topic], npc_id
+    for npc_id in ("byeolsatang", "britpop", "dawn3am", "sysop", "eunhasu"):
+        npc = content.characters[npc_id]
+        assert written_line(content, pcbang, npc, said) in content.fallback["act4"].by_npc[npc_id][topic], (
+            npc_id
+        )
+
+
+@pytest.mark.parametrize("said", ["은하수님 동생이 다쳤어요?", "상우 형이 죽었어요?", "친구 없는 사람 손"])
+def test_the_story_is_not_taken_for_the_players_family(said):
+    assert "kin_hurt" not in small_talk(said)
