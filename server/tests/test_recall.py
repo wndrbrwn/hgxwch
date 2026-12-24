@@ -112,7 +112,7 @@ def test_lets_other_words_pass(text):
     [
         ("아직 콧물 나요", "sick"),
         ("목이 칼칼해요", "sick"),
-        ("한숨도 못 잤어요 어제", "sleepy"),
+        ("한숨도 못 잤어요 어제", "no_sleep"),
         ("보일러 고장났어요", "weather"),
         ("라면 끓였어요", "hungry"),
         ("모의고사 망했어요", "exam"),

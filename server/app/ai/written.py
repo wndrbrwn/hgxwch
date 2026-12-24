@@ -20,6 +20,9 @@ from app.game.session import GameSession
 from app.game.topics import (
     AUTHOR,
     BAIT,
+    DODGE_ASK,
+    DODGE_SAY,
+    DODGE_SELF,
     EMERGENCY,
     HOUR,
     HURT,
@@ -37,7 +40,7 @@ from app.game.topics import (
     own_story,
     small_talk,
 )
-from app.textnorm import is_question, squash
+from app.textnorm import is_question, nfkc, squash
 
 # 막이 바뀌어도 그대로인 얘기. 2~3막에서 그 막의 대사가 없으면 1막 것을 쓴다
 _LASTING = (
@@ -102,7 +105,17 @@ _AFTER: dict[tuple[int, str], str] = {
     (3, "how_many_then"): "c_log_meetup_notice",
 }
 # 뜻이 뚜렷한 물음(POINTED) 가운데 그 일이 일어난 뒤에만 쓰는 것
-_POINTED_AFTER = {"her_visit": "ev_222", "behind_who": "c_photo_plus1"}
+_POINTED_AFTER = {
+    "her_visit": "ev_222",
+    "behind_who": "c_photo_plus1",
+    "face_seen": "c_photo_plus1",
+    "keeping": "c_letter_v1",
+    "party_when": "ev_meetup_place",
+    "where_sinchon": "ev_meetup_place",
+    "tall_person": "c_photo_plus1",
+    "album_him": "c_album_retro",
+    "table_seen": "c_count_table",
+}
 # 정체를 묻는 말로 들려도 쓸 수 있는 것. 대사가 모른다고만 하고 아무것도 설명하지 않는다
 _POINTED_ODD = {"how_read", "my_words"}
 # 정체·원인을 물어도 쓸 수 있는 대사. 수를 세거나, 못 읽었다고만 한다
@@ -200,6 +213,33 @@ def own_name_line(content: ContentBundle, s: GameSession, npc: Character, text: 
     if s.act >= 4 or not lines or len(own) < 3 or own in squash(s.handle or "") or is_question(text):
         return None
     return _least_said(s, npc, lines) if own in squash(text) else None
+
+
+# 물음표가 없어도 대답을 바라는 말
+_TELL_ME = re.compile(r"(말|얘기|이야기|설명|대답)?(을|좀)?(해|알려|가르쳐|들려)(줘|주세|주라|봐)")
+# 상대 본인의 일을 묻거나 상대의 것을 보여 달라는 말
+_TO_YOU = re.compile(r"(^|\s)(너|넌|네가|니가|너는|너도|님은|님이|님도|당신)(\s|$)|(좀|한번)\s*(봐도|보여)")
+
+
+def _too_early(content: ContentBundle, s: GameSession, npc: Character, text: str) -> bool:
+    """마지막 밤에, 할 말은 있지만 아직 꺼낼 때가 아닌 주제인가. 모른다고 해 놓고 곧 털어놓지 않게 한다."""
+    acts = content.fallback.get(f"act{s.act}")
+    if s.act < 4 or acts is None:
+        return False
+    lines = acts.by_npc.get(npc.id, {})
+    return any(t in lines and not topic_ready(s, t) for t in loose_topics(text))
+
+
+def last_resort(content: ContentBundle, s: GameSession, npc: Character, text: str) -> str | None:
+    """어느 주제에도 안 걸린 말. 묻는 말이면 모른다고, 본인 일이면 나중에, 아니면 들었다고 한다."""
+    if not squash(text):
+        return None
+    topic = DODGE_SAY
+    if is_question(text) or _TELL_ME.search(squash(text)):
+        own = npc.called_in(text) or _TO_YOU.search(nfkc(text)) or _too_early(content, s, npc, text)
+        topic = DODGE_SELF if own else DODGE_ASK
+    lines = _lines_for(content, s, npc, topic)
+    return _least_said(s, npc, lines) if lines else None
 
 
 def author_line(

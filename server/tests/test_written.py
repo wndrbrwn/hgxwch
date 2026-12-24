@@ -14,7 +14,7 @@ from app.ai.humanizer import Humanizer
 from app.ai.ownwords import keep_own_words
 from app.ai.style import broken
 from app.ai.validator import ValidationContext
-from app.ai.written import chat_line, hurt_line, own_name_line, real_name_line, written_line
+from app.ai.written import chat_line, hurt_line, last_resort, own_name_line, real_name_line, written_line
 from app.content import load_content
 from app.content.loader import default_content_dir
 from app.game import SessionStore
@@ -22,6 +22,9 @@ from app.game.session import ChatLine
 from app.game.topics import (
     AUTHOR,
     BAIT,
+    DODGE_ASK,
+    DODGE_SAY,
+    DODGE_SELF,
     HOUR,
     LISTEN,
     MODERN,
@@ -149,6 +152,9 @@ def test_every_small_talk_line_is_clean(content):
             SHRUG,
             TOLD,
             BAIT,
+            DODGE_ASK,
+            DODGE_SAY,
+            DODGE_SELF,
         }, npc
         ctx = ValidationContext(
             npc_id=npc, forbidden_terms=tuple(names), others=others_of(content, npc), player_text="카톡 해요"
@@ -1486,3 +1492,221 @@ def test_the_letter_joke_is_not_a_request_for_a_funny_story():
     assert "funny" not in small_talk("그때 편지 농담 니가 했더라")
     assert "that_night" in loose_topics("그때 편지 농담 니가 했더라")
     assert "funny" in small_talk("농담 하나 해줘요")
+
+
+@pytest.mark.parametrize(
+    ("said", "topic"),
+    [
+        ("번개 몇시에요", "party_when"),
+        ("저 그 사람 알아요", "knew_him"),
+        ("저도 그때 거절했어요", "i_refused"),
+        ("별사탕님 울어요?", "crying"),
+        ("답장이 없어요", "no_answer_back"),
+        ("이름 바꾸는거 어떻게 해요", "handle_how"),
+    ],
+)
+def test_more_plain_questions_are_heard(said, topic):
+    assert topic in small_talk(said)
+
+
+@pytest.mark.parametrize(
+    ("said", "topic"),
+    [("무서우세요?", "crying"), ("저 울어요", "crying"), ("지금 몇시에요", "party_when")],
+)
+def test_more_near_misses_are_not_heard(said, topic):
+    assert topic not in small_talk(said)
+
+
+def test_the_meetup_hour_is_told_only_after_the_notice(content, night3):
+    npc = content.characters["britpop"]
+    lines = content.smalltalk["britpop"]["party_when"]
+    night3.events_done.discard("ev_meetup_place")
+    assert written_line(content, night3, npc, "번개 몇시에요") not in lines
+    night3.events_done.add("ev_meetup_place")
+    assert written_line(content, night3, npc, "번개 몇시에요") in lines
+
+
+def test_unheard_words_get_a_fitting_last_answer(content, night3, pcbang):
+    """주제표에 없는 말에도 묻는 말에는 모른다고, 하는 말에는 들었다고 한다. 네 번까지는 되풀이하지 않는다."""
+    for s, table in ((night3, content.smalltalk), (pcbang, content.fallback["act4"].by_npc)):
+        for npc_id, topics in table.items():
+            if "dodge_ask" not in topics:
+                continue
+            npc = content.characters[npc_id]
+            assert last_resort(content, s, npc, "그날 왜 그랬어요?") in topics["dodge_ask"]
+            for said in ("너는 왜 그랬어?", "수첩 좀 봐도 돼요?", f"{npc.handle}님 뭐라고 치려고 했어요"):
+                assert last_resort(content, s, npc, said) in topics["dodge_self"], said
+            assert last_resort(content, s, npc, "행운 필요없는데") in topics["dodge_say"]
+            assert last_resort(content, s, npc, "  ") is None
+    npc, heard = content.characters["britpop"], []
+    for _ in content.smalltalk["britpop"]["dodge_say"]:
+        heard.append(last_resort(content, night3, npc, "행운 필요없는데"))
+        night3.chat_log.append(ChatLine(npc.handle, heard[-1]))
+    assert len(set(heard)) == len(heard)
+
+
+def test_every_member_has_last_answers(content):
+    for npc_id in ("byeolsatang", "britpop", "chulgeun", "dawn3am", "sysop"):
+        assert {"dodge_ask", "dodge_say", "dodge_self"} <= set(content.smalltalk[npc_id])
+    for npc_id in ("byeolsatang", "britpop", "dawn3am", "sysop", "eunhasu"):
+        assert {"dodge_ask", "dodge_say", "dodge_self"} <= set(content.fallback["act4"].by_npc[npc_id])
+
+
+@pytest.mark.parametrize(
+    ("said", "topic", "wrong"),
+    [
+        ("문 잠갔어요", "locked_up", "door_open"),
+        ("런던 시간으로 몇시에요", "london_time", "what_time"),
+        ("사진 속 사람 얼굴 보여요?", "face_seen", "photo_ask"),
+        ("부스에 가봐도 돼요?", "visit_booth", "may_i"),
+        ("저 여기 와도 되는거죠", "newbie", "may_i"),
+    ],
+)
+def test_look_alike_questions_go_to_the_right_topic(said, topic, wrong):
+    heard = small_talk(said)
+    assert topic in heard and wrong not in heard
+
+
+@pytest.mark.parametrize(
+    ("said", "topic"), [("이제 몇명 남았어요", "vanish"), ("저 회사에서 짤릴거 같아요", "hard_day")]
+)
+def test_grave_words_do_not_get_a_playful_filler(said, topic):
+    assert topic in small_talk(said)
+
+
+@pytest.mark.parametrize("said", ["담배 피우세요?", "강아지 키우세요?", "밤 새우세요?", "컴퓨터 배우세요?"])
+def test_smoking_or_raising_a_dog_is_not_crying(said):
+    assert "crying" not in small_talk(said)
+    assert "crying" not in loose_topics(said)
+
+
+@pytest.mark.parametrize(
+    ("said", "topic"),
+    [
+        ("은하수님 화났어요?", "angry_her"),
+        ("나가는 문 잠겼어요?", "door_locked"),
+        ("다들 왜 저를 봐요", "why_stare"),
+        ("은하수님 저 기억해요?", "recall_me"),
+        ("십분 남았어요", "minutes_left"),
+        ("폭죽소리 났어요", "fireworks"),
+        ("저 막차 놓친거 같아요", "last_train"),
+        ("자리 바꿔도 돼요?", "swap_seat"),
+    ],
+)
+def test_pc_bang_questions_are_answered_by_everyone(content, pcbang, said, topic):
+    assert topic in loose_topics(said)
+    for npc_id in ("byeolsatang", "britpop", "dawn3am", "sysop", "eunhasu"):
+        lines = content.fallback["act4"].by_npc[npc_id]
+        got = written_line(content, pcbang, content.characters[npc_id], said)
+        assert got in lines[topic], (npc_id, got)
+
+
+def test_asking_for_a_story_is_not_met_with_heard_you(content, night3):
+    npc = content.characters["britpop"]
+    assert last_resort(content, night3, npc, "그 얘기 좀 해줘요") in content.smalltalk["britpop"]["dodge_ask"]
+
+
+def test_asking_why_nobody_stopped_it_is_about_that_night():
+    assert "why_silent" in loose_topics("왜 아무도 안 말렸어요")
+    assert "no_reply" not in small_talk("왜 아무도 안 말렸어요")
+
+
+def test_the_last_night_does_not_repeat_its_stock_answers(content, pcbang):
+    """PC방에서는 절반쯤이 기본 대답으로 간다. 네 번까지는 같은 말을 하지 않는다."""
+    for npc_id in ("byeolsatang", "britpop", "dawn3am", "sysop", "eunhasu"):
+        npc = content.characters[npc_id]
+        for said in ("그날 왜 그랬어요?", "행운 필요없는데"):
+            heard = []
+            for _ in range(4):
+                heard.append(last_resort(content, pcbang, npc, said))
+                pcbang.chat_log.append(ChatLine(npc.handle, heard[-1]))
+            assert len(set(heard)) == 4, (npc_id, heard)
+
+
+def test_a_member_does_not_deny_what_they_will_soon_confess(content, pcbang):
+    """고백 전에 경찰 얘기를 물으면 모른다고 하지 않고 미룬다."""
+    pcbang.events_done.discard("ev_confront")
+    for npc_id in ("sysop", "dawn3am", "britpop"):
+        npc = content.characters[npc_id]
+        assert written_line(content, pcbang, npc, "경찰에 신고는 했어요?") is None
+        got = last_resort(content, pcbang, npc, "경찰에 신고는 했어요?")
+        assert got in content.fallback["act4"].by_npc[npc_id]["dodge_self"]
+
+
+@pytest.mark.parametrize(
+    ("said", "wrong"),
+    [
+        ("기차표 봤어요?", "table_seen"),
+        ("시간표 봤어요", "table_seen"),
+        ("동생이 울어요", "crying"),
+        ("번호표 뽑았어요", "letter_v2"),
+        ("차표 버렸어요", "table_erased"),
+    ],
+)
+def test_everyday_words_do_not_hide_a_story_word(said, wrong):
+    assert wrong not in small_talk(said)
+    assert wrong not in loose_topics(said)
+
+
+def test_the_real_ones_are_still_heard():
+    assert "table_seen" in small_talk("시삽님 표 봤어요?")
+    assert "table_erased" in loose_topics("시삽님 표 지웠어요?")
+    assert "crying" in small_talk("세시님 우세요?")
+
+
+@pytest.mark.parametrize("said", ["강아지가 죽었어요", "고양이가 어제 하늘나라 갔어요", "금붕어 죽었어요"])
+def test_a_dead_pet_is_grief_not_a_cute_animal(said):
+    assert "grief" in small_talk(said) and "pet" not in small_talk(said)
+
+
+@pytest.mark.parametrize(
+    "said", ["우체부 아저씨 왔어요", "옆집 아저씨 어디 갔어요", "경비아저씨가 안 보여요"]
+)
+def test_other_uncles_are_not_the_missing_member(said):
+    assert "chulgeun_missing" not in loose_topics(said)
+
+
+def test_the_missing_member_is_still_found():
+    for said in ("아저씨 어디 갔어요", "출근중 아저씨 안 와요?", "아저씨는요?", "은행 아저씨 연락돼요?"):
+        assert "chulgeun_missing" in loose_topics(said), said
+
+
+@pytest.mark.parametrize(
+    ("said", "topic"),
+    [
+        ("동생이 많이 다쳤어요", "kin_hurt"),
+        ("엄마가 울고 있어요", "kin_hurt"),
+        ("친구가 죽었어요", "grief"),
+        ("할머니가 돌아가셨어요", "grief"),
+        ("강아지가 죽었어요", "grief"),
+        ("저 친구 한명도 없어요", "lonely"),
+        ("친구가 저 빼고 다 놀러갔어요", "lonely"),
+        ("저 사는게 재미없어요", "self_blame"),
+        ("다 제 잘못 같아요", "self_blame"),
+        ("시험 또 떨어졌어요", "failed"),
+        ("친구랑 싸웠어요", "fought"),
+    ],
+)
+def test_a_players_hard_news_is_never_met_with_a_joke(content, night3, pcbang, said, topic):
+    """힘든 얘기에는 모두가 그 주제의 대사로만 답한다."""
+    for npc_id in ("byeolsatang", "britpop", "chulgeun", "dawn3am", "sysop"):
+        npc = content.characters[npc_id]
+        assert written_line(content, night3, npc, said) in content.smalltalk[npc_id][topic], npc_id
+    for npc_id in ("byeolsatang", "britpop", "dawn3am", "sysop", "eunhasu"):
+        npc = content.characters[npc_id]
+        assert written_line(content, pcbang, npc, said) in content.fallback["act4"].by_npc[npc_id][topic], (
+            npc_id
+        )
+
+
+@pytest.mark.parametrize("said", ["은하수님 동생이 다쳤어요?", "상우 형이 죽었어요?", "친구 없는 사람 손"])
+def test_the_story_is_not_taken_for_the_players_family(said):
+    assert "kin_hurt" not in small_talk(said)
+
+
+def test_a_sleepless_player_is_not_told_to_stay_up(content, night3):
+    npc = content.characters["byeolsatang"]
+    assert (
+        written_line(content, night3, npc, "한숨도 못 잤어요 어제")
+        in content.smalltalk["byeolsatang"]["no_sleep"]
+    )
