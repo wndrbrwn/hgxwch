@@ -60,7 +60,7 @@ function tone(freq: number, sec: number, gain: number, type: OscillatorType = "s
 }
 
 /** 창밖 골목 발소리 하나. pan은 -1(왼쪽)~1 */
-export const footstep = (pan: number, dress: boolean) => noise(dress ? 520 : 240, dress ? 0.07 : 0.1, 0.12, 0, 1.2, Math.max(-1, Math.min(1, pan)));
+export const footstep = (pan: number, dress: boolean, level = 1) => noise(dress ? 520 : 240, dress ? 0.07 : 0.1, 0.12 * level, 0, 1.2, Math.max(-1, Math.min(1, pan)));
 /** 장판 위 내 발소리 */
 export const mySteps = () => noise(140, 0.09, 0.1, 0, 0.7);
 /** 화면에 새 글이 올라왔을 때 본체 스피커 */

@@ -52,10 +52,10 @@ export interface SceneDef {
 export const SCENE_FPS = 15;
 export const SIGN_FONT = '"NeoDunggeunmo", "HgxSymbols", "GulimChe", monospace';
 
-export function SceneCanvas(props: { def: SceneDef; className?: string; label: string; fallback?: ReactNode }) {
+export function SceneCanvas(props: { def: SceneDef; className?: string; label: string; /** 직접 움직이는 장면은 부드럽게 그린다 */ fps?: number; fallback?: ReactNode }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [failed, setFailed] = useState(false);
-  const { def } = props;
+  const { def, fps = SCENE_FPS } = props;
   const restored = useGlRestore(ref);
   useEffect(() => {
     const canvas = ref.current;
@@ -86,17 +86,17 @@ export function SceneCanvas(props: { def: SceneDef; className?: string; label: s
       const loop = (now: number) => {
         raf = requestAnimationFrame(loop);
         if (t0 < 0) t0 = now;
-        const n = Math.floor(((now - t0) / 1000) * SCENE_FPS);
+        const n = Math.floor(((now - t0) / 1000) * fps);
         if (drawnAt) {
           // 그리고 난 다음 장이 늦게 왔으면 그만큼 비싼 장면이다. 다른 일이 밀리지 않게 세 배 쉬고 그린다
           const cost = now - drawnAt;
-          restUntil = cost > 45 ? now + Math.min(1500, cost * 3) : 0;
+          restUntil = fps === SCENE_FPS && cost > 45 ? now + Math.min(1500, cost * 3) : 0;
           drawnAt = 0;
         }
         if (n === last || document.hidden || now < restUntil) return;
         last = n;
         size();
-        const t = n / SCENE_FPS;
+        const t = n / fps;
         const f = frame(t, Math.max(0, Math.min(0.2, t - prev)));
         prev = t;
         eng.draw(f.scene, f.items);
@@ -114,7 +114,7 @@ export function SceneCanvas(props: { def: SceneDef; className?: string; label: s
       cancelAnimationFrame(raf);
       engine?.dispose();
     };
-  }, [def, restored]);
+  }, [def, fps, restored]);
   if (failed) return <>{props.fallback ?? null}</>;
   return <canvas ref={ref} className={props.className} role="img" aria-label={props.label} />;
 }
