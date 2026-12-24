@@ -1463,3 +1463,19 @@ def test_claiming_a_rule_as_ones_own_words_is_not_asking_the_author(content, nig
     lines = content.smalltalk["dawn3am"]["my_words"]
     assert written_line(content, night3, npc, "10번 이거 내가 쓴 말인데") in lines
     assert written_line(content, night3, npc, "10번 이거 누가 쓴 말이에요?") not in lines
+
+
+@pytest.mark.parametrize(
+    ("said", "topic"),
+    [
+        ("어디 앉아요", "sit"),
+        ("지금 몇 명이에요?", "head_count"),
+        ("HGXWCH가 뭐에요", "hgxwch_who"),
+        ("은하수님 울어요?", "crying"),
+        ("편지 태워요", "letter_burn"),
+    ],
+)
+def test_everyone_at_the_pcbang_answers_plain_questions(content, pcbang, said, topic):
+    for npc_id in ("byeolsatang", "britpop", "dawn3am", "sysop", "eunhasu"):
+        line = written_line(content, pcbang, content.characters[npc_id], said)
+        assert line in content.fallback["act4"].by_npc[npc_id][topic], (npc_id, line)

@@ -106,7 +106,7 @@ _POINTED_AFTER = {"her_visit": "ev_222", "behind_who": "c_photo_plus1"}
 # 정체를 묻는 말로 들려도 쓸 수 있는 것. 대사가 모른다고만 하고 아무것도 설명하지 않는다
 _POINTED_ODD = {"how_read", "my_words"}
 # 정체·원인을 물어도 쓸 수 있는 대사. 수를 세거나, 못 읽었다고만 한다
-_NO_ANSWER = {"hgxwch_count", "struck_13"}
+_NO_ANSWER = {"hgxwch_who", "hgxwch_count", "struck_13"}
 # 그 일이 일어난 뒤에는 쓰지 않는 대사. 다 털어놓은 자리에서 '그 이름 어디서 봤어'라고 되묻지 않는다
 _BEFORE: dict[tuple[int, str], str] = {(4, "sangwoo"): "ev_confront"}
 MAX_HEARD = 32  # 긴 말은 주제 하나로 볼 수 없다
