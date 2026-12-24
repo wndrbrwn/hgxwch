@@ -1702,3 +1702,11 @@ def test_a_players_hard_news_is_never_met_with_a_joke(content, night3, pcbang, s
 @pytest.mark.parametrize("said", ["은하수님 동생이 다쳤어요?", "상우 형이 죽었어요?", "친구 없는 사람 손"])
 def test_the_story_is_not_taken_for_the_players_family(said):
     assert "kin_hurt" not in small_talk(said)
+
+
+def test_a_sleepless_player_is_not_told_to_stay_up(content, night3):
+    npc = content.characters["byeolsatang"]
+    assert (
+        written_line(content, night3, npc, "한숨도 못 잤어요 어제")
+        in content.smalltalk["byeolsatang"]["no_sleep"]
+    )
