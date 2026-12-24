@@ -1565,3 +1565,10 @@ def test_every_member_has_last_answers(content):
 def test_look_alike_questions_go_to_the_right_topic(said, topic, wrong):
     heard = small_talk(said)
     assert topic in heard and wrong not in heard
+
+
+@pytest.mark.parametrize(
+    ("said", "topic"), [("이제 몇명 남았어요", "vanish"), ("저 회사에서 짤릴거 같아요", "hard_day")]
+)
+def test_grave_words_do_not_get_a_playful_filler(said, topic):
+    assert topic in small_talk(said)
