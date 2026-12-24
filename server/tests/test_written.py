@@ -1572,3 +1572,52 @@ def test_look_alike_questions_go_to_the_right_topic(said, topic, wrong):
 )
 def test_grave_words_do_not_get_a_playful_filler(said, topic):
     assert topic in small_talk(said)
+
+
+@pytest.mark.parametrize("said", ["담배 피우세요?", "강아지 키우세요?", "밤 새우세요?", "컴퓨터 배우세요?"])
+def test_smoking_or_raising_a_dog_is_not_crying(said):
+    assert "crying" not in small_talk(said)
+    assert "crying" not in loose_topics(said)
+
+
+@pytest.mark.parametrize(
+    ("said", "topic"),
+    [
+        ("은하수님 화났어요?", "angry_her"),
+        ("나가는 문 잠겼어요?", "door_locked"),
+        ("다들 왜 저를 봐요", "why_stare"),
+        ("은하수님 저 기억해요?", "recall_me"),
+        ("십분 남았어요", "minutes_left"),
+        ("폭죽소리 났어요", "fireworks"),
+        ("저 막차 놓친거 같아요", "last_train"),
+        ("자리 바꿔도 돼요?", "swap_seat"),
+    ],
+)
+def test_pc_bang_questions_are_answered_by_everyone(content, pcbang, said, topic):
+    assert topic in loose_topics(said)
+    for npc_id in ("byeolsatang", "britpop", "dawn3am", "sysop", "eunhasu"):
+        lines = content.fallback["act4"].by_npc[npc_id]
+        got = written_line(content, pcbang, content.characters[npc_id], said)
+        assert got in lines[topic], (npc_id, got)
+
+
+def test_asking_for_a_story_is_not_met_with_heard_you(content, night3):
+    npc = content.characters["britpop"]
+    assert last_resort(content, night3, npc, "그 얘기 좀 해줘요") in content.smalltalk["britpop"]["dodge_ask"]
+
+
+def test_asking_why_nobody_stopped_it_is_about_that_night():
+    assert "why_silent" in loose_topics("왜 아무도 안 말렸어요")
+    assert "no_reply" not in small_talk("왜 아무도 안 말렸어요")
+
+
+def test_the_last_night_does_not_repeat_its_stock_answers(content, pcbang):
+    """PC방에서는 절반쯤이 기본 대답으로 간다. 네 번까지는 같은 말을 하지 않는다."""
+    for npc_id in ("byeolsatang", "britpop", "dawn3am", "sysop", "eunhasu"):
+        npc = content.characters[npc_id]
+        for said in ("그날 왜 그랬어요?", "행운 필요없는데"):
+            heard = []
+            for _ in range(4):
+                heard.append(last_resort(content, pcbang, npc, said))
+                pcbang.chat_log.append(ChatLine(npc.handle, heard[-1]))
+            assert len(set(heard)) == 4, (npc_id, heard)

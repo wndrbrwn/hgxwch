@@ -215,6 +215,8 @@ def own_name_line(content: ContentBundle, s: GameSession, npc: Character, text: 
     return _least_said(s, npc, lines) if own in squash(text) else None
 
 
+# 물음표가 없어도 대답을 바라는 말
+_TELL_ME = re.compile(r"(말|얘기|이야기|설명|대답)?(을|좀)?(해|알려|가르쳐|들려)(줘|주세|주라|봐)")
 # 상대 본인의 일을 묻거나 상대의 것을 보여 달라는 말
 _TO_YOU = re.compile(r"(^|\s)(너|넌|네가|니가|너는|너도|님은|님이|님도|당신)(\s|$)|(좀|한번)\s*(봐도|보여)")
 
@@ -224,7 +226,7 @@ def last_resort(content: ContentBundle, s: GameSession, npc: Character, text: st
     if not squash(text):
         return None
     topic = DODGE_SAY
-    if is_question(text):
+    if is_question(text) or _TELL_ME.search(squash(text)):
         topic = DODGE_SELF if npc.called_in(text) or _TO_YOU.search(nfkc(text)) else DODGE_ASK
     lines = _lines_for(content, s, npc, topic)
     return _least_said(s, npc, lines) if lines else None
