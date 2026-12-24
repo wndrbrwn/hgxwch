@@ -119,7 +119,7 @@ threads:
     until: "02:10"
     cast: [byeolsatang, britpop, sysop]
     lines:
-      - { npc: byeolsatang, text: "생일 달력 고치는 중인데용 1월이 텅 비었어용", gap: 6 }
+      - { npc: byeolsatang, text: "생일 달력 고치는 중인데용 1월은 시삽님 혼자에용", gap: 6 }
       - { npc: britpop, text: "1월에 태어난 사람들은 통신을 안 하나 봄", gap: 4 }
       - { npc: sysop, text: "표본이 작음.", gap: 3 }
       - { npc: byeolsatang, text: "근데 12월 21일에 별표가 있는데 누구껀지 모르겠엉", gap: 7 }

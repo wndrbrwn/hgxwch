@@ -192,7 +192,7 @@ threads:
       - { npc: byeolsatang, text: "{handle}님 방은 이제 따뜻해용?", gap: 4 }
       - { npc: sysop, text: "모니터 앞은 평균 2도 높음.", gap: 5 }
       - { npc: byeolsatang, text: "그래서 다들 여기 있나봐용ㅋㅋ", gap: 4 }
-    answer: "수면양말 두 개 신어용! 저 지금 그래용"
+    answer: "양말 두 켤레 겹쳐 신어용! 저 지금 그래용"
 
   # --- 아르바이트 ---
   - id: ch_recall_work
