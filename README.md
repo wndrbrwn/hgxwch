@@ -26,7 +26,7 @@
 ```
 플레이어 말 → 주제 분류(키워드) → 써 둔 대사 ─ 있으면 그대로
                                      └ 없으면 → 모델 → 검증기 → 통과하면 전송
-                                                          └ 걸리면 → 대체 대사
+                                                          └ 걸리면 → 다시(로컬 2회, 배포 1회) → 대체 대사
 ```
 
 - 단서, 비밀 공개, 규칙 위반, 엔딩은 전부 코드 조건으로 판정한다. 모델 출력은 게임 상태를 바꾸지 못한다.
@@ -69,12 +69,20 @@ npm ci
 npm run dev
 ```
 
-로컬 모델을 쓰려면 Ollama를 띄우고 `.env.example`을 `.env`로 복사한다.
+로컬 모델을 쓰려면 Ollama를 띄우고 `ollama pull qwen2.5:3b`로 받은 뒤, 서버를 이렇게 켠다. `.env`는 `docker compose`로 켤 때만 읽는다.
+
+```bash
+cd server
+LLM_PROVIDER=ollama LLM_MODEL=qwen2.5:3b CONTENT_DIR=../content uv run uvicorn app.main:app --port 8000
+```
+
+테스트:
 
 ```bash
 cd server && uv run pytest -q     # 서버 테스트
 cd client && npm test             # 화면 테스트
-cd client && npm run e2e          # 처음부터 엔딩까지 (Playwright)
+cd client && npx playwright install chromium   # e2e를 처음 돌릴 때 한 번
+cd client && npm run e2e          # 처음부터 엔딩까지 (Playwright). 화면 서버는 끄고 돌린다
 ```
 
 ## 폴더
