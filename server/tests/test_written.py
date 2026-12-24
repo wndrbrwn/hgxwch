@@ -14,7 +14,7 @@ from app.ai.humanizer import Humanizer
 from app.ai.ownwords import keep_own_words
 from app.ai.style import broken
 from app.ai.validator import ValidationContext
-from app.ai.written import chat_line, hurt_line, real_name_line, written_line
+from app.ai.written import chat_line, hurt_line, own_name_line, real_name_line, written_line
 from app.content import load_content
 from app.content.loader import default_content_dir
 from app.game import SessionStore
@@ -25,6 +25,7 @@ from app.game.topics import (
     HOUR,
     LISTEN,
     MODERN,
+    OWN_NAME,
     REAL_NAME,
     SHRUG,
     SMALL_TALK,
@@ -138,6 +139,7 @@ def test_every_small_talk_line_is_clean(content):
         assert set(topics) <= {
             *SMALL_TALK,
             MODERN,
+            OWN_NAME,
             REAL_NAME,
             AUTHOR,
             HOUR,
@@ -1397,3 +1399,67 @@ def test_frequent_questions_are_answered_without_the_model(content, s, act, text
         s.clues.add(clue)
     for npc in room:
         assert written_line(content, s, content.characters[npc], text), npc
+
+
+@pytest.mark.parametrize(
+    ("said", "topic"),
+    [
+        ("저 이거 지워도 되나요", "erase_it"),
+        ("제가 쓰다 지운거 보여요?", "erased_seen"),
+        ("이거 제가 쓴 말이에요", "my_words"),
+        ("저 보낼 사람 7명도 없는데", "no_seven"),
+        ("HGXWCH 어떻게 읽어요", "how_read"),
+        ("안 보내면 죽어요?", "letter_skip"),
+        ("저 내일 또 올게요", "see_you"),
+        ("왜 98%에서 끊겨요", "stuck_98"),
+        ("번개 공지 아무도 안 올렸어요?", "party_notice"),
+        ("은하수님 무슨 일 하세요?", "about_her"),
+        ("아직 저녁 안먹었어요", "no_dinner"),
+        ("괜찮아 화 안났어", "not_angry"),
+        ("저한테 하신 말이에요?", "to_me"),
+        ("7의 제곱이네요 49", "seven_square"),
+    ],
+)
+def test_plain_questions_are_heard(said, topic):
+    assert topic in small_talk(said)
+
+
+@pytest.mark.parametrize(
+    ("said", "topic"),
+    [
+        ("오늘은 아무도 안 자네", "no_reply"),
+        ("공지 아무도 안 올렸어요?", "no_reply"),
+        ("은하수님 원래 반말해요?", "casual"),
+        ("이거 어제 쓴 거예요", "my_words"),
+        ("이거 제가 쓴 거 아니에요", "my_words"),
+        ("아저씨 접속 위치가 이상해요", "his_place"),
+    ],
+)
+def test_near_misses_are_not_heard(said, topic):
+    assert topic not in small_talk(said)
+
+
+def test_her_visit_is_talked_about_only_after_it_happened(content, s):
+    npc = content.characters["byeolsatang"]
+    lines = content.smalltalk["byeolsatang"]["her_visit"]
+    s.events_done.discard("ev_222")
+    assert written_line(content, s, npc, "방금 은하수님 왔었어요?") not in lines
+    s.events_done.add("ev_222")
+    assert written_line(content, s, npc, "방금 은하수님 왔었어요?") in lines
+
+
+def test_own_real_name_is_waved_off_without_repeating_it(content, s):
+    s.real_name, s.handle = "오세린", "돋보기"
+    for npc_id in ("byeolsatang", "britpop", "chulgeun", "dawn3am", "sysop"):
+        npc = content.characters[npc_id]
+        line = own_name_line(content, s, npc, "저는 오세린이에요")
+        assert line in content.smalltalk[npc_id]["said_name"] and "세린" not in line
+        assert own_name_line(content, s, npc, "저는 돋보기예요") is None
+        assert own_name_line(content, s, npc, "오세린이 누구예요?") is None
+
+
+def test_claiming_a_rule_as_ones_own_words_is_not_asking_the_author(content, night3):
+    npc = content.characters["dawn3am"]
+    lines = content.smalltalk["dawn3am"]["my_words"]
+    assert written_line(content, night3, npc, "10번 이거 내가 쓴 말인데") in lines
+    assert written_line(content, night3, npc, "10번 이거 누가 쓴 말이에요?") not in lines

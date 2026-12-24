@@ -70,6 +70,7 @@ python -m evals.run --suite leak_attacks --npc sysop
 ```bash
 python -m evals.compare_models      # Workers AI 모델 3개. 키가 없으면 미측정, 한 번에 2,000 Neurons를 넘기 전에 멈춤
 python -m evals.coverage --missing  # 대본의 말 가운데 써 둔 대답이 없는 것 (모델을 부르지 않음)
+python -m evals.coverage --show --lines 파일  # 모델 없이 회원마다 실제로 할 대답. 파일은 한 줄에 `막|말`, `?`가 붙으면 대체 대사
 ```
 
 ## 5. 블라인드 플레이 테스트
