@@ -1546,3 +1546,18 @@ def test_every_member_has_last_answers(content):
         assert {"dodge_ask", "dodge_say"} <= set(content.smalltalk[npc_id])
     for npc_id in ("byeolsatang", "britpop", "dawn3am", "sysop", "eunhasu"):
         assert {"dodge_ask", "dodge_say"} <= set(content.fallback["act4"].by_npc[npc_id])
+
+
+@pytest.mark.parametrize(
+    ("said", "topic", "wrong"),
+    [
+        ("문 잠갔어요", "locked_up", "door_open"),
+        ("런던 시간으로 몇시에요", "london_time", "what_time"),
+        ("사진 속 사람 얼굴 보여요?", "face_seen", "photo_ask"),
+        ("부스에 가봐도 돼요?", "visit_booth", "may_i"),
+        ("저 여기 와도 되는거죠", "newbie", "may_i"),
+    ],
+)
+def test_look_alike_questions_go_to_the_right_topic(said, topic, wrong):
+    heard = small_talk(said)
+    assert topic in heard and wrong not in heard

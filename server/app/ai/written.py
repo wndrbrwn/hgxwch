@@ -107,6 +107,8 @@ _AFTER: dict[tuple[int, str], str] = {
 _POINTED_AFTER = {
     "her_visit": "ev_222",
     "behind_who": "c_photo_plus1",
+    "face_seen": "c_photo_plus1",
+    "keeping": "c_letter_v1",
     "party_when": "ev_meetup_place",
     "where_sinchon": "ev_meetup_place",
     "tall_person": "c_photo_plus1",
