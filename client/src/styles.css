@@ -433,6 +433,23 @@ body,
   width: 15vh;
   transform: rotate(5deg);
 }
+/* 세로로 긴 창(휴대폰): 로고가 녹화 표시 줄에 겹치지 않게 그 아래에 두고, 시각은 꺾지 않는다 */
+.title-osd > span:first-child {
+  flex: none;
+}
+@media (max-aspect-ratio: 1/1) {
+  .title {
+    font-size: 24px;
+    word-break: keep-all;
+  }
+  .title-logo {
+    width: 82vw;
+    margin-top: 1vh;
+  }
+  .title-osd {
+    gap: 2ch;
+  }
+}
 
 /* VHS 틀 (vhs/ 이미지 + public/assets/vhs/vhs_overlay.css의 .vhs) */
 .vhs-frame {
