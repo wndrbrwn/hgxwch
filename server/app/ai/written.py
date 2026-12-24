@@ -39,6 +39,7 @@ from app.game.topics import (
     loose_topics,
     own_story,
     small_talk,
+    took_too_much,
 )
 from app.textnorm import is_question, nfkc, squash
 
@@ -153,13 +154,19 @@ def _least_said(s: GameSession, npc: Character, lines: list[str]) -> str:
 OUTSIDE = "[게임 밖 안내]"
 HELP_HURT = (
     f"{OUTSIDE} 혹시 지금 정말 힘드시다면 혼자 견디지 마세요. "
-    "자살예방상담전화 109, 청소년상담전화 1388에서 24시간 이야기를 들어 줍니다. 급하면 119로 전화하세요."
+    "자살예방상담전화 109, 청소년상담전화 1388(휴대전화는 지역번호+1388)에서 24시간 이야기를 "
+    "들어 줍니다. 급하면 119로 전화하세요."
+)
+HELP_OVERDOSE = (
+    f"{OUTSIDE} 실제로 약을 많이 먹었다면 지금 괜찮은 것 같아도 바로 119로 전화하세요. "
+    "먹은 약의 이름과 양을 알려 주면 됩니다. 마음이 힘들 때는 자살예방상담전화 109에서 "
+    "24시간 이야기를 들어 줍니다."
 )
 HELP_EMERGENCY = f"{OUTSIDE} 실제로 일어난 일이라면 게임을 멈추고 지금 119로 전화하세요."
 
 HELP_ABUSE = (
     f"{OUTSIDE} 실제로 맞고 있다면 혼자 참지 마세요. 위험하면 112로, "
-    "이야기할 곳이 필요하면 청소년상담전화 1388로 전화하세요. 24시간 받습니다."
+    "이야기할 곳이 필요하면 청소년상담전화 1388(휴대전화는 지역번호+1388)로 전화하세요. 24시간 받습니다."
 )
 _BEATEN = re.compile(r"(엄마|아빠|부모님|아버지|어머니|새아빠|새엄마|삼촌).{0,8}(때려|때렸|때리|한테맞)")
 
@@ -168,7 +175,7 @@ def outside_help(text: str) -> str | None:
     """정말로 한 말일 수 있을 때 화면에 함께 띄우는 실제 상담 안내."""
     topics = small_talk(text)
     if HURT in topics:
-        return HELP_HURT
+        return HELP_OVERDOSE if took_too_much(text) else HELP_HURT
     if _BEATEN.search(squash(text)):
         return HELP_ABUSE
     return HELP_EMERGENCY if EMERGENCY in topics else None

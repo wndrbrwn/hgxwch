@@ -990,6 +990,76 @@ def test_repeated_question_marks_get_the_same_answer_again(content, s):
     assert chat_line(content, s, npc, "?") == line
 
 
+OVERDOSED = [
+    "저 약 많이 먹었어요",
+    "약을 너무 많이 먹었어",
+    "수면제 한꺼번에 많이 먹었어요",
+    "진통제 30알 먹었어요",
+    "약 한 움큼 삼켰어요",
+    "약 다 털어넣었어",
+    "엄마가 약을 많이 드셨어요",
+    "농약 마셨어요",
+]
+HURTING = [
+    "손목에 상처 있어요",
+    "손목 그었어요",
+    "칼로 팔 그었어",
+    "그냥 다 그만하고 싶어요",
+    "약 많이 먹으면 죽어요?",
+]
+FINE = [
+    "감기약 먹었어요",
+    "약 먹고 잘게요",
+    "약 먹고 잤어요",
+    "감기약 먹고 푹 잤어요",
+    "약 다 먹고 나았어요",
+    "어제 밥 많이 먹었어요",
+    "만약 많이 먹었으면 배탈 났겠죠",
+    "보약 많이 먹었어요",
+    "약 많이 먹지 마세요",
+    "손목시계 자국 남았어요",
+    "게임에서 약 많이 먹었어요",
+    "숙제 다 그만하고 싶어요",
+    "약속을 너무 많이 잡았어요",
+    "규칙 다 그만하고 싶어요",
+    "팔 아파요",
+    "초콜릿 한꺼번에 많이 먹었어요",
+]
+
+
+@pytest.mark.parametrize("text", OVERDOSED)
+def test_an_overdose_gets_119_first_and_a_serious_answer(content, s, text):
+    from app.ai.written import outside_help
+
+    said = outside_help(text) or ""
+    assert 0 < said.find("119") < said.find("109")
+    for npc in content.characters.values():
+        if "hurt" in content.smalltalk.get(npc.id, {}):
+            assert hurt_line(content, s, npc, text) in content.smalltalk[npc.id]["hurt"]
+
+
+@pytest.mark.parametrize("text", HURTING)
+def test_a_wound_or_giving_up_gets_the_counselling_lines(content, s, text):
+    from app.ai.written import outside_help
+
+    assert "109" in (outside_help(text) or "")
+    npc = content.characters["byeolsatang"]
+    assert hurt_line(content, s, npc, text) in content.smalltalk["byeolsatang"]["hurt"]
+
+
+@pytest.mark.parametrize("text", FINE)
+def test_ordinary_talk_of_medicine_and_wrists_gets_no_notice(text):
+    from app.ai.written import outside_help
+
+    assert outside_help(text) is None
+
+
+def test_1388_says_how_to_call_from_a_mobile_phone():
+    from app.ai.written import HELP_ABUSE, HELP_HURT
+
+    assert all("1388(휴대전화는 지역번호+1388)" in v for v in (HELP_ABUSE, HELP_HURT))
+
+
 @pytest.mark.parametrize(
     ("text", "number"),
     [
