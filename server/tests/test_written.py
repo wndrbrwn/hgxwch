@@ -1486,3 +1486,35 @@ def test_the_letter_joke_is_not_a_request_for_a_funny_story():
     assert "funny" not in small_talk("그때 편지 농담 니가 했더라")
     assert "that_night" in loose_topics("그때 편지 농담 니가 했더라")
     assert "funny" in small_talk("농담 하나 해줘요")
+
+
+@pytest.mark.parametrize(
+    ("said", "topic"),
+    [
+        ("번개 몇시에요", "party_when"),
+        ("저 그 사람 알아요", "knew_him"),
+        ("저도 그때 거절했어요", "i_refused"),
+        ("별사탕님 울어요?", "crying"),
+        ("답장이 없어요", "no_answer_back"),
+        ("이름 바꾸는거 어떻게 해요", "handle_how"),
+    ],
+)
+def test_more_plain_questions_are_heard(said, topic):
+    assert topic in small_talk(said)
+
+
+@pytest.mark.parametrize(
+    ("said", "topic"),
+    [("무서우세요?", "crying"), ("저 울어요", "crying"), ("지금 몇시에요", "party_when")],
+)
+def test_more_near_misses_are_not_heard(said, topic):
+    assert topic not in small_talk(said)
+
+
+def test_the_meetup_hour_is_told_only_after_the_notice(content, night3):
+    npc = content.characters["britpop"]
+    lines = content.smalltalk["britpop"]["party_when"]
+    night3.events_done.discard("ev_meetup_place")
+    assert written_line(content, night3, npc, "번개 몇시에요") not in lines
+    night3.events_done.add("ev_meetup_place")
+    assert written_line(content, night3, npc, "번개 몇시에요") in lines

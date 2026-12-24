@@ -102,7 +102,15 @@ _AFTER: dict[tuple[int, str], str] = {
     (3, "how_many_then"): "c_log_meetup_notice",
 }
 # 뜻이 뚜렷한 물음(POINTED) 가운데 그 일이 일어난 뒤에만 쓰는 것
-_POINTED_AFTER = {"her_visit": "ev_222", "behind_who": "c_photo_plus1"}
+_POINTED_AFTER = {
+    "her_visit": "ev_222",
+    "behind_who": "c_photo_plus1",
+    "party_when": "ev_meetup_place",
+    "where_sinchon": "ev_meetup_place",
+    "tall_person": "c_photo_plus1",
+    "album_him": "c_album_retro",
+    "table_seen": "c_count_table",
+}
 # 정체를 묻는 말로 들려도 쓸 수 있는 것. 대사가 모른다고만 하고 아무것도 설명하지 않는다
 _POINTED_ODD = {"how_read", "my_words"}
 # 정체·원인을 물어도 쓸 수 있는 대사. 수를 세거나, 못 읽었다고만 한다
