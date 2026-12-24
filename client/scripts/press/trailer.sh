@@ -22,13 +22,13 @@ NEAR=crop=860:484:215:30; PC=crop=664:498:308:111,scale=960:720,pad=1280:720:160
 
 black 1; clip alley 3 7; card c1 3; clip chat 2.5 5; clip chat 16 7 $NEAR
 card c2 3.5; clip letter 21 7 crop=800:450:240:90; card c3 3.5; clip rules 19 5 $NEAR
-clip chat 64 5; clip room 9 5; clip walk 12.5 9 $PC; card c4 3; black 2; clip title 4 6; black 1
+clip chat 68 6 $NEAR; clip room 9 5; clip walk 12.5 9 $PC; card c4 3; black 2; clip title 4 6; black 1
 "$F" -v error -y -f concat -safe 0 -i press/list.txt -c copy press/cut.mp4
 
 # 음악은 8초에 들어와 마지막 자막 앞에서 끊긴다. 그 뒤에는 테이프 잡음만 남는다
 "$F" -v error -y -i press/cut.mp4 -f libopenmpt -i $A/music/222.MOD -stream_loop -1 -i $A/sfx/tape_hiss.wav -i $A/sfx/modem_connect.wav -i $A/sfx/keyboard_typing.wav -filter_complex "
 [0:v]rgbashift=rh=2:bh=-2:edge=smear,noise=alls=9:allf=t,eq=saturation=0.92:contrast=1.03,drawbox=enable='lt(mod(t,17),0.12)':x=0:y=560:w=iw:h=6:color=white@0.35:t=fill,format=yuv420p[v];
-[1:a]aresample=48000,atrim=0:52,asetpts=PTS-STARTPTS,lowpass=f=7000,highpass=f=90,volume=0.55,afade=t=in:d=4,afade=t=out:st=50.5:d=1.5,adelay=8000:all=1[m];
+[1:a]aresample=48000,atrim=0:53,asetpts=PTS-STARTPTS,lowpass=f=7000,highpass=f=90,volume=0.55,afade=t=in:d=4,afade=t=out:st=51.5:d=1.5,adelay=8000:all=1[m];
 [2:a]aresample=48000,volume=0.5,atrim=0:73[h];
 [3:a]aresample=48000,atrim=0:5,volume=0.35,afade=t=out:st=4:d=1,adelay=11000:all=1[d];
 [4:a]aresample=48000,atrim=0:5,volume=0.4,adelay=16500:all=1[k];

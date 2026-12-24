@@ -14,6 +14,10 @@ export const isTypingKey = (key: string, repeat: boolean) =>
     key === "Enter" ||
     key === "Process");
 
+/** 보낼 글. 눈에 보이는 글자가 하나도 없으면(폭 없는 글자, 한글 채움 문자) 빈 줄로 본다. 서버도 그런 말은 받지 않는다 */
+export const typed = (text: string): string =>
+  /[^\s\p{Cf}\p{Cc}\u115f\u1160\u3164\uffa0]/u.test(text) ? text.trim() : "";
+
 /** 스스로 쳐지는 글자 한 자 간격(ms) */
 export const PREFILL_SLOW_MS = 380;
 export const PREFILL_MS = 120;
@@ -106,7 +110,7 @@ export function Prompt(props: {
         className="prompt"
         onSubmit={(e) => {
           e.preventDefault();
-          const t = text.trim();
+          const t = typed(text);
           if (!t) return;
           stopSelf.current?.();
           if (props.history) {
