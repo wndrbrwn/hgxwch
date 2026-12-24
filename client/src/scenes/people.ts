@@ -139,7 +139,7 @@ export function hand(b: MeshBuilder, wrist: V3, up: V3, thumb: V3, palm: V3, cur
 
 // ---------------------------------------------------------------- 누구인가
 
-export type Hair = "tuft" | "mop" | "pigtails" | "cap" | "long" | "wet" | "short" | "ponytail" | "bleach" | "beanie" | "headset" | "comb";
+export type Hair = "tuft" | "mop" | "pigtails" | "cap" | "long" | "wet" | "short" | "ponytail" | "bleach" | "beanie" | "headset" | "comb" | "ragged";
 export interface Look {
   /** 어깨 반폭, 허리 반폭 (m) */
   shoulder: number;
@@ -203,24 +203,47 @@ export interface Skin {
   back: Tile | null;
 }
 
-const cloth = (color: string, seed: number, look: Look): Paint =>
-  look.extra === "padding"
-    ? (c, w, h) => {
-        // 누빈 은빛 패딩
-        grain(color, 0.08, seed)(c, w, h);
-        for (let y = 0; y < h; y += 8) {
-          c.fillStyle = "#f4f7ff";
-          c.fillRect(0, y + 1, w, 1);
-          c.fillStyle = "#7f8696";
-          c.fillRect(0, y + 7, w, 1);
-        }
-      }
-    : (c, w, h) => {
-        grain(color, 0.16, seed)(c, w, h);
-        c.fillStyle = "rgba(0,0,0,.2)";
-        c.fillRect(Math.floor(w * 0.45), 0, 1, h); // 솔기와 구김
-        c.fillRect(3, Math.floor(h * 0.6), w - 7, 1);
-      };
+/** 붓펜 한 획: 가운데가 굵고 양 끝이 뾰족하다 */
+function stroke(c: CanvasRenderingContext2D, x: number, y: number, dx: number, dy: number, bend: number, w: number): void {
+  const n = Math.hypot(dx, dy) || 1;
+  const [nx, ny] = [-dy / n, dx / n];
+  const [mx, my] = [x + dx / 2 + nx * bend, y + dy / 2 + ny * bend];
+  c.beginPath();
+  c.moveTo(x, y);
+  c.quadraticCurveTo(mx + nx * w, my + ny * w, x + dx, y + dy);
+  c.quadraticCurveTo(mx - nx * w, my - ny * w, x, y);
+  c.fill();
+}
+/** 옷감. 밋밋한 바탕에 주름을 먹으로 긋는다: 어깨에서 등골로 모이는 것, 허리에서 접히는 것, 갈라지는 잔선 */
+const cloth = (color: string, seed: number, look: Look): Paint => (c, w, h) => {
+  grain(color, 0.05, seed)(c, w, h);
+  const r = rng(seed * 31 + 7);
+  c.fillStyle = "#020204";
+  if (look.extra === "padding") {
+    // 누빈 줄과 줄마다 우는 잔주름
+    for (let k = 0; k < 7; k++) {
+      const y = 14 + (k * h) / 7;
+      for (let x = -10; x < w; x += 52) stroke(c, x, y, 66, (r() - 0.5) * 5, 3, 1.8);
+      for (let i = 0; i < 26; i++) stroke(c, r() * w, y + 2, (r() - 0.5) * 10, 8 + r() * 14, 2, 0.8);
+    }
+    return;
+  }
+  const folds = (n: number, y0: number, y1: number, lean: number, long: number) => {
+    for (let i = 0; i < n; i++) {
+      const x = r() * w;
+      const y = h * (y0 + r() * (y1 - y0));
+      const dx = (r() - 0.5) * lean * w;
+      const dy = long * h * (0.5 + r() * 0.6);
+      const thick = 1.4 + r() * 2.6;
+      stroke(c, x, y, dx, dy, (r() - 0.5) * 26, thick);
+      // 큰 주름 곁에 붙는 잔선
+      for (let j = 1; j < 4; j++) stroke(c, x + j * 4 * (dx < 0 ? 1 : -1), y + dy * 0.12 * j, dx * 0.7, dy * (0.75 - j * 0.14), 8, 0.7);
+    }
+  };
+  folds(9, 0.05, 0.3, 0.3, 0.3);
+  folds(10, 0.45, 0.62, 0.42, 0.14);
+  folds(9, 0.66, 0.8, 0.12, 0.26);
+};
 
 export function paintPerson(a: Atlas, look: Look, seed: number): Skin {
   const accent: Paint =
@@ -250,22 +273,16 @@ export function paintPerson(a: Atlas, look: Look, seed: number): Skin {
             text(c, "경비", 16, 2, "#d8d8c8", 16);
           })
         : null;
+  const pen = (tile: Tile, k: 1 | 2): Tile => ({ ...tile, pen: k });
   return {
-    coat: a.add(16, 32, cloth(look.coat, seed, look)),
-    pants: a.add(8, 16, grain(look.pants, 0.18, seed + 1)),
-    // 결이 보이는 머리카락
-    hair: a.add(16, 32, (c, w, h) => {
-      grain(look.hairColor, 0.3, seed + 2)(c, w, h);
-      const r = rng(seed + 3);
-      for (let x = 0; x < w; x += 2) {
-        c.fillStyle = r() < 0.5 ? "rgba(255,240,220,.10)" : "rgba(0,0,0,.3)";
-        c.fillRect(x, 0, 1, h);
-      }
-    }),
-    skin: a.add(8, 8, grain("#cda07f", 0.08, seed + 4)),
-    dark: a.add(8, 8, grain("#17171a", 0.25, seed + 5)),
-    accent: a.add(16, 16, accent),
-    back: back && a.add(64, 24, back),
+    coat: pen(a.add(256, 256, cloth(look.coat, seed, look)), 1),
+    pants: pen(a.add(128, 128, cloth(look.pants, seed + 1, { ...look, extra: undefined })), 1),
+    hair: pen(a.add(16, 16, grain(look.hairColor, 0.1, seed + 2)), 2),
+    // 핏기 없는 종이색. 살구색은 찰흙처럼 보인다
+    skin: pen(a.add(8, 8, grain("#d9cfbf", 0.03, seed + 4)), 1),
+    dark: pen(a.add(8, 8, grain("#17171a", 0.25, seed + 5)), 1),
+    accent: pen(a.add(16, 16, accent), 1),
+    back: back && pen(a.add(64, 24, back), 1),
   };
 }
 
@@ -389,6 +406,39 @@ const FRINGE: Readonly<Partial<Record<Hair, readonly (readonly [number, number, 
   short: [[-0.045, -0.055, 0.185], [-0.015, -0.018, 0.178], [0.015, 0.018, 0.182], [0.045, 0.055, 0.188]],
 };
 
+/** 머리통의 높이마다의 반지름 (cap과 같은 모양) */
+const SKULL: readonly Ring[] = [[-0.2, 0.05, 0.045, 0.05], [0.02, 0.05, 0.045, 0.045], [0.08, 0.06, 0.055, 0.038], [0.125, 0.076, 0.072, 0.028], [0.17, 0.082, 0.088, 0.018], [0.225, 0.077, 0.088, 0.006], [0.264, 0.054, 0.062, 0.004], [0.287, 0.012, 0.014, 0.006]];
+function skullAt(y: number, turn: number, grow: number): V3 {
+  let k = 1;
+  while (k < SKULL.length - 1 && SKULL[k]![0] < y) k++;
+  const [p, q] = [SKULL[k - 1]!, SKULL[k]!];
+  const t = Math.min(1, Math.max(0, (y - p[0]) / (q[0] - p[0])));
+  const m = (i: 1 | 2 | 3) => p[i]! + (q[i]! - p[i]!) * t;
+  return [Math.sin(turn) * m(1) * grow, y, m(3) + Math.cos(turn) * m(2) * grow];
+}
+/** 한 올씩 떠 있는 머리카락. 가지런한 덩어리는 가발처럼 보인다. low는 끝나는 높이, stray는 삐져나오는 정도 */
+function strands(b: MeshBuilder, tile: Tile, n: number, low: number, stray: number, seed: number, grow = 1): void {
+  const r = rng(seed);
+  for (let i = 0; i < n; i++) {
+    const turn = (r() - 0.5) * 3.7;
+    const end = low - r() * 0.05 - (r() < 0.2 ? stray : 0);
+    const top = 0.283 - r() * 0.09;
+    const drift = (r() - 0.5) * 0.7;
+    const lift = r() < 0.25 ? stray * r() : 0;
+    const N = 5;
+    let prev = skullAt(top, turn, grow * 1.01);
+    for (let k = 1; k <= N; k++) {
+      const t = k / N;
+      const p = skullAt(top + (end - top) * t, turn + drift * t * t, grow * (1.03 + r() * 0.02));
+      const out = lift * t * t;
+      const q: V3 = [p[0] + Math.sin(turn) * out, p[1], p[2] + Math.cos(turn) * out];
+      const thick = 0.0024 * (1 - t * 0.75);
+      tube(b, prev, q, thick + 0.0007, thick, tile, {}, 3);
+      prev = q;
+    }
+  }
+}
+
 /** 머리. 원점은 목 아래(neckAt), -z가 앞. front면 사진용으로 앞머리까지 심는다 */
 export function buildHead(l: Look, t: Skin, front = false): MeshBuilder {
   const b = new MeshBuilder();
@@ -440,6 +490,10 @@ export function buildHead(l: Look, t: Skin, front = false): MeshBuilder {
       // 등을 덮고 허리까지. 끝이 자로 자른 듯하다
       loft(b, [[-0.43, 0.082, 0.012, 0.142], [-0.2, 0.095, 0.02, 0.135], [y(0.0), 0.094, 0.036, 0.095], [y(0.1), 0.086, 0.05, 0.05], [y(0.2), 0.078, 0.06, 0.03]], t.hair, {}, 10);
       break;
+    case "ragged":
+      // 제 손으로 자른 머리. 목덜미를 덮고 끝이 들쭉날쭉하다
+      cap(1.05, 0.03);
+      break;
     case "wet":
       // 젖은 것처럼 두피에 붙고 목덜미로 몇 가닥 내려온다
       cap(0.97, 0.06);
@@ -464,5 +518,11 @@ export function buildHead(l: Look, t: Skin, front = false): MeshBuilder {
     default:
       cap(1.02, 0.08);
   }
+  const own = Math.round(l.shoulder * 1e4 + l.tall * 1e3);
+  if (l.hair === "mop") strands(b, t.hair, 46, 0.07, 0.03, own, 1.2);
+  else if (l.hair === "long") strands(b, t.hair, 60, -0.12, 0.05, own, 1.1);
+  else if (l.hair === "wet") strands(b, t.hair, 40, 0.0, 0.06, own);
+  else if (l.hair === "ragged") strands(b, t.hair, 190, -0.015, 0.085, own, 1.06);
+  else if (l.hair !== "beanie" && l.hair !== "cap") strands(b, t.hair, 46, 0.085, l.hair === "comb" ? 0.01 : 0.03, own, 1.03);
   return b;
 }

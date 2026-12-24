@@ -5,7 +5,7 @@ import { apply, MeshBuilder, multiply, place, rng, rotationX, rotationY, rotatio
 import { INK_NIGHT } from "../room3d/ink";
 import { aged, fabric, plaster, plastic, wood } from "../room3d/materials";
 import { grain, text } from "./paint";
-import { buildBody, buildHead, MEMBERS, neckAt, paintPerson, stranger, tube, loft, type Look, type Skin } from "./people";
+import { buildBody, buildHead, hand, MEMBERS, neckAt, paintPerson, stranger, tube, loft, type Look, type Skin } from "./people";
 import { ashtray, bag, cable, can, chair, crt, desk, extinguisher, fixture, fridge, keyboard, mouse, phone, ramen, rbox, trash, type PropTiles } from "./props";
 import type { SceneDef, SceneFrame } from "./SceneCanvas";
 
@@ -58,18 +58,27 @@ export interface Closed {
   /** 방이 어두워진 정도 0~1 */
   dim(): number;
 }
-/** 서 있는 손님: 외투가 무릎까지 내려온다 */
-const GUEST: Look = { shoulder: 0.175, waist: 0.12, tall: 1.5, lean: 0, nod: 0.12, tilt: 0.1, hair: "short", coat: "#6a655c", pants: "#3a3836", hairColor: "#0d0c0c", hands: "down" };
+/** 서 있는 손님: 천장에 닿을 듯 크고, 어깨는 좁고 처졌고, 목과 팔이 한 뼘쯤 길다 */
+const GUEST: Look = { shoulder: 0.15, waist: 0.1, tall: 1.74, lean: 0, nod: 0.34, tilt: 0.24, hair: "ragged", coat: "#8d877a", pants: "#4a4742", hairColor: "#16120f", hands: "down" };
 function buildGuest(b: MeshBuilder, t: Skin): void {
   for (const x of [-1, 1]) {
-    tube(b, [x * 0.075, 0.62, 0], [x * 0.08, 0.06, 0.005], 0.07, 0.05, t.pants, {}, 8);
-    rbox(b, [x * 0.08 - 0.045, 0, -0.17], [x * 0.08 + 0.045, 0.08, 0.07], 0.02, t.dark);
-    tube(b, [x * 0.2, 1.42, 0.01], [x * 0.235, 1.1, 0.03], 0.056, 0.047, t.coat, {}, 8);
-    tube(b, [x * 0.235, 1.1, 0.03], [x * 0.225, 0.78, -0.01], 0.047, 0.038, t.coat, {}, 8);
-    tube(b, [x * 0.225, 0.78, -0.01], [x * 0.22, 0.62, -0.02], 0.026, 0.014, t.skin, {}, 6);
+    tube(b, [x * 0.06, 0.8, 0], [x * 0.062, 0.42, 0.012], 0.055, 0.043, t.pants, {}, 14);
+    tube(b, [x * 0.062, 0.42, 0.012], [x * 0.06, 0.05, 0.0], 0.043, 0.036, t.pants, {}, 14);
+    rbox(b, [x * 0.06 - 0.036, 0, -0.17], [x * 0.06 + 0.036, 0.06, 0.055], 0.018, t.dark);
+    // 소매는 손목 위에서 끝나고, 손은 무릎까지 내려온다
+    const [sh, el, wr] = [[x * 0.15, 1.56, 0.0], [x * 0.2, 1.15, 0.035], [x * 0.185, 0.8, 0.0]] as const;
+    tube(b, [x * 0.07, 1.635, 0.005], sh, 0.045, 0.047, t.coat, {}, 14);
+    tube(b, sh, el, 0.046, 0.036, t.coat, {}, 14);
+    tube(b, el, wr, 0.037, 0.034, t.coat, {}, 14);
+    tube(b, wr, [x * 0.182, 0.7, -0.008], 0.019, 0.016, t.skin, {}, 10);
+    hand(b, [x * 0.182, 0.7, -0.008], [x * 0.03, -1, -0.03], [0, 0, -1], [-x, 0, 0], [0.12, 0.05, 0.1, 0.2, 0.05], 1.1, t.skin);
   }
-  loft(b, [[0.5, 0.2, 0.15], [0.8, 0.178, 0.132], [1.05, 0.158, 0.112], [1.25, 0.178, 0.118], [1.4, 0.2, 0.11], [1.46, 0.16, 0.09], [1.5, 0.07, 0.065]], t.coat, {}, 14);
-  tube(b, [0, 1.47, 0], [0, 1.57, 0], 0.052, 0.048, t.skin, {}, 8);
+  loft(b, [[0.62, 0.165, 0.125, 0.01], [0.78, 0.15, 0.115, 0.008], [1.0, 0.122, 0.09, 0.004], [1.16, 0.112, 0.08, 0.004], [1.34, 0.135, 0.09, 0.014], [1.5, 0.15, 0.088, 0.016], [1.6, 0.118, 0.07, 0.006], [1.665, 0.062, 0.056, 0]], t.coat, {}, 26);
+  // 긴 목. 등뼈 마디가 깃 위로 하나씩 드러난다
+  const [, ny, nz] = neckAt(GUEST);
+  loft(b, [[1.63, 0.042, 0.044, 0.0], [1.7, 0.034, 0.037, -0.004], [ny + 0.05, 0.034, 0.037, nz], [ny + 0.09, 0.036, 0.04, nz]], t.skin, {}, 16);
+  for (let i = 0; i < 5; i++) loft(b, [[1.655 + i * 0.026, 0.002, 0.002, 0.034 - i * 0.003], [1.664 + i * 0.026, 0.009, 0.008, 0.036 - i * 0.003], [1.675 + i * 0.026, 0.002, 0.002, 0.034 - i * 0.003]], t.skin, {}, 8);
+  loft(b, [[1.63, 0.064, 0.06, 0.002], [1.675, 0.054, 0.052, 0.002], [1.678, 0.046, 0.045, 0.002]], t.coat, {}, 18);
 }
 
 type Side = -1 | 1;

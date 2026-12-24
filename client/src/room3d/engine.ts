@@ -3,7 +3,7 @@
 // 다 그린 그림은 캠코더 테이프처럼 한 번 더 거른다: 빛 번짐, 가로로 번지는 색, 잔 알갱이, 가장자리 어둠.
 // 좌표는 미터. x 오른쪽, y 위, z 뒤(카메라 쪽). yaw 0은 -z를 본다. 새 의존성 없이 WebGL2만 쓴다.
 
-import { INK_GLSL } from "./ink";
+import { INK_GLSL, PEN_GLSL } from "./ink";
 
 export type V3 = readonly [number, number, number];
 /** 재질 한 장(layer)과 그 안의 칸 (0~1 좌표) */
@@ -13,6 +13,8 @@ export interface Tile {
   v: number;
   w: number;
   h: number;
+  /** 사람을 그리는 펜: 1 옷·살 (몸을 감는 선), 2 머리카락 (먹칠에 가는 결). 벽의 빗금 대신 면마다 제 선을 긋는다 */
+  pen?: 1 | 2;
 }
 export interface Camera {
   pos: V3;
@@ -229,7 +231,7 @@ export class MeshBuilder {
     const push = (i: number, j: number) => {
       const s = i / nx;
       const t = j / ny;
-      this.data.push(...lerp(s, t), ...nw, tile.u + (pad + s * su) * tile.w, tile.v + (pad + t * sv) * tile.h, tile.layer, ...tint, o.glow ?? 0, o.gloss ?? 0, 1, 1, 1, 1, 1);
+      this.data.push(...lerp(s, t), ...nw, tile.u + (pad + s * su) * tile.w, tile.v + (pad + t * sv) * tile.h, tile.layer, ...tint, o.glow ?? 0, tile.pen ? -tile.pen : (o.gloss ?? 0), 1, 1, 1, 1, 1);
     };
     for (let j = 0; j < ny; j++)
       for (let i = 0; i < nx; i++) {
@@ -426,18 +428,20 @@ const VERT = `#version 300 es
 layout(location=0) in vec3 aPos;layout(location=1) in vec3 aNrm;layout(location=2) in vec3 aUv;
 layout(location=3) in vec4 aCol;layout(location=4) in vec2 aMat;layout(location=5) in vec4 aVis;
 uniform mat4 uVP;uniform mat4 uModel;
-out vec3 vPos;out vec3 vNrm;out vec3 vUv;out vec4 vCol;out vec2 vMat;out vec4 vVis;out float vDepth;
+out vec3 vPos;out vec3 vNrm;out vec3 vUv;out vec4 vCol;out vec2 vMat;out vec4 vVis;out float vDepth;out vec3 vObj;
 void main(){
+  vObj=aPos;
   vec4 w=uModel*vec4(aPos,1.);vPos=w.xyz;vNrm=mat3(uModel)*aNrm;vUv=aUv;vCol=aCol;vMat=aMat;vVis=aVis;
   gl_Position=uVP*w;vDepth=gl_Position.w;
 }`;
 
 const FRAG = `#version 300 es
 precision highp float;precision highp sampler2DArray;
-in vec3 vPos;in vec3 vNrm;in vec3 vUv;in vec4 vCol;in vec2 vMat;in vec4 vVis;in float vDepth;
+in vec3 vPos;in vec3 vNrm;in vec3 vUv;in vec4 vCol;in vec2 vMat;in vec4 vVis;in float vDepth;in vec3 vObj;
 uniform sampler2DArray uTex;uniform vec3 uEye;uniform vec3 uAmb;uniform vec3 uGlow;uniform vec3 uFogC;uniform vec2 uFogR;
 uniform vec3 uLp[${MAX_LIGHTS}];uniform vec3 uLc[${MAX_LIGHTS}];uniform float uLr[${MAX_LIGHTS}];
 layout(location=0) out vec4 o;layout(location=1) out vec4 oGeo;
+${PEN_GLSL}
 void main(){
   vec4 t=texture(uTex,vec3(vUv.xy,floor(vUv.z+.5)));
   if(t.a<.5)discard;
@@ -454,10 +458,12 @@ void main(){
     if(vMat.x>0.){float h=max(0.,dot(n,normalize(d+e)));sp+=uLc[i]*f*vMat.x*(pow(h,70.)*.9+pow(h,12.)*.1);}
   }
   vec3 c=t.rgb*vCol.rgb*mix(l,uGlow,vCol.a)+sp*(1.-vCol.a);
+  float mark=vCol.a;
+  if(vMat.x<-.5){c=penPerson(t.rgb*vCol.rgb,l,n,e);mark=PEN_MARK;}
   c=mix(c,uFogC,clamp((vDepth-uFogR.x)/(uFogR.y-uFogR.x),0.,1.));
   // 1보다 밝은 값까지 8비트에 담는다 (후처리에서 푼다)
   o=vec4(sqrt(clamp(c,0.,3.)/3.),1.);
-  oGeo=vec4(n*.5+.5,vCol.a);
+  oGeo=vec4(n*.5+.5,mark);
 }`;
 
 const QUAD = `#version 300 es
