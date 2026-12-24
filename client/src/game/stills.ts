@@ -32,6 +32,10 @@ export const SCREEN_STILLS: Readonly<Record<string, string>> = {
 /** 빈자리. 이 그림이 처음 오면 입구에서 자리까지 걷는다 */
 export const WALK_STILL = "chulgeun_seat";
 
+/** 자정 뒤 전기가 들어오는 이벤트 (act4 ev_after_midnight)와 그때 보이는 자리. 23번 자리는 다시 비추지 않는다 */
+export const LIGHTS_BACK_EVENT = "ev_after_midnight";
+export const LIGHTS_BACK_STILL = "counter_desk";
+
 /** 엔딩 D: 카운터 전화로 그 번호를 누를 때 (mc_page) */
 export const PHONE_STILL = "counter_phone";
 

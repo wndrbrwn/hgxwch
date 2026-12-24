@@ -5,6 +5,7 @@ import { DAWN_TITLE, LEAVE_HINT, NO_SUCH_NUMBER, SERVER_LOG_TITLE } from "../tex
 import { isExit } from "../text/commands";
 import { presenceOf } from "../text/serverLines";
 import { useEffect, useRef, useState } from "react";
+import { bgmClock } from "../fx/bgm";
 import { MOD_PREVIEW_SEC, playModCue, playSfx } from "../fx/sound";
 import type { GameAction } from "../api/types";
 import { BYTES_PER_SEC, downloadState, FILE_BYTES, listMark, progressLine, startDownload, syncDownloadSession } from "../game/downloads";
@@ -72,6 +73,20 @@ const eta = (id: string) => {
   return s < 60 ? T.seconds(s) : T.minutes(Math.round(s / 60));
 };
 
+const BAR = 30;
+/** 222.MOD 미리듣기가 흐르는 동안의 줄. 끝나면 사라진다 */
+function ModPreview({ name }: { name: string }) {
+  const [sec, setSec] = useState(0);
+  useEffect(() => {
+    const from = performance.now();
+    const id = setInterval(() => setSec((performance.now() - from) / 1000), 500);
+    return () => clearInterval(id);
+  }, []);
+  if (sec >= MOD_PREVIEW_SEC) return null;
+  const full = Math.floor((sec / MOD_PREVIEW_SEC) * BAR);
+  return <div role="status">{T.playingRow(name, bgmClock(sec), bgmClock(MOD_PREVIEW_SEC), "█".repeat(full) + "░".repeat(BAR - full))}</div>;
+}
+
 /** 지금 막에서 보이는 파일 목록 */
 export function visibleFiles(act: number, areas?: readonly string[]) {
   return FILES.filter((f) => (f.fromAct ?? 0) <= act && (!areas || (POSTED[f.id]?.some((a) => areas.includes(a)) ?? true)));
@@ -105,6 +120,8 @@ export function Archive() {
   const [logs, setLogs] = useState(false);
   // 동생방.avi: 재생은 서버가 정한 길이로 튼다. 미리보기는 첫 장면에서 멈춰 있다
   const [video, setVideo] = useState<"still" | "play" | null>(null);
+  // 222.MOD 미리듣기를 누른 횟수 (다시 누르면 처음부터)
+  const [mod, setMod] = useState(0);
   // 사진.jpg: 서버가 받은 뒤 열린 사진을 보인다 (보기 = 전체, 확대·뒤쪽 확대 = 그 부분)
   const [photo, setPhoto] = useState<{ id: string; view: PhotoView } | null>(null);
   // 서버 로그는 3막부터 (shared ViewServerLogsAction). 파일 번호 다음 번호로 둔다.
@@ -143,6 +160,7 @@ export function Archive() {
       setTape(null);
       setPhoto(null);
       setVideo(null);
+      setMod(0);
       stopClip.current?.(0.5);
       stopClip.current = null;
       if (doc) return setDoc(null);
@@ -178,6 +196,7 @@ export function Archive() {
     const view: PhotoView = a.type === "media" && a.region === "background" ? "background" : verb === "zoom" ? "zoom" : "full";
     void act(a).then((res) => {
       if (pid && res?.accepted) setPhoto({ id: pid, view });
+      if (res && f?.id === "mod222" && verb === "preview") setMod((n) => n + 1);
       // 미리듣기는 언제 눌러도 들린다. 서버 연출(play_audio)은 한 번뿐이라, 오지 않았으면 여기서 튼다
       if (res && f?.id === "mod222" && verb === "preview" && !res.events.some((e) => "step" in e && e.step === "play_audio")) playModCue({ sec: MOD_PREVIEW_SEC });
     });
@@ -240,6 +259,7 @@ export function Archive() {
           )}
         </div>
       )}
+      {f?.id === "mod222" && mod > 0 && <ModPreview key={mod} name={f.name} />}
       {f?.voicemail && (
         <VoicemailTape
           mode={tape?.mode ?? null}

@@ -5,7 +5,7 @@ import type { Screen, SessionState, SessionStatePatch, SseEvent } from "../api/t
 import { BAD_SCENE, type FinaleLine } from "../screens/Finale";
 import { lostCarrier } from "./phone";
 import type { View } from "./save";
-import { HALLWAY, WALK_STILL, LAST_LOG_STILL, SCREEN_STILLS, showStill, speakerStill, STILL_ZOOM, TURN_STILL } from "./stills";
+import { HALLWAY, WALK_STILL, LAST_LOG_STILL, LIGHTS_BACK_EVENT, LIGHTS_BACK_STILL, SCREEN_STILLS, showStill, speakerStill, STILL_ZOOM, TURN_STILL } from "./stills";
 
 export type LogLine =
   | { kind: "system"; text: string }
@@ -491,8 +491,14 @@ function reduceStory(state: GameState, e: StoryEvent): GameState {
     }
     case "choice":
       return { ...state, stage: { ...state.stage, choice: e.options.length ? e.options : null } };
-    case "narration":
-      return { ...state, log: pushLog(state.log, { kind: "aside", text: e.text }) };
+    case "narration": {
+      const log = pushLog(state.log, { kind: "aside", text: e.text });
+      if (e.event_id !== LIGHTS_BACK_EVENT || !state.stage.lights) return { ...state, log };
+      // 전기가 들어온다. 어두운 그림만 걷고, 전화기처럼 플레이어가 보고 있는 것은 그대로 둔다
+      const stage = { ...state.stage, lights: null, turn: null };
+      const dark = stage.still?.id === SCREEN_STILLS.laptop || stage.still?.id === TURN_STILL;
+      return { ...state, log, stage: dark ? showStill(stage, LIGHTS_BACK_STILL, state.log.length) : stage };
+    }
     case "screen_insert": {
       const log = pushLog(state.log, { kind: "system", text: e.text });
       // 보낸 인물이 붙은 줄은 노트북 대화방에 뜬다. 23번 자리·정전 뒤에는 그대로

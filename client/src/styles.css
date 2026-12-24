@@ -265,6 +265,10 @@ body,
 .hp-body td:not(:last-child) {
   white-space: nowrap;
 }
+.hp-body th,
+.hp-body td {
+  padding: 1px 6px;
+}
 .hp-body table {
   border-collapse: collapse;
   border-color: #808080;
@@ -703,6 +707,10 @@ body,
   flex: 1 1 320px;
   width: auto;
   height: 250px;
+}
+/* 자정 선택지가 뜬 동안: 앞의 이야기 세 줄이 남게 그림을 줄인다 */
+.of-play.choosing > .of-top > .of-still {
+  height: 196px;
 }
 .mdm-top > .of-still.shot {
   flex: 1 1 0;

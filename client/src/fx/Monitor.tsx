@@ -101,8 +101,14 @@ function useWholeLines(ref: React.RefObject<HTMLElement | null>) {
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el || typeof ResizeObserver === "undefined") return;
+    const atBottom = () => el.scrollTop > 0 && el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+    // 칸이 줄어든 다음에는 맨 아래였는지 알 수 없다. 스크롤될 때마다 적어 둔 것을 본다 (줄기만 해서는 scroll이 오지 않는다)
+    let pinned = atBottom();
+    const onScroll = () => {
+      pinned = atBottom();
+    };
+    el.addEventListener("scroll", onScroll);
     const fit = () => {
-      const pinned = el.scrollTop > 0 && el.scrollHeight - el.scrollTop - el.clientHeight < 24;
       el.style.paddingBottom = `${wholeLinePad(el.clientHeight, parseFloat(getComputedStyle(el).lineHeight))}px`;
       if (pinned) el.scrollTop = el.scrollHeight;
     };
@@ -110,7 +116,10 @@ function useWholeLines(ref: React.RefObject<HTMLElement | null>) {
     const ro = new ResizeObserver(fit);
     // 여백을 바꾸면 안쪽 크기가 변해 다시 불린다. 여백과 상관없는 바깥 크기만 본다
     ro.observe(el, { box: "border-box" });
-    return () => ro.disconnect();
+    return () => {
+      ro.disconnect();
+      el.removeEventListener("scroll", onScroll);
+    };
   }, [ref]);
 }
 

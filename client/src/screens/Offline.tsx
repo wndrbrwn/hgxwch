@@ -448,7 +448,7 @@ export function Offline() {
   const place = leaving ? T.PLACES.sc_home! : s?.scene ? (T.PLACES[s.scene] ?? "") : "";
   const clock = leaving ? "" : (s?.game_clock ?? "").replace("T", " ").slice(0, 16);
   return (
-    <div className="of-vhs of-play">
+    <div className={`of-vhs of-play${stage.choice ? " choosing" : ""}`}>
       <div className="dim">{["▶ PLAY  SP", clock, place].filter(Boolean).join("   ")}</div>
       {left != null && <div className="hi">{T.timeLeft(fmtCountdown(left))}</div>}
       <Lights lights={stage.lights} />

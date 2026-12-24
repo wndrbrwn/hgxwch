@@ -206,6 +206,7 @@ it("222.MOD 미리듣기는 누를 때마다 들린다. 서버가 틀어 주면 
   await waitFor(() => expect(sent).toHaveBeenCalledTimes(1));
   await act(async () => {});
   expect(cue).not.toHaveBeenCalled();
+  expect(screen.getByRole("status").textContent).toContain("▶ 222.MOD  00:00 / 00:30");
   sent.mockResolvedValue({ accepted: true, events: [] });
   fireEvent.click(await screen.findByText("1. 미리듣기"));
   await waitFor(() => expect(cue).toHaveBeenCalledWith({ sec: sound.MOD_PREVIEW_SEC }));
