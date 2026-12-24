@@ -31,6 +31,7 @@ from app.game.topics import (
     SMALL_TALK,
     TOLD,
     WHO,
+    loose_topics,
     small_talk,
 )
 from app.llm.fake import FakeProvider
@@ -1479,3 +1480,9 @@ def test_everyone_at_the_pcbang_answers_plain_questions(content, pcbang, said, t
     for npc_id in ("byeolsatang", "britpop", "dawn3am", "sysop", "eunhasu"):
         line = written_line(content, pcbang, content.characters[npc_id], said)
         assert line in content.fallback["act4"].by_npc[npc_id][topic], (npc_id, line)
+
+
+def test_the_letter_joke_is_not_a_request_for_a_funny_story():
+    assert "funny" not in small_talk("그때 편지 농담 니가 했더라")
+    assert "that_night" in loose_topics("그때 편지 농담 니가 했더라")
+    assert "funny" in small_talk("농담 하나 해줘요")
